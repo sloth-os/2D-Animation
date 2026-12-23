@@ -88,5 +88,95 @@
   "model": "gemini-omni-1.1-flash",
   "cost_usd": 0.51,
   "asked": "Both burst forward at the same instant, leaving craters. The camera drops to the ground between them as green light and violet darkness streak together. Their fists meet exactly in the centre: a moment of complete stillness, then a gigantic sphere of green and violet energy swells, tears the flagstones up in rings and turns the whole picture to white light. Hand-drawn 2D anime fight animation of the highest quality, drawn on twos with snappy timing: long held poses, then explosive moves with smear frames and motion lines. Solid weight, clear silhouettes, consistent characters with exactly two arms and two legs each, no morphing. Sound: only the noises of the fight and the rain, no music and no voices."
+ },
+ "line-bao-1": {
+  "file": "line-bao-1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "97af5ec6b1b7",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00084,
+  "asked": "You came back."
+ },
+ "line-kuro-1": {
+  "file": "line-kuro-1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "68cfedb155ef",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00288,
+  "asked": "For the last bamboo. Step aside, little brother."
+ },
+ "line-master-1": {
+  "file": "line-master-1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "da9a4623693a",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00162,
+  "asked": "Guard it together, you two."
+ },
+ "line-kuro-2": {
+  "file": "line-kuro-2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "102e5e974b87",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0021,
+  "asked": "Master is dead. And you still obey."
+ },
+ "line-kuro-3": {
+  "file": "line-kuro-3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "0b0cebfba7f7",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00156,
+  "asked": "Is that all he taught you?"
+ },
+ "line-kuro-4": {
+  "file": "line-kuro-4.mp3",
+  "mime": "audio/mpeg",
+  "hash": "708e0b81cf43",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00168,
+  "asked": "You cannot protect anything."
+ },
+ "line-bao-2": {
+  "file": "line-bao-2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b20a9e9fa41d",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00186,
+  "asked": "You carried me out of the fire!"
+ },
+ "line-kuro-5": {
+  "file": "line-kuro-5.mp3",
+  "mime": "audio/mpeg",
+  "hash": "a41ab1a27933",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00066,
+  "asked": "The bamboo!"
+ },
+ "line-bao-3": {
+  "file": "line-bao-3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "40c4d66ede3f",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0015,
+  "asked": "It takes two to guard it."
+ },
+ "line-kuro-6": {
+  "file": "line-kuro-6.mp3",
+  "mime": "audio/mpeg",
+  "hash": "78b95f4ba4dd",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0009,
+  "asked": "Little brother."
  }
 }
