@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sample, setKey, setValue, anim } from '../src/engine/anim.ts';
-import { newClip, newLayer, newProject, newScene, newCharacter } from '../src/engine/defaults.ts';
+import { DEFAULT_LOOK, newClip, newLayer, newProject, newScene, newCharacter } from '../src/engine/defaults.ts';
 import { filmLength, locate, spans } from '../src/engine/film.ts';
 import { mouthFromText, sampleMouth } from '../src/engine/lipsync.ts';
 import { fromWav, mixdown, toWav } from '../src/engine/mix.ts';
@@ -9,7 +9,9 @@ import { pick, renderFilm } from '../src/engine/render.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
 import { makeMusic, makeSfx, MOODS, SFX } from '../src/engine/synth.ts';
 import { simplify } from '../src/engine/strokes.ts';
-import { ACTIONS, EASES, EXPRESSIONS, SPECIES } from '../src/engine/types.ts';
+import { backHeight } from '../src/engine/animal.ts';
+import { drawCharacter } from '../src/engine/character.ts';
+import { ACTIONS, EASES, EXPRESSIONS, SPECIES, type Action, type Look } from '../src/engine/types.ts';
 import { packFilm, unpackFilm } from '../src/storage/package.ts';
 import { subtitles } from '../src/export/other.ts';
 import { sampleFilm } from '../src/sample.ts';
@@ -65,4 +67,24 @@ describe('film files', () => {
     expect(sanitize({ format: '2d-animation' }).scenes.length).toBeGreaterThan(0); expect(() => sanitize(null)).toThrow(/not a 2D/); expect(() => sanitize({ format: '2d-animation', version: 9 })).toThrow();
   });
   it('gives subtitles in film time', async () => { const srt = subtitles(await sampleFilm()); expect(srt).toMatch(/^1\r?\n00:00:\d\d,\d{3} --> 00:00:\d\d,\d{3}/); });
+});
+
+describe('animals', () => {
+  const draw = (look: Partial<Look>, action: Action, t = 0.4) => {
+    const c = createCanvas(420, 420), x = c.getContext('2d'); x.translate(210, 380); x.scale(0.6, 0.6);
+    drawCharacter(x as never, { look: { ...DEFAULT_LOOK, ...look }, facing: 'right', frame: Math.round(t * 24), fps: 24, actions: [{ frame: 0, action }], expressions: [], mouth: null, seed: 1 });
+    const d = x.getImageData(0, 0, 420, 420).data; let top = 420, bottom = 0, n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) { const y = (i >> 2) / 420 | 0; n++; if (y < top) top = y; if (y > bottom) bottom = y; }
+    return { top, bottom, n };
+  };
+  it('stand on the ground on all fours, and lie down to sleep', () => {
+    for (const species of ['cat', 'dog', 'bear', 'rabbit', 'donkey', 'rooster'] as const) {
+      const look = { species, stance: 'fours' as const }, up = draw(look, 'idle'), down = draw(look, 'sleep');
+      expect(Math.abs(up.bottom - 380), species).toBeLessThan(6); expect(down.top, species).toBeGreaterThan(up.top + 10);
+      for (const action of ACTIONS) expect(draw(look, action).n, `${species} ${action}`).toBeGreaterThan(1500);
+    }
+  });
+  it('are as tall as their back says, so that one can stand on another', () => {
+    const donkey = { ...DEFAULT_LOOK, species: 'donkey', stance: 'fours' } as Look; expect(backHeight(donkey)).toBeGreaterThan(150); expect(backHeight({ ...donkey, stance: 'upright', species: 'person' })).toBe(0);
+  });
 });

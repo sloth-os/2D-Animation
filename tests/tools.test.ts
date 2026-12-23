@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { allTools } from '../src/tools/registry.ts';
 import { SFX } from '../src/engine/synth.ts';
 import { filmLength } from '../src/engine/film.ts';
+import { mouthAt } from '../src/engine/render.ts';
 import { host } from './help.ts';
 
 describe('the tools', () => {
@@ -25,4 +26,11 @@ describe('the tools', () => {
     for (const [name, args, say] of [['add_prop', { scene: 'Moon', kind: 'sunset' }, /no scene "Moon"/], ['add_prop', { scene: 1, kind: 'dragon' }, /dragon|kind/], ['add_scene', { name: 'x', seconds: 'long' }, /seconds/], ['add_prop', { scene: 1, kind: 'sunset', colors: ['sunset orange'] }, /must be a colour such as #ffb703 or @accent/], ['nope', {}, /no tool/], ['generate_image', { prompt: 'x' }, /not connected/]] as const) { const r = await run(name, args); expect(r.isError, name).toBe(true); expect(r.text).toMatch(say); }
   });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
+});
+
+it('lets a sound come from a mouth', async () => {
+  const { ok, store } = host(); await ok('add_scene', { name: 'Farm', seconds: 4 }); await ok('add_character', { name: 'Rory', species: 'rooster' });
+  await ok('add_sound', { scene: 'Farm', effect: 'rooster', character: 'Rory', at: 1 });
+  const who = store.project.characters[0].id, at = (t: number) => mouthAt(store.project, 0, who, Math.round(t * store.project.fps));
+  expect(at(0.5)).toBeNull(); expect(Math.max(...[1.6, 1.9, 2.2, 2.6].map((t) => at(t)!.open))).toBeGreaterThan(0.4);
 });
