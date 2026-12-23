@@ -1,0 +1,499 @@
+import type { Draft } from 'immer';
+import { anim, clamp, sample, setKey } from '../engine/anim.ts';
+import { checkFilm } from '../engine/check.ts';
+import { newCharacter, newClip, newLayer, newScene, newShape, newText, uid } from '../engine/defaults.ts';
+import { filmLength, overlap, spans } from '../engine/film.ts';
+import { mouthFromText, speechSeconds } from '../engine/lipsync.ts';
+import { PROPS } from '../engine/props.ts';
+import { layerCorners } from '../engine/render.ts';
+import { simplify } from '../engine/strokes.ts';
+import { MOODS, SFX } from '../engine/synth.ts';
+import {
+  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, HAIR_STYLES, SPECIES, TRANSITIONS,
+  type Action, type Character, type Ease, type Expression, type Layer, type Look, type Project, type Scene, type TransitionType,
+} from '../engine/types.ts';
+import type { Store } from '../state/store.ts';
+import { S, type Schema } from './schema.ts';
+
+export interface ToolImage { data: string; mimeType: string }
+export interface ToolResult { text: string; images?: ToolImage[] }
+/** What a tool may reach besides the film: things only the running studio can do. */
+export interface ToolHost {
+  store: Store;
+  /** Draw a frame of a scene as a PNG or JPEG. */
+  renderFrame?(sceneIndex: number, frame: number, width: number): Promise<ToolImage>;
+  signal?: AbortSignal;
+}
+export interface Tool<H extends ToolHost = ToolHost> {
+  name: string;
+  title: string;
+  description: string;
+  parameters: Schema;
+  /** Changes nothing. */
+  readOnly?: boolean;
+  /** Removes something the person made. Undo brings it back. */
+  destructive?: boolean;
+  /** Asks a provider for generated material, which can cost money. */
+  spends?: boolean;
+  /** Comes from another MCP server, which checks its own arguments. */
+  external?: boolean;
+  run(args: any, host: H): Promise<ToolResult> | ToolResult;
+}
+
+export class ToolError extends Error {}
+const fail = (message: string): never => { throw new ToolError(message); };
+
+export function findScene(project: Project, ref: unknown): Scene {
+  const scenes = project.scenes, text = String(ref ?? '').trim();
+  const byNumber = /^#?\d+$/.test(text) ? scenes[Number(text.replace('#', '')) - 1] : undefined;
+  return scenes.find((s) => s.id === text) ?? scenes.find((s) => s.name.toLowerCase() === text.toLowerCase()) ?? byNumber
+    ?? fail(`There is no scene "${text}". The film has: ${scenes.map((s, i) => `${i + 1} "${s.name}"`).join(', ')}`);
+}
+export function findLayer(scene: Scene, ref: unknown): Layer {
+  const text = String(ref ?? '').trim(), named = scene.layers.filter((l) => l.name.toLowerCase() === text.toLowerCase());
+  if (named.length > 1 && !scene.layers.some((l) => l.id === text)) fail(`${named.length} layers are called "${text}". Use an id: ${named.map((l) => l.id).join(', ')}`);
+  return scene.layers.find((l) => l.id === text) ?? named[0]
+    ?? fail(`Scene "${scene.name}" has no layer "${text}". It has: ${scene.layers.map((l) => `"${l.name}"`).join(', ') || 'none'}`);
+}
+export function findCharacter(project: Project, ref: unknown): Character {
+  const text = String(ref ?? '').trim();
+  return project.characters.find((c) => c.id === text) ?? project.characters.find((c) => c.name.toLowerCase() === text.toLowerCase())
+    ?? fail(`There is no character "${text}". The cast is: ${project.characters.map((c) => c.name).join(', ') || 'empty'}`);
+}
+const inScene = (d: Draft<Project>, id: string) => d.scenes.find((s) => s.id === id)!;
+const inLayer = (d: Draft<Project>, scene: string, layer: string) => inScene(d, scene).layers.find((l) => l.id === layer)!;
+/** The puppet of a character in a scene. */
+function puppet(project: Project, scene: Scene, ref: unknown): Layer {
+  const byLayer = scene.layers.find((l) => l.content.type === 'character' && (l.id === ref || l.name.toLowerCase() === String(ref).toLowerCase()));
+  if (byLayer) return byLayer;
+  const who = findCharacter(project, ref);
+  return scene.layers.find((l) => l.content.type === 'character' && l.content.characterId === who.id) ?? fail(`${who.name} is not in scene "${scene.name}". Add them with place_character first.`);
+}
+
+const sec = (frames: number, fps: number) => Math.round((frames / fps) * 100) / 100;
+const json = (v: unknown): ToolResult => ({ text: JSON.stringify(v) });
+const freeName = (scene: Scene, wanted: string) => { let name = wanted, i = 2; while (scene.layers.some((l) => l.name === name)) name = `${wanted} ${i++}`; return name; };
+
+const LOOK = {
+  species: S.one(SPECIES), build: S.one(BUILDS), skin: S.str('Skin or fur colour, #rrggbb'), hair: S.str('Hair colour'), hair_style: S.one(HAIR_STYLES),
+  top: S.str('Colour of the top'), bottom: S.str('Colour of trousers or skirt'), shoes: S.str('Shoe colour'), accessory: S.one(ACCESSORIES), accessory_color: S.str('Accessory colour'),
+};
+const lookOf = (a: any): Partial<Look> => {
+  const out: Record<string, unknown> = {};
+  for (const [from, to] of [['species', 'species'], ['build', 'build'], ['skin', 'skin'], ['hair', 'hair'], ['hair_style', 'hairStyle'], ['top', 'top'], ['bottom', 'bottom'], ['shoes', 'shoes'], ['accessory', 'accessory'], ['accessory_color', 'accessoryColor']]) if (a[from] != null) out[to] = a[from];
+  return out as Partial<Look>;
+};
+const SCENE = S.ref('Scene id, name or number (1 is the first)');
+const AT = S.num('Seconds from the start of the scene', 0);
+const PLACE = {
+  x: S.num('Pixels from the left edge of the picture'), y: S.num('Pixels from the top edge'), scale: S.num('1 is normal size', 0.01, 50), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1),
+  depth: S.num('0 moves with the camera plane, 0.9 is far background, negative is close foreground', -2, 1), name: S.str('Layer name'), start: S.num('Seconds into the scene when it appears', 0), end: S.num('Seconds into the scene when it goes', 0),
+  behind: S.str('Put it just below this layer. By default it goes on top'),
+};
+/** Common placing for every "add something to a scene" tool. */
+function insert(store: Store, sceneId: string, layer: Layer, a: any, label: string): ToolResult {
+  const project = store.project, scene = project.scenes.find((s) => s.id === sceneId)!, t = layer.transform;
+  layer.name = freeName(scene, a.name || layer.name);
+  if (a.scale != null) { t.scaleX = anim(a.scale); t.scaleY = anim(a.scale); }
+  if (a.rotation != null) t.rotation = anim(a.rotation);
+  if (a.opacity != null) t.opacity = anim(a.opacity);
+  if (a.depth != null) layer.depth = a.depth;
+  if (a.start != null) layer.start = Math.round(a.start * project.fps);
+  if (a.end != null) layer.end = Math.round(a.end * project.fps);
+  if (layer.end !== null && layer.end <= layer.start) fail('end must be after start');
+  const below = a.behind ? findLayer(scene, a.behind).id : null;
+  store.update(label, (d) => {
+    const layers = inScene(d, sceneId).layers, i = below ? layers.findIndex((l) => l.id === below) : layers.length;
+    layers.splice(i, 0, layer as Draft<Layer>);
+  });
+  return json({ layer: layer.name, id: layer.id, scene: scene.name });
+}
+
+export function describeLayer(project: Project, scene: Scene, layer: Layer) {
+  const c = layer.content, fps = project.fps, t = layer.transform, now = (p: keyof typeof t) => Math.round(sample(t[p], layer.start) * 100) / 100;
+  const keys: Record<string, unknown> = {};
+  for (const p of Object.keys(t) as (keyof typeof t)[]) if (t[p].keys.length) keys[p] = t[p].keys.map((k) => [sec(k.frame, fps), Math.round(k.value * 100) / 100, k.ease]);
+  const q = layerCorners(project, scene, layer, layer.start);
+  const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]) }
+    : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), strokes: x.strokes.length })) }
+    : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] } : { asset: c.assetId, size: [c.width, c.height] };
+  return {
+    id: layer.id, name: layer.name, type: c.type, ...detail, x: now('x'), y: now('y'), scale: now('scaleX'), rotation: now('rotation'), opacity: now('opacity'), depth: layer.depth,
+    ...(q && { box_on_screen: [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))].map(Math.round) }),
+    start: sec(layer.start, fps), end: layer.end === null ? null : sec(layer.end, fps), ...(Object.keys(keys).length && { keys }), ...(!layer.visible && { hidden: true }), ...(layer.locked && { locked: true }),
+  };
+}
+const describeClip = (project: Project, c: Project['audio'][number]) => ({
+  id: c.id, name: c.name, track: c.track, at: sec(c.start, project.fps), seconds: sec(c.duration, project.fps), volume: c.volume,
+  ...(c.text && { text: c.text, character: project.characters.find((x) => x.id === c.characterId)?.name ?? null, voiced: c.source.type !== 'silent' }),
+  ...(c.source.type === 'sfx' && { sound: c.source.name }), ...(c.source.type === 'music' && { mood: c.source.mood }), ...(c.source.type === 'asset' && { asset: c.source.assetId }),
+});
+export function outline(project: Project) {
+  const all = spans(project), fps = project.fps;
+  return {
+    name: project.name, size: [project.width, project.height], fps, seconds: sec(filmLength(project), fps), captions: project.captions, script: project.script, style: project.style,
+    characters: project.characters.map((c) => ({ id: c.id, name: c.name, description: c.description, look: c.look, voice: c.voice })),
+    scenes: project.scenes.map((s, i) => ({
+      number: i + 1, id: s.id, name: s.name, starts_at: sec(all[i].start, fps), seconds: sec(s.duration, fps), note: s.note,
+      ...(s.transition.type !== 'cut' && { transition: s.transition.type, transition_seconds: sec(overlap(project, i), fps) }), layers: s.layers.map((l) => l.name),
+      sound: project.audio.filter((c) => c.sceneId === s.id).map((c) => describeClip(project, c)),
+    })),
+    film_sound: project.audio.filter((c) => !c.sceneId).map((c) => describeClip(project, c)), assets: project.assets.length,
+  };
+}
+
+const tool = (t: Tool): Tool => t;
+export const filmTools: Tool[] = [
+  tool({
+    name: 'get_film', title: 'Read the film', readOnly: true, description: 'Read the whole film in outline: settings, script, cast, every scene with its layers and sounds. Start here.', parameters: S.obj({}),
+    run: (_a, { store }) => json(outline(store.project)),
+  }),
+  tool({
+    name: 'get_scene', title: 'Read a scene', readOnly: true, description: 'Read one scene in full: every layer bottom to top with position, box on screen, keys and actions, the camera, and the sounds.', parameters: S.obj({ scene: SCENE }, ['scene']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), camera: Record<string, unknown> = {};
+      for (const k of CAMERA_PROPS) camera[k] = s.camera[k].keys.length ? s.camera[k].keys.map((x) => [sec(x.frame, p.fps), x.value, x.ease]) : s.camera[k].value;
+      return json({ id: s.id, number: p.scenes.indexOf(s) + 1, name: s.name, seconds: sec(s.duration, p.fps), background: s.background, note: s.note, transition: s.transition.type, picture: [p.width, p.height], camera, layers: s.layers.map((l) => describeLayer(p, s, l)), sound: p.audio.filter((c) => c.sceneId === s.id).map((c) => describeClip(p, c)) });
+    },
+  }),
+  tool({
+    name: 'list_library', title: 'List the offline library', readOnly: true, description: 'List what the studio can draw and play with no network: scenery, objects and weather for add_prop, sound effects and music moods for add_sound, and character actions, expressions and looks.', parameters: S.obj({}),
+    run: () => {
+      const props: Record<string, unknown> = {};
+      for (const [k, p] of Object.entries(PROPS)) (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts } as never;
+      return json({ props, sound_effects: Object.fromEntries(Object.entries(SFX).map(([k, v]) => [k, { seconds: v.seconds, loops: !!v.loop }])), music_moods: Object.keys(MOODS), actions: ACTIONS, expressions: EXPRESSIONS, species: SPECIES, builds: BUILDS, hair_styles: HAIR_STYLES, accessories: ACCESSORIES, transitions: TRANSITIONS, eases: EASES, character_height: 'An adult is about 400 px tall at scale 1, a child about 310. x, y is the point on the ground between the feet.' });
+    },
+  }),
+  tool({
+    name: 'update_film', title: 'Change the film settings', description: 'Change the film name, script, visual style notes, captions, picture size or frame rate. Changing the size does not move what is already placed.',
+    parameters: S.obj({ name: S.str(), script: S.str('The screenplay'), style: S.str('Visual style notes used for every generated picture'), captions: S.bool('Burn the spoken lines into the picture'), width: S.int(undefined, 64, 4096), height: S.int(undefined, 64, 4096), fps: S.int(undefined, 1, 60) }),
+    run: (a, { store }) => {
+      store.update('Change film settings', (d) => {
+        for (const k of ['name', 'script', 'style', 'captions', 'width', 'height'] as const) if (a[k] != null) (d as any)[k] = a[k];
+        if (a.fps && a.fps !== d.fps) changeFps(d, a.fps);
+      });
+      return json({ ok: true });
+    },
+  }),
+  tool({
+    name: 'add_scene', title: 'Add a scene', description: 'Add an empty scene. A transition blends it over the end of the previous scene.',
+    parameters: S.obj({ name: S.str(), seconds: S.num('Length', 0.1, 3600), background: S.str('Paper colour behind all layers, #rrggbb'), note: S.str('What happens, for the storyboard'), transition: S.one(TRANSITIONS), transition_seconds: S.num(undefined, 0, 10), position: S.int('1 puts it first. By default it goes last', 1) }, ['name', 'seconds']),
+    run: (a, { store }) => {
+      const p = store.project, scene = newScene(p, { name: a.name, duration: Math.max(1, Math.round(a.seconds * p.fps)), note: a.note ?? '', ...(a.background && { background: a.background }), transition: { type: (a.transition ?? 'cut') as TransitionType, frames: Math.round((a.transition_seconds ?? 0.5) * p.fps) } });
+      // A new film starts with one blank scene; the first real scene takes its place.
+      const blank = p.scenes.length === 1 && !p.scenes[0].layers.length && !p.scenes[0].note && !p.audio.length;
+      store.update(`Add scene ${a.name}`, (d) => { if (blank) d.scenes = [scene as Draft<Scene>]; else d.scenes.splice(a.position ? a.position - 1 : d.scenes.length, 0, scene as Draft<Scene>); });
+      return json({ scene: scene.name, id: scene.id, number: store.project.scenes.findIndex((s) => s.id === scene.id) + 1 });
+    },
+  }),
+  tool({
+    name: 'update_scene', title: 'Change a scene', description: 'Change a scene: name, length, background, storyboard note, transition, or place in the film.',
+    parameters: S.obj({ scene: SCENE, name: S.str(), seconds: S.num(undefined, 0.1, 3600), background: S.str(), note: S.str(), transition: S.one(TRANSITIONS), transition_seconds: S.num(undefined, 0, 10), position: S.int('New place in the film, 1 is first', 1) }, ['scene']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene);
+      store.update(`Change scene ${s.name}`, (d) => {
+        const x = inScene(d, s.id);
+        for (const k of ['name', 'background', 'note'] as const) if (a[k] != null) x[k] = a[k];
+        if (a.seconds != null) x.duration = Math.max(1, Math.round(a.seconds * p.fps));
+        if (a.transition) x.transition.type = a.transition;
+        if (a.transition_seconds != null) x.transition.frames = Math.round(a.transition_seconds * p.fps);
+        else if (a.transition && a.transition !== 'cut' && !x.transition.frames) x.transition.frames = Math.round(p.fps / 2);
+        if (a.position) { const i = d.scenes.findIndex((y) => y.id === s.id); d.scenes.splice(a.position - 1, 0, d.scenes.splice(i, 1)[0]); }
+      });
+      return json({ ok: true });
+    },
+  }),
+  tool({
+    name: 'duplicate_scene', title: 'Copy a scene', description: 'Copy a scene with its layers and sounds, right after the original. Good for a new shot of the same place.', parameters: S.obj({ scene: SCENE, name: S.str() }, ['scene']),
+    run: (a, { store }) => {
+      const s = findScene(store.project, a.scene), copy = copyScene(s, a.name || `${s.name} copy`);
+      store.update(`Copy scene ${s.name}`, (d) => {
+        d.scenes.splice(d.scenes.findIndex((x) => x.id === s.id) + 1, 0, copy as Draft<Scene>);
+        for (const c of store.project.audio) if (c.sceneId === s.id) d.audio.push({ ...structuredClone(c), id: uid('aud'), sceneId: copy.id });
+      });
+      return json({ scene: copy.name, id: copy.id });
+    },
+  }),
+  tool({
+    name: 'delete_scene', title: 'Delete a scene', destructive: true, description: 'Delete a scene with its layers and sounds. Undo brings it back.', parameters: S.obj({ scene: SCENE }, ['scene']),
+    run: (a, { store }) => { const s = findScene(store.project, a.scene); if (store.project.scenes.length === 1) fail('A film needs at least one scene.'); store.update(`Delete scene ${s.name}`, (d) => removeScene(d, s.id)); return json({ deleted: s.name }); },
+  }),
+  tool({
+    name: 'add_character', title: 'Cast a character', description: 'Add a character to the cast. The puppet is drawn in code, acts and lip-syncs offline, and looks the same in every scene. Then use place_character.',
+    parameters: S.obj({ name: S.str(), description: S.str('Who they are, in a sentence'), ...LOOK, voice: S.str('Voice id from list_voices, for generated speech') }, ['name']),
+    run: (a, { store }) => {
+      if (store.project.characters.some((c) => c.name.toLowerCase() === a.name.toLowerCase())) fail(`${a.name} is already in the cast. Use update_character.`);
+      const c = newCharacter(a.name, lookOf(a), a.description ?? ''); if (a.voice) c.voice = a.voice;
+      store.update(`Cast ${a.name}`, (d) => { d.characters.push(c); });
+      return json({ character: c.name, id: c.id });
+    },
+  }),
+  tool({
+    name: 'update_character', title: 'Change a character', description: 'Change a character’s name, look, description or voice in every scene at once.', parameters: S.obj({ character: S.str('Name or id'), name: S.str(), description: S.str(), ...LOOK, voice: S.str() }, ['character']),
+    run: (a, { store }) => {
+      const c = findCharacter(store.project, a.character);
+      store.update(`Change ${c.name}`, (d) => { const x = d.characters.find((y) => y.id === c.id)!; Object.assign(x.look, lookOf(a)); for (const k of ['name', 'description', 'voice'] as const) if (a[k] != null) x[k] = a[k]; });
+      return json({ ok: true });
+    },
+  }),
+  tool({
+    name: 'place_character', title: 'Put a character in a scene', description: 'Put a cast member into a scene. x, y is the ground between the feet; an adult is about 400 px tall at scale 1.',
+    parameters: S.obj({ scene: SCENE, character: S.str('Name or id'), ...PLACE, facing: S.one(['left', 'right']), action: S.one(ACTIONS), expression: S.one(EXPRESSIONS) }, ['scene', 'character']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), c = findCharacter(p, a.character);
+      return insert(store, s.id, newLayer(c.name, { type: 'character', characterId: c.id, facing: a.facing ?? 'right', actions: [{ frame: 0, action: a.action ?? 'idle' }], expressions: [{ frame: 0, expression: a.expression ?? 'neutral' }] }, a.x ?? p.width / 2, a.y ?? p.height * 0.88), a, `Place ${c.name}`);
+    },
+  }),
+  tool({
+    name: 'direct_character', title: 'Direct a character', description: 'Give a character timed cues in a scene: what they do, how they feel, where they go. Between cues they keep doing the last action. With move_to_x they travel there until the next cue (or for move_seconds) and turn to face the way they go; use action walk or run for it.',
+    parameters: S.obj({ scene: SCENE, character: S.str('Name or id'), cues: S.list(S.obj({ at: AT, action: S.one(ACTIONS), expression: S.one(EXPRESSIONS), move_to_x: S.num('Pixels'), move_to_y: S.num('Pixels'), move_seconds: S.num(undefined, 0.05), facing: S.one(['left', 'right']) }, ['at']), 'In time order', 1), replace: S.bool('Forget the earlier cues first. Default true') }, ['scene', 'character', 'cues']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), layer = puppet(p, s, a.character), fps = p.fps;
+      const cues = [...a.cues].sort((x: any, y: any) => x.at - y.at), warn: string[] = [];
+      store.update(`Direct ${layer.name}`, (d) => {
+        const l = inLayer(d, s.id, layer.id), c = l.content;
+        if (c.type !== 'character') return;
+        if (a.replace !== false) {
+          c.actions = c.actions.slice(0, 1); c.expressions = c.expressions.slice(0, 1);
+          if (cues.some((q: any) => q.move_to_x != null)) l.transform.x = anim(sample(l.transform.x, l.start));
+          if (cues.some((q: any) => q.move_to_y != null)) l.transform.y = anim(sample(l.transform.y, l.start));
+        }
+        const put = <T extends { frame: number }>(list: T[], item: T) => { const i = list.findIndex((q) => q.frame >= item.frame); if (i < 0) list.push(item); else if (list[i].frame === item.frame) list[i] = item; else list.splice(i, 0, item); };
+        let turned = false;
+        cues.forEach((q: any, i: number) => {
+          const frame = Math.round(q.at * fps);
+          if (frame >= s.duration) warn.push(`The cue at ${q.at}s is after the scene ends (${sec(s.duration, fps)}s).`);
+          if (q.action) put(c.actions, { frame, action: q.action as Action });
+          if (q.expression) put(c.expressions, { frame, expression: q.expression as Expression });
+          const until = q.move_seconds != null ? frame + Math.round(q.move_seconds * fps) : i + 1 < cues.length ? Math.round(cues[i + 1].at * fps) : s.duration;
+          let facing = q.facing;
+          for (const [axis, target] of [['x', q.move_to_x], ['y', q.move_to_y]] as const) {
+            if (target == null) continue;
+            const from = sample(l.transform[axis], frame);
+            // Constant speed keeps the feet in step with the ground.
+            setKey(l.transform[axis], frame, from, 'linear'); setKey(l.transform[axis], Math.max(frame + 1, until), target, 'linear');
+            if (axis === 'x' && !facing && Math.abs(target - from) > 1) facing = target > from ? 'right' : 'left';
+          }
+          if (facing) { if (!turned && frame <= l.start) c.facing = facing; else face(l, c.facing, facing, frame); turned = true; }
+        });
+      });
+      return json({ ok: true, ...(warn.length && { warnings: warn }) });
+    },
+  }),
+  tool({
+    name: 'add_prop', title: 'Add scenery, an object or weather', description: 'Add something from the offline library (see list_library): scenery fills the picture, objects stand where you put them, weather moves by itself. Give far scenery a depth such as 0.6 so a camera move gets parallax. For objects y is the middle, so an object h px tall stands on the ground at y = ground - h/2.',
+    parameters: S.obj({ scene: SCENE, kind: S.one(Object.keys(PROPS)), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.str(), 'Colours for the parts in list_library order; "" keeps the default'), speed: S.num('How fast it moves by itself, 0 is still', 0, 20), seed: S.int('Another number gives another arrangement', 0) }, ['scene', 'kind']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), def = PROPS[a.kind], full = def.size[0] >= 1600;
+      // Scenery is a quarter larger than the picture, so a moving camera does not find its edge.
+      const cover = Math.max(p.width / def.size[0], p.height / def.size[1]) * 1.25, [w, h] = full ? [def.size[0] * cover, def.size[1] * cover] : def.size, k = a.width ? a.width / w : a.height ? a.height / h : 1;
+      const layer = newLayer(def.label, { type: 'prop', kind: a.kind, width: a.width ?? w * k, height: a.height ?? h * k, colors: a.colors ?? [], seed: a.seed ?? 1, speed: a.speed ?? 1 }, a.x ?? p.width / 2, a.y ?? p.height / 2);
+      return insert(store, s.id, layer, a, `Add ${def.label}`);
+    },
+  }),
+  tool({
+    name: 'add_text', title: 'Add text', description: 'Add a title or words in the picture. A pinned text ignores the camera.',
+    parameters: S.obj({ scene: SCENE, text: S.str(), ...PLACE, size: S.num('Letter height in pixels', 4, 2000), color: S.str(), outline: S.str('Outline colour'), font: S.one(['rounded', 'sans', 'serif', 'comic', 'mono']), align: S.one(['left', 'center', 'right']), effect: S.one(['none', 'typewriter', 'rise', 'pop']), width: S.num('Wrap at this width', 0), pinned: S.bool() }, ['scene', 'text']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), extra: Record<string, unknown> = {};
+      for (const k of ['size', 'color', 'outline', 'font', 'align', 'effect', 'width'] as const) if (a[k] != null) extra[k] = a[k];
+      return insert(store, s.id, newLayer(a.text.slice(0, 24), newText(a.text, extra), a.x ?? p.width / 2, a.y ?? p.height / 2, { pinned: a.pinned ?? true }), a, 'Add text');
+    },
+  }),
+  tool({
+    name: 'add_shape', title: 'Add a shape', description: 'Add a flat shape: rectangle, ellipse, line, polygon, star, heart or speech bubble.',
+    parameters: S.obj({ scene: SCENE, shape: S.one(['rect', 'ellipse', 'line', 'polygon', 'star', 'heart', 'bubble']), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), fill: S.str(), stroke: S.str(), stroke_width: S.num(undefined, 0, 400), sides: S.int(undefined, 3, 64), corner_radius: S.num(undefined, 0) }, ['scene', 'shape']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene);
+      return insert(store, s.id, newLayer(a.shape, newShape({ kind: a.shape, ...(a.width && { width: a.width }), ...(a.height && { height: a.height }), ...(a.fill != null && { fill: a.fill }), ...(a.stroke != null && { stroke: a.stroke, strokeWidth: a.stroke_width ?? 6 }), ...(a.sides && { sides: a.sides }), ...(a.corner_radius && { radius: a.corner_radius }) }), a.x ?? p.width / 2, a.y ?? p.height / 2), a, `Add ${a.shape}`);
+    },
+  }),
+  tool({
+    name: 'draw', title: 'Draw frame by frame', description: 'Hand-draw on a drawing layer. Each drawing is shown from its time until the next one, so several drawings make frame-by-frame animation. Points are pixels relative to the layer anchor (which is the picture centre for a new layer), as [x, y] or [x, y, pressure 0..1]. Tool "fill" paints the closed outline.',
+    parameters: S.obj({
+      scene: SCENE, layer: S.str('An existing drawing layer. Without it a new one is made'), ...PLACE,
+      drawings: S.list(S.obj({ at: AT, clear: S.bool('Replace the drawing at this time instead of adding to it. Default true'), strokes: S.list(S.obj({ tool: S.one(['pencil', 'ink', 'marker', 'eraser', 'fill']), color: S.str(), size: S.num(undefined, 0.2, 600), points: S.list(S.list(S.num(), undefined, 2), undefined, 1) }, ['points'])) }, ['at', 'strokes']), undefined, 1),
+    }, ['scene', 'drawings']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene);
+      let layer = a.layer ? findLayer(s, a.layer) : null, made: ToolResult | null = null;
+      if (layer && layer.content.type !== 'drawing') fail(`"${layer.name}" is not a drawing layer.`);
+      const own = !store.grouping;
+      if (own) store.begin('Draw');
+      try {
+        if (!layer) { const fresh = newLayer('Drawing', { type: 'drawing', cels: [] }, a.x ?? p.width / 2, a.y ?? p.height / 2); made = insert(store, s.id, fresh, a, 'Add drawing'); layer = fresh; }
+        store.update('Draw', (d) => {
+          const c = inLayer(d, s.id, layer!.id).content;
+          if (c.type !== 'drawing') return;
+          for (const drawing of a.drawings) {
+            const frame = Math.round(drawing.at * p.fps), strokes = drawing.strokes.map((k: any) => ({ tool: k.tool ?? 'ink', color: k.color ?? '#222222', size: k.size ?? 6, points: simplify(k.points.flatMap((q: number[]) => [q[0], q[1], clamp(q[2] ?? 1, 0, 1)])) }));
+            const old = c.cels.find((x) => x.frame === frame);
+            if (old) old.strokes = drawing.clear === false ? [...old.strokes, ...strokes] : strokes;
+            else { c.cels.push({ id: uid('cel'), frame, strokes }); c.cels.sort((x, y) => x.frame - y.frame); }
+          }
+        });
+      } finally { if (own) store.end(); }
+      return made ?? json({ layer: layer!.name, id: layer!.id });
+    },
+  }),
+  tool({
+    name: 'add_media', title: 'Place a picture or video', description: 'Place an imported or generated picture or video from the film’s material (see list_assets).', parameters: S.obj({ scene: SCENE, asset: S.str('Asset id or name'), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), fill_picture: S.bool('Cover the whole picture, for a background') }, ['scene', 'asset']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), m = p.assets.find((x) => x.id === a.asset) ?? p.assets.find((x) => x.name.toLowerCase() === a.asset.toLowerCase()) ?? fail(`There is no material "${a.asset}".`);
+      if (m.kind === 'audio') fail('That is a sound. Use add_sound with its asset id.');
+      return insert(store, s.id, mediaLayer(p, m, a), a, `Place ${m.name}`);
+    },
+  }),
+  tool({
+    name: 'update_layer', title: 'Change a layer', description: 'Change a layer: place, size, visibility, timing, depth, order, or its contents (text, colours, shape). x, y, scale, rotation and opacity here set a still value and remove any animation of that property; use animate to move it over time.',
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.str('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.str(), 'Prop colours'), facing: S.one(['left', 'right']) }, ['scene', 'layer']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer), below = a.behind ? findLayer(s, a.behind).id : null;
+      store.update(`Change ${layer.name}`, (d) => {
+        const x = inScene(d, s.id), l = x.layers.find((y) => y.id === layer.id)!, t = l.transform, c = l.content;
+        if (a.x != null) t.x = anim(a.x); if (a.y != null) t.y = anim(a.y);
+        if (a.scale != null) { t.scaleX = anim(a.scale); t.scaleY = anim(a.scale); }
+        if (a.rotation != null) t.rotation = anim(a.rotation); if (a.opacity != null) t.opacity = anim(a.opacity);
+        for (const k of ['name', 'depth', 'visible', 'locked', 'pinned', 'blend'] as const) if (a[k] != null) (l as any)[k] = a[k];
+        if (a.start != null) l.start = Math.round(a.start * p.fps); if (a.end != null) l.end = Math.round(a.end * p.fps);
+        if (a.width != null && 'width' in c) c.width = a.width; if (a.height != null && 'height' in c) c.height = a.height;
+        if (c.type === 'text') { if (a.text != null) c.text = a.text; if (a.size != null) c.size = a.size; if (a.color != null) c.color = a.color; }
+        if (c.type === 'shape' && a.color != null) c.fill = a.color;
+        if (c.type === 'prop' && a.colors) c.colors = a.colors;
+        if (c.type === 'character' && a.facing) c.facing = a.facing;
+        const i = x.layers.indexOf(l);
+        if (below || a.move) {
+          const [moved] = x.layers.splice(i, 1);
+          x.layers.splice(below ? x.layers.findIndex((y) => y.id === below) : a.move === 'front' ? x.layers.length : a.move === 'back' ? 0 : clamp(i + (a.move === 'forward' ? 1 : -1), 0, x.layers.length), 0, moved);
+        }
+      });
+      return json({ ok: true });
+    },
+  }),
+  tool({
+    name: 'delete_layer', title: 'Delete a layer', destructive: true, description: 'Delete a layer from a scene. Undo brings it back.', parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id') }, ['scene', 'layer']),
+    run: (a, { store }) => { const s = findScene(store.project, a.scene), l = findLayer(s, a.layer); store.update(`Delete ${l.name}`, (d) => { const x = inScene(d, s.id); x.layers = x.layers.filter((y) => y.id !== l.id); }); return json({ deleted: l.name }); },
+  }),
+  tool({
+    name: 'animate', title: 'Animate a layer or the camera', description: 'Move, scale, turn or fade a layer over time, or move the camera (layer "camera": x, y is the point it looks at, zoom 1 shows the whole picture, 2 is twice as close). Each key names the values at a time; the ease says how it travels to the next key.',
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id, or "camera"'), keys: S.list(S.obj({ at: AT, x: S.num(), y: S.num(), scale: S.num(undefined, 0, 50), scale_x: S.num(), scale_y: S.num(), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1), zoom: S.num('Camera only', 0.05, 20), ease: S.one(EASES) }, ['at']), undefined, 1), replace: S.bool('Remove earlier keys of the same properties first. Default true') }, ['scene', 'layer', 'keys']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), camera = a.layer.toLowerCase() === 'camera' && !s.layers.some((l) => l.name.toLowerCase() === 'camera'), layer = camera ? null : findLayer(s, a.layer);
+      const names = camera ? ({ x: ['x'], y: ['y'], zoom: ['zoom'], rotation: ['rotation'] } as Record<string, string[]>) : ({ x: ['x'], y: ['y'], scale: ['scaleX', 'scaleY'], scale_x: ['scaleX'], scale_y: ['scaleY'], rotation: ['rotation'], opacity: ['opacity'] } as Record<string, string[]>);
+      let count = 0;
+      for (const k of a.keys) for (const prop of Object.keys(k)) if (prop !== 'at' && prop !== 'ease' && !names[prop]) fail(camera ? `The camera has no "${prop}". It has x, y, zoom and rotation.` : `A layer has no "${prop}".`);
+      store.update(camera ? 'Move the camera' : `Animate ${layer!.name}`, (d) => {
+        const target = (camera ? inScene(d, s.id).camera : inLayer(d, s.id, layer!.id).transform) as Record<string, ReturnType<typeof anim>>, cleared = new Set<string>();
+        for (const k of a.keys) for (const [prop, into] of Object.entries(names)) if (k[prop] != null) for (const name of into) {
+          if (a.replace !== false && !cleared.has(name)) { target[name] = anim(target[name].value); cleared.add(name); }
+          setKey(target[name], Math.round(k.at * p.fps), k[prop], (k.ease ?? 'inOut') as Ease); count++;
+        }
+      });
+      return count ? json({ keys: count }) : fail('Give at least one value to animate, such as x or opacity.');
+    },
+  }),
+  tool({
+    name: 'add_dialogue', title: 'Add a spoken line', description: 'Give a character (or a narrator) a line in a scene. The mouth moves with the words and captions can show them. The line has no voice until it is recorded or generated with generate_speech. Lengthens the scene when the line would not fit.',
+    parameters: S.obj({ scene: SCENE, text: S.str('Exactly what is said'), character: S.str('Who says it. Leave out for a narrator'), at: AT, seconds: S.num('How long it takes. Worked out from the words by default', 0.2) }, ['scene', 'text', 'at']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), who = a.character ? findCharacter(p, a.character) : null, seconds = a.seconds ?? speechSeconds(a.text);
+      const clip = newClip({ name: `${who?.name ?? 'Narrator'}: ${a.text.slice(0, 30)}`, track: 'dialogue', sceneId: s.id, start: Math.round(a.at * p.fps), duration: Math.max(1, Math.round(seconds * p.fps)), source: { type: 'silent' }, text: a.text, characterId: who?.id ?? null, mouth: mouthFromText(a.text, seconds) });
+      const need = clip.start + clip.duration + Math.round(p.fps * 0.25), grew = need > s.duration;
+      store.update('Add a line', (d) => { d.audio.push(clip); if (grew) inScene(d, s.id).duration = need; });
+      return json({ sound: clip.id, seconds: sec(clip.duration, p.fps), ends_at: sec(clip.start + clip.duration, p.fps), ...(grew && { scene_now_lasts: sec(need, p.fps) }) });
+    },
+  }),
+  tool({
+    name: 'add_sound', title: 'Add a sound effect or music', description: 'Add an offline sound effect or music mood (see list_library), or a sound from the film’s material. Leave scene out to lay music under the whole film.',
+    parameters: S.obj({ scene: S.ref('Scene id, name or number. Leave out for the whole film'), effect: S.one(Object.keys(SFX)), music: S.one(Object.keys(MOODS)), asset: S.str('Asset id of a recorded or generated sound'), at: S.num('Seconds from the start of the scene, or of the film without a scene', 0), seconds: S.num(undefined, 0.05, 7200), volume: S.num(undefined, 0, 4), loop: S.bool(), fade_in: S.num('Seconds', 0), fade_out: S.num('Seconds', 0), seed: S.int(undefined, 0) }),
+    run: (a, { store }) => {
+      const p = store.project, s = a.scene != null ? findScene(p, a.scene) : null, given = [a.effect, a.music, a.asset].filter(Boolean).length, at = Math.round((a.at ?? 0) * p.fps);
+      if (given !== 1) fail('Give exactly one of effect, music or asset.');
+      const m = a.asset ? p.assets.find((x) => x.id === a.asset && x.kind === 'audio') ?? fail(`There is no sound "${a.asset}".`) : null;
+      const room = Math.max(1, (s ? s.duration : filmLength(p)) - at), natural = a.effect ? Math.round(SFX[a.effect].seconds * p.fps) : m?.seconds ? Math.round(m.seconds * p.fps) : room;
+      const loop = a.loop ?? (a.effect ? !!SFX[a.effect].loop && a.seconds != null && a.seconds > SFX[a.effect].seconds : false);
+      const duration = Math.max(1, a.seconds != null ? Math.round(a.seconds * p.fps) : loop || a.music ? room : natural);
+      const clip = newClip({
+        name: a.effect ? SFX[a.effect].label : a.music ? `${MOODS[a.music].label} music` : m!.name, track: a.effect ? 'sfx' : a.music ? 'music' : 'sfx', sceneId: s?.id ?? null, start: at, duration, loop, volume: a.volume ?? (a.music ? 0.55 : 0.8),
+        fadeIn: Math.round((a.fade_in ?? 0) * p.fps), fadeOut: Math.round((a.fade_out ?? (a.music ? 1 : 0)) * p.fps), source: a.effect ? { type: 'sfx', name: a.effect, seed: a.seed ?? 1 } : a.music ? { type: 'music', mood: a.music, seed: a.seed ?? 1 } : { type: 'asset', assetId: m!.id },
+      });
+      store.update(`Add ${clip.name}`, (d) => { d.audio.push(clip); });
+      return json({ sound: clip.id, at: sec(at, p.fps), seconds: sec(duration, p.fps) });
+    },
+  }),
+  tool({
+    name: 'update_sound', title: 'Change a sound', description: 'Change when a line, effect or piece of music plays, how loud and how long, or what a line says.', parameters: S.obj({ sound: S.str('Sound id'), at: S.num(undefined, 0), seconds: S.num(undefined, 0.05), volume: S.num(undefined, 0, 4), loop: S.bool(), fade_in: S.num(undefined, 0), fade_out: S.num(undefined, 0), text: S.str() }, ['sound']),
+    run: (a, { store }) => {
+      const p = store.project, clip = p.audio.find((c) => c.id === a.sound) ?? fail(`There is no sound "${a.sound}".`);
+      if (a.text != null && clip.source.type !== 'silent') fail('This line is already voiced, so its words cannot change. Delete it and add a new line.');
+      store.update(`Change ${clip.name}`, (d) => {
+        const c = d.audio.find((x) => x.id === clip.id)!;
+        if (a.at != null) c.start = Math.round(a.at * p.fps); if (a.seconds != null) c.duration = Math.max(1, Math.round(a.seconds * p.fps));
+        if (a.volume != null) c.volume = a.volume; if (a.loop != null) c.loop = a.loop; if (a.fade_in != null) c.fadeIn = Math.round(a.fade_in * p.fps); if (a.fade_out != null) c.fadeOut = Math.round(a.fade_out * p.fps);
+        if (a.text != null) { c.text = a.text; if (a.seconds == null) c.duration = Math.round(speechSeconds(a.text) * p.fps); }
+        if ((a.text != null || a.seconds != null) && c.track === 'dialogue' && c.source.type === 'silent') c.mouth = mouthFromText(c.text, c.duration / p.fps);
+      });
+      return json({ ok: true });
+    },
+  }),
+  tool({
+    name: 'delete_sound', title: 'Delete a sound', destructive: true, description: 'Remove a line, effect or piece of music. Undo brings it back.', parameters: S.obj({ sound: S.str('Sound id') }, ['sound']),
+    run: (a, { store }) => { const c = store.project.audio.find((x) => x.id === a.sound) ?? fail(`There is no sound "${a.sound}".`); store.update(`Delete ${c.name}`, (d) => { d.audio = d.audio.filter((x) => x.id !== c.id); }); return json({ deleted: c.name }); },
+  }),
+  tool({
+    name: 'list_assets', title: 'List the material', readOnly: true, description: 'List imported, recorded and generated pictures, sounds and videos in this film, with where each came from.', parameters: S.obj({}),
+    run: (_a, { store }) => json(store.project.assets.map((m) => ({ id: m.id, name: m.name, kind: m.kind, size: m.width ? [m.width, m.height] : undefined, seconds: m.seconds, origin: m.provenance.origin, prompt: m.provenance.prompt, model: m.provenance.model }))),
+  }),
+  tool({
+    name: 'look', title: 'Look at the picture', readOnly: true, description: 'See the finished picture of a scene at one or more times (up to 6). Use it to check composition, overlaps and expressions after you change something.', parameters: S.obj({ scene: SCENE, at: S.list(S.num(undefined, 0), 'Seconds from the start of the scene', 1), width: S.int('Picture width in pixels', 160, 1280) }, ['scene', 'at']),
+    run: async (a, host) => {
+      const p = host.store.project, s = findScene(p, a.scene), index = p.scenes.indexOf(s);
+      if (!host.renderFrame) return fail('Pictures cannot be drawn here.');
+      const images: ToolImage[] = [];
+      for (const at of a.at.slice(0, 6)) images.push(await host.renderFrame(index, clamp(Math.round(at * p.fps), 0, s.duration - 1), a.width ?? 512));
+      return { text: `Scene "${s.name}" at ${a.at.slice(0, 6).map((x: number) => `${x}s`).join(', ')}`, images };
+    },
+  }),
+  tool({
+    name: 'check_film', title: 'Check the film for mistakes', readOnly: true, description: 'Find mistakes before export: empty scenes, characters outside the picture, lines that run past their scene, missing material, lines with no voice.', parameters: S.obj({}),
+    run: (_a, { store }) => { const issues = checkFilm(store.project); return json(issues.length ? issues : { ok: 'No problems found.' }); },
+  }),
+  tool({
+    name: 'undo', title: 'Undo the last change', description: 'Undo the last change to the film.', parameters: S.obj({}),
+    run: (_a, { store }) => { if (store.grouping) fail('Undo is not available during a run. Change it back instead.'); const label = store.undo(); return label ? json({ undone: label }) : fail('There is nothing to undo.'); },
+  }),
+];
+
+/** Turn a puppet around at a frame with a hold key on its horizontal scale. */
+function face(layer: Draft<Layer>, base: 'left' | 'right', facing: 'left' | 'right', frame: number) {
+  const x = layer.transform.scaleX, size = Math.abs(sample(x, frame)) || 1;
+  if (!x.keys.length) setKey(x, layer.start, x.value, 'hold');
+  for (const k of x.keys) if (k.frame < frame) k.ease = 'hold';
+  setKey(x, frame, facing === base ? size : -size, 'hold');
+}
+export function mediaLayer(p: Project, m: Project['assets'][number], a: { x?: number; y?: number; width?: number; height?: number; fill_picture?: boolean } = {}): Layer {
+  const w = m.width || 640, h = m.height || 360, fit = a.fill_picture ? Math.max(p.width / w, p.height / h) : Math.min(1, (p.width * 0.8) / w, (p.height * 0.8) / h), k = a.width ? a.width / w : a.height ? a.height / h : fit;
+  const size = { width: a.width ?? Math.round(w * k), height: a.height ?? Math.round(h * k) };
+  return newLayer(m.name.slice(0, 40), m.kind === 'video' ? { type: 'video', assetId: m.id, ...size, offset: 0, loop: false } : { type: 'image', assetId: m.id, ...size }, a.x ?? p.width / 2, a.y ?? p.height / 2);
+}
+export function copyScene(s: Scene, name: string): Scene {
+  const copy = structuredClone(s) as Scene;
+  return { ...copy, id: uid('scn'), name, layers: copy.layers.map((l) => ({ ...l, id: uid('lay') })) };
+}
+export function removeScene(d: Draft<Project>, id: string) { d.scenes = d.scenes.filter((x) => x.id !== id); d.audio = d.audio.filter((c) => c.sceneId !== id); }
+
+/** Change the frame rate and keep every moment where it was in time. */
+export function changeFps(d: Draft<Project>, fps: number) {
+  const k = fps / d.fps, f = (n: number) => Math.round(n * k), keys = (a: { keys: { frame: number }[] }) => { const seen = new Set<number>(); a.keys = a.keys.filter((x) => { x.frame = f(x.frame); return !seen.has(x.frame) && !!seen.add(x.frame); }) as never; };
+  for (const s of d.scenes) {
+    s.duration = Math.max(1, f(s.duration)); s.transition.frames = f(s.transition.frames);
+    Object.values(s.camera).forEach(keys);
+    for (const l of s.layers) {
+      l.start = f(l.start); if (l.end !== null) l.end = Math.max(l.start + 1, f(l.end)); Object.values(l.transform).forEach(keys);
+      if (l.content.type === 'drawing') { const seen = new Set<number>(); l.content.cels = l.content.cels.filter((c) => { c.frame = f(c.frame); return !seen.has(c.frame) && !!seen.add(c.frame); }); }
+      if (l.content.type === 'character') { for (const c of l.content.actions) c.frame = f(c.frame); for (const c of l.content.expressions) c.frame = f(c.frame); }
+    }
+  }
+  for (const c of d.audio) { c.start = f(c.start); c.duration = Math.max(1, f(c.duration)); c.fadeIn = f(c.fadeIn); c.fadeOut = f(c.fadeOut); }
+  d.fps = fps;
+}

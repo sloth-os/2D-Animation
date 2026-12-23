@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { allTools, runTool } from '../src/tools/registry.ts';
+import { createApp } from './app.ts';
+import { readConfig } from './config.ts';
+import { mcpServer, type CallTool } from './mcp.ts';
+
+const HELP = `2D Animation Studio
+
+  node server/main.ts                         Serve the studio at http://localhost:5178, with MCP at /mcp
+  node server/main.ts --film my.2dfilm        The same, but MCP clients work on this file, with no browser
+  node server/main.ts --stdio [--film FILE]   Speak MCP over stdin and stdout, for clients that start their servers
+  node server/main.ts render FILE OUT.mp4 [HEIGHT]   Render a film to video (needs ffmpeg)
+
+Environment: HOST, PORT, STUDIO_ALLOWED_HOSTS, MM_GATEWAY_URL, MM_GATEWAY_KEY, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, STUDIO_MCP_SERVERS`;
+
+async function main() {
+  const args = process.argv.slice(2), config = readConfig(), at = args.indexOf('--film'), film = at >= 0 ? args[at + 1] : undefined;
+  if (args.includes('--help') || args.includes('-h')) { console.log(HELP); return; }
+  if (at >= 0 && !film) throw new Error('--film needs a file.');
+  if (args[0] === 'render') {
+    const [, input, output, height] = args;
+    if (!input || !output) throw new Error('Usage: render FILE OUT.mp4 [HEIGHT]');
+    if (!existsSync(input)) throw new Error(`There is no file ${input}.`);
+    const { Headless } = await import('./headless.ts'), h = await Headless.open(input);
+    await h.render(output, height ? Number(height) : undefined, (n, total) => { if (n % 24 === 0 || n === total) process.stderr.write(`\r${n}/${total} frames`); });
+    process.stderr.write(`\nSaved ${output}\n`); return;
+  }
+
+  let call: CallTool | undefined;
+  if (film) {
+    const { Headless } = await import('./headless.ts'), h = await Headless.open(film, { url: config.gatewayUrl, key: config.gatewayKey });
+    call = async (name, input, signal) => { const r = await runTool(allTools, name, input, Object.assign(Object.create(h), { signal })); await h.flush(); return r; };
+  }
+  const stdio = args.includes('--stdio'), say = stdio ? console.error : console.log;
+  if (stdio && call) { const own = call; serveStdio(() => mcpServer(allTools, own)); return; }
+
+  const dist = join(fileURLToPath(new URL('..', import.meta.url)), 'dist');
+  if (!existsSync(join(dist, 'index.html'))) throw new Error('The studio is not built yet. Run: npm run build');
+  const app = createApp({ config, dist, call }), server = createServer((req, res) => void app.handler(req, res));
+  const url = `http://localhost:${config.port}`;
+  server.on('error', async (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EADDRINUSE' && stdio) { serveStdio(await through(`${url}/mcp`)); return; }
+    console.error(error.code === 'EADDRINUSE' ? `Port ${config.port} is in use. Is the studio already running at ${url}? Set PORT to use another.` : error.message); process.exit(1);
+  });
+  server.listen(config.port, config.host, () => { say(`2D Animation Studio: ${url}\nMCP endpoint:        ${url}/mcp${film ? ` (working on ${film})` : ' (works on the film open in the browser)'}\nmm-gateway:          ${config.gatewayUrl || 'none'}`); if (stdio) serveStdio(() => mcpServer(allTools, app.bridge.call.bind(app.bridge))); });
+}
+
+/** Another studio server already runs here: pass calls on to it. */
+async function through(url: string) {
+  const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client');
+  const client = new Client({ name: '2d-animation-stdio', version: '0.1.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+  const call: CallTool = async (name, args) => {
+    const r = await client.callTool({ name, arguments: args as Record<string, unknown> }, { timeout: 30 * 60_000 }) as { content: any[]; isError?: boolean };
+    return { text: r.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n'), images: r.content.filter((c) => c.type === 'image').map((c) => ({ data: c.data, mimeType: c.mimeType })), isError: r.isError };
+  };
+  return () => mcpServer(allTools, call);
+}
+main().catch((error) => { console.error(error instanceof Error ? error.message : error); process.exit(1); });

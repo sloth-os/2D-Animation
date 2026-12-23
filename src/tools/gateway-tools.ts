@@ -1,0 +1,98 @@
+import type { Asset } from '../engine/types.ts';
+import type { GatewayClient, GenerationRequest, Modality } from '../gateway/client.ts';
+import type { Job, JobQueue } from '../gateway/jobs.ts';
+import { findCharacter, findScene, ToolError, type Tool, type ToolHost } from './film-tools.ts';
+import { S } from './schema.ts';
+
+export interface GatewayHost extends ToolHost {
+  gateway(): GatewayClient | null;
+  jobs: JobQueue;
+  /** An asset as a data URI, to use as a reference. */
+  assetUri(id: string): Promise<string>;
+}
+const NOT_CONNECTED = 'mm-gateway is not connected, so nothing was generated. The person can connect it in Settings. Until then use the offline library: add_prop, add_character, draw, add_sound.';
+const connected = (h: GatewayHost) => h.gateway() ?? (() => { throw new ToolError(NOT_CONNECTED); })();
+const SCENE = S.ref('Scene id, name or number');
+const COMMON = { model: S.str('Model id from list_models. Leave out and the gateway chooses'), max_cost_usd: S.num('Refuse to spend more than this on the task', 0.0001), wait_seconds: S.num('How long to wait before answering that it is still running. Default 45', 0, 1800) };
+
+function answer(job: Job, assets: Asset[]) {
+  const made = assets.filter((a) => job.assetIds.includes(a.id)).map((a) => ({ asset: a.id, name: a.name, size: a.width ? [a.width, a.height] : undefined, seconds: a.seconds }));
+  if (job.state === 'failed') throw new ToolError(`mm-gateway could not make it: ${job.error}`);
+  if (job.state === 'held') throw new ToolError(`${job.error ?? NOT_CONNECTED} The request is kept in the Generate panel.`);
+  if (job.state === 'stopped') throw new ToolError('The person stopped this generation.');
+  return { text: JSON.stringify(job.state === 'done' ? { generation: job.id, state: 'done', model: job.model, cost_usd: job.costUsd, made } : { generation: job.id, state: job.state, next: 'It is still being made. Call get_generation later.' }) };
+}
+async function generate(h: GatewayHost, a: any, input: Pick<Job, 'kind' | 'title' | 'prompt' | 'request' | 'place'>) {
+  connected(h);
+  if (a.model) input.request.model = a.model;
+  if (a.max_cost_usd) input.request.routing = { ...input.request.routing, max_cost_usd: a.max_cost_usd };
+  const job = h.jobs.add(input), done = await h.jobs.settled(job.id, (a.wait_seconds ?? 45) * 1000, h.signal);
+  return answer(done, h.store.project.assets);
+}
+/** Style notes go into every picture so that the film looks like one film. */
+export const styled = (prompt: string, style: string) => (style ? `${prompt}\n\nVisual style for the whole film: ${style}` : prompt);
+
+const tool = (t: Tool<GatewayHost>) => t;
+export const gatewayTools: Tool<GatewayHost>[] = [
+  tool({
+    name: 'generate_image', title: 'Generate a picture', spends: true, description: 'Have mm-gateway make a picture: a painted background, a prop, a character pose. It joins the film’s material, and goes into a scene when one is given. The film’s style notes are added to the prompt. Reference assets keep a character or place consistent.',
+    parameters: S.obj({ prompt: S.str(), name: S.str('Short name for the material'), scene: SCENE, fill_picture: S.bool('Cover the whole picture, behind everything. Default true when a scene is given'), width: S.int(undefined, 64, 4096), height: S.int(undefined, 64, 4096), transparent: S.bool('Ask for a see-through background, for cut-outs. Not every model can'), references: S.list(S.str(), 'Asset ids of pictures to follow'), seed: S.int(), ...COMMON }, ['prompt']),
+    run: async (a, h) => {
+      const p = h.store.project, scene = a.scene != null ? findScene(p, a.scene) : null, refs = await Promise.all((a.references ?? []).map((id: string) => h.assetUri(id)));
+      return generate(h, a, {
+        kind: 'image', title: a.name ?? a.prompt.slice(0, 40), prompt: a.prompt, place: scene ? { type: 'scene', sceneId: scene.id, fill: a.fill_picture ?? !a.transparent } : undefined,
+        request: { input: [...refs.map((uri) => ({ type: 'image' as const, uri })), { type: 'text', text: styled(a.prompt, p.style) }], parameters: { dimensions: { width: a.width ?? p.width, height: a.height ?? p.height }, output_count: 1, ...(a.transparent && { background: 'transparent', file_format: 'png' }), ...(a.seed != null && { seed: a.seed }) } },
+      });
+    },
+  }),
+  tool({
+    name: 'generate_speech', title: 'Voice a line', spends: true, description: 'Have mm-gateway speak a line already in the film (see add_dialogue), in its character’s voice, and lip-sync the character to the recording. The line’s length follows the recording.',
+    parameters: S.obj({ line: S.str('Sound id of the line'), voice: S.str('Voice id from list_voices. By default the character’s voice'), instructions: S.str('How to say it. Not every model takes this'), speed: S.num(undefined, 0.25, 4), language: S.str('Such as en or zh-CN'), ...COMMON }, ['line']),
+    run: (a, h) => generate(h, a, speechJob(h, a.line, a)),
+  }),
+  tool({
+    name: 'generate_music', title: 'Generate music', spends: true, description: 'Have mm-gateway compose music and lay it under a scene, or under the whole film without a scene.',
+    parameters: S.obj({ prompt: S.str('Mood, instruments, tempo'), scene: SCENE, seconds: S.num(undefined, 3, 600), name: S.str(), instrumental: S.bool('Default true'), lyrics: S.str(), ...COMMON }, ['prompt']),
+    run: (a, h) => {
+      const scene = a.scene != null ? findScene(h.store.project, a.scene) : null, request: GenerationRequest = { input: [{ type: 'text', text: a.prompt }], parameters: { instrumental: a.instrumental ?? !a.lyrics, ...(a.seconds && { duration_seconds: a.seconds }) } };
+      if (a.lyrics) request.input.push({ type: 'lyrics', text: a.lyrics });
+      return generate(h, a, { kind: 'music', title: a.name ?? a.prompt.slice(0, 40), prompt: a.prompt, request, place: { type: 'music', sceneId: scene?.id ?? null } });
+    },
+  }),
+  tool({
+    name: 'generate_video', title: 'Generate a video shot', spends: true, description: 'Have mm-gateway make a moving shot, from words or starting from a picture in the film’s material. It goes into a scene when one is given. Video takes minutes and usually costs far more than a picture.',
+    parameters: S.obj({ prompt: S.str(), scene: SCENE, seconds: S.num(undefined, 1, 60), first_frame: S.str('Asset id of the picture to start from'), last_frame: S.str('Asset id of the picture to end on'), name: S.str(), still_camera: S.bool(), ...COMMON }, ['prompt']),
+    run: async (a, h) => {
+      const p = h.store.project, scene = a.scene != null ? findScene(p, a.scene) : null, input: GenerationRequest['input'] = [{ type: 'text', text: styled(a.prompt, p.style) }];
+      for (const [id, role] of [[a.first_frame, 'first_frame'], [a.last_frame, 'last_frame']] as const) if (id) input.push({ type: 'image', uri: await h.assetUri(id), role });
+      return generate(h, a, { kind: 'video', title: a.name ?? a.prompt.slice(0, 40), prompt: a.prompt, place: scene ? { type: 'scene', sceneId: scene.id, fill: true } : undefined, request: { input, parameters: { dimensions: { width: p.width, height: p.height }, ...(a.seconds && { duration_seconds: a.seconds }), ...(a.still_camera && { camera_motion: 'fixed' }) } } });
+    },
+  }),
+  tool({
+    name: 'get_generation', title: 'Check a generation', readOnly: true, description: 'See how a generation is going and wait a little for it.', parameters: S.obj({ generation: S.str(), wait_seconds: S.num(undefined, 0, 1800) }, ['generation']),
+    run: async (a, h) => { if (!h.jobs.get(a.generation)) throw new ToolError(`There is no generation "${a.generation}".`); return answer(await h.jobs.settled(a.generation, (a.wait_seconds ?? 45) * 1000, h.signal), h.store.project.assets); },
+  }),
+  tool({
+    name: 'estimate_cost', title: 'Estimate a cost', readOnly: true, description: 'Ask mm-gateway what a generation would cost and which model would take it, without starting it.', parameters: S.obj({ kind: S.one(['image', 'speech', 'music', 'video']), prompt: S.str(), seconds: S.num(undefined, 1, 600), model: S.str() }, ['kind', 'prompt']),
+    run: async (a, h) => {
+      const p = h.store.project, kind: Modality = a.kind === 'speech' ? 'audio' : a.kind, e = await connected(h).estimate(kind, { ...(a.model && { model: a.model }), input: [{ type: 'text', text: a.prompt }], parameters: kind === 'image' || kind === 'video' ? { dimensions: { width: p.width, height: p.height }, ...(kind === 'video' && a.seconds && { duration_seconds: a.seconds }) } : kind === 'music' && a.seconds ? { duration_seconds: a.seconds } : {} });
+      return { text: JSON.stringify({ model: e.model, estimated_cost_usd: e.estimated_cost ?? 'unknown', possible: !!e.model, reasons: e.candidates?.filter((c) => !c.admissible).slice(0, 5) }) };
+    },
+  }),
+  tool({
+    name: 'list_models', title: 'List generation models', readOnly: true, description: 'List the models mm-gateway can use now for pictures, video, music and speech, with their limits.', parameters: S.obj({ kind: S.one(['image', 'speech', 'music', 'video']) }),
+    run: async (a, h) => { const want = a.kind === 'speech' ? 'audio' : a.kind, models = (await connected(h).models()).filter((m) => (want ? m.modality === want : m.modality !== 'transcription')); return { text: JSON.stringify(models.length ? models : 'The gateway answers, but no provider is set up for this yet.') }; },
+  }),
+  tool({
+    name: 'list_voices', title: 'List voices', readOnly: true, description: 'List the voices mm-gateway can speak with.', parameters: S.obj({}),
+    run: async (_a, h) => ({ text: JSON.stringify((await connected(h).voices()).map((v) => ({ id: v.id, name: v.name, kind: v.kind, status: v.status }))) }),
+  }),
+];
+
+export function speechJob(h: ToolHost, line: string, a: { voice?: string; instructions?: string; speed?: number; language?: string } = {}): Pick<Job, 'kind' | 'title' | 'prompt' | 'request' | 'place'> {
+  const p = h.store.project, clip = p.audio.find((c) => c.id === line && c.track === 'dialogue');
+  if (!clip) throw new ToolError(`There is no line "${line}".`);
+  if (!clip.text.trim()) throw new ToolError('This line has no words.');
+  const voice = a.voice ?? (clip.characterId ? findCharacter(p, clip.characterId).voice : undefined);
+  return { kind: 'audio', title: clip.name, prompt: clip.text, place: { type: 'speech', clipId: clip.id }, request: { input: [{ type: 'text', text: clip.text }], parameters: { voice: voice || 'default', ...(a.instructions && { instructions: a.instructions }), ...(a.speed && { speed: a.speed }), ...(a.language && { language: a.language }) } } };
+}

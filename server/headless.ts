@@ -1,0 +1,121 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { newAsset, newProject } from '../src/engine/defaults.ts';
+import { filmLength } from '../src/engine/film.ts';
+import { fromWav, mixdown, toWav } from '../src/engine/mix.ts';
+import { renderFilm, renderScene, type Resources } from '../src/engine/render.ts';
+import type { Asset, Pcm } from '../src/engine/types.ts';
+import { blobToDataUri, GatewayClient } from '../src/gateway/client.ts';
+import { JobQueue } from '../src/gateway/jobs.ts';
+import { placeResult } from '../src/gateway/place.ts';
+import { Store } from '../src/state/store.ts';
+import { packFilm, unpackFilm } from '../src/storage/package.ts';
+import type { GatewayHost } from '../src/tools/gateway-tools.ts';
+import type { ToolImage } from '../src/tools/film-tools.ts';
+
+type Napi = typeof import('@napi-rs/canvas');
+
+/** The studio without a browser: opens a .2dfilm file, runs the same tools on it, and renders it with ffmpeg. */
+export class Headless implements GatewayHost {
+  store = new Store(newProject());
+  material = new Map<string, Uint8Array>();
+  jobs: JobQueue;
+  private client: GatewayClient | null;
+  private images = new Map<string, unknown>();
+  private sounds = new Map<string, Pcm>();
+  private file: string;
+  private napi: Napi;
+  private saving: Promise<void> = Promise.resolve();
+  private constructor(file: string, napi: Napi, gateway?: { url: string; key: string }) {
+    this.file = file; this.napi = napi;
+    this.client = gateway?.url ? new GatewayClient({ baseUrl: gateway.url, key: gateway.key }) : null;
+    this.jobs = new JobQueue({
+      client: () => this.client, film: () => this.store.project,
+      save: async (blob, meta) => {
+        const bytes = new Uint8Array(await blob.arrayBuffer()), asset = newAsset({ ...meta, mime: blob.type, size: bytes.length });
+        this.material.set(asset.id, bytes); Object.assign(asset, await this.decode(asset));
+        this.store.update(`Add ${asset.name}`, (d) => { d.assets.push(asset); });
+        return asset;
+      },
+      finished: (job, assets) => placeResult(this.store, job, assets, (id) => this.sounds.get(id) ?? null),
+    });
+  }
+  static async open(file: string, gateway?: { url: string; key: string }): Promise<Headless> {
+    let napi: Napi;
+    try { napi = await import('@napi-rs/canvas'); } catch { throw new Error('Rendering without a browser needs the optional package @napi-rs/canvas.'); }
+    const h = new Headless(file, napi, gateway);
+    if (existsSync(file)) {
+      const { project, material } = unpackFilm(new Uint8Array(await readFile(file)));
+      h.material = material; h.store.load(project);
+      for (const a of project.assets) if (material.has(a.id)) await h.decode(a).catch((e) => console.error(`"${a.name}" could not be read: ${e.message}`));
+    }
+    h.store.subscribe(() => { h.saving = h.saving.then(() => h.save()).catch((e) => console.error('The film could not be saved:', e.message)); });
+    return h;
+  }
+  private saved = -1;
+  private async save() {
+    if (this.saved === this.store.version) return;
+    this.saved = this.store.version;
+    // Write beside the film and swap, so a crash never leaves half a film.
+    await writeFile(`${this.file}.part`, packFilm(this.store.project, this.material)); await rename(`${this.file}.part`, this.file);
+  }
+  /** Wait until the film on disk is up to date. */
+  async flush() { this.saving = this.saving.then(() => this.save()); await this.saving; }
+
+  private async decode(a: Asset): Promise<Partial<Asset>> {
+    const bytes = this.material.get(a.id)!;
+    if (a.kind === 'image') { const img = await this.napi.loadImage(Buffer.from(bytes)); this.images.set(a.id, img); return { width: img.width, height: img.height }; }
+    if (a.kind === 'audio') { const pcm = fromWav(bytes) ?? fromWav(await ffmpeg(['-i', 'pipe:0', '-f', 'wav', '-c:a', 'pcm_s16le', 'pipe:1'], bytes)); if (!pcm) throw new Error('not a sound'); this.sounds.set(a.id, pcm); return { seconds: pcm.channels[0].length / pcm.sampleRate }; }
+    return {};
+  }
+  resources: Resources = {
+    createCanvas: (w, h) => { const canvas = this.napi.createCanvas(w, h); return { canvas: canvas as unknown as CanvasImageSource, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D }; },
+    image: (id) => (this.images.get(id) as CanvasImageSource) ?? null,
+    video: () => null,
+  };
+  async renderFrame(index: number, frame: number, width: number): Promise<ToolImage> {
+    const p = this.store.project, scale = width / p.width, canvas = this.napi.createCanvas(Math.round(p.width * scale), Math.round(p.height * scale));
+    renderScene(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, p, index, frame, this.resources, { scale });
+    return { data: canvas.toBuffer('image/jpeg', 80).toString('base64'), mimeType: 'image/jpeg' };
+  }
+  gateway() { return this.client; }
+  async assetUri(id: string) {
+    const a = this.store.project.assets.find((x) => x.id === id), bytes = a && this.material.get(id);
+    if (!a || !bytes) throw new Error(`There is no material "${id}".`);
+    return blobToDataUri(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime }));
+  }
+
+  /** Render the film to a video file. ffmpeg picks the codecs from the file name. */
+  async render(out: string, height?: number, progress?: (done: number, total: number) => void) {
+    const p = this.store.project, total = filmLength(p), scale = (height ?? p.height) / p.height, even = (n: number) => Math.round(n / 2) * 2;
+    const w = even(p.width * scale), h = even(p.height * scale), dir = await mkdtemp(join(tmpdir(), 'film-')), wav = join(dir, 'sound.wav');
+    try {
+      await writeFile(wav, toWav(mixdown(p, (id) => this.sounds.get(id) ?? null)));
+      const codec = /\.webm$/i.test(out) ? ['-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '30', '-c:a', 'libopus'] : ['-c:v', 'libx264', '-crf', '18', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart'];
+      const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(p.fps), '-i', 'pipe:0', '-i', wav, ...codec, '-pix_fmt', 'yuv420p', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+      const ended = new Promise<void>((resolve, reject) => { ff.on('error', () => reject(new Error('ffmpeg is needed to render a video, and it is not installed.'))); ff.on('close', (code) => (code ? reject(new Error(`ffmpeg stopped (${code}).`)) : resolve())); });
+      ended.catch(() => {}); ff.stdin.on('error', () => {});
+      const canvas = this.napi.createCanvas(w, h), ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+      for (let f = 0; f < total; f++) {
+        renderFilm(ctx, p, f, this.resources, { scale: h / p.height });
+        const data = ctx.getImageData(0, 0, w, h).data;
+        if (!ff.stdin.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength))) await Promise.race([once(ff.stdin, 'drain'), ended]);
+        progress?.(f + 1, total);
+      }
+      ff.stdin.end(); await ended;
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+}
+
+function ffmpeg(args: string[], input: Uint8Array): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const ff = spawn('ffmpeg', ['-loglevel', 'error', ...args], { stdio: ['pipe', 'pipe', 'inherit'] }), out: Buffer[] = [];
+    ff.on('error', () => reject(new Error('ffmpeg is needed to read this sound, and it is not installed.')));
+    ff.stdout.on('data', (d) => out.push(d)); ff.on('close', (code) => (code ? reject(new Error('the sound could not be read')) : resolve(new Uint8Array(Buffer.concat(out)))));
+    ff.stdin.on('error', () => {}); ff.stdin.end(input);
+  });
+}

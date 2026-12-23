@@ -1,0 +1,408 @@
+import { clamp, lerp, shade, TAU } from './anim.ts';
+import type { Action, Build, Ctx, Expression, Look } from './types.ts';
+
+/**
+ * The built-in puppet: a cut-out rig drawn with canvas paths. It needs no artwork and no network, so a film can be
+ * cast, acted and lip-synced offline. Angles are radians; a limb at 0 hangs straight down and swings forward for
+ * positive angles. The anchor is on the ground between the feet, and the puppet faces right.
+ */
+export interface Pose {
+  lift: number; lean: number; headTilt: number; squash: number;
+  armNear: [number, number]; armFar: [number, number];
+  legNear: [number, number]; legFar: [number, number];
+  lying: number;
+}
+export interface Face {
+  mouthOpen: number; mouthRound: number; smile: number; eyeOpen: number; eyeSize: number;
+  lookX: number; lookY: number; browRaise: number; browTilt: number; blush: number; heart: number;
+}
+
+const LEG = 74, SHIN = 74, ARM = 58, FOREARM = 56, TORSO = 118, HEAD = 60;
+const LINE = '#2a2433';
+
+const BUILD: Record<Build, { scale: number; head: number; wide: number; leg: number }> = {
+  adult: { scale: 1, head: 1, wide: 1, leg: 1 },
+  child: { scale: 0.74, head: 1.28, wide: 0.96, leg: 0.8 },
+  elder: { scale: 0.95, head: 1.04, wide: 1.06, leg: 0.92 },
+  big: { scale: 1.1, head: 0.96, wide: 1.42, leg: 0.96 },
+};
+
+const rest = (): Pose => ({
+  lift: 0, lean: 0, headTilt: 0, squash: 0, armNear: [0.12, 0.18], armFar: [-0.12, 0.1],
+  legNear: [0.05, 0], legFar: [-0.05, 0], lying: 0,
+});
+
+/** Pose of an action after `t` seconds. Every action loops. */
+export function poseOf(action: Action, t: number): Pose {
+  const p = rest(), s = Math.sin, c = Math.cos;
+  const breath = s(t * 2.1);
+  switch (action) {
+    case 'idle':
+      p.squash = breath * 0.012; p.armNear = [0.1 + breath * 0.03, 0.2]; p.armFar = [-0.1 - breath * 0.03, 0.12];
+      p.headTilt = s(t * 0.9) * 0.03; break;
+    case 'walk': case 'run': {
+      const run = action === 'run', w = t * TAU * (run ? 1.55 : 0.95), reach = run ? 0.85 : 0.48;
+      const leg = (phase: number): [number, number] =>
+        [s(phase) * reach + (run ? 0.15 : 0), -Math.max(0, c(phase)) * (run ? 1.5 : 0.75) - (run ? 0.25 : 0.04)];
+      p.legNear = leg(w); p.legFar = leg(w + Math.PI);
+      const bend = run ? 1.45 : 0.3;
+      p.armNear = [-s(w) * (run ? 0.95 : 0.5), bend]; p.armFar = [s(w) * (run ? 0.95 : 0.5), bend];
+      p.lean = run ? 0.2 : 0.05; p.lift = run ? Math.abs(c(w)) * 16 : 0; p.headTilt = s(w * 2) * 0.025; break;
+    }
+    case 'jump': {
+      const k = (t * 0.95) % 1, air = clamp((k - 0.25) / 0.5, 0, 1), up = air > 0 && air < 1 ? 4 * air * (1 - air) : 0;
+      const crouch = k < 0.25 ? s((k / 0.25) * Math.PI) : k > 0.75 ? s(((k - 0.75) / 0.25) * Math.PI) * 0.8 : 0;
+      p.lift = up * 130; p.legNear = [0.75 * crouch + 0.35 * up, -1.45 * crouch - 0.7 * up];
+      p.legFar = [0.75 * crouch - 0.25 * up, -1.45 * crouch - 0.4 * up];
+      p.armNear = [lerp(0.2, 2.6, up) - crouch * 0.9, 0.35]; p.armFar = [lerp(-0.2, 2.3, up) - crouch * 0.9, 0.35];
+      p.lean = crouch * 0.25; break;
+    }
+    case 'wave':
+      p.armNear = [2.55, 0.35 + s(t * 11) * 0.42]; p.headTilt = -0.08; p.squash = breath * 0.01; break;
+    case 'talk':
+      p.armNear = [0.45 + s(t * 2.7) * 0.22, 1.05 + s(t * 3.9) * 0.4]; p.armFar = [0.2 + s(t * 2.2 + 1) * 0.18, 0.8 + s(t * 3.1) * 0.3];
+      p.headTilt = s(t * 3.3) * 0.05; p.lean = s(t * 1.7) * 0.03; break;
+    case 'point':
+      p.armNear = [1.5 + breath * 0.02, 0.05]; p.lean = 0.06; p.armFar = [-0.2, 0.3]; break;
+    case 'reach': p.armNear = [1.9, 0.1]; p.armFar = [1.75, 0.15]; p.lean = 0.14; p.headTilt = -0.12; break;
+    case 'think':
+      p.armNear = [0.75, 2.05]; p.armFar = [0.55, 1.2]; p.headTilt = 0.1 + s(t * 0.8) * 0.04; break;
+    case 'cheer':
+      p.armNear = [2.7 + s(t * 9) * 0.15, 0.25]; p.armFar = [-2.7 - s(t * 9) * 0.15, -0.25];
+      p.lift = Math.abs(s(t * 6)) * 26; p.squash = -Math.abs(s(t * 6)) * 0.03; break;
+    case 'dance': {
+      const w = t * 6.4; p.lean = s(w) * 0.14; p.headTilt = -s(w) * 0.16; p.squash = Math.abs(c(w)) * 0.05;
+      p.armNear = [1.3 + s(w) * 0.9, 0.9]; p.armFar = [-1.3 + s(w) * 0.9, -0.9];
+      p.legNear = [0.2 + s(w) * 0.2, -0.25 - s(w) * 0.2]; p.legFar = [-0.2 + s(w) * 0.2, -0.05 + Math.min(0, s(w)) * 0.3]; break;
+    }
+    case 'sit':
+      p.legNear = [1.5, -1.5]; p.legFar = [1.36, -1.42]; p.armNear = [0.5, 0.75]; p.armFar = [0.42, 0.7];
+      p.squash = breath * 0.01; break;
+    case 'sad':
+      p.lean = 0.16; p.headTilt = 0.3 + breath * 0.02; p.armNear = [0.02, 0.06]; p.armFar = [-0.02, 0.04]; break;
+    case 'sleep': p.lying = 1; p.squash = s(t * 1.4) * 0.025; p.armNear = [-0.15, 0.1]; p.armFar = [0, 0]; break;
+  }
+  return p;
+}
+
+function mix<T>(a: T, b: T, k: number): T {
+  if (typeof a === 'number') return lerp(a, b as number, k) as T;
+  if (Array.isArray(a)) return a.map((v, i) => mix(v, (b as unknown[])[i], k)) as T;
+  const out: Record<string, unknown> = {};
+  for (const key in a) out[key] = mix((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], k);
+  return out as T;
+}
+
+export function faceOf(expression: Expression): Face {
+  const f: Face = {
+    mouthOpen: 0, mouthRound: 0, smile: 0.35, eyeOpen: 1, eyeSize: 1, lookX: 0, lookY: 0, browRaise: 0, browTilt: 0,
+    blush: 0, heart: 0,
+  };
+  switch (expression) {
+    case 'happy': return { ...f, smile: 1, browRaise: 0.35, blush: 0.6, eyeSize: 1.05 };
+    case 'sad': return { ...f, smile: -0.9, browTilt: -0.8, lookY: 0.5, eyeOpen: 0.8 };
+    case 'angry': return { ...f, smile: -0.7, browTilt: 1, browRaise: -0.5, eyeOpen: 0.75 };
+    case 'surprised': return { ...f, smile: 0, mouthOpen: 0.75, mouthRound: 1, browRaise: 1, eyeSize: 1.3 };
+    case 'worried': return { ...f, smile: -0.4, browTilt: -0.7, browRaise: 0.4 };
+    case 'sleepy': return { ...f, smile: 0.1, eyeOpen: 0.3, browRaise: -0.2 };
+    case 'love': return { ...f, smile: 1, blush: 1, heart: 1, eyeSize: 1.15 };
+    default: return f;
+  }
+}
+
+/** The step in force at a frame, the one before it, and how far the change-over has come. */
+export function step<T extends { frame: number }>(list: T[], frame: number, blendFrames: number) {
+  let i = -1;
+  for (let j = 0; j < list.length && list[j].frame <= frame; j++) i = j;
+  const now = list[Math.max(0, i)], before = i > 0 ? list[i - 1] : now;
+  return { now, before, k: i > 0 ? clamp((frame - now.frame) / Math.max(1, blendFrames), 0, 1) : 1 };
+}
+
+export interface Performance {
+  look: Look; facing: 'left' | 'right'; frame: number; fps: number;
+  actions: { frame: number; action: Action }[];
+  expressions: { frame: number; expression: Expression }[];
+  /** Mouth shape from the dialogue being spoken, if any. */
+  mouth: { open: number; round: number } | null;
+  /** Keeps two puppets from blinking together. */
+  seed: number;
+}
+
+export function drawCharacter(ctx: Ctx, perf: Performance) {
+  const { fps, frame } = perf;
+  const actions = perf.actions.length ? perf.actions : [{ frame: 0, action: 'idle' as Action }];
+  const expressions = perf.expressions.length ? perf.expressions : [{ frame: 0, expression: 'neutral' as Expression }];
+  const a = step(actions, frame, fps * 0.2), e = step(expressions, frame, fps * 0.15);
+  const seconds = (from: number) => Math.max(0, frame - from) / fps;
+  let pose = poseOf(a.now.action, seconds(a.now.frame));
+  if (a.k < 1) pose = mix(poseOf(a.before.action, seconds(a.before.frame)), pose, a.k);
+  let face = faceOf(e.now.expression);
+  if (e.k < 1) face = mix(faceOf(e.before.expression), face, e.k);
+  if (a.now.action === 'sleep') { face.eyeOpen = 0; face.heart = 0; }
+  const blink = (frame / fps + perf.seed * 0.37) % 3.4;
+  if (blink < 0.13) face.eyeOpen *= Math.abs(blink - 0.065) / 0.065;
+  if (perf.mouth) { face.mouthOpen = Math.max(perf.mouth.open, 0.02); face.mouthRound = perf.mouth.round; }
+
+  ctx.save();
+  if (perf.facing === 'left') ctx.scale(-1, 1);
+  const b = BUILD[perf.look.build];
+  ctx.scale(b.scale, b.scale);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  drawBody(ctx, perf.look, pose, face, b);
+  ctx.restore();
+}
+
+function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build]) {
+  const animal = look.species !== 'person', robot = look.species === 'robot';
+  const thigh = LEG * b.leg, shin = SHIN * b.leg, w = b.wide;
+  const knee = (leg: [number, number]) => [Math.sin(leg[0]) * thigh, Math.cos(leg[0]) * thigh];
+  const foot = (leg: [number, number]) => {
+    const [x, y] = knee(leg), angle = leg[0] + leg[1];
+    return [x + Math.sin(angle) * shin, y + Math.cos(angle) * shin, angle];
+  };
+  // The lower foot always stands on the ground; `lift` is what takes the puppet off it.
+  const ground = Math.max(foot(p.legNear)[1], foot(p.legFar)[1]) + 9;
+  const hipY = -ground - p.lift;
+
+  if (p.lying > 0.01) { ctx.rotate(-Math.PI / 2 * p.lying); ctx.translate(-46 * w * p.lying, ground * 0.9 * p.lying); }
+  ctx.translate(0, hipY);
+
+  const limb = (x0: number, y0: number, a1: number, a2: number, l1: number, l2: number, width: number, upper: string, lower: string) => {
+    const x1 = x0 + Math.sin(a1) * l1, y1 = y0 + Math.cos(a1) * l1;
+    const x2 = x1 + Math.sin(a1 + a2) * l2, y2 = y1 + Math.cos(a1 + a2) * l2;
+    const path = () => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); };
+    path(); ctx.strokeStyle = LINE; ctx.lineWidth = width + 7; ctx.stroke();
+    path(); ctx.strokeStyle = lower; ctx.lineWidth = width; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+    ctx.lineTo(lerp(x1, x2, 0.35), lerp(y1, y2, 0.35)); ctx.strokeStyle = upper; ctx.stroke();
+    return [x2, y2, a1 + a2] as const;
+  };
+  const blob = (x: number, y: number, rx: number, ry: number, fill: string, angle = 0, line = 3.5) => {
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle, 0, TAU); ctx.fillStyle = fill; ctx.fill();
+    if (line) { ctx.strokeStyle = LINE; ctx.lineWidth = line; ctx.stroke(); }
+  };
+  const leg = (pose: [number, number], far: boolean) => {
+    const tint = far ? -0.18 : 0;
+    const [x, y, angle] = limb(far ? -9 * w : 9 * w, -4, pose[0], pose[1], thigh, shin, 25,
+      shade(look.bottom, tint), shade(robot ? look.skin : look.bottom, tint));
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-clamp(angle, -1.2, 0.9) * 0.75);
+    ctx.beginPath(); ctx.ellipse(9, 2, 22, 11, 0, 0, TAU);
+    ctx.fillStyle = shade(look.shoes, tint); ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.restore();
+  };
+  const shoulderY = -TORSO + 16;
+  const arm = (pose: [number, number], far: boolean) => {
+    const tint = far ? -0.18 : 0;
+    const [x, y] = limb(far ? -27 * w : 25 * w, shoulderY, pose[0], pose[1], ARM, FOREARM, 20,
+      shade(look.top, tint), shade(look.skin, tint));
+    blob(x, y, 12, 12, shade(look.skin, tint));
+  };
+
+  leg(p.legFar, true);
+  leg(p.legNear, false);
+
+  // Everything above the hips leans and breathes together.
+  ctx.save();
+  ctx.rotate(p.lean);
+  ctx.scale(1 + p.squash * 0.6, 1 - p.squash);
+  if (animal && !robot) tail(ctx, look, p);
+  if (look.accessory === 'cape') {
+    ctx.beginPath(); ctx.moveTo(-24 * w, shoulderY - 8);
+    ctx.quadraticCurveTo(-82 * w - Math.abs(p.legNear[0]) * 40, -20, -70 * w - Math.abs(p.legNear[0]) * 46, 62);
+    ctx.lineTo(10, 40); ctx.lineTo(20 * w, shoulderY - 8); ctx.closePath();
+    ctx.fillStyle = look.accessoryColor; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
+  }
+  arm(p.armFar, true);
+  if (look.accessory === 'backpack') {
+    ctx.beginPath(); ctx.roundRect(-62 * w, shoulderY, 46, 78, 16); ctx.fillStyle = look.accessoryColor; ctx.fill();
+    ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
+  }
+  ctx.beginPath();
+  if (robot) ctx.roundRect(-36 * w, -TORSO, 72 * w, TORSO + 8, 12);
+  else {
+    ctx.moveTo(-24 * w, -TORSO + 4);
+    ctx.quadraticCurveTo(0, -TORSO - 8, 24 * w, -TORSO + 4);
+    ctx.bezierCurveTo(40 * w, -TORSO + 14, 34 * w * w, -30, 31 * w, 4);
+    ctx.quadraticCurveTo(0, 16, -31 * w, 4);
+    ctx.bezierCurveTo(-34 * w * w, -30, -40 * w, -TORSO + 14, -24 * w, -TORSO + 4);
+  }
+  ctx.closePath(); ctx.fillStyle = look.top; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
+  if (robot) {
+    blob(0, -62, 13, 13, look.accessoryColor);
+    ctx.beginPath(); ctx.moveTo(-20, -28); ctx.lineTo(20, -28); ctx.moveTo(-20, -18); ctx.lineTo(20, -18);
+    ctx.strokeStyle = shade(look.top, -0.35); ctx.lineWidth = 4; ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.translate(3, -TORSO + 2);
+  ctx.rotate(p.headTilt - p.lean * 0.6);
+  ctx.scale(b.head, b.head);
+  head(ctx, look, f, blob);
+  ctx.restore();
+  if (look.accessory === 'scarf') {
+    ctx.beginPath(); ctx.roundRect(-34, -TORSO - 8, 70, 22, 11); ctx.fillStyle = look.accessoryColor; ctx.fill();
+    ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(-30, -TORSO + 6, 19, 52, 8); ctx.fill(); ctx.stroke();
+  }
+  arm(p.armNear, false);
+  ctx.restore();
+}
+
+function tail(ctx: Ctx, look: Look, p: Pose) {
+  const swing = Math.sin(p.squash * 60 + p.legNear[0] * 2) * 18;
+  if (look.species === 'cat' || look.species === 'dog') {
+    const up = look.species === 'cat' ? -95 : -55;
+    const path = () => { ctx.beginPath(); ctx.moveTo(-26, -8); ctx.bezierCurveTo(-85, 10, -95 + swing, -40, -78 + swing, up); };
+    path(); ctx.strokeStyle = LINE; ctx.lineWidth = 21; ctx.stroke();
+    path(); ctx.strokeStyle = look.skin; ctx.lineWidth = 14; ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(-36, -10, 13, 0, TAU);
+    ctx.fillStyle = look.species === 'rabbit' ? '#ffffff' : look.skin; ctx.fill();
+    ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
+  }
+}
+
+type Blob = (x: number, y: number, rx: number, ry: number, fill: string, angle?: number, line?: number) => void;
+
+function head(ctx: Ctx, look: Look, f: Face, blob: Blob) {
+  const cy = -HEAD + 4, skin = look.skin, species = look.species;
+  const outline = () => { ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke(); };
+  const hair = species === 'person' ? look.hairStyle : 'none';
+
+  if (hair === 'long' || hair === 'bob') {
+    const drop = hair === 'long' ? 78 : 26;
+    ctx.beginPath(); ctx.moveTo(-60, cy - 6);
+    ctx.bezierCurveTo(-72, cy + 40, -66, cy + drop, -48, cy + drop + 8);
+    ctx.quadraticCurveTo(-6, cy + drop + 14, 28, cy + 44); ctx.lineTo(30, cy - 20); ctx.closePath();
+    ctx.fillStyle = shade(look.hair, -0.12); ctx.fill(); outline();
+  }
+  if (hair === 'bun') blob(-40, cy - 50, 24, 24, look.hair);
+
+  if (species === 'cat' || species === 'dog' || species === 'bear' || species === 'rabbit') {
+    for (const [x, inner] of [[-36, -0.28], [32, 0]] as const) {
+      const fur = shade(skin, inner);
+      ctx.save(); ctx.translate(x, cy - 40); ctx.rotate(x < 0 ? -0.3 : 0.25);
+      ctx.beginPath();
+      if (species === 'cat') { ctx.moveTo(-22, 14); ctx.lineTo(-4, -38); ctx.lineTo(22, 10); ctx.closePath(); }
+      else if (species === 'rabbit') ctx.ellipse(0, -44, 15, 56, 0, 0, TAU);
+      else if (species === 'bear') ctx.arc(0, -8, 21, 0, TAU);
+      else { ctx.moveTo(-14, -6); ctx.bezierCurveTo(-34, 0, -40, 52, -20, 62); ctx.bezierCurveTo(-2, 60, 10, 20, 14, -4); ctx.closePath(); }
+      ctx.fillStyle = species === 'dog' ? shade(skin, -0.25) : fur; ctx.fill(); outline();
+      if (species === 'rabbit') { ctx.beginPath(); ctx.ellipse(0, -42, 7, 42, 0, 0, TAU); ctx.fillStyle = '#f7b7c0'; ctx.fill(); }
+      if (species === 'cat') { ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(-3, -20); ctx.lineTo(11, 5); ctx.closePath(); ctx.fillStyle = '#f7b7c0'; ctx.fill(); }
+      ctx.restore();
+    }
+  }
+
+  if (species === 'robot') {
+    ctx.beginPath(); ctx.moveTo(0, cy - 48); ctx.lineTo(0, cy - 78); ctx.strokeStyle = LINE; ctx.lineWidth = 5; ctx.stroke();
+    blob(0, cy - 82, 9, 9, look.accessoryColor);
+    ctx.beginPath(); ctx.roundRect(-58, cy - 50, 116, 100, 22); ctx.fillStyle = skin; ctx.fill(); outline();
+    ctx.beginPath(); ctx.roundRect(-40, cy - 32, 92, 62, 16); ctx.fillStyle = '#1f2937'; ctx.fill();
+  } else {
+    if (species === 'person') blob(-50, cy + 6, 11, 14, skin);
+    blob(0, cy, HEAD, HEAD * 0.96, skin);
+  }
+  if (species === 'cat' || species === 'dog' || species === 'bear' || species === 'rabbit') {
+    ctx.beginPath(); ctx.ellipse(18, cy + 22, 30, 22, 0, 0, TAU); ctx.fillStyle = shade(skin, 0.55); ctx.fill();
+  }
+
+  // Face, set towards the side the puppet looks to.
+  const robot = species === 'robot', ink = robot ? '#7ef0d2' : '#221c2b';
+  const ex = [-8, 32], ey = cy - 4;
+  if (f.blush > 0) {
+    ctx.globalAlpha *= 0.45 * f.blush; ctx.fillStyle = '#ef6f7f';
+    for (const x of [-20, 44]) { ctx.beginPath(); ctx.ellipse(x, ey + 21, 10, 6, 0, 0, TAU); ctx.fill(); }
+    ctx.globalAlpha /= 0.45 * f.blush;
+  }
+  for (const x of ex) {
+    const rx = 6.6 * f.eyeSize, ry = 9.6 * f.eyeSize * f.eyeOpen, gx = x + f.lookX * 4, gy = ey + f.lookY * 4;
+    ctx.fillStyle = f.heart > 0.5 ? '#e63960' : ink; ctx.strokeStyle = ink;
+    if (f.heart > 0.5 && f.eyeOpen > 0.3) heart(ctx, gx, gy, 11);
+    else if (ry < 1.6) { ctx.beginPath(); ctx.arc(gx, gy - 3, 8, 0.25 * Math.PI, 0.75 * Math.PI); ctx.lineWidth = 3.5; ctx.stroke(); }
+    else {
+      ctx.beginPath(); ctx.ellipse(gx, gy, rx, ry, 0, 0, TAU); ctx.fill();
+      if (!robot) { ctx.beginPath(); ctx.arc(gx + 2.2, gy - ry * 0.38, 2.3 * f.eyeSize, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill(); }
+    }
+  }
+  if (!robot) {
+    ctx.strokeStyle = species === 'person' ? shade(look.hair, -0.25) : LINE; ctx.lineWidth = 4;
+    ex.forEach((x, i) => {
+      const y = ey - 18 - f.browRaise * 7, tilt = f.browTilt * 6 * (i ? -1 : 1);
+      ctx.beginPath(); ctx.moveTo(x - 9, y - tilt * 0.6); ctx.quadraticCurveTo(x, y - 4, x + 9, y + tilt * 0.6); ctx.stroke();
+    });
+  }
+  const mx = 14, my = cy + (robot ? 16 : 27);
+  if (species === 'person') { ctx.beginPath(); ctx.arc(20, cy + 11, 5, -0.4 * Math.PI, 0.45 * Math.PI); ctx.strokeStyle = shade(skin, -0.35); ctx.lineWidth = 3; ctx.stroke(); }
+  else if (!robot) { ctx.beginPath(); ctx.ellipse(18, cy + 11, 8, 5.5, 0, 0, TAU); ctx.fillStyle = species === 'rabbit' ? '#e5798a' : '#33262f'; ctx.fill(); }
+  if (f.mouthOpen > 0.08) {
+    const wide = lerp(17, 8.5, f.mouthRound), tall = 3 + f.mouthOpen * 14;
+    ctx.beginPath(); ctx.ellipse(mx, my + tall * 0.35, wide, tall, 0, 0, TAU); ctx.fillStyle = robot ? ink : '#6b1f2e'; ctx.fill();
+    if (!robot) {
+      ctx.save(); ctx.clip(); ctx.beginPath(); ctx.ellipse(mx, my + tall * 1.15, wide * 0.8, tall * 0.7, 0, 0, TAU); ctx.fillStyle = '#e57b84'; ctx.fill(); ctx.restore();
+      ctx.beginPath(); ctx.ellipse(mx, my + tall * 0.35, wide, tall, 0, 0, TAU); ctx.strokeStyle = LINE; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+  } else {
+    ctx.beginPath(); ctx.moveTo(mx - 14, my - f.smile * 3); ctx.quadraticCurveTo(mx, my + f.smile * 12, mx + 14, my - f.smile * 3);
+    ctx.strokeStyle = robot ? ink : LINE; ctx.lineWidth = 3.5; ctx.stroke();
+  }
+
+  if (hair !== 'none') hairFront(ctx, look, cy);
+  if (look.accessory === 'glasses') {
+    ctx.strokeStyle = look.accessoryColor; ctx.lineWidth = 4;
+    for (const x of ex) { ctx.beginPath(); ctx.arc(x, ey, 16, 0, TAU); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(8, ey); ctx.lineTo(16, ey); ctx.moveTo(-24, ey); ctx.lineTo(-48, ey - 4); ctx.stroke();
+  }
+  if (look.accessory === 'hat') {
+    ctx.beginPath(); ctx.moveTo(-44, cy - 36); ctx.bezierCurveTo(-40, cy - 92, 40, cy - 92, 44, cy - 36); ctx.closePath();
+    ctx.fillStyle = look.accessoryColor; ctx.fill(); outline();
+    ctx.beginPath(); ctx.ellipse(6, cy - 36, 66, 11, 0.03, 0, TAU); ctx.fill(); outline();
+  }
+  if (look.accessory === 'crown') {
+    ctx.beginPath(); ctx.moveTo(-34, cy - 44); ctx.lineTo(-38, cy - 82); ctx.lineTo(-16, cy - 62); ctx.lineTo(0, cy - 90);
+    ctx.lineTo(16, cy - 62); ctx.lineTo(38, cy - 82); ctx.lineTo(34, cy - 44); ctx.closePath();
+    ctx.fillStyle = look.accessoryColor; ctx.fill(); outline();
+  }
+}
+
+function hairFront(ctx: Ctx, look: Look, cy: number) {
+  ctx.fillStyle = look.hair; ctx.strokeStyle = LINE; ctx.lineWidth = 3.5;
+  if (look.hairStyle === 'curly') {
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (1.02 + i * 0.105), x = Math.cos(a) * 54, y = cy + Math.sin(a) * 52;
+      ctx.moveTo(x + 19, y); ctx.arc(x, y, 19, 0, TAU);
+    }
+    ctx.stroke(); ctx.fill(); return;
+  }
+  ctx.beginPath();
+  if (look.hairStyle === 'spiky') {
+    ctx.moveTo(-60, cy + 8);
+    for (let i = 0; i <= 5; i++) {
+      const a = Math.PI * (1.06 + i * 0.16), b = a + 0.25;
+      ctx.lineTo(Math.cos(a) * 88, cy + Math.sin(a) * 86); ctx.lineTo(Math.cos(b) * 58, cy + Math.sin(b) * 56);
+    }
+    ctx.lineTo(46, cy - 30); ctx.quadraticCurveTo(0, cy - 20, -40, cy - 24); ctx.closePath();
+  } else {
+    ctx.moveTo(-60, cy + 12);
+    ctx.bezierCurveTo(-74, cy - 44, -34, cy - 72, 4, cy - 68);
+    ctx.bezierCurveTo(44, cy - 68, 66, cy - 36, 58, cy - 10);
+    ctx.quadraticCurveTo(48, cy - 34, 26, cy - 34);
+    ctx.quadraticCurveTo(-8, cy - 26, -30, cy - 30);
+    ctx.quadraticCurveTo(-44, cy - 14, -46, cy + 12); ctx.closePath();
+  }
+  ctx.fill(); ctx.stroke();
+}
+
+export function heart(ctx: Ctx, x: number, y: number, r: number) {
+  ctx.beginPath(); ctx.moveTo(x, y + r * 0.9);
+  ctx.bezierCurveTo(x - r * 1.6, y - r * 0.2, x - r * 0.7, y - r * 1.2, x, y - r * 0.4);
+  ctx.bezierCurveTo(x + r * 0.7, y - r * 1.2, x + r * 1.6, y - r * 0.2, x, y + r * 0.9);
+  ctx.closePath(); ctx.fill();
+}
+
+/** Size of the puppet around its anchor, for selection boxes and framing. */
+export function characterBounds(look: Look) {
+  const b = BUILD[look.build], h = (148 * b.leg + TORSO + 14 + HEAD * 2 * b.head + 20) * b.scale;
+  return { x: -75 * b.wide * b.scale, y: -h, width: 150 * b.wide * b.scale, height: h };
+}
