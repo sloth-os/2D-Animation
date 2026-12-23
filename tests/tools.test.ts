@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { allTools } from '../src/tools/registry.ts';
+import { SFX } from '../src/engine/synth.ts';
+import { filmLength } from '../src/engine/film.ts';
+import { host } from './help.ts';
+
+describe('the tools', () => {
+  it('have names, words and closed schemas an agent can use', () => { expect(new Set(allTools.map((t) => t.name)).size).toBe(allTools.length); for (const t of allTools) { expect(t.name).toMatch(/^[a-z_]{3,64}$/); expect(t.description.length, t.name).toBeGreaterThan(15); expect(t.parameters.type).toBe('object'); } });
+  it('make a small film, and undo it step by step', async () => {
+    const { ok, store } = host();
+    await ok('update_film', { name: 'Tide' });
+    const c = await ok('add_character', { name: 'Miso', species: 'cat' });
+    await ok('add_scene', { name: 'Shore', seconds: 4 });
+    await ok('add_prop', { scene: 'Shore', kind: 'sunset' }); await ok('place_character', { scene: 'shore', character: c.id, x: 200 });
+    await ok('direct_character', { scene: 'Shore', character: 'Miso', cues: [{ at: 0, action: 'walk', move_to_x: 700, move_seconds: 2 }, { at: 2, action: 'wave' }] });
+    await ok('add_dialogue', { scene: 'Shore', character: 'Miso', text: 'The tide is late.', at: 2 });
+    await ok('add_sound', { scene: 'Shore', effect: Object.keys(SFX)[0], at: 1 });
+    const scene = store.project.scenes.find((s) => s.name === 'Shore')!, layer = scene.layers.find((l) => l.content.type === 'character')!;
+    expect(layer.transform.x.keys.map((k) => k.value)).toEqual([200, 700]); expect(store.project.audio.some((a) => a.track === 'dialogue' && a.mouth?.length)).toBe(true); expect(filmLength(store.project)).toBeGreaterThanOrEqual(96);
+    while (store.past.length) store.undo();
+    expect(store.project.characters).toEqual([]); expect(store.project.scenes).toHaveLength(1);
+  });
+  it('answer mistakes in words', async () => {
+    const { run } = host();
+    for (const [name, args, say] of [['add_prop', { scene: 'Moon', kind: 'sunset' }, /no scene "Moon"/], ['add_prop', { scene: 1, kind: 'dragon' }, /dragon|kind/], ['add_scene', { name: 'x', seconds: 'long' }, /seconds/], ['nope', {}, /no tool/], ['generate_image', { prompt: 'x' }, /not connected/]] as const) { const r = await run(name, args); expect(r.isError, name).toBe(true); expect(r.text).toMatch(say); }
+  });
+  it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
+});

@@ -96,7 +96,7 @@ export class Studio implements GatewayHost {
     const saved = await db.get<Partial<Settings>>('settings', 'settings').catch(() => undefined);
     if (saved) this.settings = { ...this.settings, ...saved, brain: { ...this.settings.brain, ...saved.brain } };
     const last = await db.get<string>('settings', 'lastFilm').catch(() => undefined), film = last ? await db.get<FilmRecord>('films', last).catch(() => undefined) : undefined;
-    if (film) await this.open(film.project, false); else this.set({ sceneId: this.project.scenes[0].id });
+    if (film) await this.open(film.project, false); else this.set({ sceneId: this.project.scenes[0].id, dialog: 'films' });
     await this.jobs.restore().catch(() => {});
     await this.findCompanion();
     void this.connectGateway(); void this.connectServers(); this.connectMcpClients();

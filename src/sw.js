@@ -1,4 +1,4 @@
-/* Keeps the whole app on the device. __FILES__ and __VERSION__ are filled in by the build. */
+/* Keeps the whole app on the device. The build fills in the version and the list of files. */
 const VERSION = '__VERSION__', CACHE = `studio-${VERSION}`, FILES = __FILES__;
 const SERVER = /^\/(mcp|studio|bridge|gateway|llm|mcp-out)(\/|$)/;
 

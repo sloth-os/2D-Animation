@@ -40,7 +40,6 @@
   "optionalDependencies": {
     "@napi-rs/canvas": "^1.2.1"
   },
-  "license": "UNLICENSED",
   "bin": {
     "2d-animation-studio": "server/main.ts"
   }

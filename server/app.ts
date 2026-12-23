@@ -48,7 +48,7 @@ export function createApp(o: AppOptions) {
     if (path === '/studio/media') {
       const target = url.searchParams.get('url') ?? '';
       if (!media.has(target)) { send(res, 403, { error: 'Only files that mm-gateway made can be fetched here.' }); return true; }
-      await relay(req, res, target, {}, http); return true;
+      await relay(req, res, target, FILE, http); return true;
     }
     if (path.startsWith('/gateway/')) {
       const rest = path.slice('/gateway'.length);
@@ -102,10 +102,13 @@ const json = (req: IncomingMessage) => /^application\/json\b/.test(req.headers['
 function send(res: ServerResponse, status: number, body: unknown) { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body)); }
 
 const FORWARD = ['content-type', 'accept', 'authorization', 'idempotency-key', 'if-none-match', 'mcp-protocol-version', 'mcp-session-id', 'mcp-method', 'mcp-name', 'last-event-id'];
+const FILE: Record<string, string> = {};
 const RETURN = ['content-type', 'etag', 'retry-after', 'location', 'cache-control', 'x-request-id', 'mcp-session-id'];
 async function relay(req: IncomingMessage, res: ServerResponse, target: string, extra: Record<string, string>, http: typeof fetch, inspect?: (text: string) => void) {
   const headers: Record<string, string> = {}, stop = new AbortController();
   for (const h of FORWARD) if (typeof req.headers[h] === 'string') headers[h] = req.headers[h];
+  // A page's key is meant for the gateway or a tool server, never for wherever a finished file is stored.
+  if (extra === FILE) delete headers.authorization;
   for (const [h, v] of Object.entries(req.headers)) if (h.startsWith('mcp-param-') && typeof v === 'string') headers[h] = v;
   // The server's own credential wins over anything the page sent.
   for (const [k, v] of Object.entries(extra)) headers[k.toLowerCase()] = v;
@@ -114,7 +117,8 @@ async function relay(req: IncomingMessage, res: ServerResponse, target: string, 
   let answer: Response;
   try { answer = await http(target, { method: req.method, headers, body: body as never, signal: stop.signal }); }
   catch { if (!res.destroyed) send(res, 502, { detail: 'The studio server is running, but the service behind it did not answer.', code: 'unreachable', error: { message: 'The service did not answer.' } }); return; }
-  const out: Record<string, string> = {};
+  // What comes back is data for the page, never a page of its own.
+  const out: Record<string, string> = { 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox' };
   for (const h of RETURN) { const v = answer.headers.get(h); if (v) out[h] = v; }
   if (inspect && answer.status !== 304 && /json/.test(answer.headers.get('content-type') ?? '')) { const text = await answer.text(); inspect(text); res.writeHead(answer.status, out).end(text); return; }
   res.writeHead(answer.status, out);
