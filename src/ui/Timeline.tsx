@@ -112,14 +112,14 @@ function SceneStrip() {
     const t = setTimeout(async () => {
       for (const [i, scene] of p.scenes.entries()) {
         const own = posters.get(scene.id), cast = [p.characters, p.theme, p.width, p.height].map((x, n) => (n < 2 ? stamp(x) : x)).join();
-        if (own?.scene === scene && own.cast === cast && own.media === p.assets.length) continue;
+        if (own?.scene === scene && own.cast === cast && own.media === s.media.pictures) continue;
         const r = await s.renderFrame(i, Math.floor(scene.duration / 2), 200).catch(() => null);
-        if (r) posters.set(scene.id, { scene, cast, media: p.assets.length, url: `data:${r.mimeType};base64,${r.data}` });
+        if (r) posters.set(scene.id, { scene, cast, media: s.media.pictures, url: `data:${r.mimeType};base64,${r.data}` });
       }
       bump((n) => n + 1);
     }, 350);
     return () => clearTimeout(t);
-  }, [p, s.ui.playing, s.team?.busy]);
+  }, [p, s.media.pictures, s.ui.playing, s.team?.busy]);
   return <div class="strip" role="list" aria-label="Scenes">
     {p.scenes.map((scene, i) => <div role="listitem" key={scene.id} class={`shot ${scene.id === s.scene.id ? 'on' : ''}`} draggable onDragStart={(e) => e.dataTransfer!.setData('text/scene', scene.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer!.getData('text/scene'); if (id) { e.preventDefault(); e.stopPropagation(); moveScene(id, i); } }}>
       {i > 0 && <button type="button" class={`join ${scene.transition.type}`} title={`Transition: ${nice(scene.transition.type)}. Click to change.`} aria-label={`Transition into scene ${i + 1}: ${scene.transition.type}`} onClick={() => editScene('Change transition', (d) => { const n = TRANSITIONS[(TRANSITIONS.indexOf(d.transition.type) + 1) % TRANSITIONS.length]; d.transition = { type: n, frames: n === 'cut' ? 0 : d.transition.frames || Math.round(p.fps / 2) }; }, undefined, scene.id)}>{({ cut: '|', fade: '◐', crossfade: '✕', wipe: '▶', iris: '◎', slide: '⇆', push: '⇅', zoom: '⊕', morph: '∞' } as const)[scene.transition.type]}</button>}

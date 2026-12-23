@@ -142,6 +142,8 @@ export class Studio implements GatewayHost {
     this.resting = this.ui.frame > 0; this.store.load(project); clearTimeout(this.saver); this.saveState = 'saved'; this.emit();
     if (save) await this.saveNow(); else await db.set('lastFilm', project.id).catch(() => {});
     await this.media.load(project);
+    // The first save came before the pictures were there to be in its poster.
+    if (save && this.media.pictures && this.saveState === 'saved') await this.saveNow();
   }
   newFilm(extra: Partial<Project> = {}) { return this.open(newProject(extra)); }
   async deleteFilm(id: string) {

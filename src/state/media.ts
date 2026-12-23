@@ -55,6 +55,8 @@ export class Media implements Resources {
     }
   }
 
+  /** How many pictures and videos can be drawn now: a preview made with fewer is out of date. */
+  get pictures() { return this.images.size + this.videos.size; }
   async load(project: Project) { await Promise.all(project.assets.map((a) => this.ensure(a))); }
   ensure(asset: Asset): Promise<void> {
     if (this.images.has(asset.id) || this.sounds.has(asset.id) || this.videos.has(asset.id)) return Promise.resolve();
