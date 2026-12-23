@@ -20,6 +20,8 @@ export const BIG_SAMPLE = { file: './films/bremen.2dfilm', name: 'The Town Music
 export async function bigSample(tell: (note: string) => void): Promise<File> {
   tell('Fetching the film…');
   const r = await fetch(BIG_SAMPLE.file).catch(() => null);
-  if (!r?.ok) throw new Error('This film is fetched from the web, and it could not be reached just now.');
-  return new File([await r.blob()], 'bremen.2dfilm');
+  // A large download can also break off half way.
+  const film = r?.ok ? await r.blob().catch(() => null) : null;
+  if (!film) throw new Error('This film is fetched from the web, and it could not be reached just now. Try again in a moment.');
+  return new File([film], 'bremen.2dfilm');
 }

@@ -3,6 +3,7 @@
  *   node films/bremen/film.ts                      put the film together from the material in this folder
  *   node films/bremen/film.ts --render out.mp4     and render it (--height 720 for a smaller one)
  *   node films/bremen/film.ts --make --budget 1    make missing voices, music and pictures (MM_GATEWAY_URL, MM_GATEWAY_KEY)
+ *   node films/bremen/film.ts --light --film public/films/bremen.2dfilm   the copy that the site offers
  *   node films/bremen/film.ts --voices             list the models and voices
  */
 import { dirname, join } from 'node:path';
@@ -350,6 +351,13 @@ for (const i of checkFilm(d.h.store.project)) console.log(`${i.level}: ${i.scene
 const p = d.h.store.project; spans(p).forEach((x, i) => console.log(`${(x.start / 24).toFixed(1).padStart(6)}  ${p.scenes[i].name} (${(p.scenes[i].duration / 24).toFixed(1)} s)`));
 console.log(`${end.toFixed(1)} s, ${p.scenes.length} scenes, ${p.audio.filter((c) => c.text).length} lines. Spent now: $${d.spent.toFixed(3)}. Paid so far: $${Object.values(d.manifest).reduce((n, m) => n + (m.cost_usd ?? 0), 0).toFixed(3)}.`);
 if (d.missing.length) console.log(`Without real material: ${d.missing.length} pieces${d.missing.length < 12 ? `: ${d.missing.join(', ')}` : ''}.`);
+if (has('light')) { // A smaller film file, for the site: the same sounds at a lower rate
+  const { spawnSync } = await import('node:child_process');
+  for (const a of p.assets.filter((x) => x.kind === 'audio')) {
+    const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', 'pipe:0', ...(a.name.startsWith('music') ? ['-b:a', '96k'] : ['-ac', '1', '-b:a', '56k']), '-f', 'mp3', 'pipe:1'], { input: d.h.material.get(a.id), maxBuffer: 1 << 26 });
+    if (r.status === 0) { d.h.material.set(a.id, new Uint8Array(r.stdout)); d.h.store.update('Make a sound smaller', (x) => { x.assets.find((y) => y.id === a.id)!.size = r.stdout.length; }); }
+  }
+}
 await d.h.flush();
 if (has('frames')) { // Pictures of the film for a look: --frames DIR [--every 2] [--only "The cat"]
   const { mkdirSync, writeFileSync } = await import('node:fs'), dir = value('frames')!, every = Number(value('every') ?? 3), only = value('only'); mkdirSync(dir, { recursive: true });
