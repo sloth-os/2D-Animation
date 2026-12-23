@@ -287,7 +287,7 @@ export function lineAt(project: Project, frame: number): string {
   }
   return '';
 }
-function caption(ctx: Ctx, project: Project, frame: number, scale: number) {
+export function caption(ctx: Ctx, project: Project, frame: number, scale: number) {
   const text = lineAt(project, frame);
   if (!text) return;
   const size = project.height * 0.045;

@@ -93,7 +93,7 @@ function Sound() {
   </>;
 }
 
-const KINDS: { id: Modality; name: string }[] = [{ id: 'image', name: 'Picture' }, { id: 'video', name: 'Video shot' }, { id: 'music', name: 'Music' }, { id: 'audio', name: 'Voices' }];
+const KINDS: { id: Modality; name: string }[] = [{ id: 'image', name: 'Picture' }, { id: 'video', name: 'Video' }, { id: 'music', name: 'Music' }, { id: 'audio', name: 'Voices' }];
 function Generate() {
   const s = useStudio(), p = s.project, g = s.gatewayState, [kind, setKind] = useState<Modality>('image'), [prompt, setPrompt] = useState(''), [model, setModel] = useState(''), [use, setUse] = useState<'fill' | 'layer' | 'none'>('fill'), [seconds, setSeconds] = useState(8), [see, setSee] = useState(false), [ref, setRef] = useState(''), [price, setPrice] = useState('');
   const models = useMemo(() => g.models.filter((m) => m.modality === kind), [g.models, kind]), on = g.status === 'on', images = p.assets.filter((a) => a.kind === 'image'), silent = p.audio.filter((c) => c.track === 'dialogue' && c.source.type === 'silent' && c.text.trim());

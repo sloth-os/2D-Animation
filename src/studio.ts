@@ -4,7 +4,7 @@ import { newAsset, newClip, newProject } from './engine/defaults.ts';
 import { filmLength, locate, spans } from './engine/film.ts';
 import { mouthFromAudio } from './engine/lipsync.ts';
 import { mixdown } from './engine/mix.ts';
-import { renderFilm, renderScene, videosAt } from './engine/render.ts';
+import { caption, renderFilm, renderScene, videosAt } from './engine/render.ts';
 import type { Asset, BrushTool, Project, Provenance } from './engine/types.ts';
 import { blobToDataUri, GatewayClient, type GatewayModel, type GatewayVoice, type Modality } from './gateway/client.ts';
 import { JobQueue, type Job } from './gateway/jobs.ts';
@@ -265,6 +265,7 @@ export class Studio implements GatewayHost {
     this.media.follow(videosAt(p, film), !!u.playing);
     if (u.playing === 'film') renderFilm(ctx, p, this.filmFrame, this.media, { scale });
     else renderScene(ctx, p, index, u.frame, this.media, { scale, live, ignoreCamera: u.showCamera && !u.playing, ...(drawing && { onion: { layerId: this.layer!.id, before: 2, after: 1 } }) });
+    if (u.playing !== 'film' && p.captions && !u.showCamera) caption(ctx, p, film, scale);
   }
   async renderFrame(index: number, frame: number, width: number): Promise<ToolImage> {
     const p = this.project, scale = width / p.width;

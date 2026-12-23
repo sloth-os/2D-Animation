@@ -115,8 +115,8 @@ The server has no accounts of its own. If you set `HOST` to listen beyond this c
 
 ## What has been tested
 
-- 38 automated tests: the engine, every tool, film files, the mm-gateway client, the relay's limits, MCP over HTTP with current and 2025 clients, and the crew with a scripted model and over a streamed OpenAI-style chat API.
-- The public site in Chromium: the sample film, drawing, acting, playback, MP4 export, storage across visits and the offline worker.
+- 40 automated tests: the engine, the tools, film files, the mm-gateway client, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, and the crew with a scripted model and over a streamed OpenAI-style chat API.
+- The public site in Chromium: the sample film, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - A real mm-gateway with the stand-in provider: a picture and a voice line, made and placed.
 
 Not tested, for want of accounts or devices: a real media provider, a hosted or local language model writing a whole film, Safari, Firefox, a phone, a pen and a microphone.

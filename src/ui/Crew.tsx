@@ -7,7 +7,7 @@ const NAMES: Record<string, string> = { person: 'You', director: 'Director', wri
 
 export function Crew() {
   const s = useStudio(), team = s.team, entries = team?.entries ?? [], [text, setText] = useState(''), end = useRef<HTMLDivElement>(null), ready = !!s.settings.brain.model, busy = !!team?.busy;
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [entries.length, s.approvals.length]);
+  useEffect(() => { if (entries.length || s.approvals.length) end.current?.scrollIntoView({ block: 'nearest' }); }, [entries.length, s.approvals.length]);
   const send = async () => { const t = text.trim(); if (!t) return; try { const crew = await s.crew(); setText(''); await crew.ask(t); } catch (error) { s.note(error instanceof Error ? error.message : String(error), 'error'); } };
   return <div class="crew">
     <div class="crew-top"><Button icon="film" kind="primary" disabled={busy} onClick={() => s.set({ dialog: 'makefilm' })}>Make a film</Button>{busy && <Button icon="stop" kind="danger" onClick={() => team!.stop()}>Stop</Button>}{!busy && entries.length > 0 && <Button kind="quiet" onClick={() => s.resetCrew()}>New talk</Button>}</div>
