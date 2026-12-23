@@ -15,7 +15,8 @@ export interface Made { file: string; mime: string; hash: string; kind: string; 
 type Args = Record<string, unknown>;
 
 export class Director {
-  h: Headless; dir: string; manifest: Record<string, Made> = {}; generate: boolean; missing: string[] = []; spent = 0; budget: number;
+  h: Headless; dir: string; manifest: Record<string, Made> = {}; generate: boolean; missing: string[] = []; failed: string[] = [];
+  private broken: Record<string, number> = {}; spent = 0; budget: number;
   private ids = new Map<string, string>();
   private constructor(h: Headless, dir: string, generate: boolean, budget: number) {
     this.h = h; this.dir = dir; this.generate = generate; this.budget = budget; mkdirSync(dir, { recursive: true });
@@ -42,7 +43,16 @@ export class Director {
     }
     if (!this.generate) { this.missing.push(key); return null; }
     if (this.spent >= this.budget) throw new Error(`The budget of $${this.budget} is used up.`);
-    const { text: _text, ...rest } = args, r = await this.do(tool, { ...rest, wait_seconds: 300 }); if (r.state !== 'done') throw new Error(`${key} is still being made.`);
+    // One piece that fails must not lose the others, which are paid for: it is made on the next run.
+    const { text: _text, max_cost_usd, ...rest } = args, what = tool.replace('generate_', ''), named = [...new Set(Object.entries(process.env).filter(([k]) => ({ image: /_IMAGE_MODEL$/, music: /_MUSIC_MODEL$/, speech: /_(AUDIO|TTS)_MODEL$/ })[what]?.test(k)).map(([, v]) => v!).filter(Boolean))].slice(0, 3);
+    if ((this.broken[what] ?? 0) >= 3) { this.failed.push(key); this.missing.push(key); return null; }
+    let r: any = null; const why: string[] = [];
+    // The models the environment names, then whatever the gateway chooses. A line of speech costs less than a cent, so its price may be unknown.
+    for (const o of [...named.map((model) => ({ model, max_cost_usd })), { max_cost_usd }, ...(what === 'speech' ? [...named.map((model) => ({ model })), {}] : [])]) {
+      try { const x = await this.do(tool, { ...rest, ...o, wait_seconds: 300 }); if (x.state !== 'done') throw new Error('it is still being made'); r = x; break; } catch (e) { why.push(`${(o as Args).model ?? 'any model'}: ${(e as Error).message.split(': ').slice(-2).join(': ').slice(-200)}`); }
+    }
+    if (!r) { this.broken[what] = (this.broken[what] ?? 0) + 1; this.failed.push(key); this.missing.push(key); console.log(`${key} failed. ${why.join(' | ')}`); return null; }
+    this.broken[what] = 0;
     const id = r.made[0].asset as string, asset = this.h.store.project.assets.find((a) => a.id === id)!; let bytes = this.h.material.get(id)!, mime = asset.mime;
     this.spent += r.cost_usd ?? 0; console.log(`${key}: ${r.model}, $${r.cost_usd ?? '?'}, ${asset.width ? `${asset.width}x${asset.height}` : `${asset.seconds?.toFixed(1)} s`}, ${mime}, ${bytes.length >> 10} KB`);
     if (kind === 'image') { const { createCanvas, loadImage } = await import('@napi-rs/canvas'), img = await loadImage(Buffer.from(bytes)), c = createCanvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0); bytes = c.toBuffer('image/webp', 90); mime = 'image/webp'; }
@@ -54,7 +64,7 @@ export class Director {
   /** A painted set, shared by the scenes that play in it. `like` keeps it the same place as another set. */
   async set(key: string, prompt: string, like?: string) {
     const known = this.ids.get(key); if (known) return known;
-    const ref = like ? this.ids.get(like) : null, made = await this.material(key, 'image', 'generate_image', { prompt, name: key, ...(ref && { references: [ref] }), max_cost_usd: 0.08 }, prompt);
+    const ref = like ? this.ids.get(like) : null, made = await this.material(key, 'image', 'generate_image', { prompt, name: key, width: 1344, height: 768, ...(ref && { references: [ref] }), max_cost_usd: 0.08 }, prompt);
     if (made) this.ids.set(key, made.id);
     return made?.id ?? null;
   }

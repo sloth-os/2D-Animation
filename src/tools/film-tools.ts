@@ -92,7 +92,7 @@ export const PLACE = {
   x: S.num('Pixels from the left edge of the picture'), y: S.num('Pixels from the top edge'), scale: S.num('1 is normal size', 0.01, 50), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1),
   depth: S.num('0 moves with the camera plane, 0.9 is far background, negative is close foreground', -2, 1), name: S.str('Layer name'), start: S.num('Seconds into the scene when it appears', 0), end: S.num('Seconds into the scene when it goes', 0),
   behind: S.str('Put it just below this layer. By default it goes on top'),
-  enter: S.one(MOVES, 'How it arrives'), exit: S.one(MOVES, 'How it leaves'), loop: S.one(LOOPS, 'How it moves while it stays'), shadow: S.num('Soft shadow under it', 0, 1),
+  enter: S.one(MOVES, 'How it arrives'), enter_seconds: S.num(undefined, 0.02, 20), exit: S.one(MOVES, 'How it leaves'), exit_seconds: S.num(undefined, 0.02, 20), loop: S.one(LOOPS, 'How it moves while it stays'), shadow: S.num('Soft shadow under it', 0, 1),
 };
 /** Entrance, exit, idle movement and shadow, for tools that add or change a layer. */
 export function setMotion(l: Layer | Draft<Layer>, a: any, fps: number) {
