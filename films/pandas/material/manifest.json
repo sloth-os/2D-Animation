@@ -1,0 +1,92 @@
+{
+ "bao": {
+  "file": "bao.webp",
+  "mime": "image/webp",
+  "hash": "8dc8134c0a2c",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "Character model sheet on a plain pale grey background: BAO, a young giant panda who stands and fights upright like a human martial artist: compact, lean and quick, white fur with black round ears, black eye patches, black arms and black legs, bright amber eyes, a long torn red scarf that streams behind him, cream cloth wrapped around his forearms, a dark teal sleeveless jacket tied with a rope belt, short loose dark trousers, bare paws. One full-body fighting stance on the left, one full-body back view in the middle, one large close-up of his determined face on the right. The same character three times"
+ },
+ "kuro": {
+  "file": "kuro.webp",
+  "mime": "image/webp",
+  "hash": "0ebc0fd5d10d",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "Character model sheet on a plain pale grey background: KURO, a towering older giant panda who stands and fights upright like a human warrior: twice as broad as BAO, ash-grey and black fur, a pale scar across his blind white left eye, his other eye glowing violet, a long tattered charcoal coat with a high collar open over his chest, heavy dark iron bracers, a tied-back tuft of black fur. One full-body looming stance on the left, one full-body back view in the middle, one large close-up of his cold scarred face on the right. The same character three times"
+ },
+ "court": {
+  "file": "court.webp",
+  "mime": "image/webp",
+  "hash": "55b0fb88057a",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "The wide stone courtyard of a ruined mountain temple in heavy rain at dusk: broken pillars, a cracked great stone gate, burnt giant bamboo behind it, wet flagstones that mirror a bruised violet and green sky. Low camera, nobody in the picture"
+ },
+ "exchange-still": {
+  "file": "exchange-still.webp",
+  "mime": "image/webp",
+  "hash": "232939f77c6a",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "Film still, wide low angle, in the rain-soaked temple courtyard of the third picture: BAO, the small panda of the first picture with the red scarf, on the left, his fist stopped in the palm of KURO, the huge panda of the second picture in the long coat, on the right. Both in deep, wide martial arts stances, water bursting outwards from their feet, faces tense, eye to eye"
+ },
+ "exchange": {
+  "file": "exchange.mp4",
+  "mime": "video/mp4",
+  "hash": "d50dab588b0a",
+  "kind": "video",
+  "model": "gemini-omni-1.1-flash",
+  "cost_usd": 0.612,
+  "asked": "A furious close-range martial arts exchange that begins from this picture. KURO shoves the fist aside; BAO ducks under a huge hook, blocks a second blow with crossed forearms, spins and answers with a fast flurry of four punches that KURO parries with his iron bracers, then BAO leaps and lands a spinning kick on KURO’s guard, which drives him sliding back across the wet stone. The camera circles them low and fast. Rain and spray fly off every blow. Hand-drawn 2D anime fight animation of the highest quality, drawn on twos with snappy timing: long held poses, then explosive moves with smear frames and motion lines. Solid weight, clear silhouettes, consistent characters with exactly two arms and two legs each, no morphing. Sound: only the noises of the fight and the rain, no music and no voices."
+ },
+ "thrown-still": {
+  "file": "thrown-still.webp",
+  "mime": "image/webp",
+  "hash": "c4820b6ae8a5",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "Film still, dynamic diagonal composition in the temple courtyard of the third picture: KURO, the huge panda of the second picture, in the foreground, coat flying, his iron-bound fist drawn far back and glowing violet; BAO, the small panda of the first picture with the red scarf, a few steps before him, arms crossed to guard, eyes wide. A line of tall stone pillars behind BAO"
+ },
+ "thrown": {
+  "file": "thrown.mp4",
+  "mime": "video/mp4",
+  "hash": "b756d433d38b",
+  "kind": "video",
+  "model": "gemini-omni-1.1-flash",
+  "cost_usd": 0.612,
+  "asked": "KURO’s fist drives forward in one enormous blow. It lands on BAO’s crossed arms with a blinding flash, and BAO is hurled backwards through the air at terrifying speed. The camera flies along beside him as his back smashes through one stone pillar, then a second and a third, each bursting into tumbling blocks and dust. He twists in the air, digs his claws into the ground and skids to a crouching stop, scarf whipping, and lifts his head with burning amber eyes. Hand-drawn 2D anime fight animation of the highest quality, drawn on twos with snappy timing: long held poses, then explosive moves with smear frames and motion lines. Solid weight, clear silhouettes, consistent characters with exactly two arms and two legs each, no morphing. Sound: only the noises of the fight and the rain, no music and no voices."
+ },
+ "climb": {
+  "file": "climb.mp4",
+  "mime": "video/mp4",
+  "hash": "91ea367b303e",
+  "kind": "video",
+  "model": "gemini-omni-1.1-flash",
+  "cost_usd": 0.612,
+  "asked": "In a dark forest of gigantic green bamboo stalks as thick as towers, in the rain: BAO, the small panda of the first picture with the red scarf, and KURO, the huge panda of the second picture in the long coat, race straight up two neighbouring bamboo stalks, running on all fours, bark splitting under their claws. The camera shoots up with them, looking down past them into the misty depth. They kick off at the same instant, spin through the open air and meet in the middle, forearm against forearm, and a ring of wind bends every stalk outwards and tears the leaves away. Hand-drawn 2D anime fight animation of the highest quality, drawn on twos with snappy timing: long held poses, then explosive moves with smear frames and motion lines. Solid weight, clear silhouettes, consistent characters with exactly two arms and two legs each, no morphing. Sound: only the noises of the fight and the rain, no music and no voices."
+ },
+ "powers-still": {
+  "file": "powers-still.webp",
+  "mime": "image/webp",
+  "hash": "3eaffbed57e6",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "Film still, very wide shot of the ruined temple courtyard of the third picture: BAO, the small panda of the first picture with the red scarf, crouched on the far left inside a tall blazing jade-green aura; KURO, the huge panda of the second picture, crouched on the far right inside a towering violet-black aura with crackling lightning. The flagstones between them crack and small stones float upwards, the rain bends away from both"
+ },
+ "powers": {
+  "file": "powers.mp4",
+  "mime": "video/mp4",
+  "hash": "a0d98df2208b",
+  "kind": "video",
+  "model": "gemini-omni-1.1-flash",
+  "cost_usd": 0.51,
+  "asked": "Both burst forward at the same instant, leaving craters. The camera drops to the ground between them as green light and violet darkness streak together. Their fists meet exactly in the centre: a moment of complete stillness, then a gigantic sphere of green and violet energy swells, tears the flagstones up in rings and turns the whole picture to white light. Hand-drawn 2D anime fight animation of the highest quality, drawn on twos with snappy timing: long held poses, then explosive moves with smear frames and motion lines. Solid weight, clear silhouettes, consistent characters with exactly two arms and two legs each, no morphing. Sound: only the noises of the fight and the rain, no music and no voices."
+ }
+}
