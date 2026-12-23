@@ -1,6 +1,7 @@
 import { newClip } from '../engine/defaults.ts';
 import { filmLength } from '../engine/film.ts';
 import { mouthFromAudio, mouthFromText } from '../engine/lipsync.ts';
+import { voiceLevel } from '../engine/mix.ts';
 import type { Asset, Pcm } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
 import { mediaLayer } from '../tools/film-tools.ts';
@@ -32,6 +33,8 @@ export function voiceLine(store: Store, clipId: string, asset: Asset, pcm: Pcm |
   store.update(`Voice ${clip.name}`, (d) => {
     const c = d.audio.find((x) => x.id === clipId)!;
     c.source = { type: 'asset', assetId: asset.id }; c.duration = duration; c.offset = 0;
+    // A loudness somebody chose stays.
+    if (pcm && c.volume === 1) c.volume = voiceLevel(pcm);
     c.mouth = words?.length ? mouthFromText(c.text, seconds, words) : pcm ? mouthFromAudio(pcm) : mouthFromText(c.text, seconds);
     const scene = d.scenes.find((s) => s.id === c.sceneId), end = c.start + duration + Math.round(p.fps * 0.25);
     if (scene && end > scene.duration) scene.duration = end;

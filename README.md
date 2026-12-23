@@ -91,6 +91,16 @@ toggle: Email alerts = off
 button: Save | Cancel
 ```
 
+## Direct a film with a script
+
+[The Town Musicians of Bremen](films/bremen/film.ts) is a whole tale of almost six minutes, made with the studio's tools: 19 scenes, eight speaking parts, 12 painted sets and two tunes. Open it under **Films** and take it apart, or build it yourself:
+
+```bash
+node films/bremen/film.ts --render bremen.mp4
+```
+
+The script writes each scene in story order. Lines follow one another, and what the characters do hangs on the lines, so the film keeps its timing whatever voice speaks. The generated voices, pictures and music are in [films/bremen/material](films/bremen/material) with their models, prompts and prices, so building the film again costs nothing. After a change to a line or a set, `--make` makes only what changed, through the mm-gateway in `MM_GATEWAY_URL` and `MM_GATEWAY_KEY`. The **Film material** workflow does the same on GitHub with the `ci` environment. It costs money, so it only runs when somebody starts it.
+
 ## Connect mm-gateway
 
 The studio talks to mm-gateway through its own TypeScript SDK, [mm-gateway-ts](https://github.com/sloth-os/mm-gateway-ts), fixed to one version in `package.json`.
@@ -165,12 +175,13 @@ The server has no accounts of its own. If you set `HOST` to listen beyond this c
 
 ## What has been tested
 
-- 63 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, and the crew with a scripted model and over a streamed OpenAI-style chat API.
+- 67 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, and the crew with a scripted model and over a streamed OpenAI-style chat API.
 - The public site in Chromium: four of the six samples (the story, the data story, the explainer and the promo), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - Each Docker image, on a real amd64 or arm64 machine before it is published: the page, MCP, and a film rendered to MP4.
 - The published image with a real mm-gateway and real providers, on each push to `main`: an MCP client has a picture, a voice line, music and a video shot made for a film open in Chrome, and the film is exported to MP4. The film is kept with the run, as `end-to-end-film`.
+- A whole film with real providers: The Town Musicians of Bremen. MiniMax spoke its 56 lines, Gemini painted its 12 sets and Lyria made its two tunes, for $0.85. A script directed it through the studio's tools, not a language model.
 
-The last one spends a little money each time. It takes the keys and models from the `ci` environment on GitHub, under the same names as mm-gateway's own test. Put `[skip e2e]` in a commit message to leave it out.
+The end-to-end test spends a little money each time. It takes the keys and models from the `ci` environment on GitHub, under the same names as mm-gateway's own test. Put `[skip e2e]` in a commit message to leave it out.
 
 Not tested, for want of accounts or devices: a hosted or local language model writing a whole film, Safari, Firefox, a phone, a pen and a microphone.
 

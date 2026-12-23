@@ -57,6 +57,18 @@ export function mixdown(project: Project, lookup: AudioLookup, from = 0, to = fi
   return { sampleRate: RATE, channels: [left, right] };
 }
 
+/**
+ * How much to turn a voice up or down, so that every voice in a film is about as loud: recordings and speech models differ
+ * by ten decibels and more. Only the loud half of the words counts, not the pauses.
+ */
+export function voiceLevel(pcm: Pcm): number {
+  const x = pcm.channels[0], size = Math.round(pcm.sampleRate * 0.05), power: number[] = [];
+  for (let i = 0; i + size <= x.length; i += size) { let sum = 0; for (let j = i; j < i + size; j++) sum += x[j] * x[j]; power.push(sum / size); }
+  const loudest = power.reduce((a, b) => Math.max(a, b), 0), words = power.filter((v) => v > loudest / 100);
+  if (loudest < 1e-7) return 1;
+  return Math.round(clamp(0.11 / Math.sqrt(words.reduce((a, b) => a + b, 0) / words.length), 0.3, 4) * 100) / 100;
+}
+
 export function toWav(pcm: Pcm): Uint8Array<ArrayBuffer> {
   const ch = pcm.channels.length, n = pcm.channels[0].length, bytes = new Uint8Array(44 + n * ch * 2), v = new DataView(bytes.buffer);
   const text = (at: number, s: string) => { for (let i = 0; i < s.length; i++) bytes[at + i] = s.charCodeAt(i); };

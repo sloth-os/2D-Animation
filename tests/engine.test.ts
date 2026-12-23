@@ -3,7 +3,7 @@ import { sample, setKey, setValue, anim } from '../src/engine/anim.ts';
 import { DEFAULT_LOOK, newClip, newLayer, newProject, newScene, newCharacter } from '../src/engine/defaults.ts';
 import { filmLength, locate, spans } from '../src/engine/film.ts';
 import { mouthFromText, sampleMouth } from '../src/engine/lipsync.ts';
-import { fromWav, mixdown, toWav } from '../src/engine/mix.ts';
+import { fromWav, mixdown, toWav, voiceLevel } from '../src/engine/mix.ts';
 import { PROPS } from '../src/engine/props.ts';
 import { pick, renderFilm } from '../src/engine/render.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
@@ -87,4 +87,9 @@ describe('animals', () => {
   it('are as tall as their back says, so that one can stand on another', () => {
     const donkey = { ...DEFAULT_LOOK, species: 'donkey', stance: 'fours' } as Look; expect(backHeight(donkey)).toBeGreaterThan(150); expect(backHeight({ ...donkey, stance: 'upright', species: 'person' })).toBe(0);
   });
+});
+
+it('turns quiet voices up and loud ones down to about the same', () => {
+  const voice = (loud: number) => { const x = new Float32Array(48000); for (let i = 0; i < 40000; i++) x[i] = loud * Math.sin(i / 20) * (Math.sin(i / 3000) > 0 ? 1 : 0); return { sampleRate: 48000, channels: [x] }; };
+  const heard = [0.05, 0.2, 0.4].map((v) => v * voiceLevel(voice(v))); expect(Math.max(...heard) / Math.min(...heard)).toBeLessThan(1.1); expect(voiceLevel(voice(0))).toBe(1);
 });

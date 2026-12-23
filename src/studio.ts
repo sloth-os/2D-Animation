@@ -1,6 +1,6 @@
 import { connect, type BrainSettings } from './agents/models.ts';
 import { Team, type Approval } from './agents/team.ts';
-import { newAsset, newClip, newProject } from './engine/defaults.ts';
+import { uid, newAsset, newClip, newProject } from './engine/defaults.ts';
 import { filmLength, locate, spans } from './engine/film.ts';
 import { mouthFromAudio } from './engine/lipsync.ts';
 import { mixdown } from './engine/mix.ts';
@@ -155,10 +155,11 @@ export class Studio implements GatewayHost {
     for (const a of this.project.assets) { const s = await db.get<StoredBlob>('blobs', a.id); if (s) material.set(a.id, new Uint8Array(await s.blob.arrayBuffer())); }
     return new Blob([packFilm(this.project, material) as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
   }
-  async openFile(file: Blob) {
+  /** `copy` opens it as a film of its own, so that an earlier copy keeps its changes. */
+  async openFile(file: Blob, copy = false) {
     const { project, material, missing } = unpackFilm(new Uint8Array(await file.arrayBuffer()));
     for (const a of project.assets) { const bytes = material.get(a.id); if (bytes) await db.put('blobs', { id: a.id, blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime }) } as StoredBlob); }
-    await this.open(project);
+    await this.open(copy ? { ...project, id: uid('prj') } : project);
     if (missing.length) this.note(`This file does not hold: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}`, 'error');
   }
 

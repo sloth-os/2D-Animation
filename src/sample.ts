@@ -14,3 +14,12 @@ export const SAMPLES = {
 export type SampleId = keyof typeof SAMPLES;
 /** A fresh copy of a sample, so that taking it apart never touches another copy. */
 export async function sampleFilm(id: SampleId = 'story'): Promise<Project> { return { ...sanitize((await SAMPLES[id].load()).default), id: uid('prj') }; }
+
+/** A whole film with its recorded voices and painted sets. It is large, so it is not kept for offline use until it is opened once. */
+export const BIG_SAMPLE = { file: './films/bremen.2dfilm', name: 'The Town Musicians of Bremen', about: 'A whole tale with generated voices, music and sets. Fetched from the web' };
+export async function bigSample(tell: (note: string) => void): Promise<File> {
+  tell('Fetching the film…');
+  const r = await fetch(BIG_SAMPLE.file).catch(() => null);
+  if (!r?.ok) throw new Error('This film is fetched from the web, and it could not be reached just now.');
+  return new File([await r.blob()], 'bremen.2dfilm');
+}
