@@ -1,16 +1,23 @@
 {
  "run": 51286416634,
- "round": 1,
+ "round": 2,
  "stop": false,
  "takes": {
   "flurry-2": 1,
   "flurry-4": 1,
   "spin-2": 1,
   "spin-3": 1,
-  "spin-4": 1
+  "spin-4": 1,
+  "planting-1": 1,
+  "paws-1": 1,
+  "carry-1": 1,
+  "carry-2": 1,
+  "gift-1": 1,
+  "kuro_talk-2": 1,
+  "beam-2": 1
  },
  "places": {
-  "cubs": "Character model sheet on a plain pale grey background, three figures side by side: on the left LITTLE BAO, a tiny round giant panda cub with big amber eyes in a small plain teal jacket with a rope belt; in the middle LITTLE KURO, a taller, sturdy giant panda boy with a tied-back tuft of black fur, both eyes healthy and dark, a plain charcoal tunic with a high collar and a long red scarf around his neck; on the right the MASTER, a very old, bent giant panda whose black fur has faded to silver grey, long white eyebrows hanging down to his chin, a wide woven straw hat on his back, a patched indigo robe and a bundle of green bamboo shoots under one arm. No emblems on the clothes"
+  "cubs": "Character model sheet on a plain pale grey background, three figures side by side, all three are giant pandas covered in fur from head to foot, animal faces, no human skin anywhere: on the left LITTLE BAO, a tiny round giant panda cub, white and black, with big amber eyes and a small plain teal jacket with a rope belt; in the middle LITTLE KURO, a round, sturdy, half-grown giant panda boy, one head taller, white furry face and belly, completely black furry arms, shoulders and legs, a small standing tuft of black fur between his ears, both eyes healthy and dark, a sleeveless plain charcoal jacket and a long red scarf around his neck; on the right the MASTER, a very old, bent giant panda whose black fur has faded to silver grey, long white eyebrows hanging down to his chin, a wide woven straw hat on his back, a patched indigo robe and a bundle of green bamboo shoots under one arm. No emblems on the clothes"
  },
  "drawings": {
   "valley": [
@@ -87,7 +94,7 @@
   ],
   "above": [
    "Dramatic low angle straight up: BAO high in the air before a sky split by lightning, a black shape with a red scarf, one heel raised far above his head. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "BAO comes down heel first, straight at the camera, face fierce"
+   "BAO plunges down at the camera heel first, extreme foreshortening: the sole of his black foot fills the lower half of the picture, his small fierce face and the red scarf far above it, lightning behind him, no ground is seen"
   ],
   "cheek": [
    "Close-up from the side: BAO’s foot a finger’s width from KURO’s cheek, KURO’s eye does not even look. The camera lies on the wet ground and is tilted; behind them only the torn stormy sky and the top of one broken column. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
@@ -95,7 +102,7 @@
    "KURO has not moved a step, the foot still rests against his cheek, his violet eye turns slowly to BAO"
   ],
   "grab": [
-   "Close-up: KURO’s huge black paw has closed around BAO’s ankle, BAO’s shocked face small behind it. The camera lies on the wet ground and is tilted; behind them only the torn stormy sky and the top of one broken column. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
+   "Close-up: KURO’s huge black paw comes from the right edge and holds BAO by one ankle; BAO hangs upside down from it in the middle of the picture, scarf hanging down, arms dangling, eyes wide with shock. Behind them only the torn stormy sky. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
    "KURO swings BAO by the ankle high over his head like a cloth, a round smear in the air",
    "BAO is slammed into the ground on his back, stones burst up around him, his mouth open"
   ],
@@ -115,9 +122,9 @@
    "violet light bursts out behind BAO’s back in the shape of a fist, he is thrown away to the right, scarf and drops hang in the air"
   ],
   "flung": [
-   "Tracking shot from the side: BAO flies backwards through the air towards the right, back first, folded, arms and legs trailing towards the left, violet smoke behind him, background torn into streaks, a stone pillar close behind his back on the right edge. Behind them runs the long dark side wall of the court with a leaning broken column, everything a little tilted. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "BAO’s back breaks through the stone pillar, blocks burst away in all directions, his face twisted with pain",
-   "BAO, smaller, already flies on backwards beyond the falling pillar, the next pillar behind him bursts as well, dust everywhere"
+   "BAO has been struck and flies away from the camera into the depth of the picture, back first: we look at his front, his belly folded, both arms and both legs stretched out loosely towards us, eyes squeezed shut, mouth open in pain, scarf streaming towards us, violet smoke around him; close behind his back stands a thick stone pillar. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
+   "BAO’s back smashes into the pillar behind him, it bursts apart, stone blocks fly towards the camera on all sides, his arms and legs still stretched towards us",
+   "BAO is much smaller and farther away, still flying backwards into the depth, behind him the second and the third pillar burst as well, blocks and dust fill the front of the picture"
   ],
   "pillars": [
    "Very wide shot from far away: a row of five tall stone pillars in the rain, the first on the left just bursts in a cloud of dust. Seen from the side, a long flat picture. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
@@ -145,7 +152,7 @@
    "Extreme close-up, a wide strip: only KURO’s eyes, the left one scarred and glowing violet, the other dark and hard, rain drops on the fur"
   ],
   "kuro_talk": [
-   "Tight low-angle close-up of KURO’s face in three-quarter view looking down to the left, collar high, rain running over the scar, mouth closed, tired and cold. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
+   "Tight low-angle close-up, only head and shoulders in the picture: KURO’s face in three-quarter view looking down to the left at someone smaller, high collar, wind in his fur, rain running over the scar, mouth closed, tired and cold. Behind him nothing but the dark violet storm sky and rain, no water and no ground",
    "only the mouth has changed: it is open, he speaks, a fang shows"
   ],
   "kuro_side": [
@@ -227,10 +234,10 @@
   ],
   "wing": [
    "BAO runs along the wing of the gigantic crane of green light, high above the temple, scarf streaming, every step a splash of light. Clouds and mountains far below. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "BAO leaps off the tip of the wing towards the camera, right fist drawn back, burning green"
+   "BAO has leapt off the wing straight at the camera: extreme foreshortening, his fist burning in jade-green fire fills the left half of the picture, his shouting face behind it, scarf and green feathers of light streaming back"
   ],
   "shatter": [
-   "In the middle of the picture BAO’s green fist and KURO’s violet fist meet in mid-air, behind them the tiger and the crane burst into a thousand glowing splinters. High in the stormy sky. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view"
+   "Extreme low angle, the whole picture is stormy sky: high up BAO comes flying from the left with a burning jade-green fist and KURO from the right with a burning violet fist, the two fists crash together in the middle with a white star; right and left behind them the gigantic green crane of light and the gigantic violet tiger of smoke break into thousands of glowing green and violet splinters"
   ],
   "go": [
    "Very wide shot of the crater: BAO in his green flame on the far left and KURO in his violet flame on the far right, both crouched to leap, a dark line of cracked stone between them. The camera lies in the crater, the two on its rims against the sky. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
@@ -259,15 +266,15 @@
    "the same face, nearer, but in his dark right eye there is doubt"
   ],
   "look": [
-   "BAO and KURO, still in the storm of light, turn their heads and look at each other, both frightened, both understand. Close, both faces large in the picture, side by side. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view"
+   "Close, both faces large in the picture, side by side: BAO on the left and KURO on the right have turned their heads and look into each other’s eyes, both with wide open, frightened eyes and slightly open mouths, all anger gone, green light on BAO and violet light on KURO. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view"
   ],
   "side": [
    "BAO on the left and KURO on the right stand shoulder to shoulder in front of the burning stalk, both paws raised to the sky, green and violet light winding around their arms. Low camera, behind them the stormy sky. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
    "both throw their arms up, a double spiral of green and violet light shoots straight up from their paws"
   ],
   "beam": [
-   "Very wide shot: a gigantic pillar of twined jade-green and violet light rises from the crater into the storm clouds, two tiny figures at its foot, the stalk behind them. Seen from a far mountain slope. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "the pillar has torn a huge round hole into the clouds, golden evening light falls through it"
+   "Very wide shot from a far mountain slope: a gigantic pillar of twined jade-green and violet light rises from a tiny ruined courtyard in a dark valley up into the storm clouds and lights the mountains. No figures are seen, they are too far away. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
+   "the pillar has torn a huge round hole into the clouds, golden evening light falls through it into the valley"
   ],
   "ember": [
    "The single green bamboo stalk at the edge of the crater, bent by the storm of light, its leaves torn away, the first leaf catches fire. Close, the stalk large in the picture. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
@@ -296,7 +303,8 @@
    "only the mouth has changed: it is open, he speaks quietly, almost smiling"
   ],
   "together": [
-   "Medium wide shot: BAO on the left and KURO on the right sit on the ground back to back, leaning on each other, eyes closed, smiling; before them the red scarf is wound around three little sticks like a fence around the tiny green bamboo shoot; the sun rises behind them. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view"
+   "Medium wide shot: BAO on the left and KURO on the right sit on the ground back to back, leaning on each other, eyes closed, smiling; before them the red scarf is wound around three little sticks like a fence around the tiny green bamboo shoot; the sun rises behind them. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
+   "almost the same drawing: the wind has moved the ends of the red scarf and their fur, KURO has closed his eyes and smiles"
   ],
   "flames": [
    "LITTLE BAO sits alone, crying, between walls of fire, stretching his paws towards a green bamboo stalk in a ring of stones. Close to the ground, the fire towers over him. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view"
@@ -306,7 +314,26 @@
    "LITTLE KURO, bent over LITTLE BAO, shields him with his back while sparks rain down on them"
   ],
   "gift": [
-   "After the fire, grey morning rain: LITTLE KURO, a bandage over his left eye, kneels and winds his long red scarf around the neck of sobbing LITTLE BAO, burnt black stalks behind them, one green stalk left. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view"
+   "After the fire, grey morning rain: LITTLE KURO, a bandage over his left eye, kneels and winds his long red scarf around the neck of sobbing LITTLE BAO, burnt black stalks behind them, one green stalk left. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
+   "almost the same drawing: LITTLE KURO has pulled the scarf tight and rests his paw on LITTLE BAO’s head, the ends of the scarf blow to the right"
+  ],
+  "counter": [
+   "Extreme close-up of the two faces, a double blow at the same instant: BAO’s fist is buried deep in KURO’s cheek and KURO’s big fist is buried deep in BAO’s cheek, their arms cross in the middle, both faces are pressed out of shape, eyes squeezed, drops fly, white flash behind them, night sky",
+   "an instant later: both heads are thrown back by the blows, BAO to the left and KURO to the right, their arms still stretched, drops hang in the air between them in front of the moon"
+  ],
+  "cross": [
+   "Seen steeply from below, looking up two neighbouring giant bamboo stalks: BAO on the left stalk and KURO on the right stalk race straight upwards on all fours, claws tearing splinters from the bark, both seen from below and behind, turning their heads to glare at each other, the pale sky far above",
+   "same race an instant later, both higher up and smaller, the other paws forward, KURO strikes out sideways at BAO with one arm, splinters fly"
+  ],
+  "moon": [
+   "Silent wide shot: before the enormous full moon the small black silhouettes of BAO on the left, scarf floating, and KURO on the right, coat spread, hang weightless in the sky, facing each other, a sea of clouds below",
+   "almost the same drawing: only scarf, coat and fur have moved, the scarf now curls upwards, the coat spreads wider, both have drifted a little closer",
+   "almost the same drawing: only scarf, coat and fur have moved, the scarf lies flat to the left, the coat folds in, a few cloud shreds drift up"
+  ],
+  "standoff": [
+   "Very wide symmetrical shot from low down: BAO on the far left and KURO on the far right stand far apart in fighting stances, the single green bamboo stalk exactly between them in the distance, rain, tense",
+   "almost the same drawing: only scarf, coat and rain have moved in the wind, the scarf whips up, the coat blows to the right",
+   "almost the same drawing: BAO has sunk deeper into his stance, KURO has clenched his fists, the scarf blows straight to the left"
   ]
  }
 }
