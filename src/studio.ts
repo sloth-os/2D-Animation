@@ -205,6 +205,14 @@ export class Studio implements GatewayHost {
     return asset;
   }
   mouthFor(assetId: string) { const pcm = this.media.sound(assetId); return pcm ? mouthFromAudio(pcm) : []; }
+  repaint: NonNullable<GatewayHost['repaint']> = async (id, name, painter) => {
+    const old = this.project.assets.find((a) => a.id === id), img = this.media.image(id); if (!old || !img) throw new Error(`There is no picture "${id}" on this device.`);
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d')!; x.drawImage(img, 0, 0);
+    const data = x.getImageData(0, 0, c.width, c.height), part = painter(data) ?? { x: 0, y: 0, width: c.width, height: c.height }; x.putImageData(data, 0, 0);
+    const out = document.createElement('canvas'); out.width = part.width; out.height = part.height; out.getContext('2d')!.drawImage(c, -part.x, -part.y);
+    const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png')); if (!blob) throw new Error('The picture could not be saved.');
+    return this.keep(blob, { name, kind: 'image', provenance: { ...old.provenance } });
+  };
   async assetUri(id: string) {
     const stored = await db.get<StoredBlob>('blobs', id);
     if (!stored) throw new Error(`There is no material "${id}" on this device.`);

@@ -1,6 +1,7 @@
 import type { Draft } from 'immer';
 import { anim, clamp, sample, setKey } from '../engine/anim.ts';
 import { checkFilm } from '../engine/check.ts';
+import { cutOut } from '../engine/cutout.ts';
 import { newCharacter, newClip, newLayer, newScene, newShape, newText, uid } from '../engine/defaults.ts';
 import { filmLength, overlap, spans } from '../engine/film.ts';
 import { mouthFromAudio, mouthFromText, speechSeconds } from '../engine/lipsync.ts';
@@ -26,6 +27,8 @@ export interface ToolHost {
   /** Draw a frame of a scene as a PNG or JPEG. */
   renderFrame?(sceneIndex: number, frame: number, width: number): Promise<ToolImage>;
   signal?: AbortSignal;
+  /** Paint a picture of the material anew, as a new piece of material with see-through parts. The painter may say which part to keep. */
+  repaint?(assetId: string, name: string, painter: (p: { data: Uint8ClampedArray; width: number; height: number }) => { x: number; y: number; width: number; height: number } | null): Promise<{ id: string; name: string; width?: number; height?: number }>;
 }
 export interface Tool<H extends ToolHost = ToolHost> {
   name: string;
@@ -92,10 +95,11 @@ export const PLACE = {
   x: S.num('Pixels from the left edge of the picture'), y: S.num('Pixels from the top edge'), scale: S.num('1 is normal size', 0.01, 50), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1),
   depth: S.num('0 moves with the camera plane, 0.9 is far background, negative is close foreground', -2, 1), name: S.str('Layer name'), start: S.num('Seconds into the scene when it appears', 0), end: S.num('Seconds into the scene when it goes', 0),
   behind: S.str('Put it just below this layer. By default it goes on top'),
-  enter: S.one(MOVES, 'How it arrives'), enter_seconds: S.num(undefined, 0.02, 20), exit: S.one(MOVES, 'How it leaves'), exit_seconds: S.num(undefined, 0.02, 20), loop: S.one(LOOPS, 'How it moves while it stays'), shadow: S.num('Soft shadow under it', 0, 1),
+  enter: S.one(MOVES, 'How it arrives'), enter_seconds: S.num(undefined, 0.02, 20), exit: S.one(MOVES, 'How it leaves'), exit_seconds: S.num(undefined, 0.02, 20), loop: S.one(LOOPS, 'How it moves while it stays'), shadow: S.num('Soft shadow under it', 0, 1), motion_blur: S.num('Blur along its way when it or the camera moves fast. 0.5 is usual, 1 to 2 is a smear, 0 is off', 0, 4),
 };
 /** Entrance, exit, idle movement and shadow, for tools that add or change a layer. */
 export function setMotion(l: Layer | Draft<Layer>, a: any, fps: number) {
+  if (a.motion_blur != null) { if (a.motion_blur) l.shutter = a.motion_blur; else delete l.shutter; }
   if (a.shadow != null) { if (a.shadow) l.shadow = a.shadow; else delete l.shadow; }
   if (a.enter == null && a.exit == null && a.loop == null && a.enter_seconds == null && a.exit_seconds == null) return;
   const m = l.motion ?? newMotion(fps);
@@ -136,7 +140,7 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]) }
     : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), strokes: x.strokes.length })) }
     : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
-    : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height], ...(c.type === 'video' && c.time && { shows: c.time.keys.map((k) => [sec(k.frame + layer.start, fps), k.value, k.ease]) }), ...(c.type === 'video' && c.hold && { hold: c.hold }) } : describeBlock(c, layer.start, fps);
+    : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height], ...(c.type === 'video' && c.time && { shows: c.time.keys.map((k) => [sec(k.frame + layer.start, fps), k.value, k.ease]) }), ...(c.type === 'video' && c.hold && { hold: c.hold }), ...(c.type === 'image' && c.poses && { poses: c.poses.map((q) => [sec(q.frame + layer.start, fps), q.assetId]) }) } : describeBlock(c, layer.start, fps);
   return {
     id: layer.id, name: layer.name, type: c.type, ...detail, x: now('x'), y: now('y'), scale: now('scaleX'), rotation: now('rotation'), opacity: now('opacity'), depth: layer.depth,
     ...(q && { box_on_screen: [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))].map(Math.round) }),
@@ -370,6 +374,32 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
+    name: 'set_poses', title: 'Animate with drawings', description: 'Turn a placed picture into a sequence of drawings, as cels are animated: each drawing takes over at its time and stays until the next. Fast action changes the drawing every 2 to 4 film frames, and holds the strong poses much longer. animate moves the whole sequence, and motion_blur smears it on the way. Give all the drawings: earlier ones are replaced.',
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id of the picture'), poses: S.list(S.obj({ at: AT, asset: S.str('Asset id or name'), scale: S.num('Against the layer’s usual size', 0.01, 50), x: S.num('Moves this drawing, in pixels of the layer'), y: S.num(), feet: S.bool('Stand on the same line as the first drawing, whatever its height') }, ['at', 'asset'])) }, ['scene', 'layer', 'poses']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer), c = layer.content; if (c.type !== 'image') return fail(`"${layer.name}" is not a picture.`);
+      const base = p.assets.find((x) => x.id === c.assetId), k = base?.width ? c.width / base.width : 1;
+      const poses = a.poses.map((q: any) => {
+        const m = p.assets.find((x) => x.id === q.asset) ?? p.assets.find((x) => x.name.toLowerCase() === q.asset.toLowerCase()) ?? fail(`There is no material "${q.asset}".`); if (m.kind !== 'image') fail(`"${m.name}" is not a picture.`);
+        const size = k * (q.scale ?? 1), width = Math.round((m.width ?? 640) * size), height = Math.round((m.height ?? 360) * size);
+        return { frame: Math.max(0, Math.round(q.at * p.fps) - layer.start), assetId: m.id, width, height, x: q.x ?? 0, y: (q.y ?? 0) + (q.feet ? (c.height - height) / 2 : 0) };
+      }).sort((x: { frame: number }, y: { frame: number }) => x.frame - y.frame);
+      store.update(`Animate ${layer.name}`, (d) => { const l = inLayer(d, s.id, layer.id).content; if (l.type === 'image') { if (poses.length) l.poses = poses; else delete l.poses; } });
+      return json({ drawings: poses.length });
+    },
+  }),
+  tool({
+    name: 'cut_out', title: 'Cut a drawing out', description: 'Make the plain backdrop of a picture clear, so that a drawn figure can stand on any set. Best with a figure generated on a flat bright green. Gives a new picture, trimmed to what is left.',
+    parameters: S.obj({ asset: S.str('Asset id or name'), name: S.str('Name of the new picture'), color: S.color('The backdrop’s colour. Found by itself when left out'), reach: S.num('How unlike the colour may be and still go. 1 is usual', 0.1, 4) }, ['asset']),
+    run: async (a, h) => {
+      const p = h.store.project, m = p.assets.find((x) => x.id === a.asset) ?? p.assets.find((x) => x.name.toLowerCase() === a.asset.toLowerCase()) ?? fail(`There is no material "${a.asset}".`);
+      if (m.kind !== 'image') fail(`"${m.name}" is not a picture.`); if (!h.repaint) return fail('Pictures cannot be changed here.');
+      const hex = /^#([0-9a-f]{6})$/i.exec(a.color ?? '')?.[1], color = hex && ([0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]); if (a.color && !color) fail('Give the colour as #rrggbb.');
+      const made = await h.repaint(m.id, a.name ?? `${m.name} cut out`, (q) => { const left = cutOut(q, color || undefined, a.reach ?? 1); return left.width ? left : fail('Nothing would be left. Name the backdrop colour, or use a smaller reach.'); });
+      return json({ asset: made.id, name: made.name, size: [made.width, made.height] });
+    },
+  }),
+  tool({
     name: 'time_video', title: 'Time a video shot', description: 'Decide which moment of a video shot is on screen when: slow motion, speed ramps, freezes and fast forward. Each key says "at this second of the scene, show this second of the shot". Two keys that show the same moment freeze it, which gives a blow its weight. hold 2 or 3 keeps each picture for that many film frames, so that smooth generated video moves like drawn animation.',
     parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id of the video'), keys: S.list(S.obj({ at: AT, shows: S.num('Seconds into the shot', 0), ease: S.one(EASES, 'How the time travels to the next key. Default linear') }, ['at', 'shows']), 'Empty plays it normally'), hold: S.int('Film frames that each picture stays. 1 is every frame', 1, 12) }, ['scene', 'layer']),
     run: (a, { store }) => {
@@ -538,6 +568,7 @@ export function changeFps(d: Draft<Project>, fps: number) {
       if (l.motion) { l.motion.enterFrames = Math.max(1, f(l.motion.enterFrames)); l.motion.exitFrames = Math.max(1, f(l.motion.exitFrames)); }
       if ('cues' in l.content) for (const c of l.content.cues) c.frame = f(c.frame);
       if (l.content.type === 'video' && l.content.time) keys(l.content.time);
+      if (l.content.type === 'image' && l.content.poses) for (const q of l.content.poses) q.frame = f(q.frame);
       if (l.content.type === 'character') { for (const c of l.content.actions) c.frame = f(c.frame); for (const c of l.content.expressions) c.frame = f(c.frame); }
     }
   }

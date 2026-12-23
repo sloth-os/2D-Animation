@@ -47,7 +47,7 @@ function content(v: unknown): Content | null {
     }
     case 'shape': return { type: 'shape', kind: one(o.kind, SHAPES, 'rect'), width: w, height: h, fill: color(o.fill, '#e76f51'), stroke: color(o.stroke, ''), strokeWidth: num(o.strokeWidth, 0, 0, 400), sides: int(o.sides, 5, 3, 64), radius: num(o.radius, 0, 0, 5000), ...(o.fill2 ? { fill2: color(o.fill2, ''), angle: num(o.angle, 45, -360, 360) } : {}) };
     case 'text': return { type: 'text', text: str(o.text, '', 5000), font: str(o.font, 'rounded', 40), size: num(o.size, 64, 4, 2000), color: color(o.color, '#1d2433'), align: one(o.align, ['left', 'center', 'right'] as const, 'center'), weight: int(o.weight, 700, 100, 900), outline: color(o.outline, ''), effect: one(o.effect, TEXT_EFFECTS, 'none'), width: num(o.width, 0, 0, 20000), ...(o.accent ? { accent: color(o.accent, '') } : {}) };
-    case 'image': return { type: 'image', assetId: str(o.assetId, '', 64), width: w, height: h };
+    case 'image': return { type: 'image', assetId: str(o.assetId, '', 64), width: w, height: h, ...(list(o.poses).length ? { poses: steps(list(o.poses, 2000), (q, frame) => ({ frame, assetId: str(q.assetId, '', 64), width: num(q.width, w, 1, 20000), height: num(q.height, h, 1, 20000), x: num(q.x, 0), y: num(q.y, 0) })) } : {}) };
     case 'video': return { type: 'video', assetId: str(o.assetId, '', 64), width: w, height: h, offset: num(o.offset, 0, 0, 1e5), loop: bool(o.loop, false), ...(o.time ? { time: animated(o.time, 0) } : {}), ...(int(o.hold, 1, 1, 12) > 1 ? { hold: int(o.hold, 1, 1, 12) } : {}) };
     case 'prop': {
       const kind = str(o.kind, '', 40);
@@ -79,7 +79,7 @@ function layer(v: unknown): Layer | null {
   return {
     id: str(o.id, '', 64) || uid('lay'), name: str(o.name, 'Layer', 120), visible: bool(o.visible, true), locked: bool(o.locked, false),
     start: int(o.start, 0), end: o.end === null || o.end === undefined ? null : int(o.end, 0), depth: num(o.depth, 0, -2, 1), pinned: bool(o.pinned, false),
-    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), content: c,
+    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shutter, 0, 0, 4) ? { shutter: num(o.shutter, 0, 0, 4) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), content: c,
   };
 }
 function scene(v: unknown, base: Pick<Project, 'width' | 'height' | 'fps'>): Scene {

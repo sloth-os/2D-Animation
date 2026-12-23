@@ -110,6 +110,9 @@ export interface Character {
   voice?: string;
 }
 
+/** One drawing of a sequence, shown from `frame` (counted from the layer's start) until the next. `x`, `y` move its middle. */
+export interface Pose { frame: number; assetId: string; width: number; height: number; x: number; y: number }
+
 export type Content =
   | { type: 'drawing'; cels: Cel[] }
   | {
@@ -124,7 +127,11 @@ export type Content =
       /** Colour of the words between *stars*. Without it stars are just stars. */
       accent?: string;
     }
-  | { type: 'image'; assetId: string; width: number; height: number }
+  | {
+      type: 'image'; assetId: string; width: number; height: number;
+      /** Drawings that take over one after another, so that pictures animate as cels do. */
+      poses?: Pose[];
+    }
   | {
       type: 'video'; assetId: string; width: number; height: number; offset: number; loop: boolean;
       /** The moment of the shot shown at each frame of the layer, in seconds: slow motion, speed ramps and freezes. Replaces `offset` and `loop`. */
@@ -189,6 +196,8 @@ export interface Layer {
   blend: Blend;
   transform: Transform;
   motion?: Motion;
+  /** How much of a frame the shutter stays open: what moves is blurred along its way. 0.5 is usual for film, 0 is off. */
+  shutter?: number;
   /** A soft shadow under the layer, 0 to 1. */
   shadow?: number;
   content: Content;

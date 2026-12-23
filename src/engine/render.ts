@@ -49,7 +49,8 @@ export function invert(m: Matrix): Matrix {
 
 /** Where a shaken camera is thrown at a frame: to the other side every time, never twice the same way. */
 function jolt(frame: number): [number, number, number] {
-  const r = random(Math.floor(frame) * 6151 + 29), side = Math.floor(frame) % 2 ? 1 : -1;
+  // Between two frames it is where the next one finds it, so that motion blur does not see the jump.
+  const f = Math.ceil(frame - 1e-6), r = random(f * 6151 + 29), side = f % 2 ? 1 : -1;
   return [side * (0.45 + r() * 0.55), (r() - 0.5) * 2, r() - 0.5];
 }
 /** Camera view of a plane. Farther planes move less, which is what gives a pan its depth. */
@@ -178,6 +179,7 @@ function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, fra
     const b = contentBox(project, layer, frame), x = b ? b.x + b.width / 2 : 0, y = b ? b.y + b.height / 2 : 0, r = (p.turn * Math.PI) / 180, cos = Math.cos(r) * p.scale, sin = Math.sin(r) * p.scale;
     m = multiply(m, [cos, sin, -sin, cos, x - cos * x + sin * y, y - sin * x - cos * y]);
   }
+  if (layer.shutter && !over.matrix && sweep(ctx, project, index, layer, frame, res, options, alpha, p, scale, w, h)) return;
   const cel = c.type === 'drawing' ? celAt(c.cels, frame - layer.start) : null, live = options.live?.layerId === layer.id, shadow = layer.shadow ?? 0;
   const draw = (to: Ctx) => {
     if (p.wipe < 1) { const b = contentBox(project, layer, frame); if (b) { const pad = Math.max(b.width, b.height) * 0.06; to.beginPath(); to.rect(b.x - pad, b.y - pad, (b.width + pad * 2) * p.wipe, b.height + pad * 2); to.clip(); } }
@@ -203,6 +205,18 @@ function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, fra
   } else { ctx.setTransform(...m); ctx.globalAlpha = alpha; draw(ctx); }
   ctx.restore();
 }
+
+/** Draws what moves as a shutter sees it: many times along its way since the last moment, each time a little. False when nothing moves. */
+function sweep(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions, alpha: number, p: Pose, scale: number, w: number, h: number) {
+  const scene = project.scenes[index], b = contentBox(project, layer, frame), from = Math.max(layer.start, 0, frame - layer.shutter!); if (!b || from >= frame) return false;
+  const at = (f: number) => multiply([scale, 0, 0, scale, p.dx * scale, p.dy * scale], layerMatrix(project, scene, layer, f, options.ignoreCamera)), corners = (m: Matrix) => [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => apply(m, x, y)), now = corners(at(frame)), then = corners(at(from)), far = Math.max(...now.map(([x, y], i) => Math.hypot(x - then[i][0], y - then[i][1])));
+  if (far < 3 * scale) return false;
+  const n = Math.round(clamp(far / (7 * scale), 4, 22)), one = res.createCanvas(w, h), all = res.createCanvas(w, h); all.ctx.globalCompositeOperation = 'lighter'; all.ctx.globalAlpha = 1 / n;
+  for (let i = 0; i < n; i++) { one.ctx.setTransform(1, 0, 0, 1, 0, 0); one.ctx.clearRect(0, 0, w, h); one.ctx.setTransform(...at(lerp(from, frame, (i + 1) / n))); drawContent(one.ctx, project, index, layer, frame, res, p); all.ctx.drawImage(one.canvas, 0, 0); }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = layer.blend === 'normal' ? 'source-over' : layer.blend; ctx.drawImage(all.canvas, 0, 0); ctx.restore(); return true;
+}
+/** The drawing of a sequence that is up at a frame of its layer. */
+export function poseAt(c: Extract<Content, { type: 'image' }>, own: number) { let out = null as null | NonNullable<typeof c.poses>[number]; for (const q of c.poses ?? []) { if (q.frame > own) break; out = q; } return out ?? { frame: 0, assetId: c.assetId, width: c.width, height: c.height, x: 0, y: 0 }; }
 
 function onion(ctx: Ctx, layer: Layer, m: Matrix, frame: number, { before, after }: NonNullable<RenderOptions['onion']>) {
   if (layer.content.type !== 'drawing') return;
@@ -233,8 +247,8 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
     case 'text': drawText(ctx, c, seconds); break;
     case 'prop': drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, (PROPS[c.kind]?.own ? own : frame) / project.fps * c.speed, (x) => paint(project.theme, x)); break;
     case 'image': {
-      const image = res.image(c.assetId);
-      image ? ctx.drawImage(image, -c.width / 2, -c.height / 2, c.width, c.height) : missing(ctx, c, 'Picture is not on this device');
+      const q = poseAt(c, own), image = res.image(q.assetId);
+      image ? ctx.drawImage(image, q.x - q.width / 2, q.y - q.height / 2, q.width, q.height) : missing(ctx, c, 'Picture is not on this device');
       break;
     }
     case 'video': {
@@ -429,6 +443,7 @@ export function contentBox(project: Project, layer: Layer, frame: number): Box |
       return { x: c.width || c.align === 'center' ? -w / 2 : c.align === 'left' ? 0 : -w, y: -h / 2, width: w, height: h };
     }
     case 'character': { const who = project.characters.find((x) => x.id === c.characterId); return who ? characterBounds(who.look) : null; }
+    case 'image': { const q = poseAt(c, frame - layer.start); return { x: q.x - q.width / 2, y: q.y - q.height / 2, width: q.width, height: q.height }; }
     case 'number': { const w = Math.max(numberText(c, c.from).length, numberText(c, c.to).length) * c.size * 0.58; return { x: c.align === 'center' ? -w / 2 : c.align === 'left' ? 0 : -w, y: -c.size * 0.6, width: w, height: c.size * 1.2 }; }
     default: return { x: -c.width / 2, y: -c.height / 2, width: c.width, height: c.height };
   }

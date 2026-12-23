@@ -47,11 +47,13 @@ export class Director {
     if (this.spent >= this.budget) throw new Error(`The budget of $${this.budget} is used up.`);
     // One piece that fails must not lose the others, which are paid for: it is made on the next run.
     const { text: _text, max_cost_usd, ...rest } = args, what = tool.replace('generate_', ''), named = [...new Set(Object.entries(process.env).filter(([k]) => ({ image: /_IMAGE_MODEL$/, music: /_MUSIC_MODEL$/, speech: /_(AUDIO|TTS)_MODEL$/ })[what]?.test(k)).map(([, v]) => v!).filter(Boolean))].slice(0, 3);
-    if ((this.broken[what] ?? 0) >= 3) { this.failed.push(key); this.missing.push(key); return null; }
+    if ((this.broken[what] ?? 0) >= (what === 'image' ? 8 : 3)) { this.failed.push(key); this.missing.push(key); return null; }
     let r: any = null; const why: string[] = [];
     // The models the environment names, then whatever the gateway chooses. A line of speech costs less than a cent, so its price may be unknown.
-    for (const o of [...named.map((model) => ({ model, max_cost_usd })), { max_cost_usd }, ...(what === 'speech' ? [...named.map((model) => ({ model })), {}] : [])]) {
-      try { const x = await this.do(tool, { ...rest, ...o, wait_seconds: 300 }); if (x.state !== 'done') throw new Error('it is still being made'); r = x; break; } catch (e) { why.push(`${(o as Args).model ?? 'any model'}: ${(e as Error).message.split(': ').slice(-2).join(': ').slice(-200)}`); }
+    for (const o of [...named.map((model) => ({ model, max_cost_usd })), ...(what === 'image' ? named.slice(0, 1).flatMap((model) => [{ model, max_cost_usd, after: 6 }, { model, max_cost_usd, after: 20 }]) : []), { max_cost_usd }, ...(what === 'speech' ? [...named.map((model) => ({ model })), {}] : [])]) {
+      // Many drawings at once can be more than a provider takes in a minute, so a picture gets a second and a third chance.
+      const { after, ...how } = o as Args & { after?: number }; if (after) await new Promise((ok) => setTimeout(ok, after * 1000));
+      try { const x = await this.do(tool, { ...rest, ...how, wait_seconds: 300 }); if (x.state !== 'done') throw new Error('it is still being made'); r = x; break; } catch (e) { why.push(`${(o as Args).model ?? 'any model'}: ${(e as Error).message.split(': ').slice(-2).join(': ').slice(-200)}`); }
     }
     if (!r) { this.broken[what] = (this.broken[what] ?? 0) + 1; this.failed.push(key); this.missing.push(key); console.log(`${key} failed. ${why.join(' | ')}`); return null; }
     this.broken[what] = 0;
@@ -70,6 +72,8 @@ export class Director {
     if (made) this.ids.set(key, made.id);
     return made?.id ?? null;
   }
+  /** The asset of a picture made earlier by `set`, or nothing when it is missing. */
+  known(key: string) { return this.ids.get(key) ?? null; }
   /** Where a piece of this film's material lies on the disk. */
   fileOf(id: string) { const key = [...this.ids].find(([, v]) => v === id)?.[0]; if (!key || !this.manifest[key]) throw new Error(`"${id}" is not in the folder.`); return join(this.dir, this.manifest[key].file); }
   /** A moving shot. It starts from a picture, or follows pictures that show who and what is in it. Only one try: every try is paid for. */

@@ -19,6 +19,7 @@ export function checkFilm(project: Project): Issue[] {
       const c = layer.content;
       if (layer.start >= scene.duration) add('problem', `"${layer.name}" starts after the scene ends.`);
       if ((c.type === 'image' || c.type === 'video') && !has.has(c.assetId)) add('problem', `"${layer.name}" has no material.`);
+      if (c.type === 'image') for (const q of c.poses ?? []) if (!has.has(q.assetId)) { add('problem', `"${layer.name}" misses a drawing at ${at(layer.start + q.frame)}.`); break; }
       if (c.type === 'character' && !project.characters.some((x) => x.id === c.characterId)) add('problem', `"${layer.name}" has no character.`);
       if (c.type === 'drawing' && !c.cels.some((x) => x.strokes.length)) add('note', `Drawing layer "${layer.name}" is blank.`);
       if (c.type === 'character') {

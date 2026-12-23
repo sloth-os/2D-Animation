@@ -1,0 +1,57 @@
+/**
+ * The Last Bamboo: a five-minute fight of two pandas. Every picture is a drawing from an image model; all movement comes
+ * from the studio's own tools: drawings that take turns, a camera, speed lines, ink frames, freezes and shaking.
+ *   node films/pandas/film.ts                       put the film together from the material
+ *   node films/pandas/film.ts --make --budget 15    make missing drawings, voices and music (MM_GATEWAY_URL, MM_GATEWAY_KEY)
+ *   node films/pandas/film.ts --render out.mp4 [--height 720] [--from 58 --to 90]   --frames DIR [--every 0.25] [--only name]
+ */
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkFilm } from '../../src/engine/check.ts';
+import { spans } from '../../src/engine/film.ts';
+import { Director } from '../director.ts';
+import { edit, THEMES } from './edit.ts';
+import { DRAWINGS, EXTRA, type Who } from './drawings.ts';
+import { sheets, STYLE } from './look.ts';
+
+const here = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), has = (n: string) => args.includes(`--${n}`), value = (n: string) => (has(n) ? args[args.indexOf(`--${n}`) + 1] : undefined), url = process.env.MM_GATEWAY_URL;
+const d = await Director.open(value('film') ?? '/tmp/pandas.2dfilm', value('material') ?? join(here, 'material'), { gateway: url ? { url, key: process.env.MM_GATEWAY_KEY ?? '' } : undefined, generate: has('make'), budget: Number(value('budget') ?? 15) });
+await d.do('update_film', { name: 'The Last Bamboo', width: 1920, height: 1080, fps: 24, style: STYLE, captions: false });
+await sheets(d);
+await d.do('update_film', { style: 'one finished drawing from a hand-drawn 2D anime feature film: strong tapered black ink outlines, flat cel shading in two tones, painted gouache backgrounds, dramatic rim light, bold dynamic composition, expressive key animation. Drawn, never 3D, never photographic. One single picture that fills the whole frame: no panels, no border, no lettering, no sound-effect words, no speech bubbles, no watermark' });
+for (const [name, [prompt, like]] of Object.entries(EXTRA)) await d.set(name, prompt, like);
+
+/** The model sheets that a drawing must follow, and how the prompt speaks of them. */
+const CAST: Record<Who, [string, string][]> = {
+  '': [], b: [['bao', 'BAO, the small white panda with the red scarf and the teal jacket']], k: [['kuro', 'KURO, the huge panda with the scarred, violet left eye, the long charcoal coat and iron bracers']],
+  bk: [['bao', 'BAO, the small white panda with the red scarf and the teal jacket'], ['kuro', 'KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers']],
+  c: [['cubs', 'the cast LITTLE BAO, LITTLE KURO and the MASTER']], m: [],
+};
+const only = value('shots')?.split(','), jobs = Object.entries(DRAWINGS).filter(([id]) => !only || only.includes(id));
+await Promise.all(Array.from({ length: d.generate ? 6 : 1 }, async () => {
+  for (let job = jobs.shift(); job; job = jobs.shift()) {
+    const [id, { place, who, keys }] = job, cast = CAST[who], once = who === 'bk' ? ' Exactly one BAO and exactly one KURO.' : who === 'b' ? ' Exactly one panda.' : who === 'k' ? ' Exactly one panda.' : '';
+    for (const [i, key] of keys.entries()) {
+      const before = `${id}-${i}`, first = i === 0, refs = first ? [...cast.map(([k]) => k), place] : [before, ...cast.map(([k]) => k)], sheet = (n: number) => cast.map(([, text], k) => `Picture ${n + k} is the model sheet of ${text}.`).join(' ');
+      await d.set(`${id}-${i + 1}`, first
+        ? `${sheet(1)} Picture ${cast.length + 1} shows the place, its light and its weather. Draw this shot, from its own new camera angle: ${key}.${once}`
+        : `Picture 1 is the previous drawing of an animated shot. ${sheet(2)} Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: ${key}.${once}`, refs);
+    }
+  }
+}));
+await edit(d);
+
+const p = d.h.store.project, all = spans(p), total = all.at(-1)!.end / 24, at = (name: string) => { const i = p.scenes.findIndex((s) => s.name === name); if (i < 0) throw new Error(`There is no shot "${name}".`); return all[i].start / 24; };
+for (const [key, from, to, volume, fadeIn, fadeOut] of THEMES(at, total)) {
+  const id = await d.music(`music-${key.name}`, key.prompt, key.seconds); if (!id) continue; const long = p.assets.find((a) => a.id === id)?.seconds ?? d.h.store.project.assets.find((a) => a.id === id)!.seconds!;
+  await d.do('add_sound', { asset: id, track: 'music', at: from, seconds: Math.min(long, to - from), volume, fade_in: fadeIn, fade_out: fadeOut });
+}
+for (const i of checkFilm(d.h.store.project)) if (i.level === 'problem') console.log(`${i.scene ?? ''} ${i.text}`);
+if (has('list')) all.forEach((x, i) => console.log(`${(x.start / 24).toFixed(1).padStart(6)}  ${p.scenes[i].name} (${(p.scenes[i].duration / 24).toFixed(1)} s)`));
+console.log(`${total.toFixed(1)} s, ${p.scenes.length} shots. Spent now: $${d.spent.toFixed(3)}. Paid so far: $${Object.values(d.manifest).reduce((n, m) => n + (m.cost_usd ?? 0), 0).toFixed(3)}.${d.missing.length ? ` Missing ${d.missing.length}: ${d.missing.slice(0, 12).join(', ')}.` : ''}`);
+await d.h.flush();
+if (has('frames')) { const { mkdirSync, writeFileSync } = await import('node:fs'), dir = value('frames')!, only = value('only')?.split(','); mkdirSync(dir, { recursive: true }); for (const [i, s] of d.h.store.project.scenes.entries()) if (!only || only.includes(s.name)) for (let f = 0; f < s.duration; f += Math.round(Number(value('every') ?? 0.5) * 24)) writeFileSync(join(dir, `${String(i + 1).padStart(3, '0')}-${String(f).padStart(4, '0')}.jpg`), Buffer.from((await d.h.renderFrame(i, f, 480)).data, 'base64')); }
+if (value('sound')) { const { mixdown, toWav } = await import('../../src/engine/mix.ts'); (await import('node:fs')).writeFileSync(value('sound')!, toWav(mixdown(d.h.store.project, (id) => d.h.sound(id)))); }
+if (value('render')) await d.h.render(value('render')!, Number(value('height') ?? 1080));
+d.h.close();
+if (d.failed.length) process.exitCode = 1;

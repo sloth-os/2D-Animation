@@ -104,6 +104,12 @@ export class Headless implements GatewayHost {
     renderScene(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, p, index, frame, this.resources, { scale });
     return { data: canvas.toBuffer('image/jpeg', 80).toString('base64'), mimeType: 'image/jpeg' };
   }
+  repaint: NonNullable<GatewayHost['repaint']> = async (id, name, painter) => {
+    const old = this.store.project.assets.find((x) => x.id === id), img = this.images.get(id) as { width: number; height: number } | undefined; if (!old || !img) throw new Error(`There is no picture "${id}".`);
+    const c = this.napi.createCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img as never, 0, 0); const data = x.getImageData(0, 0, img.width, img.height), part = painter(data as never) ?? { x: 0, y: 0, width: img.width, height: img.height }; x.putImageData(data, 0, 0);
+    const out = this.napi.createCanvas(part.width, part.height); out.getContext('2d').drawImage(c, part.x, part.y, part.width, part.height, 0, 0, part.width, part.height);
+    return this.add(new Uint8Array(out.toBuffer('image/png')), { name, kind: 'image', mime: 'image/png', provenance: { ...old.provenance } });
+  };
   gateway() { return this.client; }
   async assetUri(id: string) {
     const a = this.store.project.assets.find((x) => x.id === id), bytes = a && this.material.get(id);

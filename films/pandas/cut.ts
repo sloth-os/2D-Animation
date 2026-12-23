@@ -38,6 +38,21 @@ export class Cut {
     if (!asset) await this.do('add_prop', { kind: 'night', name: 'Stand-in' }); else await this.do('add_media', { asset, name: 'Shot', fill_picture: true, scale: 1.04 });
     await this.do('animate', { layer: 'camera', keys: [{ at: 0, x: from[0], y: from[1], zoom: from[2], ease }, { at: this.seconds, x: to[0], y: to[1], zoom: to[2] }] });
   }
+  /** Drawings one after another: `seq` says which drawing takes over when. The camera goes through `cam`: [second, x, y, zoom, ease]. */
+  async drawn(assets: (string | null)[], seq: [number, number][], o: { cam?: [number, number, number, number, string?][]; blur?: number; name?: string; scale?: number } = {}) {
+    const have = seq.filter(([t, k]) => assets[k] && t < this.seconds), name = o.name ?? 'Drawings';
+    if (!have.length) await this.do('add_prop', { kind: 'rush', name: 'Stand-in' });
+    else { await this.do('add_media', { asset: assets[have[0][1]]!, name, fill_picture: true, scale: o.scale ?? 1.05, motion_blur: o.blur ?? 0.5 }); if (have.length > 1) await this.do('set_poses', { layer: name, poses: have.map(([at, k]) => ({ at: r2(at), asset: assets[k]! })) }); }
+    if (o.cam) await this.do('animate', { layer: 'camera', keys: o.cam.map(([at, x, y, zoom, ease]) => ({ at: r2(Math.min(at, this.seconds)), x, y, zoom, ease: ease ?? 'linear' })) });
+  }
+  /** A spoken line. Gives back when the mouth is open, as a sequence of two drawings. */
+  async say(key: string, text: string, at: number, voice: { voice: string; speed?: number; volume?: number }, shut = 0, open = 1): Promise<{ to: number; lips: [number, number][] }> {
+    const r = await this.do('add_dialogue', { text, at }); await this.d.voice(key, r.sound, { voice: voice.voice, ...(voice.speed && { speed: voice.speed }) }, text);
+    const p = this.d.h.store.project, clip = p.audio.find((c) => c.id === r.sound)!, seconds = clip.duration / p.fps, lips: [number, number][] = [[0, shut]]; if (voice.volume) await this.d.do('update_sound', { sound: r.sound, volume: voice.volume });
+    // A drawn mouth has two positions here and moves on threes, as in most drawn talk.
+    for (let t = 0; t < seconds; t += 3 / p.fps) { const m = clip.mouth.filter((q) => q.t <= t + 0.02).at(-1), k = (m?.open ?? 0) > 0.3 ? open : shut; if (k !== lips.at(-1)![1]) lips.push([at + t, k]); }
+    if (lips.at(-1)![1] !== shut) lips.push([at + seconds, shut]); this.seconds = p.scenes.find((s) => s.name === this.name)!.duration / p.fps; return { to: at + seconds, lips };
+  }
   async shake(at: number, strength: number, seconds = 0.45) { await this.do('animate', { layer: 'camera', replace: false, keys: [...(at > 0.05 ? [{ at: r2(at - 1 / 24), shake: 0, ease: 'hold' }] : []), { at: r2(at), shake: strength, ease: 'out' }, { at: r2(Math.min(this.seconds, at + seconds)), shake: 0 }] }); }
   /** The drawn-up effects are far louder than what comes with a clip, a boom above all. */
   async sound(effect: string, at: number, o: Args & { volume?: number } = {}) { await this.do('add_sound', { effect, at: r2(Math.max(0, at)), ...o, volume: r2((o.volume ?? 0.9) * (effect === 'boom' ? 0.42 : effect === 'rumble' ? 0.5 : 0.7)) }); }
