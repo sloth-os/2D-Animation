@@ -28,7 +28,9 @@ jobs:
           set -euo pipefail
           docker pull -q ghcr.io/sloth-os/mm-gateway:latest && docker tag ghcr.io/sloth-os/mm-gateway:latest mm-gateway || docker build -q -t mm-gateway https://github.com/sloth-os/mm-gateway.git
           # Hand over the provider settings that are set, and nothing else.
-          want='_(IMAGE|VIDEO|MUSIC|AUDIO|TTS)_(API_KEY|BASE_URL|MODEL)$|^VERTEX_|^GATEWAY_API_KEY$'; pass=()
+          # (Names that start with X_ are switched off.) The key between the two is made up for this run.
+          export GATEWAY_API_KEY="$(openssl rand -hex 24)"; echo "::add-mask::$GATEWAY_API_KEY"; echo "MM_GATEWAY_KEY=$GATEWAY_API_KEY" >> "$GITHUB_ENV"
+          want='^(?!X_)[A-Z]+_(IMAGE|VIDEO|MUSIC|AUDIO|TTS)_(API_KEY|BASE_URL|MODEL)$|^VERTEX_'; pass=(-e GATEWAY_API_KEY)
           for from in SECRETS VARS; do
             for name in $(jq -r --arg want "$want" 'to_entries[] | select(.value != "" and (.key | test($want))) | .key' <<< "${!from}"); do
               export "$name=$(jq -r --arg name "$name" '.[$name]' <<< "${!from}")"; pass+=(-e "$name")
@@ -36,9 +38,10 @@ jobs:
             done
           done
           docker run -d --name mm-gateway -p 127.0.0.1:8000:8000 -v "$PWD/films:/films:ro" "${pass[@]}" mm-gateway python /films/gateway.py > /dev/null
-          for i in $(seq 60); do if curl -fs http://localhost:8000/health; then break; fi; sleep 1; done
+          for i in $(seq 60); do if curl -fs http://localhost:8000/health; then exit 0; fi; sleep 1; done
+          echo "mm-gateway did not start"; docker logs --tail 40 mm-gateway; exit 1
       - name: Make the film
-        env: { MM_GATEWAY_URL: "http://localhost:8000", MM_GATEWAY_KEY: "${{ secrets.GATEWAY_API_KEY }}", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", BUDGET: "${{ inputs.budget }}" }
+        env: { MM_GATEWAY_URL: "http://localhost:8000", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", BUDGET: "${{ inputs.budget }}" }
         run: node "films/$FILM/film.ts" "--$STEP" --budget "$BUDGET"
       # Also after a failure: what was paid for is kept.
       - name: Keep the material
