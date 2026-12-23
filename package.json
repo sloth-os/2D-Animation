@@ -7,7 +7,16 @@
   "engines": {
     "node": ">=22.19.0"
   },
-  "scripts": {},
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "start": "node server/main.ts",
+    "mcp": "node server/main.ts --stdio",
+    "test": "vitest run",
+    "check": "tsc -p . && vitest run && vite build && node scripts/check-dist.ts",
+    "sample": "node scripts/make-sample.ts",
+    "icons": "node scripts/make-icons.ts"
+  },
   "dependencies": {
     "@earendil-works/pi-agent-core": "^1.11.0",
     "@earendil-works/pi-ai": "^1.11.0",
@@ -30,5 +39,9 @@
   },
   "optionalDependencies": {
     "@napi-rs/canvas": "^1.2.1"
+  },
+  "license": "UNLICENSED",
+  "bin": {
+    "2d-animation-studio": "server/main.ts"
   }
 }

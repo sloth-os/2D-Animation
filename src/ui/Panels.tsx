@@ -1,0 +1,136 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { characterBounds, drawCharacter } from '../engine/character.ts';
+import { drawProp, PROPS } from '../engine/props.ts';
+import { MOODS, SFX } from '../engine/synth.ts';
+import type { Asset, Look } from '../engine/types.ts';
+import type { Modality } from '../gateway/client.ts';
+import type { Job } from '../gateway/jobs.ts';
+import { styled } from '../tools/gateway-tools.ts';
+import { Button, Icon, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
+import { add, addLine, drawingLayer, tool } from './edit.ts';
+
+const LEFT = { library: ['shapes', 'Library'], material: ['image', 'Material'], sound: ['sound', 'Sound'], generate: ['spark', 'Generate'] } as const;
+export function LeftPanel() {
+  const s = useStudio(), tab = s.ui.left;
+  return <aside class="panel left" aria-label="Library and material">
+    <nav class="tabs" role="tablist">{Object.entries(LEFT).map(([id, [icon, label]]) => <button key={id} type="button" role="tab" aria-selected={tab === id} class={tab === id ? 'on' : ''} onClick={() => s.set({ left: id as keyof typeof LEFT })}><Icon name={icon} size={17} /><span>{label}</span></button>)}</nav>
+    <div class="scroll">{tab === 'library' ? <Library /> : tab === 'material' ? <Material /> : tab === 'sound' ? <Sound /> : <Generate />}</div>
+  </aside>;
+}
+
+export function Portrait({ look, size = 76, frame = 20 }: { look: Look; size?: number; frame?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!, r = Math.min(2, devicePixelRatio || 1); c.width = size * r; c.height = size * r;
+    const ctx = c.getContext('2d')!, b = characterBounds(look), k = Math.min((size * r * 0.94) / b.height, (size * r * 0.94) / b.width);
+    ctx.translate((size * r) / 2, size * r * 0.97); ctx.scale(k, k);
+    drawCharacter(ctx, { look, facing: 'right', frame, fps: 24, actions: [{ frame: 0, action: 'idle' }], expressions: [{ frame: 0, expression: 'happy' }], mouth: null, seed: 1 });
+  }, [look, size, frame]);
+  return <canvas ref={ref} style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true" />;
+}
+function PropPicture({ kind }: { kind: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!, r = Math.min(2, devicePixelRatio || 1), w = 104, h = 62, p = PROPS[kind]; c.width = w * r; c.height = h * r;
+    const ctx = c.getContext('2d')!, scenic = p.size[0] >= 1600, k = scenic ? Math.max(w / p.size[0], h / p.size[1]) : Math.min((w * 0.86) / p.size[0], (h * 0.86) / p.size[1]);
+    if (p.group === 'weather') { ctx.fillStyle = '#44506b'; ctx.fillRect(0, 0, c.width, c.height); } else if (p.group === 'scenery') { ctx.fillStyle = '#cfe3ee'; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.scale(r, r); ctx.translate(w / 2, h / 2); drawProp(ctx, kind, p.size[0] * k, p.size[1] * k, [], 3, 2);
+  }, [kind]);
+  return <canvas ref={ref} aria-hidden="true" />;
+}
+
+function Library() {
+  const s = useStudio(), p = s.project, [find, setFind] = useState(''), match = (label: string) => label.toLowerCase().includes(find.trim().toLowerCase());
+  const group = (g: string) => Object.entries(PROPS).filter(([k, d]) => d.group === g && (match(d.label) || match(k)));
+  return <>
+    <input class="search" type="search" placeholder="Find a set, prop or weather" aria-label="Find in the library" value={find} onInput={(e) => setFind(e.currentTarget.value)} />
+    {!find && <section><h3>Cast</h3><div class="grid cast">
+      {p.characters.map((c) => <div class="tile who" key={c.id}><button type="button" title={`Put ${c.name} in this scene`} onClick={() => add('place_character', { character: c.id })}><Portrait look={c.look} /><span>{c.name}</span></button><button type="button" class="corner" title={`Change ${c.name}`} aria-label={`Change ${c.name}`} onClick={() => s.set({ dialog: { character: c.id } })}><Icon name="pencil" size={13} /></button></div>)}
+      <button type="button" class="tile add" onClick={async () => { const n = p.characters.length + 1, r = await tool('add_character', { name: freeName(n), ...PRESETS[(n - 1) % PRESETS.length] }); if (r) s.set({ dialog: { character: r.id } }); }}><Icon name="plus" /><span>New character</span></button>
+    </div></section>}
+    {!find && <section><h3>Draw and write</h3><div class="row-buttons"><Button icon="pencil" onClick={() => { drawingLayer(); s.set({ tool: 'ink' }); }}>Drawing layer</Button><Button icon="text" onClick={() => add('add_text', { text: 'Your title' })}>Text</Button></div>
+      <div class="row-buttons">{(['rect', 'ellipse', 'star', 'heart', 'bubble', 'line'] as const).map((k) => <Button key={k} onClick={() => add('add_shape', { shape: k })}>{nice(k)}</Button>)}</div></section>}
+    {(['scenery', 'object', 'weather'] as const).map((g) => { const items = group(g); return items.length > 0 && <section key={g}><h3>{{ scenery: 'Sets and scenery', object: 'Objects', weather: 'Weather and light' }[g]}</h3><div class="grid">{items.map(([k, d]) => <button type="button" class="tile" key={k} title={`Add ${d.label}`} onClick={() => add('add_prop', { kind: k, ...(g === 'object' && { y: Math.round(p.height * 0.88 - d.size[1] / 2) }) })}><PropPicture kind={k} /><span>{d.label}</span></button>)}</div></section>; })}
+  </>;
+}
+const NAMES = ['Mina', 'Otto', 'Pip', 'Juno', 'Bo', 'Tess', 'Rolo', 'Ivy', 'Gus', 'Nell'];
+const freeName = (n: number) => { const used = new Set(studio.project.characters.map((c) => c.name)); return NAMES.find((x) => !used.has(x)) ?? `Character ${n}`; };
+const PRESETS = [
+  { species: 'person', build: 'child', skin: '#d99a6c', hair: '#2b2130', hair_style: 'curly', top: '#e9b44c', bottom: '#3a5a78' }, { species: 'cat', skin: '#e8923c', top: '#2a6f77', bottom: '#264653' },
+  { species: 'rabbit', build: 'child', skin: '#e7e2ea', top: '#b05c8a', bottom: '#5b4b7a' }, { species: 'person', build: 'elder', skin: '#f1c8a0', hair: '#c9c6cf', hair_style: 'bun', top: '#6a7fb0', accessory: 'glasses', accessory_color: '#4a3f55' },
+  { species: 'bear', build: 'big', skin: '#8a5a3b', top: '#b5483a', accessory: 'scarf', accessory_color: '#f2d06b' }, { species: 'robot', skin: '#9fb4c7', top: '#5c7a99', accessory_color: '#ff8a5b' },
+];
+
+function Material() {
+  const s = useStudio(), input = useRef<HTMLInputElement>(null), assets = [...s.project.assets].reverse();
+  return <section>
+    <input ref={input} type="file" multiple hidden accept="image/*,audio/*,video/*" onChange={(e) => { void s.importFiles([...e.currentTarget.files!], false); e.currentTarget.value = ''; }} />
+    <Button icon="plus" kind="primary" class="full" onClick={() => input.current!.click()}>Import files</Button>
+    <p class="hint">Pictures, sound and video. You can also drop files on the stage. They stay on this device.</p>
+    {assets.length === 0 ? <p class="blank">No material yet.</p> : <div class="grid">{assets.map((a) => <AssetTile key={a.id} asset={a} />)}</div>}
+  </section>;
+}
+function AssetTile({ asset }: { asset: Asset }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => { let live = true; if (asset.kind !== 'audio') void studio.media.url(asset.id).then((u) => live && setUrl(u)).catch(() => {}); return () => { live = false; }; }, [asset.id]);
+  const from = { imported: 'Imported', recorded: 'Recorded', gateway: `Made by mm-gateway${asset.provenance.model ? ` with ${asset.provenance.model}` : ''}`, rendered: 'Rendered' }[asset.provenance.origin];
+  return <button type="button" class="tile" title={`${asset.name}\n${from}${asset.provenance.prompt ? `\n“${asset.provenance.prompt.slice(0, 200)}”` : ''}\nClick to place it in this scene`} onClick={() => studio.placeAsset(asset)}>
+    {asset.kind === 'image' && url ? <img src={url} alt="" loading="lazy" /> : asset.kind === 'video' && url ? <video src={url} muted preload="metadata" /> : <span class="ph"><Icon name={asset.kind === 'audio' ? 'sound' : 'image'} size={24} /></span>}
+    <span>{asset.name}</span>{asset.provenance.origin === 'gateway' && <i class="badge">AI</i>}{studio.media.failed.has(asset.id) && <i class="badge bad">Missing</i>}</button>;
+}
+
+function Sound() {
+  const s = useStudio(), p = s.project, [line, setLine] = useState(''), [who, setWho] = useState('');
+  return <>
+    <section><h3>Spoken line</h3>
+      <Text label="What is said" area rows={2} value={line} onChange={setLine} placeholder="Look, the light went out!" />
+      <Select label="Who says it" value={who} options={[{ id: '', name: 'Narrator' }, ...p.characters.map((c) => ({ id: c.id, name: c.name }))]} onChange={setWho} />
+      <Button icon="plus" kind="primary" class="full" disabled={!line.trim()} onClick={() => { addLine(who || null, line.trim()); setLine(''); }}>Add at the playhead</Button>
+      <p class="hint">The mouth follows the words at once. Then record it, import it, or voice it with mm-gateway.</p>
+    </section>
+    <section><h3>Music</h3><p class="hint">Composed on this device, as long as the scene.</p><div class="chips">{Object.entries(MOODS).map(([k, m]) => <button type="button" key={k} onClick={() => tool('add_sound', { scene: s.scene.id, music: k, seed: 1 + Math.floor(Math.random() * 99) })}>{m.label}</button>)}</div></section>
+    <section><h3>Sound effects</h3><div class="chips">{Object.entries(SFX).map(([k, m]) => <button type="button" key={k} onClick={() => tool('add_sound', { scene: s.scene.id, effect: k, at: s.ui.frame / p.fps })}>{m.label}</button>)}</div></section>
+  </>;
+}
+
+const KINDS: { id: Modality; name: string }[] = [{ id: 'image', name: 'Picture' }, { id: 'video', name: 'Video shot' }, { id: 'music', name: 'Music' }, { id: 'audio', name: 'Voices' }];
+function Generate() {
+  const s = useStudio(), p = s.project, g = s.gatewayState, [kind, setKind] = useState<Modality>('image'), [prompt, setPrompt] = useState(''), [model, setModel] = useState(''), [use, setUse] = useState<'fill' | 'layer' | 'none'>('fill'), [seconds, setSeconds] = useState(8), [see, setSee] = useState(false), [ref, setRef] = useState(''), [price, setPrice] = useState('');
+  const models = useMemo(() => g.models.filter((m) => m.modality === kind), [g.models, kind]), on = g.status === 'on', images = p.assets.filter((a) => a.kind === 'image'), silent = p.audio.filter((c) => c.track === 'dialogue' && c.source.type === 'silent' && c.text.trim());
+  useEffect(() => { setModel(''); setPrice(''); setRef(''); }, [kind]);
+  const build = async (): Promise<Pick<Job, 'kind' | 'title' | 'prompt' | 'request' | 'place'>> => {
+    const parameters: Record<string, unknown> = kind === 'image' ? { dimensions: { width: p.width, height: p.height }, output_count: 1, ...(see && { background: 'transparent', file_format: 'png' }) } : kind === 'video' ? { dimensions: { width: p.width, height: p.height }, duration_seconds: seconds } : { duration_seconds: seconds, instrumental: true };
+    return { kind, title: prompt.slice(0, 40), prompt, place: kind === 'music' ? { type: 'music', sceneId: s.scene.id } : use === 'none' ? undefined : { type: 'scene', sceneId: s.scene.id, fill: use === 'fill' && !see }, request: { ...(model && { model }), input: [...(ref ? [{ type: 'image' as const, uri: await s.assetUri(ref), ...(kind === 'video' && { role: 'first_frame' as const }) }] : []), { type: 'text', text: kind === 'music' ? prompt : styled(prompt, p.style) }], parameters } };
+  };
+  const estimate = async () => { try { const e = await s.gateway()!.estimate(kind, (await build()).request); setPrice(e.model ? `${e.model}: ${e.estimated_cost == null ? 'price unknown' : `about $${e.estimated_cost.toFixed(3)}`}` : 'No model on the gateway can take this request.'); } catch (error) { setPrice(error instanceof Error ? error.message : 'No estimate.'); } };
+  return <>
+    <section><div class={`status ${g.status}`}><i />{on ? 'mm-gateway is connected' : g.status === 'checking' ? 'Looking for mm-gateway…' : g.status === 'unreachable' ? 'mm-gateway is out of reach' : 'mm-gateway is not set up'}<Button kind="quiet" onClick={() => s.set({ dialog: 'settings' })}>Settings</Button></div>
+      {g.detail && <p class="hint">{g.detail}</p>}
+      {!on && <p class="hint">Generating needs a running mm-gateway and a connection. Everything else here works without them. A request made now is kept until you start it.</p>}</section>
+    <section>
+      <div class="seg" role="tablist">{KINDS.map((k) => <button type="button" role="tab" aria-selected={kind === k.id} key={k.id} class={kind === k.id ? 'on' : ''} onClick={() => setKind(k.id)}>{k.name}</button>)}</div>
+      {kind === 'audio' ? <>
+        <p class="hint">{silent.length ? `${silent.length} ${silent.length === 1 ? 'line has' : 'lines have'} no voice yet. Each is spoken in its character’s voice, and the mouth follows the recording.` : 'Every line has a voice. Add lines under Sound.'}</p>
+        {silent.map((c) => <div class="line-row" key={c.id}><span>{c.name}</span><Button disabled={!on} onClick={() => tool('generate_speech', { line: c.id, wait_seconds: 0 })}>Voice it</Button></div>)}
+        {silent.length > 1 && <Button kind="primary" class="full" disabled={!on} onClick={() => silent.forEach((c) => void tool('generate_speech', { line: c.id, wait_seconds: 0 }))}>Voice all {silent.length} lines</Button>}
+      </> : <>
+        <Text label="What to make" area rows={4} value={prompt} onChange={(v) => { setPrompt(v); setPrice(''); }} placeholder={kind === 'image' ? 'A harbour at dusk, boats asleep, warm windows' : kind === 'video' ? 'Slow push over the waves toward the lighthouse' : 'Gentle accordion waltz, a little sleepy'} />
+        {kind !== 'music' && images.length > 0 && <Select label={kind === 'video' ? 'Start from this picture' : 'Follow this picture'} value={ref} options={[{ id: '', name: 'None' }, ...images.map((a) => ({ id: a.id, name: a.name }))]} onChange={setRef} />}
+        {kind !== 'music' && <Select label="Then" value={use} options={{ fill: 'Fill the picture, behind everything', layer: 'Place it as a layer', none: 'Only keep it as material' }} onChange={setUse} />}
+        {kind === 'image' && <label class="field check"><input type="checkbox" checked={see} onChange={(e) => setSee(e.currentTarget.checked)} /><span>See-through background<small>For cut-outs. Not every model can.</small></span></label>}
+        {kind !== 'image' && <Num label="Seconds" value={seconds} min={1} max={600} onChange={setSeconds} />}
+        {on && <Select label="Model" value={model} options={[{ id: '', name: models.length ? 'Let the gateway choose' : 'No model for this is set up' }, ...models.map((m) => ({ id: m.id, name: m.id }))]} onChange={setModel} />}
+        <div class="row-buttons"><Button icon="spark" kind="primary" disabled={!prompt.trim()} onClick={async () => { s.jobs.add(await build(), !on); if (!on) s.note('Kept. Start it when mm-gateway is connected.'); }}>{on ? 'Generate' : 'Keep for later'}</Button><Button disabled={!on || !prompt.trim()} onClick={estimate}>What will it cost?</Button></div>
+        {price && <p class="hint">{price}</p>}
+        {p.style && kind !== 'music' && <p class="hint">The film’s style notes are added to the request.</p>}
+      </>}
+    </section>
+    <section><h3>Requests</h3>{s.jobs.jobs.length === 0 ? <p class="blank">Nothing requested yet.</p> : s.jobs.jobs.slice(0, 40).map((j) => <JobRow key={j.id} job={j} />)}</section>
+  </>;
+}
+const STATE: Record<Job['state'], string> = { held: 'Waiting for you', starting: 'Starting', running: 'Being made', saving: 'Saving', done: 'Ready', failed: 'Failed', stopped: 'Stopped' };
+function JobRow({ job }: { job: Job }) {
+  const s = studio, busy = ['starting', 'running', 'saving'].includes(job.state);
+  return <div class={`job ${job.state}`}><div><b>{job.title}</b><small>{STATE[job.state]}{job.model ? ` · ${job.model}` : ''}{job.costUsd != null ? ` · $${job.costUsd.toFixed(3)}` : ''}</small>{job.error && <small class="bad">{job.error}</small>}</div>
+    {busy ? <Button icon="stop" tip="Stop waiting. The gateway may still finish it and charge for it." onClick={() => s.jobs.stop(job.id)} /> : <>{job.state !== 'done' && <Button onClick={() => void s.jobs.start(job.id)}>{job.state === 'held' ? 'Start' : 'Try again'}</Button>}<Button icon="close" kind="quiet" tip="Remove from this list" onClick={() => void s.jobs.remove(job.id)} /></>}</div>;
+}

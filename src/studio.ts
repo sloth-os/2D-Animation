@@ -1,0 +1,338 @@
+import { connect, type BrainSettings } from './agents/models.ts';
+import { Team, type Approval } from './agents/team.ts';
+import { newAsset, newClip, newProject } from './engine/defaults.ts';
+import { filmLength, locate, spans } from './engine/film.ts';
+import { mouthFromAudio } from './engine/lipsync.ts';
+import { mixdown } from './engine/mix.ts';
+import { renderFilm, renderScene, videosAt } from './engine/render.ts';
+import type { Asset, BrushTool, Project, Provenance } from './engine/types.ts';
+import { blobToDataUri, GatewayClient, type GatewayModel, type GatewayVoice, type Modality } from './gateway/client.ts';
+import { JobQueue, type Job } from './gateway/jobs.ts';
+import { placeResult, voiceLine } from './gateway/place.ts';
+import { registerWebMcp, startBridge, type BridgeState, type Call } from './mcp/bridge.ts';
+import { connectMcp, type McpConnection, type McpServerSettings } from './mcp/client.ts';
+import { kindOf, measure, Media } from './state/media.ts';
+import { Store } from './state/store.ts';
+import { db, sweepBlobs, type FilmRecord, type StoredBlob } from './storage/db.ts';
+import { packFilm, unpackFilm } from './storage/package.ts';
+import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
+import type { GatewayHost } from './tools/gateway-tools.ts';
+import { allTools } from './tools/registry.ts';
+
+export type ToolName = 'select' | BrushTool | 'pan';
+export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | { character: string };
+export interface Ui {
+  sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
+  tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean;
+  playing: false | 'scene' | 'film'; loop: boolean; left: 'library' | 'material' | 'sound' | 'generate'; right: 'inspect' | 'crew' | 'script';
+  dialog: Dialog; toast: { text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } } | null;
+}
+export interface Settings {
+  gatewayUrl: string; gatewayKey: string; brain: BrainSettings; rememberKeys: boolean; askBeforeSpending: boolean; mcpServers: McpServerSettings[]; mcpOn: boolean;
+}
+export interface Companion { version: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[] }
+export type GatewayState = { status: 'off' | 'checking' | 'on' | 'unreachable'; detail: string; models: GatewayModel[]; voices: GatewayVoice[] };
+
+const DEFAULTS: Settings = {
+  gatewayUrl: '', gatewayKey: '', brain: { brain: 'local', model: '', key: '', baseUrl: 'http://localhost:11434/v1', images: false }, rememberKeys: false, askBeforeSpending: true, mcpServers: [], mcpOn: true,
+};
+
+/** The running studio: the open film, its material, and everything outside it that it can talk to. */
+export class Studio implements GatewayHost {
+  store = new Store();
+  media = new Media();
+  ui: Ui = {
+    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, playing: false, loop: true,
+    left: 'library', right: 'inspect', dialog: null, toast: null,
+  };
+  settings: Settings = structuredClone(DEFAULTS);
+  companion: Companion | null = null;
+  gatewayState: GatewayState = { status: 'off', detail: '', models: [], voices: [] };
+  bridge: BridgeState = 'off';
+  webmcp = false;
+  calls: { at: number; name: string; ok: boolean }[] = [];
+  mcpStatus = new Map<string, string>();
+  team: Team | null = null;
+  approvals: (Approval & { answer: (ok: boolean) => void })[] = [];
+  saveState: 'saved' | 'saving' | 'failed' = 'saved';
+  jobs: JobQueue;
+  version = 0;
+  private client: GatewayClient | null = null;
+  private listeners = new Set<() => void>();
+  private stopBridge: (() => void) | null = null;
+  private connections: McpConnection[] = [];
+  private saver: ReturnType<typeof setTimeout> | undefined;
+  private frameHost: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+
+  constructor() {
+    this.jobs = new JobQueue({
+      client: () => this.client, film: () => this.store.project, save: (blob, meta, filmId) => this.keep(blob, meta, filmId),
+      finished: (job, assets) => { placeResult(this.store, job, assets, this.media.sound); this.note(`"${job.title}" is ready.`); },
+      keep: { all: () => db.all<Job>('jobs'), put: (j) => db.put('jobs', j), delete: (id) => db.delete('jobs', id) },
+    });
+    this.jobs.subscribe(() => this.emit());
+    this.media.subscribe(() => this.emit());
+    this.store.subscribe(() => { this.repairUi(); this.scheduleSave(); this.emit(); });
+  }
+  subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
+  emit() { this.version++; for (const fn of [...this.listeners]) fn(); }
+  set(patch: Partial<Ui>) { this.ui = { ...this.ui, ...patch }; this.emit(); }
+  note(text: string, kind: 'info' | 'error' = 'info', action?: { label: string; run: () => void }) {
+    const toast = { text, kind, action }; this.set({ toast });
+    setTimeout(() => { if (this.ui.toast === toast) this.set({ toast: null }); }, kind === 'error' || action ? 9000 : 4000);
+  }
+  get project() { return this.store.project; }
+  get scene() { return this.project.scenes.find((s) => s.id === this.ui.sceneId) ?? this.project.scenes[0]; }
+  get sceneIndex() { return this.project.scenes.indexOf(this.scene); }
+  get layer() { return this.scene.layers.find((l) => l.id === this.ui.layerId) ?? null; }
+  private repairUi() {
+    const u = this.ui, s = this.scene;
+    if (s.id !== u.sceneId || u.frame >= s.duration || (u.layerId && !this.layer) || (u.clipId && !this.project.audio.some((c) => c.id === u.clipId)))
+      this.ui = { ...u, sceneId: s.id, frame: Math.min(u.frame, s.duration - 1), layerId: this.layer?.id ?? null, clipId: this.project.audio.some((c) => c.id === u.clipId) ? u.clipId : null };
+  }
+
+  // Starting up -------------------------------------------------------------------------------------------------
+  async start() {
+    const saved = await db.get<Partial<Settings>>('settings', 'settings').catch(() => undefined);
+    if (saved) this.settings = { ...this.settings, ...saved, brain: { ...this.settings.brain, ...saved.brain } };
+    const last = await db.get<string>('settings', 'lastFilm').catch(() => undefined), film = last ? await db.get<FilmRecord>('films', last).catch(() => undefined) : undefined;
+    if (film) await this.open(film.project, false); else this.set({ sceneId: this.project.scenes[0].id });
+    await this.jobs.restore().catch(() => {});
+    await this.findCompanion();
+    void this.connectGateway(); void this.connectServers(); this.connectMcpClients();
+    window.addEventListener('online', () => void this.connectGateway());
+    window.addEventListener('pagehide', () => void this.saveNow());
+  }
+  private async findCompanion() {
+    try {
+      const r = await fetch('/studio/info', { signal: AbortSignal.timeout(4000) }), body = r.ok && /json/.test(r.headers.get('content-type') ?? '') ? await r.json() : null;
+      if (body?.studio === '2d-animation') this.companion = body;
+    } catch { /* a static site, or offline */ }
+    this.emit();
+  }
+  async saveSettings(patch: Partial<Settings>) {
+    this.settings = { ...this.settings, ...patch }; this.emit();
+    const s = this.settings, clean: Settings = s.rememberKeys ? s : { ...s, gatewayKey: '', brain: { ...s.brain, key: '' }, mcpServers: s.mcpServers.map(({ token: _t, ...x }) => x) };
+    await db.set('settings', clean).catch(() => {});
+  }
+
+  // Films -------------------------------------------------------------------------------------------------------
+  private scheduleSave() { this.saveState = 'saving'; clearTimeout(this.saver); this.saver = setTimeout(() => void this.saveNow(), 700); }
+  async saveNow() {
+    clearTimeout(this.saver);
+    const project = this.project;
+    try {
+      const poster = await this.poster().catch(() => undefined);
+      const record: FilmRecord = { id: project.id, name: project.name, updatedAt: Date.now(), seconds: filmLength(project) / project.fps, scenes: project.scenes.length, poster, project };
+      await db.put('films', record); await db.set('lastFilm', project.id);
+      if (this.project === project) this.saveState = 'saved';
+    } catch { this.saveState = 'failed'; }
+    this.emit();
+  }
+  private async poster() { const s = this.project.scenes.findIndex((x) => x.layers.length); return s < 0 ? undefined : `data:image/jpeg;base64,${(await this.renderFrame(s, Math.floor(this.project.scenes[s].duration / 2), 320)).data}`; }
+  films() { return db.all<FilmRecord>('films').then((all) => all.sort((a, b) => b.updatedAt - a.updatedAt)); }
+  async open(project: Project, save = true) {
+    if (this.team?.busy) this.team.stop();
+    if (this.saveState !== 'saved') await this.saveNow();
+    this.stop(); this.media.clear(); this.team = null;
+    this.ui = { ...this.ui, sceneId: project.scenes[0].id, frame: 0, layerId: null, clipId: null, camera: false, dialog: null };
+    this.store.load(project); clearTimeout(this.saver); this.saveState = 'saved'; this.emit();
+    if (save) await this.saveNow(); else await db.set('lastFilm', project.id).catch(() => {});
+    await this.media.load(project);
+  }
+  newFilm(extra: Partial<Project> = {}) { return this.open(newProject(extra)); }
+  async deleteFilm(id: string) {
+    await db.delete('films', id);
+    if (id === this.project.id) { clearTimeout(this.saver); this.saveState = 'saved'; const next = (await this.films())[0]; await (next ? this.open(next.project) : this.newFilm()); }
+    await sweepBlobs(this.project.assets.map((a) => a.id));
+    this.emit();
+  }
+  async pack(): Promise<Blob> {
+    const material = new Map<string, Uint8Array>();
+    for (const a of this.project.assets) { const s = await db.get<StoredBlob>('blobs', a.id); if (s) material.set(a.id, new Uint8Array(await s.blob.arrayBuffer())); }
+    return new Blob([packFilm(this.project, material) as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
+  }
+  async openFile(file: Blob) {
+    const { project, material, missing } = unpackFilm(new Uint8Array(await file.arrayBuffer()));
+    for (const a of project.assets) { const bytes = material.get(a.id); if (bytes) await db.put('blobs', { id: a.id, blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime }) } as StoredBlob); }
+    await this.open(project);
+    if (missing.length) this.note(`This file does not hold: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}`, 'error');
+  }
+
+  // Material ----------------------------------------------------------------------------------------------------
+  private async keep(blob: Blob, meta: { name: string; kind: Asset['kind']; provenance: Provenance }, filmId = this.project.id): Promise<Asset> {
+    const asset = newAsset({ ...meta, mime: blob.type, size: blob.size, ...(await measure(blob, meta.kind)) });
+    await db.put('blobs', { id: asset.id, blob } as StoredBlob);
+    if (filmId === this.project.id) { await this.media.ensure(asset); this.store.update(`Add ${asset.name}`, (d) => { d.assets.push(asset); }); }
+    else {
+      // The person moved on to another film while this was being made: file it with the film that asked.
+      const record = await db.get<FilmRecord>('films', filmId);
+      if (record) await db.put('films', { ...record, project: { ...record.project, assets: [...record.project.assets, asset] } } as FilmRecord);
+    }
+    return asset;
+  }
+  async importFiles(files: Iterable<File>, place = true) {
+    for (const file of files) {
+      try {
+        if (/\.(2dfilm|json)$/i.test(file.name)) { await this.openFile(file); continue; }
+        const kind = kindOf(file.type, file.name);
+        if (!kind) { this.note(`"${file.name}" is not a picture, sound or video.`, 'error'); continue; }
+        const asset = await this.keep(file, { name: file.name.replace(/\.[^.]+$/, ''), kind, provenance: { origin: 'imported' } });
+        if (place) this.placeAsset(asset);
+      } catch (error) { this.note(`"${file.name}" could not be opened${error instanceof Error ? `: ${error.message}` : '.'}`, 'error'); }
+    }
+  }
+  placeAsset(asset: Asset) {
+    const p = this.project, s = this.scene;
+    if (asset.kind === 'audio') {
+      const clip = newClip({ name: asset.name, track: 'sfx', sceneId: s.id, start: this.ui.frame, duration: Math.max(1, Math.round((asset.seconds ?? 1) * p.fps)), source: { type: 'asset', assetId: asset.id } });
+      this.store.update(`Place ${asset.name}`, (d) => { d.audio.push(clip); }); this.set({ clipId: clip.id, layerId: null, camera: false });
+    } else {
+      const layer = mediaLayer(p, asset); this.store.update(`Place ${asset.name}`, (d) => { d.scenes.find((x) => x.id === s.id)!.layers.push(layer as never); }); this.select(layer.id);
+    }
+  }
+  /** A line recorded with the microphone. */
+  async recordLine(clipId: string, blob: Blob) {
+    const clip = this.project.audio.find((c) => c.id === clipId);
+    const asset = await this.keep(blob, { name: clip?.name ?? 'Recording', kind: 'audio', provenance: { origin: 'recorded' } });
+    if (clip) voiceLine(this.store, clipId, asset, this.media.sound(asset.id));
+    return asset;
+  }
+  mouthFor(assetId: string) { const pcm = this.media.sound(assetId); return pcm ? mouthFromAudio(pcm) : []; }
+  async assetUri(id: string) {
+    const stored = await db.get<StoredBlob>('blobs', id);
+    if (!stored) throw new Error(`There is no material "${id}" on this device.`);
+    return blobToDataUri(stored.blob);
+  }
+
+  // Editing -----------------------------------------------------------------------------------------------------
+  select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
+  goScene(id: string, frame = 0) { if (id !== this.ui.sceneId) { this.stop(); this.set({ sceneId: id, frame, layerId: null, clipId: null, camera: false }); } else this.seek(frame); }
+  seek(frame: number) { const was = this.ui.playing; if (was) this.stop(); this.set({ frame: Math.max(0, Math.min(Math.round(frame), this.scene.duration - 1)) }); }
+
+  // Playback ----------------------------------------------------------------------------------------------------
+  private audio: AudioContext | null = null;
+  private playToken = 0;
+  /** Film frame shown while the whole film plays. */
+  filmFrame = 0;
+  play(mode: 'scene' | 'film' = 'scene') {
+    if (this.ui.playing) { this.stop(); return; }
+    const p = this.project, all = spans(p), here = all[this.sceneIndex], atEnd = this.ui.frame >= this.scene.duration - 1;
+    const start = mode === 'film' ? here.start + (atEnd && this.sceneIndex === all.length - 1 ? -here.start : this.ui.frame) : here.start + (atEnd ? 0 : this.ui.frame), end = mode === 'film' ? filmLength(p) : here.end, loopFrom = mode === 'film' ? 0 : here.start;
+    const token = ++this.playToken, context = (this.audio ??= new AudioContext({ sampleRate: 48000 })), bus = context.createGain();
+    bus.connect(context.destination); void context.resume();
+    // Without a running audio clock (no sound device) the picture still plays, by the page's own clock.
+    const wall = performance.now(), base = context.currentTime, clock = () => (context.state === 'running' && context.currentTime > base ? context.currentTime - base : (performance.now() - wall) / 1000);
+    let from = start, began = 0.08, queued = start, queuedAt = 0.08;
+    const queue = () => {
+      while (token === this.playToken && queuedAt < clock() + 1.2) {
+        if (queued >= end) { if (!this.ui.loop) return; queued = loopFrom; }
+        const to = Math.min(end, queued + p.fps);
+        if (p.audio.length) {
+          const pcm = mixdown(this.project, this.media.sound, queued, to), buffer = context.createBuffer(2, pcm.channels[0].length, 48000), node = context.createBufferSource();
+          pcm.channels.forEach((c, i) => buffer.copyToChannel(c as Float32Array<ArrayBuffer>, i)); node.buffer = buffer; node.connect(bus); node.start(Math.max(context.currentTime, base + queuedAt));
+        }
+        queuedAt += (to - queued) / p.fps; queued = to;
+      }
+    };
+    const tick = () => {
+      if (token !== this.playToken) { bus.disconnect(); return; }
+      queue();
+      let f = from + Math.floor((clock() - began) * p.fps);
+      if (f >= end) {
+        if (!this.ui.loop) { this.stop(); this.show(end - 1, mode); return; }
+        began += (end - from) / p.fps; from = loopFrom; f = from + Math.floor((clock() - began) * p.fps);
+      }
+      this.show(Math.max(start === from ? start : loopFrom, Math.min(f, end - 1)), mode);
+      requestAnimationFrame(tick);
+    };
+    this.set({ playing: mode }); tick();
+  }
+  private show(filmFrame: number, mode: 'scene' | 'film') {
+    const p = this.project, was = this.filmFrame; this.filmFrame = filmFrame;
+    if (was === filmFrame && this.ui.playing) return;
+    if (mode === 'scene') { const own = spans(p)[this.sceneIndex]; this.set({ frame: Math.max(0, Math.min(filmFrame - own.start, this.scene.duration - 1)) }); return; }
+    const at = locate(p, filmFrame); if (!at) return;
+    const id = p.scenes[at.index].id; this.set({ sceneId: id, frame: at.local, ...(id !== this.ui.sceneId && { layerId: null, clipId: null, camera: false }) });
+  }
+  stop() { this.playToken++; if (this.ui.playing) { this.media.follow([], false); this.set({ playing: false }); } }
+
+  /** Draw the stage as the person sees it now. */
+  draw(ctx: CanvasRenderingContext2D, scale: number, live?: { layerId: string; draw: (ctx: CanvasRenderingContext2D) => void }) {
+    const p = this.project, u = this.ui, index = this.sceneIndex, drawing = this.layer?.content.type === 'drawing' && u.onion && !u.playing;
+    this.media.beginFrame();
+    const film = u.playing === 'film' ? this.filmFrame : spans(p)[index].start + u.frame;
+    this.media.follow(videosAt(p, film), !!u.playing);
+    if (u.playing === 'film') renderFilm(ctx, p, this.filmFrame, this.media, { scale });
+    else renderScene(ctx, p, index, u.frame, this.media, { scale, live, ignoreCamera: u.showCamera && !u.playing, ...(drawing && { onion: { layerId: this.layer!.id, before: 2, after: 1 } }) });
+  }
+  async renderFrame(index: number, frame: number, width: number): Promise<ToolImage> {
+    const p = this.project, scale = width / p.width;
+    if (!this.frameHost) { const canvas = document.createElement('canvas'); this.frameHost = { canvas, ctx: canvas.getContext('2d')! }; }
+    const { canvas, ctx } = this.frameHost; canvas.width = Math.round(width); canvas.height = Math.round(p.height * scale);
+    this.media.beginFrame(); renderScene(ctx, p, index, frame, this.media, { scale });
+    return { data: canvas.toDataURL('image/jpeg', 0.8).split(',')[1], mimeType: 'image/jpeg' };
+  }
+
+  // mm-gateway --------------------------------------------------------------------------------------------------
+  gateway() { return this.gatewayState.status === 'on' ? this.client : null; }
+  get gatewayAddress() { return this.settings.gatewayUrl || (this.companion?.gateway ? '/gateway' : ''); }
+  async connectGateway() {
+    const url = this.gatewayAddress;
+    if (!url) { this.client = null; this.gatewayState = { status: 'off', detail: '', models: [], voices: [] }; this.emit(); return; }
+    const client = new GatewayClient({ baseUrl: url, key: this.settings.gatewayKey || undefined, mediaRelay: url === '/gateway' ? '/studio/media' : undefined });
+    this.gatewayState = { ...this.gatewayState, status: 'checking', detail: '' }; this.emit();
+    try {
+      await client.health(AbortSignal.timeout(8000));
+      const [models, voices] = await Promise.all([client.models(), client.voices().catch(() => [])]);
+      this.client = client; this.gatewayState = { status: 'on', detail: models.some((m) => m.modality !== 'transcription') ? '' : 'Connected, but no provider is set up in it yet. Add one in its console (/admin/).', models, voices };
+    } catch (error) {
+      this.client = null; this.gatewayState = { status: 'unreachable', detail: error instanceof Error && error.name !== 'TimeoutError' ? error.message : 'mm-gateway did not answer.', models: [], voices: [] };
+    }
+    this.emit();
+  }
+
+  // Agents ------------------------------------------------------------------------------------------------------
+  private approve = (a: Approval) => new Promise<boolean>((resolve) => {
+    if (!this.settings.askBeforeSpending && !a.title.includes(': ')) { resolve(true); return; }
+    const item = { ...a, answer: (ok: boolean) => { this.approvals = this.approvals.filter((x) => x !== item); this.emit(); resolve(ok); } };
+    this.approvals = [...this.approvals, item]; if (this.ui.right !== 'crew') this.set({ right: 'crew' }); else this.emit();
+  });
+  private estimate = async (tool: string, args: Record<string, unknown>) => {
+    const client = this.gateway(), kind = ({ generate_image: 'image', generate_video: 'video', generate_music: 'music', generate_speech: 'audio' } as Record<string, Modality | undefined>)[tool];
+    if (!client || !kind) return undefined;
+    const text = String(args.prompt ?? this.project.audio.find((c) => c.id === args.line)?.text ?? 'x');
+    const e = await client.estimate(kind, { input: [{ type: 'text', text }], ...(typeof args.model === 'string' && { model: args.model }), parameters: kind === 'video' && typeof args.seconds === 'number' ? { duration_seconds: args.seconds } : {} });
+    return e.estimated_cost == null ? 'price unknown' : `about $${e.estimated_cost.toFixed(e.estimated_cost < 0.1 ? 3 : 2)}`;
+  };
+  async crew(): Promise<Team> {
+    const brain = await connect(this.settings.brain);
+    if (!this.team) this.team = new Team({ brain, host: this, tools: [...allTools, ...this.connections.flatMap((c) => c.tools)], approve: this.approve, estimate: this.estimate, onChange: () => this.emit() });
+    return this.team;
+  }
+  /** Start the crew afresh after the model or the tools change. */
+  resetCrew() { if (this.team?.busy) this.team.stop(); this.team = null; this.approvals.forEach((a) => a.answer(false)); this.emit(); }
+
+  // MCP ---------------------------------------------------------------------------------------------------------
+  private onCall = (call: Call, ok: boolean) => { this.calls = [{ at: Date.now(), name: call.name, ok }, ...this.calls].slice(0, 30); this.emit(); };
+  private allowCall = (call: Call) => this.approve({ id: Date.now(), who: 'director', title: allTools.find((t) => t.name === call.name)?.title ?? call.name, args: (call.args ?? {}) as Record<string, unknown> });
+  connectMcpClients() {
+    this.stopBridge?.(); this.stopBridge = null; this.bridge = 'off';
+    if (!this.settings.mcpOn) { this.emit(); return; }
+    const web = registerWebMcp(this, this.allowCall, this.onCall); this.webmcp = !!web;
+    const stop = this.companion ? startBridge(this, (s) => { this.bridge = s; this.emit(); }, this.allowCall, this.onCall) : null;
+    this.stopBridge = () => { web?.(); stop?.(); this.webmcp = false; };
+    this.emit();
+  }
+  /** Connect to the other MCP servers whose tools the agents may use. */
+  async connectServers() {
+    await Promise.all(this.connections.map((c) => c.close().catch(() => {}))); this.connections = []; this.mcpStatus.clear();
+    const given: McpServerSettings[] = (this.companion?.mcpServers ?? []).map((name) => ({ id: name, name, url: `/mcp-out/${encodeURIComponent(name)}`, enabled: true }));
+    await Promise.all([...given, ...this.settings.mcpServers.filter((s) => s.enabled && s.url)].map(async (s) => {
+      this.mcpStatus.set(s.id, 'Connecting…');
+      try { const c = await connectMcp(s); this.connections.push(c); this.mcpStatus.set(s.id, `${c.tools.length} tools`); }
+      catch (error) { this.mcpStatus.set(s.id, `Could not connect: ${error instanceof Error ? error.message.slice(0, 120) : 'no answer'}`); }
+    }));
+    this.resetCrew();
+  }
+}

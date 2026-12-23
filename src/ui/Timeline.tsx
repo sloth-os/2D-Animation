@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { setKey } from '../engine/anim.ts';
+import { spans, timecode } from '../engine/film.ts';
+import { CAMERA_PROPS, TRANSFORM_PROPS, TRANSITIONS, type Anim, type AudioClip, type Layer } from '../engine/types.ts';
+import { Button, drag, Icon, nice, studio, useStudio } from './common.tsx';
+import { addScene, deleteScene, duplicateScene, editClip, editLayer, editScene, moveScene, newCel, reorder } from './edit.ts';
+
+const HEAD = 170;
+const LAYER_ICON: Record<string, string> = { drawing: 'pencil', shape: 'shapes', text: 'text', image: 'image', video: 'film', prop: 'image', character: 'crew' };
+
+export function Timeline() {
+  const s = useStudio(), p = s.project, ui = s.ui, scene = s.scene, [px, setPx] = useState(7), scroller = useRef<HTMLDivElement>(null);
+  const width = Math.max(scene.duration + p.fps, 60) * px, film = spans(p), start = film[s.sceneIndex].start;
+  useEffect(() => {
+    // Keep the playhead in view while playing.
+    const el = scroller.current; if (!el || !ui.playing) return;
+    const x = ui.frame * px; if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - HEAD - 40) el.scrollLeft = Math.max(0, x - 60);
+  }, [ui.frame, ui.playing, px]);
+  const scrub = (e: PointerEvent) => { const el = e.currentTarget as HTMLElement, go = (x: number) => s.seek((x - el.getBoundingClientRect().left) / px); s.stop(); go(e.clientX); drag(e, (_dx, _dy, m) => go(m.clientX)); };
+  const every = [1, 2, 5, 10].find((n) => n * px * p.fps / 2 >= 55) ?? 20, ticks = Array.from({ length: Math.floor(width / px / (p.fps / 2 * every)) + 1 }, (_, i) => i * (p.fps / 2) * every);
+  const clips = p.audio.filter((c) => c.sceneId === scene.id || !c.sceneId);
+
+  return <section class="timeline" aria-label="Timeline">
+    <div class="transport">
+      <div class="group">
+        <Button icon="first" tip="First frame (Home)" onClick={() => s.seek(0)} /><Button icon="prev" tip="Back one frame (Left)" onClick={() => s.seek(ui.frame - 1)} />
+        <Button icon={ui.playing ? 'pause' : 'play'} kind="primary" tip={ui.playing ? 'Pause (Space)' : 'Play this scene (Space)'} onClick={() => s.play('scene')} />
+        <Button icon="next" tip="Forward one frame (Right)" onClick={() => s.seek(ui.frame + 1)} /><Button icon="last" tip="Last frame (End)" onClick={() => s.seek(scene.duration - 1)} />
+        <Button icon="film" tip="Play the whole film from here (Shift+Space)" onClick={() => s.play('film')}>Film</Button>
+        <Button icon="loop" tip="Loop" on={ui.loop} onClick={() => s.set({ loop: !ui.loop })} />
+      </div>
+      <output class="time" title="Time in the scene · frame · time in the film">{timecode(ui.frame, p.fps)} <b>{ui.frame + 1}</b>/{scene.duration} <i>{timecode(start + ui.frame, p.fps)}</i></output>
+      <div class="group">
+        <Button icon="key" tip="Auto key: every change sets a key at the current frame" on={ui.autoKey} onClick={() => s.set({ autoKey: !ui.autoKey })}>Auto key</Button>
+        <Button icon="onion" tip="Onion skin: see the drawings before and after" on={ui.onion} onClick={() => s.set({ onion: !ui.onion })} />
+        <Button icon="plus" tip="New empty drawing at this frame (N)" onClick={() => newCel(false)}>Drawing</Button><Button icon="copy" tip="Copy the drawing to this frame (Shift+N)" onClick={() => newCel(true)} />
+      </div>
+      <label class="zoom" title="Timeline zoom"><span class="sr">Timeline zoom</span><input type="range" min="1.5" max="24" step="0.5" value={px} onInput={(e) => setPx(Number(e.currentTarget.value))} /></label>
+    </div>
+
+    <SceneStrip />
+
+    <div class="tracks" ref={scroller}>
+      <div class="inner" style={{ width: `${HEAD + width}px` }}>
+        <div class="row ruler"><div class="head">{scene.name}</div><div class="lane" style={{ width: `${width}px` }} onPointerDown={scrub}>
+          {ticks.map((f) => <span key={f} class="tick" style={{ left: `${f * px}px` }}>{Math.round((f / p.fps) * 10) / 10}s</span>)}
+          <div class="end" style={{ left: `${scene.duration * px}px` }} title="Drag to change the scene’s length" onPointerDown={(e) => { e.stopPropagation(); const from = scene.duration; drag(e, (dx) => editScene('Change scene length', (d) => { d.duration = Math.max(2, Math.round(from + dx / px)); }, 'length')); }} />
+        </div></div>
+        <div class={`row ${ui.camera ? 'selected' : ''}`}>
+          <button type="button" class="head" onClick={() => s.set({ camera: true, layerId: null, clipId: null, right: 'inspect' })}><Icon name="camera" size={15} /><span>Camera</span></button>
+          <div class="lane" style={{ width: `${width}px` }}><Keys px={px} anims={CAMERA_PROPS.map((k) => scene.camera[k])} onMove={(a, b) => editScene('Move camera key', (d) => CAMERA_PROPS.forEach((k) => shift(d.camera[k], a, b)), 'camkey')} /></div>
+        </div>
+        {[...scene.layers].reverse().map((l) => <LayerRow key={l.id} layer={l} px={px} width={width} />)}
+        {clips.map((c) => <ClipRow key={c.id} clip={c} px={px} width={width} offset={c.sceneId ? 0 : start} />)}
+        <div class="playhead" style={{ left: `${HEAD + (ui.frame + 0.5) * px}px` }} />
+        <div class="past" style={{ left: `${HEAD + scene.duration * px}px` }} />
+      </div>
+    </div>
+  </section>;
+}
+
+function shift(a: Anim, from: number, to: number) { const k = a.keys.find((x) => x.frame === from); if (!k || from === to) return; a.keys = a.keys.filter((x) => x !== k); setKey(a, to, k.value, k.ease); }
+
+function Keys({ anims, px, onMove }: { anims: Anim[]; px: number; onMove: (from: number, to: number) => void }) {
+  const frames = [...new Set(anims.flatMap((a) => a.keys.map((k) => k.frame)))].sort((a, b) => a - b);
+  return <>{frames.map((f) => <button type="button" key={f} class={`mark key ${f === studio.ui.frame ? 'here' : ''}`} style={{ left: `${(f + 0.5) * px}px` }} title={`Key at frame ${f + 1}. Drag to move it.`} aria-label={`Key at frame ${f + 1}`}
+    onPointerDown={(e) => { e.stopPropagation(); let at = f; drag(e, (dx) => { const to = Math.max(0, Math.round(f + dx / px)); if (to !== at) { onMove(at, to); at = to; } }, (moved) => { if (!moved) studio.seek(f); }); }} />)}</>;
+}
+
+function LayerRow({ layer, px, width }: { layer: Layer; px: number; width: number }) {
+  const s = studio, scene = s.scene, end = layer.end ?? scene.duration, c = layer.content, on = s.ui.layerId === layer.id;
+  const edge = (e: PointerEvent, side: 'start' | 'end') => { e.stopPropagation(); const from = side === 'start' ? layer.start : end; drag(e, (dx) => editLayer(layer.id, 'Change timing', (l) => { const f = Math.round(from + dx / px); if (side === 'start') l.start = Math.max(0, Math.min(f, end - 1)); else l.end = f >= scene.duration ? null : Math.max(layer.start + 1, f); }, `edge-${side}`)); };
+  const marks = c.type === 'drawing' ? c.cels.map((x) => ({ f: x.frame + layer.start, cls: `cel ${x.strokes.length ? '' : 'blank'}`, t: 'Drawing' })) : c.type === 'character' ? c.actions.filter((a, i) => i || a.frame).map((a) => ({ f: a.frame, cls: 'cue', t: nice(a.action) })) : [];
+  return <div class={`row ${on ? 'selected' : ''} ${layer.visible ? '' : 'dim'}`}>
+    <div class="head">
+      <button type="button" class="name" onClick={() => s.select(layer.id)} onDblClick={() => s.set({ right: 'inspect' })}><Icon name={LAYER_ICON[c.type]} size={15} /><span>{layer.name}</span></button>
+      {on && <><button type="button" class="mini" title="Move up" aria-label="Move layer up" onClick={() => reorder(layer.id, 1)}><Icon name="up" size={13} /></button><button type="button" class="mini" title="Move down" aria-label="Move layer down" onClick={() => reorder(layer.id, -1)}><Icon name="down" size={13} /></button></>}
+      <button type="button" class="mini" title={layer.visible ? 'Hide' : 'Show'} aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`} onClick={() => editLayer(layer.id, 'Show or hide', (l) => { l.visible = !l.visible; })}><Icon name={layer.visible ? 'eye' : 'eyeOff'} size={14} /></button>
+      <button type="button" class="mini" title={layer.locked ? 'Unlock' : 'Lock'} aria-label={`${layer.locked ? 'Unlock' : 'Lock'} ${layer.name}`} onClick={() => editLayer(layer.id, 'Lock or unlock', (l) => { l.locked = !l.locked; })}><Icon name={layer.locked ? 'lock' : 'unlock'} size={14} /></button>
+    </div>
+    <div class="lane" style={{ width: `${width}px` }} onPointerDown={() => s.select(layer.id)}>
+      <div class={`bar ${c.type}`} style={{ left: `${layer.start * px}px`, width: `${Math.max(2, (end - layer.start) * px)}px` }}><i class="edge l" onPointerDown={(e) => edge(e, 'start')} /><i class="edge r" onPointerDown={(e) => edge(e, 'end')} /></div>
+      {marks.map((m, i) => <button type="button" key={`${m.f}-${i}`} class={`mark ${m.cls}`} style={{ left: `${(m.f + (c.type === 'drawing' ? 0 : 0.5)) * px}px` }} title={`${m.t} at frame ${m.f + 1}`} aria-label={`${m.t} at frame ${m.f + 1}`} onPointerDown={(e) => {
+        e.stopPropagation(); let at = m.f;
+        drag(e, (dx) => { const to = Math.max(layer.start, Math.round(m.f + dx / px)); if (to === at) return; const a = at; at = to; editLayer(layer.id, 'Move in time', (l) => { const list = l.content.type === 'drawing' ? l.content.cels : l.content.type === 'character' ? l.content.actions : [], k = l.content.type === 'drawing' ? l.start : 0, own = list.find((x) => x.frame === a - k); if (own && !list.some((x) => x.frame === to - k)) { own.frame = to - k; (list as { frame: number }[]).sort((x, y) => x.frame - y.frame); } else at = a; }, 'retime'); }, (moved) => { if (!moved) { s.select(layer.id); s.seek(m.f); } });
+      }}>{m.cls === 'cue' ? m.t : null}</button>)}
+      <Keys px={px} anims={TRANSFORM_PROPS.map((k) => layer.transform[k])} onMove={(a, b) => editLayer(layer.id, 'Move key', (l) => TRANSFORM_PROPS.forEach((k) => shift(l.transform[k], a, b)), 'layerkey')} />
+    </div>
+  </div>;
+}
+
+function ClipRow({ clip, px, width, offset }: { clip: AudioClip; px: number; width: number; offset: number }) {
+  const s = studio, at = clip.start - offset, pick = () => s.set({ clipId: clip.id, layerId: null, camera: false, right: 'inspect' });
+  const grab = (e: PointerEvent, side: 'move' | 'end') => { e.stopPropagation(); pick(); const from = side === 'move' ? clip.start : clip.duration; drag(e, (dx) => editClip(clip.id, side === 'move' ? 'Move sound' : 'Trim sound', (c) => { const v = Math.round(from + dx / px); if (side === 'move') c.start = Math.max(0, v); else c.duration = Math.max(1, v); }, `clip-${side}`)); };
+  return <div class={`row ${s.ui.clipId === clip.id ? 'selected' : ''}`}>
+    <button type="button" class="head" onClick={pick}><Icon name={clip.track === 'dialogue' ? 'mic' : 'sound'} size={15} /><span>{clip.name}</span></button>
+    <div class="lane" style={{ width: `${width}px` }} onPointerDown={pick}><div class={`bar sound ${clip.track} ${clip.source.type === 'silent' ? 'silent' : ''}`} style={{ left: `${at * px}px`, width: `${Math.max(3, clip.duration * px)}px` }} onPointerDown={(e) => grab(e, 'move')}><span>{clip.text || clip.name}{clip.sceneId ? '' : ' · whole film'}</span><i class="edge r" onPointerDown={(e) => grab(e, 'end')} /></div></div>
+  </div>;
+}
+
+const posters = new Map<string, { scene: unknown; cast: unknown; media: number; url: string }>();
+function SceneStrip() {
+  const s = useStudio(), p = s.project, [, bump] = useState(0);
+  useEffect(() => {
+    // Draw the storyboard pictures when things are quiet, one at a time.
+    if (s.ui.playing || s.team?.busy) return;
+    const t = setTimeout(async () => {
+      for (const [i, scene] of p.scenes.entries()) {
+        const own = posters.get(scene.id);
+        if (own?.scene === scene && own.cast === p.characters && own.media === p.assets.length) continue;
+        const r = await s.renderFrame(i, Math.floor(scene.duration / 2), 200).catch(() => null);
+        if (r) posters.set(scene.id, { scene, cast: p.characters, media: p.assets.length, url: `data:${r.mimeType};base64,${r.data}` });
+      }
+      bump((n) => n + 1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [p, s.ui.playing, s.team?.busy]);
+  return <div class="strip" role="list" aria-label="Scenes">
+    {p.scenes.map((scene, i) => <div role="listitem" key={scene.id} class={`shot ${scene.id === s.scene.id ? 'on' : ''}`} draggable onDragStart={(e) => e.dataTransfer!.setData('text/scene', scene.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer!.getData('text/scene'); if (id) { e.preventDefault(); e.stopPropagation(); moveScene(id, i); } }}>
+      {i > 0 && <button type="button" class={`join ${scene.transition.type}`} title={`Transition: ${nice(scene.transition.type)}. Click to change.`} aria-label={`Transition into scene ${i + 1}: ${scene.transition.type}`} onClick={() => editScene('Change transition', (d) => { const n = TRANSITIONS[(TRANSITIONS.indexOf(d.transition.type) + 1) % TRANSITIONS.length]; d.transition = { type: n, frames: n === 'cut' ? 0 : d.transition.frames || Math.round(p.fps / 2) }; }, undefined, scene.id)}>{({ cut: '|', fade: '◐', crossfade: '✕', wipe: '▶', iris: '◎', slide: '⇆' } as const)[scene.transition.type]}</button>}
+      <button type="button" class="card" onClick={() => s.goScene(scene.id)} title={scene.note || scene.name}>{posters.get(scene.id) ? <img src={posters.get(scene.id)!.url} alt="" /> : <span class="ph" style={{ background: scene.background }} />}<span class="cap"><b>{i + 1}</b> {scene.name}<i>{(scene.duration / p.fps).toFixed(1)}s</i></span></button>
+      {scene.id === s.scene.id && <span class="acts"><button type="button" title="Copy scene" aria-label="Copy scene" onClick={() => duplicateScene(scene.id)}><Icon name="copy" size={13} /></button><button type="button" title="Delete scene" aria-label="Delete scene" onClick={() => deleteScene(scene.id)}><Icon name="trash" size={13} /></button></span>}
+    </div>)}
+    <button type="button" class="shot add" onClick={addScene}><Icon name="plus" /><span>Scene</span></button>
+  </div>;
+}
