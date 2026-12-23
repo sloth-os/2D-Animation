@@ -1,0 +1,632 @@
+{
+ "valley": {
+  "file": "valley.webp",
+  "mime": "image/webp",
+  "hash": "f820ec3db130",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "A wide green valley at sunrise: rolling hills, a winding sandy road leading far away to a tiny old walled town with church towers on the horizon, big soft pink and gold sky with a few clouds filling the upper half"
+ },
+ "01-01-narrator": {
+  "file": "01-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "92011c132dd1",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00666,
+  "asked": "Once upon a time, four old friends set out to become musicians. This is the story of how they nearly got there."
+ },
+ "mill": {
+  "file": "mill.webp",
+  "mime": "image/webp",
+  "hash": "5be736f602dd",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "The yard of an old watermill in the morning: a half-timbered mill with a big wooden water wheel and a stack of flour sacks on the left side, a low stone wall and an open gate on the right, sandy flat ground in front"
+ },
+ "02-01-narrator": {
+  "file": "02-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "590aec16396e",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00624,
+  "asked": "A donkey had carried sacks to the mill for many a long year. But now he was old, and his back was stiff."
+ },
+ "02-02-miller": {
+  "file": "02-02-miller.mp3",
+  "mime": "audio/mpeg",
+  "hash": "8fb9f3015c3e",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00342,
+  "asked": "That donkey eats more than he carries! Tomorrow, he goes."
+ },
+ "02-03-donkey": {
+  "file": "02-03-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "ed942c660574",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00222,
+  "asked": "Tomorrow? Then I had better go today."
+ },
+ "02-04-donkey": {
+  "file": "02-04-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "240c16631586",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00324,
+  "asked": "I know! I will walk to Bremen, and be a town musician!"
+ },
+ "road": {
+  "file": "road.webp",
+  "mime": "image/webp",
+  "hash": "a9e25a7fa671",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "A country road on a sunny morning: a straight flat sandy road running from left to right across the whole lower third, meadow with poppies behind it, one apple tree at the far left, distant hills"
+ },
+ "03-01-narrator": {
+  "file": "03-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "c682d7ea2bdb",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00618,
+  "asked": "He had not gone far when he found an old hunting dog beside the road, panting as if he had run all day."
+ },
+ "03-02-donkey": {
+  "file": "03-02-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "ffdef3d0315a",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0021,
+  "asked": "Why are you puffing so, old fellow?"
+ },
+ "03-03-dog": {
+  "file": "03-03-dog.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b9ef5aa47b7f",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00606,
+  "asked": "I am too old to hunt, so my master has no use for me. I ran away! But how shall I earn my supper now?"
+ },
+ "03-04-donkey": {
+  "file": "03-04-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "ddc4d95c8665",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00438,
+  "asked": "Come to Bremen with me! I shall play the lute, and you can beat the drum."
+ },
+ "03-05-dog": {
+  "file": "03-05-dog.mp3",
+  "mime": "audio/mpeg",
+  "hash": "fbf8c7768d45",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00234,
+  "asked": "The drum? Oh, I like the sound of that!"
+ },
+ "cottage": {
+  "file": "cottage.webp",
+  "mime": "image/webp",
+  "hash": "1b89240ec55d",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "A small thatched cottage beside a flat sandy path, late morning: the cottage with a closed door stands on the left side, a wooden fence and sunflowers behind the path on the right, soft clouds"
+ },
+ "04-01-narrator": {
+  "file": "04-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "a6678cfafebb",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00504,
+  "asked": "Before long they met a cat, sitting by the path with a face like three days of rain."
+ },
+ "04-02-donkey": {
+  "file": "04-02-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "fae45a5dd272",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00258,
+  "asked": "What has gone wrong with you, old whiskers?"
+ },
+ "04-03-cat": {
+  "file": "04-03-cat.mp3",
+  "mime": "audio/mpeg",
+  "hash": "cc056b37fbd2",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0063,
+  "asked": "My teeth are worn, and I would rather nap by the stove than chase mice. So my mistress chased me instead!"
+ },
+ "04-04-dog": {
+  "file": "04-04-dog.mp3",
+  "mime": "audio/mpeg",
+  "hash": "dfadd31f8d47",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0033,
+  "asked": "Come with us to Bremen! You know all about night music."
+ },
+ "04-05-cat": {
+  "file": "04-05-cat.mp3",
+  "mime": "audio/mpeg",
+  "hash": "f41c140dd578",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00216,
+  "asked": "Night music? That is what I do best."
+ },
+ "farm": {
+  "file": "farm.webp",
+  "mime": "image/webp",
+  "hash": "af584bc871cb",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "A farmyard at noon seen from outside: a wide wooden farm gate with two thick posts in the middle distance on the right side, a red barn and haystack behind it, flat sandy ground in front"
+ },
+ "05-01-narrator": {
+  "file": "05-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "d16a9864f86e",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00366,
+  "asked": "At a farmyard gate sat a rooster, crowing with all his might."
+ },
+ "05-02-donkey": {
+  "file": "05-02-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "5647ca0d1e8e",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00354,
+  "asked": "Your crowing goes right through me! Whatever is the matter?"
+ },
+ "05-03-rooster": {
+  "file": "05-03-rooster.mp3",
+  "mime": "audio/mpeg",
+  "hash": "5cd7c4bea517",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00588,
+  "asked": "Guests are coming on Sunday, and the cook wants me in the soup! So I am crowing while I still can."
+ },
+ "05-04-cat": {
+  "file": "05-04-cat.mp3",
+  "mime": "audio/mpeg",
+  "hash": "68adba1e33ad",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00522,
+  "asked": "Soup? Nonsense! Come with us. There is something better than soup to be found anywhere."
+ },
+ "05-05-rooster": {
+  "file": "05-05-rooster.mp3",
+  "mime": "audio/mpeg",
+  "hash": "ccb72ac06dec",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0015,
+  "asked": "Then off to Bremen we go!"
+ },
+ "dusk": {
+  "file": "dusk.webp",
+  "mime": "image/webp",
+  "hash": "f6d40568c1e2",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "A path through the edge of a forest at dusk: tall dark trunks on both sides, deep orange and violet sky between them, a flat straight path running from left to right across the whole lower third"
+ },
+ "06-01-narrator": {
+  "file": "06-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "c806de245845",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0075,
+  "asked": "So the four of them walked on together. But Bremen is a long way off, and by evening they had only come as far as the forest."
+ },
+ "tree": {
+  "file": "tree.webp",
+  "mime": "image/webp",
+  "hash": "00c9f555272b",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "A forest clearing at night: one huge old oak tree in the centre with a thick trunk and two long strong horizontal branches, one on the left and one on the right, deep blue starry sky, a crescent moon, flat mossy ground across the whole lower third"
+ },
+ "07-01-narrator": {
+  "file": "07-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "8fcc86eca82e",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00756,
+  "asked": "The donkey and the dog lay down beneath a great tree. The cat settled in the branches, and the rooster flew up highest of all."
+ },
+ "07-02-rooster": {
+  "file": "07-02-rooster.mp3",
+  "mime": "audio/mpeg",
+  "hash": "cd0c270f1cc5",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00222,
+  "asked": "Friends! I can see a light, far away!"
+ },
+ "07-03-donkey": {
+  "file": "07-03-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "f70dcb53af48",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0042,
+  "asked": "Then there must be a house. Let us go, for this is a poor sort of bed."
+ },
+ "07-04-dog": {
+  "file": "07-04-dog.mp3",
+  "mime": "audio/mpeg",
+  "hash": "566a5873e8c0",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0021,
+  "asked": "And a bone or two would do me good."
+ },
+ "house": {
+  "file": "house.webp",
+  "mime": "image/webp",
+  "hash": "190c599f0836",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "A lonely half-timbered house in a forest clearing at night, seen straight from the side: the house fills the right third of the picture and has one large low square window glowing bright yellow, a steep roof with a chimney, dark blue forest and stars behind, flat grass across the whole lower third and the left half open"
+ },
+ "08-01-narrator": {
+  "file": "08-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "a59c56943568",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00846,
+  "asked": "The light grew bigger and brighter, until they stood before a house in the forest. The donkey was the tallest, so he looked in at the window."
+ },
+ "08-02-rooster": {
+  "file": "08-02-rooster.mp3",
+  "mime": "audio/mpeg",
+  "hash": "8f11f6cf590d",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00156,
+  "asked": "What do you see, grey one?"
+ },
+ "08-03-donkey": {
+  "file": "08-03-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "0e674332aeb9",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00552,
+  "asked": "I see a table full of good things to eat. And robbers sitting round it, enjoying themselves!"
+ },
+ "parlour": {
+  "file": "parlour.webp",
+  "mime": "image/webp",
+  "hash": "3bcf858f0aad",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "Inside an old timbered forest house at night, seen straight from the front like a theatre stage: a stone fireplace with a burning fire on the left, one large dark square window in the middle of the back wall, a wooden door on the right wall, thick ceiling beams across the top, bare wooden floor across the whole lower third, no table and no chairs, candle light"
+ },
+ "09-01-captain": {
+  "file": "09-01-captain.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b15c4a97a775",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00264,
+  "asked": "Eat up, lads! Nobody will ever find us here!"
+ },
+ "09-02-robber": {
+  "file": "09-02-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "e3d8fded3b57",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0036,
+  "asked": "More cake, captain! It tastes even better when it is stolen!"
+ },
+ "10-01-narrator": {
+  "file": "10-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "ee4d6e4c9c46",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00516,
+  "asked": "So they put their heads together and made a plan. The donkey stood beneath the window."
+ },
+ "10-02-narrator": {
+  "file": "10-02-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "aab73a3d01ca",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00186,
+  "asked": "The dog jumped onto the donkey."
+ },
+ "10-03-narrator": {
+  "file": "10-03-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "db2d24b183f2",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00174,
+  "asked": "The cat climbed onto the dog."
+ },
+ "10-04-narrator": {
+  "file": "10-04-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "cd0844e43958",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00336,
+  "asked": "And the rooster flew up, and perched on top of them all."
+ },
+ "10-05-donkey": {
+  "file": "10-05-donkey.mp3",
+  "mime": "audio/mpeg",
+  "hash": "ce14564702cc",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00138,
+  "asked": "Ready? One. Two. Three!"
+ },
+ "12-01-robber": {
+  "file": "12-01-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "559db60227b1",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00102,
+  "asked": "A ghost! A ghost!"
+ },
+ "12-02-captain": {
+  "file": "12-02-captain.mp3",
+  "mime": "audio/mpeg",
+  "hash": "11540afb0c52",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00114,
+  "asked": "Run for your lives!"
+ },
+ "13-01-narrator": {
+  "file": "13-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "faecacf8fd36",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00552,
+  "asked": "And the four friends sat down to supper, and ate as if they would not eat again for a month."
+ },
+ "13-02-dog": {
+  "file": "13-02-dog.mp3",
+  "mime": "audio/mpeg",
+  "hash": "404636fb7e2e",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0027,
+  "asked": "That was the best concert we have ever given!"
+ },
+ "13-03-cat": {
+  "file": "13-03-cat.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b188f1c8742d",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00258,
+  "asked": "It was the only concert we have ever given."
+ },
+ "parlour_dark": {
+  "file": "parlour_dark.webp",
+  "mime": "image/webp",
+  "hash": "546d5ca43b76",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "The very same room, exactly the same view and layout, late at night with all the lights out: deep blue darkness, pale moonlight falling through the window onto the floor, only a few faint red embers in the fireplace"
+ },
+ "14-01-narrator": {
+  "file": "14-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "8bb32ee34958",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.01308,
+  "asked": "Then they put out the light, and each found the bed that suited him best. The dog lay behind the door. The cat curled up by the warm ashes. The rooster flew up to the beams. And the donkey lay down outside in the yard."
+ },
+ "camp": {
+  "file": "camp.webp",
+  "mime": "image/webp",
+  "hash": "96c883cfd772",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "A hidden hollow in a dark forest at night: big mossy rocks and roots around a flat empty clearing, thick black-green tree trunks, a little misty moonlight, flat ground across the whole lower third"
+ },
+ "15-01-narrator": {
+  "file": "15-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "f414e87da73f",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00408,
+  "asked": "Far away in the forest, the robbers saw that the light had gone out."
+ },
+ "15-02-captain": {
+  "file": "15-02-captain.mp3",
+  "mime": "audio/mpeg",
+  "hash": "1febb113eb74",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0042,
+  "asked": "We should not have let ourselves be frightened. You! Go back and look."
+ },
+ "15-03-robber": {
+  "file": "15-03-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "a395a91ffd81",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00144,
+  "asked": "Me? Why is it always me?"
+ },
+ "16-01-narrator": {
+  "file": "16-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "e72f46e5c2d7",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00612,
+  "asked": "The house was dark and quiet. Then he saw the cat’s two shining eyes, and took them for glowing coals."
+ },
+ "16-02-robber": {
+  "file": "16-02-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "6ebd5e2de36b",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00198,
+  "asked": "Ah, good. I will light my candle."
+ },
+ "16-03-robber": {
+  "file": "16-03-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "3f68cbb00635",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00066,
+  "asked": "Ow! Ow! Ow!"
+ },
+ "18-01-robber": {
+  "file": "18-01-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "c92e6dc157ae",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00606,
+  "asked": "Captain! In that house sits a horrible witch. She hissed at me, and scratched me with her long nails!"
+ },
+ "18-02-robber": {
+  "file": "18-02-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "4cbea99d0b7a",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0039,
+  "asked": "By the door stands a man with a knife, who stabbed me in the leg!"
+ },
+ "18-03-robber": {
+  "file": "18-03-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "086eda3337c8",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00384,
+  "asked": "In the yard lies a black monster, who hit me with a wooden club!"
+ },
+ "18-04-robber": {
+  "file": "18-04-robber.mp3",
+  "mime": "audio/mpeg",
+  "hash": "eda8ac7201ed",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00462,
+  "asked": "And up on the roof sits a judge, who called out: bring the rascal here to me!"
+ },
+ "18-05-captain": {
+  "file": "18-05-captain.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b503ac7dc8f1",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00324,
+  "asked": "Then they can keep the house! We are never going back!"
+ },
+ "morning": {
+  "file": "morning.webp",
+  "mime": "image/webp",
+  "hash": "38d0e67e5815",
+  "kind": "image",
+  "model": "gemini-2.5-flash-image",
+  "cost_usd": 0.039,
+  "asked": "The very same house, exactly the same view and layout, on a bright sunny morning: blue sky, green trees, flowers in the grass, the window with open shutters, a wisp of smoke from the chimney"
+ },
+ "19-01-narrator": {
+  "file": "19-01-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "445f9eff9d30",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00744,
+  "asked": "From that day on, the robbers never dared go near the house again. And the four musicians liked it so well that they stayed."
+ },
+ "19-02-dog": {
+  "file": "19-02-dog.mp3",
+  "mime": "audio/mpeg",
+  "hash": "eac354c153c5",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00132,
+  "asked": "But what about Bremen?"
+ },
+ "19-03-cat": {
+  "file": "19-03-cat.mp3",
+  "mime": "audio/mpeg",
+  "hash": "a2ee8415ee6a",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00096,
+  "asked": "Bremen can wait."
+ },
+ "19-04-narrator": {
+  "file": "19-04-narrator.mp3",
+  "mime": "audio/mpeg",
+  "hash": "dc08d92286bf",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00402,
+  "asked": "And if they have not left since, then they are playing there still."
+ },
+ "music-road": {
+  "file": "music-road.mp3",
+  "mime": "audio/mpeg",
+  "hash": "7f6ae22b0833",
+  "kind": "audio",
+  "model": "lyria-3.5",
+  "cost_usd": 0.08,
+  "asked": "Cheerful folk tune for a fairy tale puppet film: plucked lute, wooden recorder melody, soft hand drum, bassoon, walking pace, 104 bpm, warm and a little comical, instrumental, ends gently"
+ },
+ "music-night": {
+  "file": "music-night.mp3",
+  "mime": "audio/mpeg",
+  "hash": "aee4cc4bdd6b",
+  "kind": "audio",
+  "model": "lyria-3.5",
+  "cost_usd": 0.08,
+  "asked": "Sneaky night music for a comical fairy tale: soft pizzicato strings, low clarinet, celesta sparkles, light brushes, 88 bpm, mysterious but never scary, playful pauses, instrumental, ends gently"
+ }
+}
