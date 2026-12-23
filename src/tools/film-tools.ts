@@ -75,8 +75,8 @@ const json = (v: unknown): ToolResult => ({ text: JSON.stringify(v) });
 const freeName = (scene: Scene, wanted: string) => { let name = wanted, i = 2; while (scene.layers.some((l) => l.name === name)) name = `${wanted} ${i++}`; return name; };
 
 const LOOK = {
-  species: S.one(SPECIES), build: S.one(BUILDS), skin: S.str('Skin or fur colour, #rrggbb'), hair: S.str('Hair colour'), hair_style: S.one(HAIR_STYLES),
-  top: S.str('Colour of the top'), bottom: S.str('Colour of trousers or skirt'), shoes: S.str('Shoe colour'), accessory: S.one(ACCESSORIES), accessory_color: S.str('Accessory colour'),
+  species: S.one(SPECIES), build: S.one(BUILDS), skin: S.color('Skin or fur colour, #rrggbb'), hair: S.color('Hair colour'), hair_style: S.one(HAIR_STYLES),
+  top: S.color('Colour of the top'), bottom: S.color('Colour of trousers or skirt'), shoes: S.color('Shoe colour'), accessory: S.one(ACCESSORIES), accessory_color: S.color('Accessory colour'),
 };
 const lookOf = (a: any): Partial<Look> => {
   const out: Record<string, unknown> = {};
@@ -177,7 +177,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'add_scene', title: 'Add a scene', description: 'Add an empty scene. A transition blends it over the end of the previous scene.',
-    parameters: S.obj({ name: S.str(), seconds: S.num('Length', 0.1, 3600), background: S.str('Paper colour behind all layers, #rrggbb'), note: S.str('What happens, for the storyboard'), transition: S.one(TRANSITIONS), transition_seconds: S.num(undefined, 0, 10), position: S.int('1 puts it first. By default it goes last', 1) }, ['name', 'seconds']),
+    parameters: S.obj({ name: S.str(), seconds: S.num('Length', 0.1, 3600), background: S.color('Paper colour behind all layers, #rrggbb'), note: S.str('What happens, for the storyboard'), transition: S.one(TRANSITIONS), transition_seconds: S.num(undefined, 0, 10), position: S.int('1 puts it first. By default it goes last', 1) }, ['name', 'seconds']),
     run: (a, { store }) => {
       const p = store.project, scene = newScene(p, { name: a.name, duration: Math.max(1, Math.round(a.seconds * p.fps)), note: a.note ?? '', ...(a.background && { background: a.background }), transition: { type: (a.transition ?? 'cut') as TransitionType, frames: Math.round((a.transition_seconds ?? 0.5) * p.fps) } });
       // A new film starts with one blank scene; the first real scene takes its place.
@@ -188,7 +188,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'update_scene', title: 'Change a scene', description: 'Change a scene: name, length, background, storyboard note, transition, or place in the film.',
-    parameters: S.obj({ scene: SCENE, name: S.str(), seconds: S.num(undefined, 0.1, 3600), background: S.str(), note: S.str(), transition: S.one(TRANSITIONS), transition_seconds: S.num(undefined, 0, 10), position: S.int('New place in the film, 1 is first', 1) }, ['scene']),
+    parameters: S.obj({ scene: SCENE, name: S.str(), seconds: S.num(undefined, 0.1, 3600), background: S.color(), note: S.str(), transition: S.one(TRANSITIONS), transition_seconds: S.num(undefined, 0, 10), position: S.int('New place in the film, 1 is first', 1) }, ['scene']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene);
       store.update(`Change scene ${s.name}`, (d) => {
@@ -282,7 +282,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'add_prop', title: 'Add scenery, an object or weather', description: 'Add something from the offline library (see list_library): scenery fills the picture, objects stand where you put them, weather moves by itself. Give far scenery a depth such as 0.6 so a camera move gets parallax. For objects y is the middle, so an object h px tall stands on the ground at y = ground - h/2.',
-    parameters: S.obj({ scene: SCENE, kind: S.one(Object.keys(PROPS)), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.str(), 'Colours for the parts in list_library order; "" keeps the default'), speed: S.num('How fast it moves by itself, 0 is still', 0, 20), seed: S.int('Another number gives another arrangement', 0) }, ['scene', 'kind']),
+    parameters: S.obj({ scene: SCENE, kind: S.one(Object.keys(PROPS)), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Colours for the parts in list_library order; "" keeps the default'), speed: S.num('How fast it moves by itself, 0 is still', 0, 20), seed: S.int('Another number gives another arrangement', 0) }, ['scene', 'kind']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), def = PROPS[a.kind], full = def.size[0] >= 1600;
       // Scenery is a quarter larger than the picture, so a moving camera does not find its edge.
@@ -293,7 +293,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'add_text', title: 'Add text', description: 'Add a title or words in the picture. A pinned text ignores the camera.',
-    parameters: S.obj({ scene: SCENE, text: S.str(), ...PLACE, size: S.num('Letter height in pixels', 4, 2000), color: S.str(), outline: S.str('Outline colour'), font: S.one(['rounded', 'sans', 'serif', 'comic', 'mono']), align: S.one(['left', 'center', 'right']), effect: S.one(['none', 'typewriter', 'rise', 'pop']), width: S.num('Wrap at this width', 0), pinned: S.bool() }, ['scene', 'text']),
+    parameters: S.obj({ scene: SCENE, text: S.str(), ...PLACE, size: S.num('Letter height in pixels', 4, 2000), color: S.color(), outline: S.color('Outline colour'), font: S.one(['rounded', 'sans', 'serif', 'comic', 'mono']), align: S.one(['left', 'center', 'right']), effect: S.one(['none', 'typewriter', 'rise', 'pop']), width: S.num('Wrap at this width', 0), pinned: S.bool() }, ['scene', 'text']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), extra: Record<string, unknown> = {};
       for (const k of ['size', 'color', 'outline', 'font', 'align', 'effect', 'width'] as const) if (a[k] != null) extra[k] = a[k];
@@ -302,7 +302,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'add_shape', title: 'Add a shape', description: 'Add a flat shape: rectangle, ellipse, line, polygon, star, heart or speech bubble.',
-    parameters: S.obj({ scene: SCENE, shape: S.one(['rect', 'ellipse', 'line', 'polygon', 'star', 'heart', 'bubble']), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), fill: S.str(), stroke: S.str(), stroke_width: S.num(undefined, 0, 400), sides: S.int(undefined, 3, 64), corner_radius: S.num(undefined, 0) }, ['scene', 'shape']),
+    parameters: S.obj({ scene: SCENE, shape: S.one(['rect', 'ellipse', 'line', 'polygon', 'star', 'heart', 'bubble']), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), fill: S.color(), stroke: S.color(), stroke_width: S.num(undefined, 0, 400), sides: S.int(undefined, 3, 64), corner_radius: S.num(undefined, 0) }, ['scene', 'shape']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene);
       return insert(store, s.id, newLayer(a.shape, newShape({ kind: a.shape, ...(a.width && { width: a.width }), ...(a.height && { height: a.height }), ...(a.fill != null && { fill: a.fill }), ...(a.stroke != null && { stroke: a.stroke, strokeWidth: a.stroke_width ?? 6 }), ...(a.sides && { sides: a.sides }), ...(a.corner_radius && { radius: a.corner_radius }) }), a.x ?? p.width / 2, a.y ?? p.height / 2), a, `Add ${a.shape}`);
@@ -312,7 +312,7 @@ export const filmTools: Tool[] = [
     name: 'draw', title: 'Draw frame by frame', description: 'Hand-draw on a drawing layer. Each drawing is shown from its time until the next one, so several drawings make frame-by-frame animation. Points are pixels relative to the layer anchor (which is the picture centre for a new layer), as [x, y] or [x, y, pressure 0..1]. Tool "fill" paints the closed outline.',
     parameters: S.obj({
       scene: SCENE, layer: S.str('An existing drawing layer. Without it a new one is made'), ...PLACE,
-      drawings: S.list(S.obj({ at: AT, clear: S.bool('Replace the drawing at this time instead of adding to it. Default true'), strokes: S.list(S.obj({ tool: S.one(['pencil', 'ink', 'marker', 'eraser', 'fill']), color: S.str(), size: S.num(undefined, 0.2, 600), points: S.list(S.list(S.num(), undefined, 2), undefined, 1) }, ['points'])) }, ['at', 'strokes']), undefined, 1),
+      drawings: S.list(S.obj({ at: AT, clear: S.bool('Replace the drawing at this time instead of adding to it. Default true'), strokes: S.list(S.obj({ tool: S.one(['pencil', 'ink', 'marker', 'eraser', 'fill']), color: S.color(), size: S.num(undefined, 0.2, 600), points: S.list(S.list(S.num(), undefined, 2), undefined, 1) }, ['points'])) }, ['at', 'strokes']), undefined, 1),
     }, ['scene', 'drawings']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene);
@@ -346,7 +346,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'update_layer', title: 'Change a layer', description: 'Change a layer: place, size, visibility, timing, depth, order, or its contents (text, colours, shape). x, y, scale, rotation and opacity here set a still value and remove any animation of that property; use animate to move it over time.',
-    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.str('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.str(), 'Prop colours'), facing: S.one(['left', 'right']) }, ['scene', 'layer']),
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.color('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Prop colours'), facing: S.one(['left', 'right']) }, ['scene', 'layer']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer), below = a.behind ? findLayer(s, a.behind).id : null;
       store.update(`Change ${layer.name}`, (d) => {

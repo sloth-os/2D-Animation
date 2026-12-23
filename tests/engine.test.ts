@@ -52,6 +52,7 @@ describe('pictures', () => {
     const ctx = context(); renderFilm(ctx, p, 10, { ...(nothing as object), createCanvas: (w: number, h: number) => { const canvas = createCanvas(w, h); return { canvas, ctx: canvas.getContext('2d') }; } } as never, { scale: 0.25 });
     expect(new Set(ctx.getImageData(0, 0, 320, 180).data).size).toBeGreaterThan(20);
   });
+  it('draws on, whatever colour a file holds', () => { const p = newProject(); for (const kind of Object.keys(PROPS)) p.scenes[0].layers.push(newLayer(kind, { type: 'prop', kind, colors: ['nonsense', 'red', ''], width: 200, height: 200, seed: 1 } as never, 400, 300)); expect(() => renderFilm(context(), p, 3, { ...(nothing as object), createCanvas: (w: number, h: number) => { const canvas = createCanvas(w, h); return { canvas, ctx: canvas.getContext('2d') }; } } as never)).not.toThrow(); });
   it('picks the layer on top', () => { const p = newProject(), s = p.scenes[0]; const box = (n: string) => newLayer(n, { type: 'shape', shape: 'rect', width: 200, height: 200, fill: '#ff0000', stroke: '#000000', strokeWidth: 0, corner: 0 } as never, 300, 300); s.layers = [box('under'), box('over')]; expect(pick(p, s, 0, 300, 300)?.name).toBe('over'); expect(pick(p, s, 0, 900, 600)).toBeNull(); });
   it('simplifies a line without moving its ends', () => { const pts: number[] = []; for (let i = 0; i <= 100; i++) pts.push(i, 0, 1); const s = simplify(pts, 0.5); expect(s.length).toBeLessThan(30); expect(s.slice(0, 2)).toEqual([0, 0]); expect(s.slice(-3, -1)).toEqual([100, 0]); });
 });

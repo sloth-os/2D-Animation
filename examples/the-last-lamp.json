@@ -1,14 +1,14 @@
 {
  "format": "2d-animation",
  "version": 1,
- "id": "prj_8a07z01",
+ "id": "prj_6pp4401",
  "name": "The Last Lamp",
  "captions": true,
  "script": "THE LAST LAMP\n\nA bay at night. A lighthouse turns its beam over the sea.\n\nIn the lamp room, NIMA, the old keeper, has dozed off. PEPPER, her cat, watches the lamp. It gutters and goes out.\n\nPEPPER\nThe lamp! It went out!\n\nOut at sea a storm has caught a small boat.\n\nSAILOR\nWhere is the light?\n\nPepper runs along the shore for the spare flame. In the dark lamp room the cat reaches up, and the lamp blazes.\n\nNIMA\nGood cat, Pepper.\n\nThe boat comes home.",
  "style": "Flat storybook shapes, ink outlines, deep blue night against warm lamplight",
  "characters": [
   {
-   "id": "chr_mbvu803",
+   "id": "chr_tbsj903",
    "name": "Pepper",
    "description": "The lighthouse cat, small and brave",
    "look": {
@@ -25,7 +25,7 @@
    }
   },
   {
-   "id": "chr_ntgva04",
+   "id": "chr_8pwy804",
    "name": "Nima",
    "description": "The old lighthouse keeper",
    "look": {
@@ -44,7 +44,7 @@
  ],
  "scenes": [
   {
-   "id": "scn_hv9e405",
+   "id": "scn_02yfx05",
    "name": "The bay",
    "duration": 144,
    "background": "#0b1433",
@@ -106,7 +106,7 @@
    },
    "layers": [
     {
-     "id": "lay_uw1al06",
+     "id": "lay_n7orp06",
      "name": "Night sky",
      "visible": true,
      "locked": false,
@@ -152,7 +152,7 @@
      }
     },
     {
-     "id": "lay_pqd3807",
+     "id": "lay_b3ykv07",
      "name": "Sea",
      "visible": true,
      "locked": false,
@@ -200,7 +200,7 @@
      }
     },
     {
-     "id": "lay_jckev08",
+     "id": "lay_ayyn708",
      "name": "Boat",
      "visible": true,
      "locked": false,
@@ -257,7 +257,7 @@
      }
     },
     {
-     "id": "lay_sgue509",
+     "id": "lay_f90yc09",
      "name": "Cliff",
      "visible": true,
      "locked": false,
@@ -305,7 +305,7 @@
      }
     },
     {
-     "id": "lay_ocljr0a",
+     "id": "lay_la4z50a",
      "name": "Lighthouse",
      "visible": true,
      "locked": false,
@@ -351,7 +351,7 @@
      }
     },
     {
-     "id": "lay_z3aqq0b",
+     "id": "lay_xwtkh0b",
      "name": "Title",
      "visible": true,
      "locked": false,
@@ -413,7 +413,7 @@
    ]
   },
   {
-   "id": "scn_ympr80d",
+   "id": "scn_xp38j0d",
    "name": "The lamp goes out",
    "duration": 156,
    "background": "#2a2740",
@@ -475,7 +475,7 @@
    },
    "layers": [
     {
-     "id": "lay_x7u1i0e",
+     "id": "lay_v7noi0e",
      "name": "Lamp room",
      "visible": true,
      "locked": false,
@@ -526,7 +526,7 @@
      }
     },
     {
-     "id": "lay_9i3ni0f",
+     "id": "lay_g5wpx0f",
      "name": "Lamp, lit",
      "visible": true,
      "locked": false,
@@ -575,7 +575,7 @@
      }
     },
     {
-     "id": "lay_s0r610g",
+     "id": "lay_odyf80g",
      "name": "Lamp, out",
      "visible": true,
      "locked": false,
@@ -624,7 +624,7 @@
      }
     },
     {
-     "id": "lay_puld40h",
+     "id": "lay_4ek2n0h",
      "name": "Chair",
      "visible": true,
      "locked": false,
@@ -670,7 +670,7 @@
      }
     },
     {
-     "id": "lay_fy26v0i",
+     "id": "lay_0yr8l0i",
      "name": "Nima",
      "visible": true,
      "locked": false,
@@ -707,7 +707,7 @@
      },
      "content": {
       "type": "character",
-      "characterId": "chr_ntgva04",
+      "characterId": "chr_8pwy804",
       "facing": "right",
       "actions": [
        {
@@ -724,7 +724,7 @@
      }
     },
     {
-     "id": "lay_xjb680j",
+     "id": "lay_7hgdq0j",
      "name": "Pepper",
      "visible": true,
      "locked": false,
@@ -761,7 +761,7 @@
      },
      "content": {
       "type": "character",
-      "characterId": "chr_mbvu803",
+      "characterId": "chr_tbsj903",
       "facing": "left",
       "actions": [
        {
@@ -802,7 +802,7 @@
      }
     },
     {
-     "id": "lay_pxdyb0k",
+     "id": "lay_ni8ms0k",
      "name": "Dark",
      "visible": true,
      "locked": false,
@@ -883,7 +883,7 @@
    ]
   },
   {
-   "id": "scn_e02ra0p",
+   "id": "scn_j72ct0p",
    "name": "The storm",
    "duration": 120,
    "background": "#141a2e",
@@ -912,7 +912,7 @@
    },
    "layers": [
     {
-     "id": "lay_bphpc0q",
+     "id": "lay_oaiik0q",
      "name": "Sky",
      "visible": true,
      "locked": false,
@@ -961,7 +961,7 @@
      }
     },
     {
-     "id": "lay_g4gcq0r",
+     "id": "lay_sarrw0r",
      "name": "Drifting clouds",
      "visible": true,
      "locked": false,
@@ -1009,7 +1009,7 @@
      }
     },
     {
-     "id": "lay_mt7yl0s",
+     "id": "lay_btaku0s",
      "name": "Boat",
      "visible": true,
      "locked": false,
@@ -1148,7 +1148,7 @@
      }
     },
     {
-     "id": "lay_e5r070t",
+     "id": "lay_6rzcs0t",
      "name": "Sea",
      "visible": true,
      "locked": false,
@@ -1196,7 +1196,7 @@
      }
     },
     {
-     "id": "lay_lnl1j0u",
+     "id": "lay_5umex0u",
      "name": "Rain",
      "visible": true,
      "locked": false,
@@ -1242,7 +1242,7 @@
      }
     },
     {
-     "id": "lay_v11e80v",
+     "id": "lay_5beiv0v",
      "name": "Lightning",
      "visible": true,
      "locked": false,
@@ -1318,7 +1318,7 @@
    ]
   },
   {
-   "id": "scn_gryfk0z",
+   "id": "scn_4wlki0z",
    "name": "Pepper runs",
    "duration": 96,
    "background": "#10183a",
@@ -1358,7 +1358,7 @@
    },
    "layers": [
     {
-     "id": "lay_lwz3j10",
+     "id": "lay_1dans10",
      "name": "Sky",
      "visible": true,
      "locked": false,
@@ -1407,7 +1407,7 @@
      }
     },
     {
-     "id": "lay_ucuri11",
+     "id": "lay_qfm4211",
      "name": "Mountains",
      "visible": true,
      "locked": false,
@@ -1457,7 +1457,7 @@
      }
     },
     {
-     "id": "lay_zwv5g12",
+     "id": "lay_sqm3d12",
      "name": "Forest",
      "visible": true,
      "locked": false,
@@ -1507,7 +1507,7 @@
      }
     },
     {
-     "id": "lay_cji1z13",
+     "id": "lay_v5lsv13",
      "name": "Ground",
      "visible": true,
      "locked": false,
@@ -1556,7 +1556,7 @@
      }
     },
     {
-     "id": "lay_5msqu14",
+     "id": "lay_xa3z014",
      "name": "Rock",
      "visible": true,
      "locked": false,
@@ -1604,7 +1604,7 @@
      }
     },
     {
-     "id": "lay_e74h015",
+     "id": "lay_sn0mz15",
      "name": "Rock 2",
      "visible": true,
      "locked": false,
@@ -1652,7 +1652,7 @@
      }
     },
     {
-     "id": "lay_lupj116",
+     "id": "lay_yfe1316",
      "name": "Rock 3",
      "visible": true,
      "locked": false,
@@ -1700,7 +1700,7 @@
      }
     },
     {
-     "id": "lay_mutmk17",
+     "id": "lay_05qv217",
      "name": "Pepper",
      "visible": true,
      "locked": false,
@@ -1748,7 +1748,7 @@
      },
      "content": {
       "type": "character",
-      "characterId": "chr_mbvu803",
+      "characterId": "chr_tbsj903",
       "facing": "right",
       "actions": [
        {
@@ -1765,7 +1765,7 @@
      }
     },
     {
-     "id": "lay_m9xti18",
+     "id": "lay_icf8p18",
      "name": "Rain",
      "visible": true,
      "locked": false,
@@ -1813,7 +1813,7 @@
    ]
   },
   {
-   "id": "scn_u6vz01b",
+   "id": "scn_n82nb1b",
    "name": "The light",
    "duration": 192,
    "background": "#2a2740",
@@ -1875,7 +1875,7 @@
    },
    "layers": [
     {
-     "id": "lay_lfvz91c",
+     "id": "lay_44zq01c",
      "name": "Lamp room",
      "visible": true,
      "locked": false,
@@ -1926,7 +1926,7 @@
      }
     },
     {
-     "id": "lay_e51y11d",
+     "id": "lay_jgma11d",
      "name": "Lamp, out",
      "visible": true,
      "locked": false,
@@ -1975,7 +1975,7 @@
      }
     },
     {
-     "id": "lay_1prv41e",
+     "id": "lay_r27xm1e",
      "name": "Lamp, lit",
      "visible": true,
      "locked": false,
@@ -2024,7 +2024,7 @@
      }
     },
     {
-     "id": "lay_ujss01f",
+     "id": "lay_d1j7l1f",
      "name": "Chair",
      "visible": true,
      "locked": false,
@@ -2070,7 +2070,7 @@
      }
     },
     {
-     "id": "lay_rk97l1g",
+     "id": "lay_cho0u1g",
      "name": "Nima",
      "visible": true,
      "locked": false,
@@ -2107,7 +2107,7 @@
      },
      "content": {
       "type": "character",
-      "characterId": "chr_ntgva04",
+      "characterId": "chr_8pwy804",
       "facing": "right",
       "actions": [
        {
@@ -2132,7 +2132,7 @@
      }
     },
     {
-     "id": "lay_oqfco1h",
+     "id": "lay_u20831h",
      "name": "Pepper",
      "visible": true,
      "locked": false,
@@ -2180,7 +2180,7 @@
      },
      "content": {
       "type": "character",
-      "characterId": "chr_mbvu803",
+      "characterId": "chr_tbsj903",
       "facing": "left",
       "actions": [
        {
@@ -2217,7 +2217,7 @@
      }
     },
     {
-     "id": "lay_cov091i",
+     "id": "lay_ue2bn1i",
      "name": "Dark",
      "visible": true,
      "locked": false,
@@ -2281,7 +2281,7 @@
      }
     },
     {
-     "id": "lay_14ipl1j",
+     "id": "lay_gxvv01j",
      "name": "Sparkles",
      "visible": true,
      "locked": false,
@@ -2329,7 +2329,7 @@
    ]
   },
   {
-   "id": "scn_h81691n",
+   "id": "scn_xejrx1n",
    "name": "Home",
    "duration": 144,
    "background": "#0b1433",
@@ -2358,7 +2358,7 @@
    },
    "layers": [
     {
-     "id": "lay_6mdvw1o",
+     "id": "lay_vcorx1o",
      "name": "Night sky",
      "visible": true,
      "locked": false,
@@ -2404,7 +2404,7 @@
      }
     },
     {
-     "id": "lay_zf5301p",
+     "id": "lay_89fdb1p",
      "name": "Sea",
      "visible": true,
      "locked": false,
@@ -2452,7 +2452,7 @@
      }
     },
     {
-     "id": "lay_z5ray1q",
+     "id": "lay_rsucx1q",
      "name": "Cliff",
      "visible": true,
      "locked": false,
@@ -2500,7 +2500,7 @@
      }
     },
     {
-     "id": "lay_2lnvx1r",
+     "id": "lay_11a381r",
      "name": "Lighthouse",
      "visible": true,
      "locked": false,
@@ -2546,7 +2546,7 @@
      }
     },
     {
-     "id": "lay_sdw461s",
+     "id": "lay_s999z1s",
      "name": "Boat",
      "visible": true,
      "locked": false,
@@ -2603,7 +2603,7 @@
      }
     },
     {
-     "id": "lay_d7lrc1t",
+     "id": "lay_1yqrp1t",
      "name": "The end",
      "visible": true,
      "locked": false,
@@ -2656,9 +2656,9 @@
  ],
  "audio": [
   {
-   "id": "aud_mwmex0c",
+   "id": "aud_1hdfg0c",
    "name": "Sea waves",
-   "sceneId": "scn_hv9e405",
+   "sceneId": "scn_02yfx05",
    "start": 0,
    "duration": 144,
    "offset": 0,
@@ -2677,9 +2677,9 @@
    }
   },
   {
-   "id": "aud_sn5o00l",
+   "id": "aud_x6kxt0l",
    "name": "Pepper: The lamp! It went out!",
-   "sceneId": "scn_ympr80d",
+   "sceneId": "scn_xp38j0d",
    "start": 89,
    "duration": 58,
    "offset": 0,
@@ -2688,7 +2688,7 @@
    "fadeOut": 0,
    "loop": false,
    "text": "The lamp! It went out!",
-   "characterId": "chr_mbvu803",
+   "characterId": "chr_tbsj903",
    "mouth": [
     {
      "t": 0,
@@ -2812,9 +2812,9 @@
    }
   },
   {
-   "id": "aud_8d8wa0m",
+   "id": "aud_399ls0m",
    "name": "Click",
-   "sceneId": "scn_ympr80d",
+   "sceneId": "scn_xp38j0d",
    "start": 49,
    "duration": 2,
    "offset": 0,
@@ -2833,9 +2833,9 @@
    }
   },
   {
-   "id": "aud_ansxe0n",
+   "id": "aud_6i5760n",
    "name": "Click",
-   "sceneId": "scn_ympr80d",
+   "sceneId": "scn_xp38j0d",
    "start": 59,
    "duration": 2,
    "offset": 0,
@@ -2854,9 +2854,9 @@
    }
   },
   {
-   "id": "aud_8v9yq0o",
+   "id": "aud_92s9j0o",
    "name": "Jump",
-   "sceneId": "scn_ympr80d",
+   "sceneId": "scn_xp38j0d",
    "start": 74,
    "duration": 10,
    "offset": 0,
@@ -2875,9 +2875,9 @@
    }
   },
   {
-   "id": "aud_ey4ug0w",
+   "id": "aud_jq44p0w",
    "name": "Rain",
-   "sceneId": "scn_e02ra0p",
+   "sceneId": "scn_j72ct0p",
    "start": 0,
    "duration": 120,
    "offset": 0,
@@ -2896,9 +2896,9 @@
    }
   },
   {
-   "id": "aud_elnho0x",
+   "id": "aud_nzkkt0x",
    "name": "Thunder",
-   "sceneId": "scn_e02ra0p",
+   "sceneId": "scn_j72ct0p",
    "start": 26,
    "duration": 84,
    "offset": 0,
@@ -2917,9 +2917,9 @@
    }
   },
   {
-   "id": "aud_cobjo0y",
+   "id": "aud_yjhj40y",
    "name": "Narrator: Where is the light?",
-   "sceneId": "scn_e02ra0p",
+   "sceneId": "scn_j72ct0p",
    "start": 62,
    "duration": 43,
    "offset": 0,
@@ -3042,9 +3042,9 @@
    }
   },
   {
-   "id": "aud_xaton19",
+   "id": "aud_2t02s19",
    "name": "Footsteps",
-   "sceneId": "scn_gryfk0z",
+   "sceneId": "scn_4wlki0z",
    "start": 0,
    "duration": 96,
    "offset": 0,
@@ -3063,9 +3063,9 @@
    }
   },
   {
-   "id": "aud_tfbbp1a",
+   "id": "aud_1vfwm1a",
    "name": "Rain",
-   "sceneId": "scn_gryfk0z",
+   "sceneId": "scn_4wlki0z",
    "start": 0,
    "duration": 96,
    "offset": 0,
@@ -3084,9 +3084,9 @@
    }
   },
   {
-   "id": "aud_v78p71k",
+   "id": "aud_qti231k",
    "name": "Nima: Good cat, Pepper.",
-   "sceneId": "scn_u6vz01b",
+   "sceneId": "scn_n82nb1b",
    "start": 106,
    "duration": 37,
    "offset": 0,
@@ -3095,7 +3095,7 @@
    "fadeOut": 0,
    "loop": false,
    "text": "Good cat, Pepper.",
-   "characterId": "chr_ntgva04",
+   "characterId": "chr_8pwy804",
    "mouth": [
     {
      "t": 0,
@@ -3194,9 +3194,9 @@
    }
   },
   {
-   "id": "aud_8xinx1l",
+   "id": "aud_8zb451l",
    "name": "Footsteps",
-   "sceneId": "scn_u6vz01b",
+   "sceneId": "scn_n82nb1b",
    "start": 0,
    "duration": 34,
    "offset": 0,
@@ -3215,9 +3215,9 @@
    }
   },
   {
-   "id": "aud_8ia0n1m",
+   "id": "aud_vnwvc1m",
    "name": "Magic chime",
-   "sceneId": "scn_u6vz01b",
+   "sceneId": "scn_n82nb1b",
    "start": 62,
    "duration": 43,
    "offset": 0,
@@ -3236,9 +3236,9 @@
    }
   },
   {
-   "id": "aud_d0g191u",
+   "id": "aud_a3us51u",
    "name": "Sea waves",
-   "sceneId": "scn_h81691n",
+   "sceneId": "scn_xejrx1n",
    "start": 0,
    "duration": 144,
    "offset": 0,
@@ -3257,7 +3257,7 @@
    }
   },
   {
-   "id": "aud_06lsl1v",
+   "id": "aud_f7ifa1v",
    "name": "Lullaby music",
    "sceneId": null,
    "start": 0,

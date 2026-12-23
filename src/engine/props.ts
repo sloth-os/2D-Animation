@@ -24,9 +24,11 @@ const box = (ctx: Ctx, x: number, y: number, w: number, h: number, r = 0) => { c
 const poly = (ctx: Ctx, points: number[]) => { ctx.beginPath(); for (let i = 0; i < points.length; i += 2) i ? ctx.lineTo(points[i], points[i + 1]) : ctx.moveTo(points[i], points[i + 1]); ctx.closePath(); };
 const fill = (ctx: Ctx, color: string, outlined = false, width = 3.5) => { ctx.fillStyle = color; ctx.fill(); if (outlined) line(ctx, width); };
 
+/** One bad colour must not stop the whole picture from being drawn. */
+const stop = (g: CanvasGradient, at: number, color: string) => { try { g.addColorStop(at, color); } catch { g.addColorStop(at, 'rgba(0,0,0,0)'); } };
 function gradient({ ctx, w, h }: Draw, stops: string[]) {
   const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-  stops.forEach((s, i) => g.addColorStop(i / Math.max(1, stops.length - 1), s));
+  stops.forEach((s, i) => stop(g, i / Math.max(1, stops.length - 1), s));
   ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h);
 }
 /** A rolling silhouette from the left edge to the right, filled to the bottom of the box. */
@@ -105,7 +107,7 @@ export const PROPS: Record<string, PropDef> = {
   }),
   space: def('scenery', 'Space', FULL, ['space', 'nebula', 'planet'], ['#0a0a1f', '#4b2a7b', '#e39b5a'], (d) => {
     gradient(d, [d.c[0], shade(d.c[0], 0.05)]); const { ctx, w, h } = d;
-    const g = ctx.createRadialGradient(-w * 0.2, 0, 0, -w * 0.2, 0, w * 0.45); g.addColorStop(0, d.c[1]); g.addColorStop(1, 'rgba(0,0,0,0)');
+    const g = ctx.createRadialGradient(-w * 0.2, 0, 0, -w * 0.2, 0, w * 0.45); stop(g, 0, d.c[1]); stop(g, 1, 'rgba(0,0,0,0)');
     ctx.globalAlpha = 0.6; ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.globalAlpha = 1; stars(d, 170, 1);
     disc(ctx, w * 0.3, -h * 0.2, h * 0.13); fill(ctx, d.c[2]);
     ctx.save(); ctx.translate(w * 0.3, -h * 0.2); ctx.rotate(-0.35); ctx.beginPath(); ctx.ellipse(0, 0, h * 0.21, h * 0.045, 0, 0, TAU); line(ctx, 7, shade(d.c[2], 0.4)); ctx.restore();
@@ -189,7 +191,7 @@ export const PROPS: Record<string, PropDef> = {
     for (const x of [-0.29, 0.16]) { box(ctx, w * x, h * 0.03, w * 0.14, h * 0.15, 4); fill(ctx, c[3], true); ctx.beginPath(); ctx.moveTo(w * (x + 0.07), h * 0.03); ctx.lineTo(w * (x + 0.07), h * 0.18); line(ctx, 3); }
   }),
   lighthouse: def('object', 'Lighthouse', [220, 420], ['tower', 'stripes', 'light'], ['#fbf7ef', '#d1495b', '#ffe08a'], ({ ctx, w, h, c, t }) => {
-    const a = Math.sin(t * 0.9) * 0.5; ctx.save(); ctx.translate(0, -h * 0.37); ctx.globalAlpha = 0.28; ctx.fillStyle = c[2];
+    const a = Math.sin(t * 0.9) * 0.5; ctx.save(); ctx.translate(0, -h * 0.37); const glow = ctx.createLinearGradient(0, 0, h * 1.7, 0); stop(glow, 0, `${shade(c[2], 0)}8c`); stop(glow, 1, `${shade(c[2], 0)}00`); ctx.fillStyle = glow;
     for (const s of [0, Math.PI]) { ctx.save(); ctx.rotate(a + s); poly(ctx, [0, -8, h * 1.7, -h * 0.22, h * 1.7, h * 0.22, 0, 8]); ctx.fill(); ctx.restore(); } ctx.restore();
     const half = (k: number) => w * lerp(0.17, 0.3, k), y = (k: number) => lerp(-h * 0.28, h / 2, k);
     for (let i = 0; i < 5; i++) { const p = i / 5, q = (i + 1) / 5; poly(ctx, [-half(p), y(p), half(p), y(p), half(q), y(q), -half(q), y(q)]); fill(ctx, c[i % 2]); }
@@ -230,7 +232,7 @@ export const PROPS: Record<string, PropDef> = {
   sparkles: def('weather', 'Sparkles', [300, 300], ['sparkle'], ['#fff3b0'], (d) => { for (let i = 0; i < 14; i++) { const x = (d.rnd() - 0.5) * d.w * 0.9, y = (d.rnd() - 0.5) * d.h * 0.9, s = Math.max(0, Math.sin(d.t * 3.2 + i * 1.9)) * (8 + d.rnd() * 14); poly(d.ctx, [x, y - s, x + s * 0.22, y - s * 0.22, x + s, y, x + s * 0.22, y + s * 0.22, x, y + s, x - s * 0.22, y + s * 0.22, x - s, y, x - s * 0.22, y - s * 0.22]); fill(d.ctx, d.c[0]); } }),
   clouds: def('weather', 'Drifting clouds', FULL, ['clouds'], ['#ffffff'], (d) => { for (let i = 0; i < 6; i++) { const s = 0.8 + d.rnd() * 1.2, x = ((d.rnd() + d.t * 0.008 * s) % 1.2) - 0.1; d.ctx.globalAlpha = 0.88; puff(d.ctx, (x - 0.5) * d.w, -d.h * (0.2 + d.rnd() * 0.25), s, d.c[0]); } d.ctx.globalAlpha = 1; }),
   fog: def('weather', 'Fog', FULL, ['fog'], ['#e8eef2'], (d) => { d.ctx.fillStyle = d.c[0]; for (let i = 0; i < 9; i++) { d.ctx.globalAlpha = 0.13; disc(d.ctx, (d.rnd() - 0.5) * d.w + Math.sin(d.t * 0.2 + i) * 90, d.h * (0.05 + d.rnd() * 0.4), d.w * 0.28, d.h * 0.1); d.ctx.fill(); } d.ctx.globalAlpha = 1; }),
-  vignette: def('weather', 'Vignette', FULL, ['edge'], ['#000000'], ({ ctx, w, h, c }) => { const g = ctx.createRadialGradient(0, 0, h * 0.35, 0, 0, w * 0.58); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, c[0]); ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.globalAlpha = 1; }),
+  vignette: def('weather', 'Vignette', FULL, ['edge'], ['#000000'], ({ ctx, w, h, c }) => { const g = ctx.createRadialGradient(0, 0, h * 0.35, 0, 0, w * 0.58); stop(g, 0, 'rgba(0,0,0,0)'); stop(g, 1, c[0]); ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.globalAlpha = 1; }),
 };
 
 export function drawProp(ctx: Ctx, kind: string, w: number, h: number, colors: string[], seed: number, t: number) {
