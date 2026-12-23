@@ -9,8 +9,10 @@ render(<App />, document.getElementById('app')!);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   const registration = await navigator.serviceWorker.register('./sw.js').catch(() => null), had = !!navigator.serviceWorker.controller;
   const offer = (worker: ServiceWorker | null) => { if (worker && had) studio.note('A new version of the studio is ready.', 'info', { label: 'Reload', run: () => { void studio.saveNow().then(() => worker.postMessage('take-over')); } }); };
+  const follow = (w: ServiceWorker | null) => w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); });
   if (registration?.waiting) offer(registration.waiting);
-  registration?.addEventListener('updatefound', () => { const w = registration.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); });
+  follow(registration?.installing ?? null);
+  registration?.addEventListener('updatefound', () => follow(registration.installing));
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloading) { reloading = true; location.reload(); } });
 }
