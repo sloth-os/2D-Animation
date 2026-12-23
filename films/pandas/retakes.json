@@ -1,6 +1,6 @@
 {
  "run": 51286416634,
- "round": 2,
+ "round": 3,
  "stop": false,
  "takes": {
   "flurry-2": 1,
@@ -122,8 +122,8 @@
    "violet light bursts out behind BAO’s back in the shape of a fist, he is thrown away to the right, scarf and drops hang in the air"
   ],
   "flung": [
-   "BAO has been struck and flies away from the camera into the depth of the picture, back first: we look at his front, his belly folded, both arms and both legs stretched out loosely towards us, eyes squeezed shut, mouth open in pain, scarf streaming towards us, violet smoke around him; close behind his back stands a thick stone pillar. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "BAO’s back smashes into the pillar behind him, it bursts apart, stone blocks fly towards the camera on all sides, his arms and legs still stretched towards us",
+   "BAO has been struck and flies away from the camera into the depth of the picture, back first: we look at his front, fully dressed in his closed teal jacket with the rope belt and his long dark trousers, his body folded, both arms and both legs stretched out loosely towards us, eyes squeezed shut, mouth open in pain, scarf streaming towards us, violet smoke around him; close behind his back stands a thick stone pillar. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
+   "BAO, fully dressed in teal jacket and long dark trousers, smashes with his back into the pillar behind him, it bursts apart, stone blocks fly towards the camera on all sides, his arms and legs still stretched towards us",
    "BAO is much smaller and farther away, still flying backwards into the depth, behind him the second and the third pillar burst as well, blocks and dust fill the front of the picture"
   ],
   "pillars": [
@@ -143,7 +143,7 @@
   "leaf": [
    "Close-up at the height of the water: one green bamboo leaf floats down through the rain above a mirror-smooth puddle, courtyard blurred behind. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
    "the leaf touches the water, one perfect ring spreads",
-   "the puddle explodes, water and stone splinters fly up on both sides, the leaf is hurled into the air"
+   "the whole puddle explodes in the middle: a huge crown of water and broken flagstones shoots up and fills the picture from edge to edge, the green leaf is hurled high into the air in front of it"
   ],
   "bao_eyes": [
    "Extreme close-up, a wide strip: only BAO’s two fierce amber eyes and black eye patches, rain drops on the fur"
@@ -153,11 +153,13 @@
   ],
   "kuro_talk": [
    "Tight low-angle close-up, only head and shoulders in the picture: KURO’s face in three-quarter view looking down to the left at someone smaller, high collar, wind in his fur, rain running over the scar, mouth closed, tired and cold. Behind him nothing but the dark violet storm sky and rain, no water and no ground",
-   "only the mouth has changed: it is open, he speaks, a fang shows"
+   "only the mouth has changed: it is open, he speaks, a fang shows",
+   "this is the very same picture again, line for line: nothing has moved, no line of the head, the clothes or the background is different; only the mouth is closed now, a calm closed line"
   ],
   "kuro_side": [
    "Close profile of KURO looking to the left, seen from his scarred side, hair and collar blowing, rain, mouth closed, bitter. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "only the mouth has changed: it is open, he speaks"
+   "only the mouth has changed: it is open, he speaks",
+   "this is the very same picture again, line for line: nothing has moved, no line of the head, the clothes or the background is different; only the mouth is closed now, a calm closed line"
   ],
   "paws": [
    "Warm close-up: the old silver-furred paw of the MASTER rests on two small black panda paws, laid one over the other around a small green bamboo shoot in dark earth"
@@ -187,7 +189,8 @@
   ],
   "bao_held": [
    "Close-up of BAO held up by the red scarf, looking to the right with glowing jade-green eyes, soft green light on his fur, mouth closed. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "only the mouth has changed: it is open, he speaks, almost in tears"
+   "only the mouth has changed: it is open, he speaks, almost in tears",
+   "this is the very same picture again, line for line: nothing has moved, no line of the head, the clothes or the background is different; only the mouth is closed now, a calm closed line"
   ],
   "aura_b": [
    "Low heroic angle: BAO stands upright in the crater in a towering flame of jade-green light, fists low, scarf dancing upwards, stones floating around him, eyes white-green. Behind him only the stormy sky. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
@@ -296,11 +299,13 @@
   ],
   "bao_soft": [
    "Close-up of BAO, dirty, bruised, in warm morning light, looking down to the right with a small tired smile, mouth closed. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "only the mouth has changed: it is open, he speaks gently"
+   "only the mouth has changed: it is open, he speaks gently",
+   "this is the very same picture again, line for line: nothing has moved, no line of the head, the clothes or the background is different; only the mouth is closed now, a calm closed line"
   ],
   "kuro_soft": [
    "Close-up of KURO, dirty, bruised, in warm morning light, the violet glow gone from his scarred eye, looking down to the left, mouth closed, moved. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
-   "only the mouth has changed: it is open, he speaks quietly, almost smiling"
+   "only the mouth has changed: it is open, he speaks quietly, almost smiling",
+   "this is the very same picture again, line for line: nothing has moved, no line of the head, the clothes or the background is different; only the mouth is closed now, a calm closed line"
   ],
   "together": [
    "Medium wide shot: BAO on the left and KURO on the right sit on the ground back to back, leaning on each other, eyes closed, smiling; before them the red scarf is wound around three little sticks like a fence around the tiny green bamboo shoot; the sun rises behind them. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view",
@@ -334,6 +339,11 @@
    "Very wide symmetrical shot from low down: BAO on the far left and KURO on the far right stand far apart in fighting stances, the single green bamboo stalk exactly between them in the distance, rain, tense",
    "almost the same drawing: only scarf, coat and rain have moved in the wind, the scarf whips up, the coat blows to the right",
    "almost the same drawing: BAO has sunk deeper into his stance, KURO has clenched his fists, the scarf blows straight to the left"
+  ],
+  "bao_talk": [
+   "Tight close-up of BAO’s face in three-quarter view looking to the right, rain on his fur, mouth closed, sad and angry at once",
+   "only the mouth has changed: it is open, he speaks",
+   "this is the very same picture again, line for line: nothing has moved, no line of the head, the clothes or the background is different; only the mouth is closed now, a calm closed line"
   ]
  }
 }
