@@ -50,4 +50,6 @@ jobs:
           git commit -qm "Add generated material for $FILM [skip ci]"; git pull -q --rebase; git push -q
       - name: What mm-gateway said
         if: always()
-        run: docker logs mm-gateway 2>&1 | grep '^provider:'; ${{ failure() }} && docker logs --tail 60 mm-gateway || true
+        run: docker logs mm-gateway 2>&1 | grep '^provider:' || true
+      - if: failure()
+        run: docker logs --tail 60 mm-gateway
