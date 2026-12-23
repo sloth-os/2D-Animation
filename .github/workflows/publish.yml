@@ -266,6 +266,7 @@ jobs:
         run: node scripts/e2e.ts --yes
       - name: Look inside the video, and render the film without a browser
         if: steps.start.outputs.ready
+        timeout-minutes: 6
         run: |
           chmod 777 out/e2e
           image="$IMAGE:sha-${GITHUB_SHA::7}"; in_image() { docker run --rm -v "$PWD/out/e2e:/films" --entrypoint "$1" "$image" "${@:2}"; }

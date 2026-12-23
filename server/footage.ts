@@ -33,7 +33,8 @@ export class Footage {
     process.on('error', () => {});
     this.reader = { process, pictures: pictures(process, this.width * this.height * 4), next: at, fps };
   }
-  close() { this.reader?.process.kill(); this.reader = null; }
+  /** SIGKILL, because an ffmpeg that waits for someone to read its next picture does not hear a polite request. */
+  close() { this.reader?.process.stdout?.destroy(); this.reader?.process.kill('SIGKILL'); this.reader = null; }
 }
 async function* pictures(process: ChildProcess, size: number): AsyncGenerator<Buffer> {
   let parts: Buffer[] = [], have = 0;
