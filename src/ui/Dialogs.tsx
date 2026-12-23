@@ -12,6 +12,9 @@ import { allTools } from '../tools/registry.ts';
 import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio } from './common.tsx';
 import { Portrait } from './Panels.tsx';
 
+/** A size people can read: small files in kB, the rest in MB. */
+const fileSize = (bytes: number) => bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${(bytes / 1048576).toFixed(1)} MB`
+
 export function Dialogs() {
   const s = useStudio(), d = s.ui.dialog, close = () => s.set({ dialog: null });
   if (!d) return null;
@@ -65,7 +68,7 @@ function Export({ onClose }: { onClose: () => void }) {
     {(video || kind === 'gif' || kind === 'frames') && <div class="two"><Select label="Height" value={height} options={heights.map((h) => ({ id: String(h), name: `${h} px${h === p.height ? ' (the film’s own)' : ''}` }))} onChange={setHeight} />{video && <Check label="Sound" value={sound} onChange={setSound} />}{kind === 'frames' && <Check label="See-through paper" value={clear} onChange={setClear} />}</div>}
     <p class="hint">{timecode(total, p.fps)} long, {total} frames. {video && can && (now ? `Encoded here, on this device (${CODECS[now.video] ?? now.video}${loud ? now.audio ? ` and ${CODECS[now.audio] ?? now.audio}` : ', no sound possible in this kind here' : ''}).${loud && kind === 'mp4' && now.audio === 'opus' ? ' This browser cannot write AAC sound, so the file has Opus, which QuickTime and some older players do not play. Chrome on Windows or a Mac writes AAC.' : ''}` : 'This browser has no fast encoder for this kind, so the film plays once while it is recorded.')}{kind === 'gif' && total / p.fps > 15 && ' A GIF this long will be very large.'}</p>
     {error && <p class="hint bad" role="alert">{error}</p>}
-    {made && <div class="made" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}><p><b>{made.name}</b>, {(made.blob.size / 1048576).toFixed(1)} MB. If it did not download, <a href={made.url} download={made.name}>save it here</a>.</p>{(kind === 'mp4' || kind === 'webm') && <video src={made.url} controls playsInline />}{kind === 'gif' && <img src={made.url} alt="The exported GIF" />}</div>}
+    {made && <div class="made" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}><p><b>{made.name}</b>, {fileSize(made.blob.size)}. If it did not download, <a href={made.url} download={made.name}>save it here</a>.</p>{(kind === 'mp4' || kind === 'webm') && <video src={made.url} controls playsInline />}{kind === 'gif' && <img src={made.url} alt="The exported GIF" />}</div>}
   </Dialog>;
 }
 
