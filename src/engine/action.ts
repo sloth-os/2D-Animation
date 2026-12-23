@@ -136,7 +136,8 @@ export function treat(ctx: Ctx, kind: string, w: number, h: number, colors: stri
   const picture = ctx.getImageData(0, 0, w, h), px = picture.data, n = w * h, own = (ctx as unknown as { canvas: CanvasImageSource }).canvas;
   if (kind === 'negative') {
     const tint = rgb(colors[0] ?? '') ?? [255, 255, 255];
-    for (let i = 0; i < n * 4; i += 4) for (let k = 0; k < 3; k++) px[i + k] = ((255 - px[i + k]) * tint[k]) / 255;
+    // Without colour, as the negative of an ink drawing is: turned colours would look like a mistake.
+    for (let i = 0; i < n * 4; i += 4) { const v = clamp((255 - (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) - 128) * 1.5 + 128, 0, 255); for (let k = 0; k < 3; k++) px[i + k] = (v * tint[k]) / 255; }
     ctx.putImageData(picture, 0, 0); return;
   }
   // Compared with a soft copy of itself, the picture gives up its outlines as well as its shadows.

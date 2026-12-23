@@ -70,6 +70,8 @@ export class Director {
     if (made) this.ids.set(key, made.id);
     return made?.id ?? null;
   }
+  /** Where a piece of this film's material lies on the disk. */
+  fileOf(id: string) { const key = [...this.ids].find(([, v]) => v === id)?.[0]; if (!key || !this.manifest[key]) throw new Error(`"${id}" is not in the folder.`); return join(this.dir, this.manifest[key].file); }
   /** A moving shot. It starts from a picture, or follows pictures that show who and what is in it. Only one try: every try is paid for. */
   async clip(key: string, prompt: string, seconds: number, o: { from?: string; to?: string; like?: string[]; model?: string } = {}) {
     const known = this.ids.get(key); if (known) return known;

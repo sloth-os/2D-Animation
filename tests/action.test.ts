@@ -35,6 +35,9 @@ describe('action', () => {
     const p = store.project, cam = p.scenes[0].camera, off = (f: number) => Math.abs(cameraMatrix(p, cam, f)[4]); expect(off(2)).toBeGreaterThan(3); expect(off(p.fps + 1)).toBeCloseTo(0);
     const old = structuredClone(p) as any; delete old.scenes[0].camera.shake; expect(sanitize(old).scenes[0].camera.shake.value).toBe(0);
   });
+  it('keeps looking at the middle when the picture changes size', async () => {
+    const { ok, store } = host(newProject()); await ok('update_film', { width: 1080, height: 1920 }); expect(store.project.scenes[0].camera.x.value).toBe(540); expect(store.project.scenes[0].camera.y.value).toBe(960);
+  });
   it('freezes a video shot and holds its pictures', async () => {
     const { ok, run, store } = host(newProject()); store.update('Add', (d) => { d.assets.push({ id: 'v', name: 'Shot', kind: 'video', mime: 'video/mp4', size: 1, width: 64, height: 36, seconds: 3, createdAt: '', provenance: { origin: 'imported' } }); });
     await ok('update_scene', { scene: 1, seconds: 3 }); await ok('add_media', { scene: 1, asset: 'v', name: 'Shot', fill_picture: true });

@@ -189,6 +189,8 @@ export const filmTools: Tool[] = [
     parameters: S.obj({ name: S.str(), script: S.str('The screenplay'), style: S.str('Visual style notes used for every generated picture'), captions: S.bool('Burn the spoken lines into the picture'), width: S.int(undefined, 64, 4096), height: S.int(undefined, 64, 4096), fps: S.int(undefined, 1, 60) }),
     run: (a, { store }) => {
       store.update('Change film settings', (d) => {
+        // A camera that looks at the middle keeps looking at the middle.
+        for (const [axis, was, now] of [['x', d.width, a.width], ['y', d.height, a.height]] as const) if (now) for (const s of d.scenes) for (const k of [s.camera[axis], ...s.camera[axis].keys]) if (k.value === was / 2) k.value = now / 2;
         for (const k of ['name', 'script', 'style', 'captions', 'width', 'height'] as const) if (a[k] != null) (d as any)[k] = a[k];
         if (a.fps && a.fps !== d.fps) changeFps(d, a.fps);
       });

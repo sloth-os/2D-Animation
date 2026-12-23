@@ -75,6 +75,9 @@ export class Headless implements GatewayHost {
   /** Wait until the film on disk is up to date. */
   async flush() { if (this.later) clearTimeout(this.later); this.later = null; this.saving = this.saving.then(() => this.save()); await this.saving; }
 
+  /** Let go of the videos that are open: their readers would keep a script from ending. */
+  close() { for (const v of this.videos.values()) v.close(); }
+
   private async decode(a: Asset): Promise<Partial<Asset>> {
     const bytes = this.material.get(a.id)!;
     if (a.kind === 'image') { const img = await this.napi.loadImage(Buffer.from(bytes)); this.images.set(a.id, img); return { width: img.width, height: img.height }; }
