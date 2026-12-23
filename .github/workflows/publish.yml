@@ -268,10 +268,15 @@ jobs:
         if: steps.start.outputs.ready
         run: |
           chmod 777 out/e2e
-          run() { docker run --rm -v "$PWD/out/e2e:/films" "$@"; }
-          run --entrypoint ffprobe "$IMAGE:sha-${GITHUB_SHA::7}" -v error -show_entries stream=codec_name,width,height,duration -of compact harbour-light.mp4 | tee out/e2e/streams.txt
+          image="$IMAGE:sha-${GITHUB_SHA::7}"; in_image() { docker run --rm -v "$PWD/out/e2e:/films" --entrypoint "$1" "$image" "${@:2}"; }
+          in_image ffprobe -v error -show_entries stream=codec_name,width,height,duration -of compact harbour-light.mp4 | tee out/e2e/streams.txt
           grep -q h264 out/e2e/streams.txt
-          run "$IMAGE:sha-${GITHUB_SHA::7}" render harbour-light.2dfilm harbour-light-server.mp4 720
+          docker run --rm -v "$PWD/out/e2e:/films" "$image" render harbour-light.2dfilm harbour-light-server.mp4 720 2>&1 | tail -1
+          # Both ways of making the video must show the same film: 1 is the same picture, and an empty one would be far off.
+          in_image ffmpeg -hide_banner -i harbour-light.mp4 -i harbour-light-server.mp4 -lavfi "[0:v]fps=24[a];[1:v]fps=24[b];[a][b]ssim=stats_file=ssim.txt" -f null - 2>&1 | grep SSIM
+          awk '{ sub("All:", "", $5); if ($1 == "n:72" || $1 == "n:200") print $1, "same:", $5; if ($5 < 0.8) low++ } END { if (low > NR / 10) { print low " of " NR " pictures differ"; exit 1 } }' out/e2e/ssim.txt
+          # And there must be something in it: light and dark in the picture of each scene.
+          for at in 3 8; do in_image ffmpeg -v error -ss $at -i harbour-light.mp4 -frames:v 1 -vf signalstats,metadata=print:file=- -f null - | awk -F= -v at=$at '/YLOW/ { l = $2 } /YHIGH/ { h = $2 } END { print "At " at "s: dark " l ", light " h; exit !(h - l > 30) }'; done
       - name: What mm-gateway said
         if: failure() && steps.start.outcome != 'skipped'
         run: docker logs --tail 80 mm-gateway; docker logs --tail 40 studio

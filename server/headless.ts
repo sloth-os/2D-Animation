@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newAsset, newProject } from '../src/engine/defaults.ts';
-import { filmLength } from '../src/engine/film.ts';
+import { filmLength, spans } from '../src/engine/film.ts';
 import { fromWav, mixdown, toWav } from '../src/engine/mix.ts';
-import { renderFilm, renderScene, type Resources } from '../src/engine/render.ts';
+import { renderFilm, renderScene, videosAt, type Resources } from '../src/engine/render.ts';
 import type { Asset, Pcm } from '../src/engine/types.ts';
 import { blobToDataUri, GatewayClient } from '../src/gateway/client.ts';
 import { JobQueue } from '../src/gateway/jobs.ts';
@@ -16,6 +16,7 @@ import { Store } from '../src/state/store.ts';
 import { packFilm, unpackFilm } from '../src/storage/package.ts';
 import type { GatewayHost } from '../src/tools/gateway-tools.ts';
 import type { ToolImage } from '../src/tools/film-tools.ts';
+import { Footage } from './footage.ts';
 
 type Napi = typeof import('@napi-rs/canvas');
 
@@ -27,6 +28,9 @@ export class Headless implements GatewayHost {
   private client: GatewayClient | null;
   private images = new Map<string, unknown>();
   private sounds = new Map<string, Pcm>();
+  private videos = new Map<string, Footage>();
+  /** Where videos are unpacked: ffmpeg has to jump about in them, which it cannot do in a pipe. */
+  private shelf: Promise<string> | null = null;
   private file: string;
   private napi: Napi;
   private saving: Promise<void> = Promise.resolve();
@@ -70,15 +74,25 @@ export class Headless implements GatewayHost {
     const bytes = this.material.get(a.id)!;
     if (a.kind === 'image') { const img = await this.napi.loadImage(Buffer.from(bytes)); this.images.set(a.id, img); return { width: img.width, height: img.height }; }
     if (a.kind === 'audio') { const pcm = fromWav(bytes) ?? fromWav(await ffmpeg(['-i', 'pipe:0', '-f', 'wav', '-c:a', 'pcm_s16le', 'pipe:1'], bytes)); if (!pcm) throw new Error('not a sound'); this.sounds.set(a.id, pcm); return { seconds: pcm.channels[0].length / pcm.sampleRate }; }
-    return {};
+    return this.addVideo(a.id, bytes);
   }
+  private async addVideo(id: string, bytes: Uint8Array) {
+    this.shelf ??= mkdtemp(join(tmpdir(), 'studio-')).then((dir) => { process.once('exit', () => rmSync(dir, { recursive: true, force: true })); return dir; });
+    const file = join(await this.shelf, id); await writeFile(file, bytes);
+    const video = await Footage.open(file, (w, h) => this.napi.createCanvas(w, h));
+    this.videos.get(id)?.close(); this.videos.set(id, video);
+    return { width: video.width, height: video.height, seconds: video.seconds };
+  }
+  /** Bring every video in the picture to its moment, as an export in the browser does. */
+  private async seek(frame: number) { for (const v of videosAt(this.store.project, frame)) await this.videos.get(v.assetId)?.seek(v.seconds, this.store.project.fps); }
   resources: Resources = {
     createCanvas: (w, h) => { const canvas = this.napi.createCanvas(w, h); return { canvas: canvas as unknown as CanvasImageSource, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D }; },
     image: (id) => (this.images.get(id) as CanvasImageSource) ?? null,
-    video: () => null,
+    video: (id) => (this.videos.get(id)?.picture as unknown as CanvasImageSource) ?? null,
   };
   async renderFrame(index: number, frame: number, width: number): Promise<ToolImage> {
     const p = this.store.project, scale = width / p.width, canvas = this.napi.createCanvas(Math.round(p.width * scale), Math.round(p.height * scale));
+    await this.seek(spans(p)[index].start + frame);
     renderScene(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, p, index, frame, this.resources, { scale });
     return { data: canvas.toBuffer('image/jpeg', 80).toString('base64'), mimeType: 'image/jpeg' };
   }
@@ -101,13 +115,13 @@ export class Headless implements GatewayHost {
       ended.catch(() => {}); ff.stdin.on('error', () => {});
       const canvas = this.napi.createCanvas(w, h), ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
       for (let f = 0; f < total; f++) {
-        renderFilm(ctx, p, f, this.resources, { scale: h / p.height });
+        await this.seek(f); renderFilm(ctx, p, f, this.resources, { scale: h / p.height });
         const data = ctx.getImageData(0, 0, w, h).data;
         if (!ff.stdin.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength))) await Promise.race([once(ff.stdin, 'drain'), ended]);
         progress?.(f + 1, total);
       }
       ff.stdin.end(); await ended;
-    } finally { await rm(dir, { recursive: true, force: true }); }
+    } finally { for (const v of this.videos.values()) v.close(); await rm(dir, { recursive: true, force: true }); }
   }
 }
 
