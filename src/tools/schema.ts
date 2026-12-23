@@ -16,8 +16,8 @@ export interface Schema {
   anyOf?: Schema[];
 }
 
-/** A hex colour, or nothing at all for "none". */
-const COLOR = '^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}))?$';
+/** A hex colour, a colour of the film's theme, or nothing at all for "none". */
+const COLOR = '^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|@(bg|surface|text|muted|accent2?|c[1-8]))?$';
 
 export function validate(schema: Schema, value: unknown, path = ''): string | null {
   const where = path || 'arguments';
@@ -46,7 +46,7 @@ export function validate(schema: Schema, value: unknown, path = ''): string | nu
     case 'string':
       if (typeof value !== 'string') return `${where} must be text`;
       if (schema.enum && !schema.enum.includes(value)) return `${where} must be one of: ${schema.enum.join(', ')}`;
-      if (schema.pattern && !new RegExp(schema.pattern).test(value)) return schema.pattern === COLOR ? `${where} must be a colour such as #ffb703, not "${value.slice(0, 40)}"` : `${where} has the wrong form`;
+      if (schema.pattern && !new RegExp(schema.pattern).test(value)) return schema.pattern === COLOR ? `${where} must be a colour such as #ffb703 or @accent, not "${value.slice(0, 40)}"` : `${where} has the wrong form`;
       return value.length > (schema.maxLength ?? 200000) ? `${where} is too long` : null;
     case 'number': case 'integer':
       if (typeof value !== 'number' || !Number.isFinite(value)) return `${where} must be a number`;
@@ -60,7 +60,7 @@ export function validate(schema: Schema, value: unknown, path = ''): string | nu
 
 const with_ = <T extends Schema>(s: T, description?: string): T => (description ? { ...s, description } : s);
 export const S = {
-  color: (description?: string): Schema => with_({ type: 'string', pattern: COLOR }, description ?? 'Colour, #rrggbb'),
+  color: (description?: string): Schema => with_({ type: 'string', pattern: COLOR }, description ?? 'Colour, #rrggbb, or from the theme: @accent, @text'),
   str: (description?: string): Schema => with_({ type: 'string' }, description),
   num: (description?: string, minimum?: number, maximum?: number): Schema => with_({ type: 'number', ...(minimum !== undefined && { minimum }), ...(maximum !== undefined && { maximum }) }, description),
   int: (description?: string, minimum?: number, maximum?: number): Schema => with_({ type: 'integer', ...(minimum !== undefined && { minimum }), ...(maximum !== undefined && { maximum }) }, description),

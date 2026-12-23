@@ -45,7 +45,7 @@ function CameraPanel() {
 }
 function EaseRow({ keys, onChange }: { keys: { frame: number; ease: Ease }[]; onChange: (e: Ease) => void }) {
   const here = keys.find((k) => k.frame === studio.ui.frame);
-  return here ? <Select label="From this key on, move" value={here.ease} options={{ linear: 'Steadily', hold: 'Not at all, then jump', in: 'Slow, then fast', out: 'Fast, then slow', inOut: 'Slow at both ends', back: 'With overshoot', bounce: 'With a bounce', elastic: 'With a spring' } satisfies Record<Ease, string>} onChange={onChange} /> : keys.length ? <p class="hint">Go to a key to choose how it moves ({EASES.length} ways).</p> : null;
+  return here ? <Select label="From this key on, move" value={here.ease} options={{ linear: 'Steadily', hold: 'Not at all, then jump', in: 'Slow, then fast', out: 'Fast, then slow', inOut: 'Slow at both ends', back: 'With overshoot', bounce: 'With a bounce', elastic: 'Like a rubber band', expo: 'Fast, then a long glide', spring: 'With a spring' } satisfies Record<Ease, string>} onChange={onChange} /> : keys.length ? <p class="hint">Go to a key to choose how it moves ({EASES.length} ways).</p> : null;
 }
 
 function LayerPanel({ layer }: { layer: Layer }) {
@@ -93,7 +93,7 @@ function ContentPanel({ layer, set }: { layer: Layer; set: (label: string, fn: (
     case 'text': return <section><h3>Text</h3>
       <Text label="Words" area rows={2} value={c.text} onChange={(v) => edit('text', 'Change text', (x) => { x.text = v; }, 'text')} />
       <div class="two"><Select label="Letters" value={c.font} options={Object.keys(FONTS)} onChange={(v) => edit('text', 'Change font', (x) => { x.font = v; })} /><Num label="Size" value={c.size} min={4} onChange={(v) => edit('text', 'Change size', (x) => { x.size = v; }, 'tsize')} /></div>
-      <div class="two"><Color label="Colour" value={c.color} onChange={(v) => edit('text', 'Change colour', (x) => { x.color = v; }, 'tcol')} /><Select label="Appears" value={c.effect} options={{ none: 'At once', typewriter: 'Letter by letter', rise: 'Rising', pop: 'With a pop' }} onChange={(v) => edit('text', 'Change effect', (x) => { x.effect = v; })} /></div>
+      <div class="two"><Color label="Colour" value={c.color} onChange={(v) => edit('text', 'Change colour', (x) => { x.color = v; }, 'tcol')} /><Select label="Appears" value={c.effect} options={{ none: 'At once', typewriter: 'Typed', rise: 'Rising', pop: 'With a pop', words: 'Word by word', letters: 'Letter by letter', wave: 'In a wave', scramble: 'Out of a scramble' }} onChange={(v) => edit('text', 'Change effect', (x) => { x.effect = v; })} /></div>
       <div class="two"><Check label="Outline" value={!!c.outline} onChange={(v) => edit('text', 'Change outline', (x) => { x.outline = v ? '#ffffff' : ''; })} />{c.outline && <Color label="Outline" value={c.outline} onChange={(v) => edit('text', 'Change outline', (x) => { x.outline = v; }, 'tout')} />}</div></section>;
     case 'shape': return <section><h3>{nice(c.kind)}</h3><div class="two"><Num label="Width" value={c.width} min={1} onChange={(v) => edit('shape', 'Change width', (x) => { x.width = v; }, 'sw')} /><Num label="Height" value={c.height} min={1} onChange={(v) => edit('shape', 'Change height', (x) => { x.height = v; }, 'sh')} /></div>
       <div class="two"><Color label="Fill" value={c.fill} onChange={(v) => edit('shape', 'Change fill', (x) => { x.fill = v; }, 'sf')} /><Color label="Line" value={c.stroke || '#2a2433'} onChange={(v) => edit('shape', 'Change line', (x) => { x.stroke = v; x.strokeWidth ||= 6; }, 'ss')} /></div>

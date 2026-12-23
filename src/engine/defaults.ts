@@ -64,3 +64,16 @@ export const newShape = (extra: Partial<Extract<Content, { type: 'shape' }>> = {
   type: 'shape', kind: 'rect', width: 200, height: 140, fill: '#e76f51', stroke: '', strokeWidth: 0, sides: 5,
   radius: 0, ...extra,
 });
+
+/** What a fresh block shows until it is given its own words and numbers. */
+export const BLOCKS: { [T in 'number' | 'icon' | 'chart' | 'plot' | 'diagram' | 'code' | 'formula' | 'screen']: Extract<Content, { type: T }> } = {
+  number: { type: 'number', from: 0, to: 100, seconds: 1.6, decimals: 0, prefix: '', suffix: '%', size: 150, color: '@accent', font: 'sans', weight: 800, align: 'center' },
+  icon: { type: 'icon', name: 'sparkles', width: 160, height: 160, color: '@accent', strokeWidth: 1.8 },
+  chart: { type: 'chart', kind: 'columns', width: 900, height: 500, data: 'Quarter,Sales\nSpring,42\nSummer,61\nAutumn,55\nWinter,88', title: 'Sales by season', source: '', prefix: '', suffix: '', seconds: 1.4, values: true, colors: [], cues: [] },
+  plot: { type: 'plot', width: 900, height: 520, functions: 'sin(x) : sine\ncos(x) : cosine', x: [-6.5, 6.5], y: [0, 0], seconds: 1.8, colors: [], cues: [] },
+  diagram: { type: 'diagram', width: 1000, height: 420, source: 'Browser (globe) -> Server (server): request\nServer -> Database (database): query', flow: 'auto', seconds: 1.8, colors: [], cues: [] },
+  code: { type: 'code', width: 860, height: 420, code: 'function greet(name: string) {\n  return `Hello, ${name}!`;\n}\n\nconsole.log(greet("world"));', language: 'typescript', title: 'greet.ts', size: 26, lines: true, typing: false, dark: true, cues: [] },
+  formula: { type: 'formula', tex: 'e^{i\\pi} + 1 = 0', size: 110, color: '', width: 900, height: 260, writing: true, set: {}, cues: [] },
+  screen: { type: 'screen', device: 'browser', width: 1000, height: 600, source: 'brand: Acme\nnav: Home | Pricing | Docs\ntitle: Welcome back, Ada\nstats: Revenue = $48,200 (+12%) | Orders = 1,204 (+3%) | Refunds = 18\nchart: Orders = 12,18,15,22,27,31,38\nbutton: New report | Share', url: 'app.acme.com', dark: false, follow: true, cues: [] },
+};
+export const newBlock = <T extends keyof typeof BLOCKS>(type: T, extra: Partial<(typeof BLOCKS)[T]> = {}): (typeof BLOCKS)[T] => ({ ...structuredClone(BLOCKS[type]), ...extra });

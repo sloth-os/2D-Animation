@@ -1,10 +1,11 @@
 import { anim, clamp } from './anim.ts';
-import { DEFAULT_LOOK, newCamera, newProject, newScene, newTransform, uid } from './defaults.ts';
+import { BLOCKS, DEFAULT_LOOK, newCamera, newProject, newScene, newTransform, uid } from './defaults.ts';
+import { THEMES } from './motion/theme.ts';
 import { PROPS } from './props.ts';
 import {
-  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, HAIR_STYLES, SPECIES, TRANSFORM_PROPS, TRANSITIONS,
-  type Anim, type Asset, type AudioClip, type Cel, type Character, type Content, type Layer, type Project, type Scene,
-  type SoundSource, type Stroke,
+  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, CHARTS, DEVICES, EASES, EXPRESSIONS, FLOWS, HAIR_STYLES, LANGUAGES, LOOPS, MOVES, SHAPES, SPECIES, TEXT_EFFECTS, TRANSFORM_PROPS, TRANSITIONS,
+  type Anim, type Asset, type AudioClip, type Cel, type Character, type Content, type Cue, type Formula, type Layer, type Motion, type Project, type Scene,
+  type SoundSource, type Stroke, type Theme,
 } from './types.ts';
 
 type Any = Record<string, unknown>;
@@ -16,7 +17,7 @@ const str = (v: unknown, fallback = '', max = 500) => (typeof v === 'string' ? v
 const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
 const one = <T extends string>(v: unknown, options: readonly T[], fallback: T): T => (options.includes(v as T) ? (v as T) : fallback);
 /** Colours reach canvas only, but keep them to plain colour syntax anyway. */
-const color = (v: unknown, fallback: string) => (typeof v === 'string' && (v === '' || /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%/a-z]+\))$/i.test(v)) ? v : fallback);
+const color = (v: unknown, fallback: string) => (typeof v === 'string' && (v === '' || /^(#[0-9a-f]{3,8}|@[a-z]{1,8}[1-8]?|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%/a-z]+\))$/i.test(v)) ? v : fallback);
 
 function animated(v: unknown, fallback: number): Anim {
   if (typeof v === 'number') return anim(num(v, fallback));
@@ -30,6 +31,12 @@ function stroke(v: unknown): Stroke {
   const o = obj(v), points = list(o.points, 60000).map((p) => num(p, 0));
   return { tool: one(o.tool, ['pencil', 'ink', 'marker', 'eraser', 'fill'] as const, 'ink'), color: color(o.color, '#222222'), size: num(o.size, 6, 0.2, 600), points: points.slice(0, points.length - (points.length % 3)) };
 }
+const cues = (v: unknown): Cue[] => steps(list(v, 400), (o, frame) => ({ frame, do: str(o.do, '', 20), target: str(o.target, '', 400), text: str(o.text, '', 20000) })).filter((c) => c.do);
+const pair = (v: unknown, fallback: [number, number]): [number, number] => (Array.isArray(v) && v.length === 2 ? [num(v[0], fallback[0]), num(v[1], fallback[1])] : fallback);
+const formula = (v: unknown): Formula => {
+  const o = obj(v), n = (x: unknown) => num(x, 0, -1e5, 1e5);
+  return { width: num(o.width, 1000, 1, 1e6), ascent: n(o.ascent), descent: n(o.descent), marks: list(o.marks, 3000).map(obj).map((m) => ({ shape: str(m.shape, '', 20000), x: num(m.x, 0), y: num(m.y, 0), sx: num(m.sx, 1, -100, 100), sy: num(m.sy, 1, -100, 100), color: color(m.color, '') })) };
+};
 function content(v: unknown): Content | null {
   const o = obj(v), w = num(o.width, 200, 1, 20000), h = num(o.height, 140, 1, 20000);
   switch (o.type) {
@@ -38,8 +45,8 @@ function content(v: unknown): Content | null {
       for (const c of list(o.cels).map(obj)) { const frame = int(c.frame, 0); seen.set(frame, { id: str(c.id, '', 64) || uid('cel'), frame, strokes: list(c.strokes).map(stroke) }); }
       return { type: 'drawing', cels: [...seen.values()].sort((a, b) => a.frame - b.frame) };
     }
-    case 'shape': return { type: 'shape', kind: one(o.kind, ['rect', 'ellipse', 'line', 'polygon', 'star', 'heart', 'bubble'] as const, 'rect'), width: w, height: h, fill: color(o.fill, '#e76f51'), stroke: color(o.stroke, ''), strokeWidth: num(o.strokeWidth, 0, 0, 400), sides: int(o.sides, 5, 3, 64), radius: num(o.radius, 0, 0, 5000) };
-    case 'text': return { type: 'text', text: str(o.text, '', 5000), font: str(o.font, 'rounded', 40), size: num(o.size, 64, 4, 2000), color: color(o.color, '#1d2433'), align: one(o.align, ['left', 'center', 'right'] as const, 'center'), weight: int(o.weight, 700, 100, 900), outline: color(o.outline, ''), effect: one(o.effect, ['none', 'typewriter', 'rise', 'pop'] as const, 'none'), width: num(o.width, 0, 0, 20000) };
+    case 'shape': return { type: 'shape', kind: one(o.kind, SHAPES, 'rect'), width: w, height: h, fill: color(o.fill, '#e76f51'), stroke: color(o.stroke, ''), strokeWidth: num(o.strokeWidth, 0, 0, 400), sides: int(o.sides, 5, 3, 64), radius: num(o.radius, 0, 0, 5000), ...(o.fill2 ? { fill2: color(o.fill2, ''), angle: num(o.angle, 45, -360, 360) } : {}) };
+    case 'text': return { type: 'text', text: str(o.text, '', 5000), font: str(o.font, 'rounded', 40), size: num(o.size, 64, 4, 2000), color: color(o.color, '#1d2433'), align: one(o.align, ['left', 'center', 'right'] as const, 'center'), weight: int(o.weight, 700, 100, 900), outline: color(o.outline, ''), effect: one(o.effect, TEXT_EFFECTS, 'none'), width: num(o.width, 0, 0, 20000), ...(o.accent ? { accent: color(o.accent, '') } : {}) };
     case 'image': return { type: 'image', assetId: str(o.assetId, '', 64), width: w, height: h };
     case 'video': return { type: 'video', assetId: str(o.assetId, '', 64), width: w, height: h, offset: num(o.offset, 0, 0, 1e5), loop: bool(o.loop, false) };
     case 'prop': {
@@ -47,9 +54,23 @@ function content(v: unknown): Content | null {
       return Object.hasOwn(PROPS, kind) ? { type: 'prop', kind, width: num(o.width, PROPS[kind].size[0], 1, 20000), height: num(o.height, PROPS[kind].size[1], 1, 20000), colors: list(o.colors, 8).map((c) => color(c, '')), seed: int(o.seed, 1), speed: num(o.speed, 1, 0, 20) } : null;
     }
     case 'character': return { type: 'character', characterId: str(o.characterId, '', 64), facing: one(o.facing, ['left', 'right'] as const, 'right'), actions: steps(o.actions, (a, frame) => ({ frame, action: one(a.action, ACTIONS, 'idle') })), expressions: steps(o.expressions, (a, frame) => ({ frame, expression: one(a.expression, EXPRESSIONS, 'neutral') })) };
+    case 'number': { const d = BLOCKS.number; return { type: 'number', from: num(o.from, 0, -1e15, 1e15), to: num(o.to, d.to, -1e15, 1e15), seconds: num(o.seconds, d.seconds, 0, 600), decimals: int(o.decimals, 0, 0, 6), prefix: str(o.prefix, '', 40), suffix: str(o.suffix, '', 40), size: num(o.size, d.size, 4, 2000), color: color(o.color, d.color), font: str(o.font, d.font, 40), weight: int(o.weight, d.weight, 100, 900), align: one(o.align, ['left', 'center', 'right'] as const, 'center') }; }
+    case 'icon': return { type: 'icon', name: str(o.name, 'sparkles', 60), width: w, height: h, color: color(o.color, '@accent'), strokeWidth: num(o.strokeWidth, 2, 0.2, 12) };
+    case 'chart': return { type: 'chart', kind: one(o.kind, CHARTS, 'columns'), width: w, height: h, data: str(o.data, '', 60000), title: str(o.title, '', 300), source: str(o.source, '', 300), prefix: str(o.prefix, '', 20), suffix: str(o.suffix, '', 20), seconds: num(o.seconds, 1.4, 0, 600), values: bool(o.values, true), colors: list(o.colors, 8).map((c) => color(c, '')), cues: cues(o.cues) };
+    case 'plot': return { type: 'plot', width: w, height: h, functions: str(o.functions, '', 4000), x: pair(o.x, [-10, 10]), y: pair(o.y, [0, 0]), seconds: num(o.seconds, 1.8, 0, 600), colors: list(o.colors, 8).map((c) => color(c, '')), cues: cues(o.cues) };
+    case 'diagram': return { type: 'diagram', width: w, height: h, source: str(o.source, '', 20000), flow: one(o.flow, FLOWS, 'auto'), seconds: num(o.seconds, 1.8, 0, 600), colors: list(o.colors, 8).map((c) => color(c, '')), cues: cues(o.cues) };
+    case 'code': return { type: 'code', width: w, height: h, code: str(o.code, '', 20000), language: one(o.language, LANGUAGES, 'text'), title: str(o.title, '', 200), size: num(o.size, 26, 4, 400), lines: bool(o.lines, true), typing: bool(o.typing, false), dark: bool(o.dark, true), cues: cues(o.cues) };
+    case 'formula': { const c = cues(o.cues), tex = str(o.tex, '', 4000), used = new Set([tex, ...c.map((q) => q.text)]); return { type: 'formula', tex, size: num(o.size, 110, 4, 2000), color: color(o.color, ''), width: w, height: h, writing: bool(o.writing, true), set: Object.fromEntries(Object.entries(obj(o.set)).filter(([k]) => used.has(k)).map(([k, f]) => [k, formula(f)])), cues: c }; }
+    case 'screen': return { type: 'screen', device: one(o.device, DEVICES, 'browser'), width: w, height: h, source: str(o.source, '', 40000), url: str(o.url, '', 300), dark: bool(o.dark, false), follow: bool(o.follow, true), cues: cues(o.cues) };
     default: return null;
   }
 }
+const motion = (v: unknown): Motion => { const o = obj(v); return { enter: one(o.enter, MOVES, 'none'), enterFrames: int(o.enterFrames, 14, 1, 1e5), exit: one(o.exit, MOVES, 'none'), exitFrames: int(o.exitFrames, 10, 1, 1e5), loop: one(o.loop, LOOPS, 'none') }; };
+/** Theme colours are mixed and measured, so only #rrggbb will do. */
+const theme = (v: unknown): Theme => {
+  const o = obj(v), base = THEMES[str(o.name, '', 40)] ?? THEMES.clean, hex = (x: unknown, fallback: string) => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x : fallback), palette = list(o.palette, 8).map((c) => hex(c, '')).filter(Boolean);
+  return { name: str(o.name, base.name, 60), bg: hex(o.bg, base.bg), surface: hex(o.surface, base.surface), text: hex(o.text, base.text), muted: hex(o.muted, base.muted), accent: hex(o.accent, base.accent), accent2: hex(o.accent2, base.accent2), font: str(o.font, base.font, 40), palette: palette.length ? palette : base.palette };
+};
 function layer(v: unknown): Layer | null {
   const o = obj(v), c = content(o.content);
   if (!c) return null;
@@ -58,7 +79,7 @@ function layer(v: unknown): Layer | null {
   return {
     id: str(o.id, '', 64) || uid('lay'), name: str(o.name, 'Layer', 120), visible: bool(o.visible, true), locked: bool(o.locked, false),
     start: int(o.start, 0), end: o.end === null || o.end === undefined ? null : int(o.end, 0), depth: num(o.depth, 0, -2, 1), pinned: bool(o.pinned, false),
-    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, content: c,
+    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), content: c,
   };
 }
 function scene(v: unknown, base: Pick<Project, 'width' | 'height' | 'fps'>): Scene {
@@ -118,6 +139,6 @@ export function sanitize(input: unknown): Project {
   return newProject({
     ...base, id: str(o.id, '', 64) || uid('prj'), name: str(o.name, 'Untitled film', 200), captions: bool(o.captions, false), script: str(o.script, '', 200000), style: str(o.style, '', 8000),
     characters: unique(list(o.characters, 200).map(character), 'chr'), scenes: scenes.length ? scenes.map((s) => ({ ...s, layers: unique(s.layers, 'lay') })) : [newScene(base, { name: 'Scene 1' })],
-    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null),
+    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}),
   });
 }

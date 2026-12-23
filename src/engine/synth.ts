@@ -34,6 +34,10 @@ export const SFX: Record<string, Sfx> = {
   chime: { label: 'Magic chime', seconds: 1.8, make: () => (t) => [0, 1, 2, 3, 4, 5].reduce((s, i) => { const k = t - i * 0.07; return s + sine(880 * 2 ** ([0, 4, 7, 12, 16, 19][i] / 12), k) * env(k, 0.003, 0.35); }, 0) * 0.2 },
   sparkle: { label: 'Sparkle', seconds: 1.2, make: (rnd) => { const n = Array.from({ length: 12 }, () => [rnd() * 0.8, 2200 + rnd() * 3600]); return (t) => n.reduce((s, [at, f]) => s + sine(f, t - at) * env(t - at, 0.002, 0.07), 0) * 0.16; } },
   click: { label: 'Click', seconds: 0.08, make: () => (t, r) => noise(r) * env(t, 0.0005, 0.004) * 0.7 + sine(1900, t) * env(t, 0.0005, 0.008) * 0.4 },
+  tick: { label: 'Tick', seconds: 0.06, make: () => (t) => sine(2600, t) * env(t, 0.0005, 0.006) * 0.5 },
+  keys: { label: 'Typing', seconds: 1.6, loop: true, make: (rnd) => { const at = Array.from({ length: 15 }, (_, i) => [i * 0.105 + rnd() * 0.035, 0.5 + rnd() * 0.5]); return (t, r) => { let v = 0; for (const [a, k] of at) { const x = t - a; if (x > 0 && x < 0.03) v += noise(r) * env(x, 0.0005, 0.004) * 0.5 * k + sine(420, x) * env(x, 0.0005, 0.006) * 0.2 * k; } return v; }; } },
+  rise: { label: 'Riser', seconds: 1.8, make: () => { const g = glide(), lp = lowpass(); return (t, r) => (lp(noise(r), 300 + 3800 * (t / 1.8) ** 2) * 0.7 + g(180 + 620 * (t / 1.8) ** 2) * 0.12) * (t / 1.8) ** 2 * Math.min(1, (1.8 - t) * 12); } },
+  ding: { label: 'Ding', seconds: 1, make: () => (t) => [[1, 1], [2, 0.35], [3, 0.12]].reduce((s, [m, a]) => s + sine(1175 * m, t) * a, 0) * env(t, 0.002, 0.22) * 0.32 },
   door: { label: 'Door creak and shut', seconds: 1.3, make: () => { const g = glide(), lp = lowpass(); return (t, r) => (t < 0.85 ? Math.sign(g(70 + 45 * Math.sin(t * 5) + 25 * Math.sin(t * 31))) * 0.09 * Math.sin((t / 0.85) * Math.PI) : 0) + lp(noise(r), 480) * env(t - 0.9, 0.002, 0.07) * 4; } },
   heartbeat: { label: 'Heartbeat', seconds: 2, loop: true, make: () => (t) => { const k = t % 1; return (sine(56, k) * env(k, 0.01, 0.055) + sine(48, k - 0.24) * env(k - 0.24, 0.01, 0.06) * 0.8) * 1.1; } },
   engine: { label: 'Engine', seconds: 2, loop: true, make: () => { const lp = lowpass(); return (t, r) => lp((((t * 62) % 1) * 2 - 1) * 0.6 + (((t * 31) % 1) * 2 - 1) * 0.4 + noise(r) * 0.35, 620) * 0.6; } },
@@ -54,6 +58,9 @@ export const MOODS: Record<string, Mood> = {
   tense: { label: 'Tense', bpm: 104, root: 50, chords: [[0, 3, 6], [0, 3, 7], [1, 4, 7], [0, 3, 6]], scale: [0, 1, 3, 6, 7], bass: true, drums: true, pluck: 0.15, pad: 0.6, bright: 0.25 },
   lullaby: { label: 'Lullaby', bpm: 66, root: 65, chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], scale: MAJOR, bass: false, drums: false, pluck: 0.7, pad: 0.3, bright: 0.45 },
   comic: { label: 'Comic', bpm: 132, root: 60, chords: [[0, 4, 7], [2, 6, 9], [7, 11, 14], [0, 4, 7]], scale: [0, 2, 4, 6, 7, 9, 11], bass: true, drums: true, pluck: 0.8, pad: 0.05, bright: 0.7 },
+  tech: { label: 'Technology', bpm: 108, root: 50, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], scale: MINOR, bass: true, drums: true, pluck: 0.42, pad: 0.38, bright: 0.8 },
+  upbeat: { label: 'Upbeat', bpm: 122, root: 55, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], scale: MAJOR, bass: true, drums: true, pluck: 0.6, pad: 0.35, bright: 0.65 },
+  wonder: { label: 'Wonder', bpm: 84, root: 53, chords: [[0, 4, 7], [4, 7, 11], [9, 12, 16], [5, 9, 12]], scale: MAJOR, bass: true, drums: false, pluck: 0.5, pad: 0.6, bright: 0.45 },
 };
 
 export function makeSfx(name: string, seed: number): Pcm {

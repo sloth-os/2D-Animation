@@ -15,6 +15,7 @@
     "test": "vitest run",
     "check": "tsc -p . && vitest run && vite build && node scripts/check-dist.ts",
     "sample": "node scripts/make-sample.ts",
+    "samples": "node scripts/make-samples.ts",
     "icons": "node scripts/make-icons.ts"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",
     "immer": "^11.2.26",
+    "mathjax-full": "^3.2.2",
     "mediabunny": "^1.66.8",
     "preact": "^11.3.0"
   },

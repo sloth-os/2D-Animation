@@ -1,9 +1,10 @@
 import { filmTools, ToolError, type Tool, type ToolHost, type ToolResult } from './film-tools.ts';
 import { gatewayTools, type GatewayHost } from './gateway-tools.ts';
+import { motionTools } from './motion-tools.ts';
 import { validate } from './schema.ts';
 
 /** Every tool, for the built-in agents, MCP and WebMCP alike. */
-export const allTools: Tool<GatewayHost>[] = [...(filmTools as Tool<GatewayHost>[]), ...gatewayTools];
+export const allTools: Tool<GatewayHost>[] = [...(filmTools as Tool<GatewayHost>[]), ...(motionTools as Tool<GatewayHost>[]), ...gatewayTools];
 export const findTool = (name: string) => allTools.find((t) => t.name === name);
 
 export type Outcome = ToolResult & { isError?: boolean };

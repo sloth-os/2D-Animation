@@ -37,7 +37,7 @@ it('lets an MCP client change the film that is open in a tab, and asks the perso
 });
 it('offers the same tools to a browser that has WebMCP', async () => {
   const film = host(), tools = new Map<string, any>(); (document as any).modelContext = { registerTool: (t: any) => { tools.set(t.name, t); } };
-  const stop = registerWebMcp(film.h, async () => true, () => {})!; expect(tools.size).toBe(36);
+  const stop = registerWebMcp(film.h, async () => true, () => {})!; expect(tools.size).toBe(allTools.length);
   const r = await tools.get('add_prop').execute({ scene: 1, kind: 'sunset' }); expect(r.isError).toBe(false); expect(film.store.project.scenes[0].layers).toHaveLength(1); stop();
   delete (document as any).modelContext; expect(registerWebMcp(film.h, async () => true, () => {})).toBeNull();
 });

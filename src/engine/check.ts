@@ -1,4 +1,7 @@
+import { sample } from './anim.ts';
 import { spans } from './film.ts';
+import { blockProblem, cueProblem } from './motion/block.ts';
+import { isCued } from './motion/cues.ts';
 import { isShown, layerCorners } from './render.ts';
 import type { Project } from './types.ts';
 
@@ -21,7 +24,13 @@ export function checkFilm(project: Project): Issue[] {
       if (c.type === 'character') {
         for (const cue of c.actions) if (cue.frame >= scene.duration) { add('note', `"${layer.name}" has an action at ${at(cue.frame)}, after the scene ends.`); break; }
       }
-      if (c.type !== 'character' && c.type !== 'text') continue;
+      const wrong = blockProblem(c); if (wrong) add('problem', `"${layer.name}": ${wrong}.`);
+      if (c.type === 'formula') for (const tex of [c.tex, ...c.cues.map((q) => q.text)]) if (tex && !c.set[tex]) add('problem', `"${layer.name}" has a formula that is not typeset yet. Open it, or set it again.`);
+      if (isCued(c)) {
+        for (const q of c.cues) { const why = cueProblem(c, q); if (why) add('problem', `"${layer.name}" at ${at(layer.start + q.frame)}: ${why}.`); }
+        const late = c.cues.find((q) => layer.start + q.frame >= (layer.end ?? scene.duration)); if (late) add('note', `"${layer.name}" has a cue at ${at(layer.start + late.frame)}, after it is gone.`);
+      }
+      if (c.type === 'drawing' || c.type === 'prop' || c.type === 'shape') continue;
       const end = Math.min(layer.end ?? scene.duration, scene.duration), from = layer.start;
       let seen = false, sampled = false;
       for (let f = from; f < end; f += Math.max(1, Math.floor((end - from) / 12))) {
@@ -33,6 +42,11 @@ export function checkFilm(project: Project): Issue[] {
         if (Math.max(...xs) > 0 && Math.min(...xs) < project.width && Math.max(...ys) > 0 && Math.min(...ys) < project.height) { seen = true; break; }
       }
       if (sampled && !seen) add('problem', `"${layer.name}" is never inside the picture.`);
+      else if (c.type !== 'character' && c.type !== 'image' && c.type !== 'video' && c.type !== 'screen') {
+        // Words that run off the edge once the layer has arrived.
+        const f = Math.min(end - 1, Math.round((from + end) / 2)), q = scene.camera.zoom.keys.length || sample(scene.camera.zoom, f) > 1.02 ? null : layerCorners(project, scene, layer, f), spill = q && Math.max(-Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])) - project.width, -Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1])) - project.height);
+        if (spill && spill > project.width * 0.03) add('note', `"${layer.name}" reaches about ${Math.round(spill)} px outside the picture.`);
+      }
     }
     for (const prop of ['x', 'y', 'zoom'] as const) if (scene.camera[prop].keys.some((k) => k.frame > scene.duration)) { add('note', 'The camera has keys after the scene ends.'); break; }
   });

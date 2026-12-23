@@ -1,5 +1,6 @@
 import { clamp, lerp, random, shade, TAU } from './anim.ts';
 import { heart } from './character.ts';
+import { alpha, mix, paint as named } from './motion/theme.ts';
 import type { Ctx } from './types.ts';
 
 /**
@@ -8,7 +9,7 @@ import type { Ctx } from './types.ts';
  */
 interface Draw { ctx: Ctx; w: number; h: number; t: number; c: string[]; rnd: () => number; seed: number }
 export interface PropDef {
-  group: 'scenery' | 'object' | 'weather';
+  group: 'scenery' | 'object' | 'weather' | 'motion';
   label: string;
   size: [number, number];
   colors: string[];
@@ -233,12 +234,24 @@ export const PROPS: Record<string, PropDef> = {
   clouds: def('weather', 'Drifting clouds', FULL, ['clouds'], ['#ffffff'], (d) => { for (let i = 0; i < 6; i++) { const s = 0.8 + d.rnd() * 1.2, x = ((d.rnd() + d.t * 0.008 * s) % 1.2) - 0.1; d.ctx.globalAlpha = 0.88; puff(d.ctx, (x - 0.5) * d.w, -d.h * (0.2 + d.rnd() * 0.25), s, d.c[0]); } d.ctx.globalAlpha = 1; }),
   fog: def('weather', 'Fog', FULL, ['fog'], ['#e8eef2'], (d) => { d.ctx.fillStyle = d.c[0]; for (let i = 0; i < 9; i++) { d.ctx.globalAlpha = 0.13; disc(d.ctx, (d.rnd() - 0.5) * d.w + Math.sin(d.t * 0.2 + i) * 90, d.h * (0.05 + d.rnd() * 0.4), d.w * 0.28, d.h * 0.1); d.ctx.fill(); } d.ctx.globalAlpha = 1; }),
   vignette: def('weather', 'Vignette', FULL, ['edge'], ['#000000'], ({ ctx, w, h, c }) => { const g = ctx.createRadialGradient(0, 0, h * 0.35, 0, 0, w * 0.58); stop(g, 0, 'rgba(0,0,0,0)'); stop(g, 1, c[0]); ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.globalAlpha = 1; }),
+
+  // Moving backgrounds and accents for motion graphics. Their own colours follow the film's theme.
+  flow: def('motion', 'Flowing colours', FULL, ['paper', 'one', 'two', 'three'], ['@bg', '@accent', '@accent2', '@surface'], (d) => { d.ctx.fillStyle = d.c[0]; d.ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h); for (let i = 0; i < 6; i++) { const c = d.c[1 + (i % 3)], a = d.t * (0.13 + d.rnd() * 0.12) + i * 2.1, x = Math.cos(a) * d.w * 0.36 + (d.rnd() - 0.5) * d.w * 0.3, y = Math.sin(a * 1.3) * d.h * 0.36 + (d.rnd() - 0.5) * d.h * 0.3, r = d.h * (0.5 + d.rnd() * 0.32), g = d.ctx.createRadialGradient(x, y, 0, x, y, r); stop(g, 0, alpha(c, 0.42)); stop(g, 0.5, alpha(c, 0.16)); stop(g, 1, alpha(c, 0)); d.ctx.fillStyle = g; d.ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h); } }),
+  grid: def('motion', 'Moving grid', FULL, ['paper', 'lines'], ['@bg', '@text'], ({ ctx, w, h, c, t }) => { ctx.fillStyle = c[0]; ctx.fillRect(-w / 2, -h / 2, w, h); const s = 64, o = (t * 9) % s; ctx.strokeStyle = alpha(c[1], 0.09); ctx.lineWidth = 1.5; ctx.beginPath(); for (let x = -w / 2 - s + o; x <= w / 2 + s; x += s) { ctx.moveTo(x, -h / 2); ctx.lineTo(x, h / 2); } for (let y = -h / 2 - s + o; y <= h / 2 + s; y += s) { ctx.moveTo(-w / 2, y); ctx.lineTo(w / 2, y); } ctx.stroke(); const g = ctx.createRadialGradient(0, 0, h * 0.2, 0, 0, w * 0.62); stop(g, 0, alpha(c[0], 0)); stop(g, 1, alpha(c[0], 0.92)); ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h); }),
+  floor: def('motion', 'Grid to the horizon', FULL, ['sky', 'lines', 'glow'], ['@bg', '@accent', '@accent2'], ({ ctx, w, h, c, t }) => { ctx.fillStyle = c[0]; ctx.fillRect(-w / 2, -h / 2, w, h); const y0 = h * 0.08, g = ctx.createRadialGradient(0, y0, 0, 0, y0, w * 0.5); stop(g, 0, alpha(c[2], 0.35)); stop(g, 1, alpha(c[2], 0)); ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.fillStyle = mix(c[0], '#000000', 0.12); ctx.fillRect(-w / 2, y0, w, h / 2 - y0); ctx.lineWidth = 2; ctx.beginPath(); for (let i = -22; i <= 22; i++) { ctx.moveTo(i * 26, y0); ctx.lineTo(i * 300, h / 2 + 60); } for (let i = 0; i < 14; i++) { const z = (i + ((t * 0.8) % 1)) / 14, y = y0 + (h / 2 - y0) * z ** 2.4; ctx.moveTo(-w / 2, y); ctx.lineTo(w / 2, y); } ctx.strokeStyle = alpha(c[1], 0.4); ctx.stroke(); }),
+  dots: def('motion', 'Breathing dots', FULL, ['paper', 'dots'], ['@bg', '@text'], ({ ctx, w, h, c, t }) => { ctx.fillStyle = c[0]; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.fillStyle = alpha(c[1], 0.17); ctx.beginPath(); for (let x = -w / 2 + 25; x < w / 2; x += 50) for (let y = -h / 2 + 25; y < h / 2; y += 50) { const r = 2.6 + 2.6 * Math.sin(x * 0.006 + y * 0.009 - t * 1.4); if (r > 0.4) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); } } ctx.fill(); }),
+  ribbons: def('motion', 'Ribbons', FULL, ['paper', 'one', 'two'], ['@bg', '@accent', '@accent2'], (d) => { const { ctx, w, h, c, t } = d; ctx.fillStyle = c[0]; ctx.fillRect(-w / 2, -h / 2, w, h); for (let i = 0; i < 9; i++) { ctx.beginPath(); for (let k = 0; k <= 40; k++) { const x = -w / 2 + (w * k) / 40, y = h * 0.16 + Math.sin(k * 0.13 + t * 0.55 + i * 0.22) * h * 0.13 + Math.sin(k * 0.07 - t * 0.33 + i * 0.35) * h * 0.12 + (i - 4) * 15; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } line(ctx, 3, alpha(mix(c[1], c[2], i / 8), 0.5)); } }),
+  network: def('motion', 'Linked points', FULL, ['paper', 'points'], ['@bg', '@accent'], (d) => { const { ctx, w, h, c, t } = d; ctx.fillStyle = c[0]; ctx.fillRect(-w / 2, -h / 2, w, h); const p = Array.from({ length: 46 }, () => { const a = d.rnd() * 9, s = 0.12 + d.rnd() * 0.2; return [(d.rnd() - 0.5) * w * 1.05 + Math.sin(t * s + a) * 60, (d.rnd() - 0.5) * h * 1.05 + Math.cos(t * s * 1.2 + a) * 60]; }); ctx.lineWidth = 1.6; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { const l = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]); if (l > 215) continue; ctx.beginPath(); ctx.moveTo(p[i][0], p[i][1]); ctx.lineTo(p[j][0], p[j][1]); ctx.strokeStyle = alpha(c[1], 0.3 * (1 - l / 215)); ctx.stroke(); } for (const [x, y] of p) { disc(ctx, x, y, 3.6); fill(ctx, alpha(c[1], 0.6)); } }),
+  beams: def('motion', 'Turning beams', FULL, ['paper', 'beams'], ['@bg', '@accent'], ({ ctx, w, h, c, t }) => { ctx.fillStyle = c[0]; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.fillStyle = alpha(c[1], 0.12); for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + t * 0.09; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, w * 0.75, a, a + TAU / 28); ctx.closePath(); ctx.fill(); } }),
+  bokeh: def('motion', 'Soft lights', FULL, ['one', 'two'], ['@accent', '@accent2'], (d) => { for (let i = 0; i < 26; i++) { const s = 0.02 + d.rnd() * 0.04, x = (d.rnd() - 0.5) * d.w, y = (((d.rnd() - d.t * s) % 1) + 1) % 1, r = 14 + d.rnd() * 62; disc(d.ctx, x + Math.sin(d.t * 0.4 + i) * 20, (y - 0.5) * d.h * 1.25, r); fill(d.ctx, alpha(d.c[i % 2], 0.05 + 0.1 * Math.abs(Math.sin(d.t * 0.5 + i)))); } }),
+  burst: def('motion', 'Burst of confetti', FULL, ['one', 'two', 'three', 'four'], ['@accent', '@accent2', '@c3', '@c4'], (d) => { for (let i = 0; i < 90; i++) { const a = d.rnd() * TAU, v = 240 + d.rnd() * 620, life = 1.5 + d.rnd(), turn = d.rnd() * 9, size = 8 + d.rnd() * 10; if (d.t <= 0 || d.t > life) continue; const drag = 1 - Math.exp(-d.t * 2.6); d.ctx.save(); d.ctx.translate(Math.cos(a) * v * drag, Math.sin(a) * v * drag * 0.8 + 130 * d.t * d.t); d.ctx.rotate(turn + d.t * 6); d.ctx.globalAlpha *= clamp((life - d.t) * 2, 0, 1); box(d.ctx, -size / 2, -size * 0.32, size, size * 0.64, 2); fill(d.ctx, d.c[i % 4]); d.ctx.restore(); } }),
+  rings: def('motion', 'Spreading rings', [600, 600], ['rings'], ['@accent'], ({ ctx, w, c, t }) => { for (let i = 0; i < 4; i++) { const k = (((t * 0.32 + i / 4) % 1) + 1) % 1; disc(ctx, 0, 0, (w / 2) * k); line(ctx, 4, alpha(c[0], 0.55 * (1 - k))); } }),
 };
 
-export function drawProp(ctx: Ctx, kind: string, w: number, h: number, colors: string[], seed: number, t: number) {
+export function drawProp(ctx: Ctx, kind: string, w: number, h: number, colors: string[], seed: number, t: number, tint: (color: string) => string = (x) => named(undefined, x)) {
   const prop = PROPS[kind];
   if (!prop) return;
-  const c = prop.colors.map((color, i) => colors[i] || color);
+  const c = prop.colors.map((color, i) => tint(colors[i] || color));
   ctx.save();
   ctx.scale(w / prop.size[0], h / prop.size[1]);
   prop.draw({ ctx, w: prop.size[0], h: prop.size[1], t, c, rnd: random(seed * 7919 + 17), seed });

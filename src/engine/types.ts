@@ -1,7 +1,7 @@
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
 
-export type Ease = 'linear' | 'hold' | 'in' | 'out' | 'inOut' | 'back' | 'bounce' | 'elastic';
-export const EASES: Ease[] = ['linear', 'hold', 'in', 'out', 'inOut', 'back', 'bounce', 'elastic'];
+export type Ease = 'linear' | 'hold' | 'in' | 'out' | 'inOut' | 'back' | 'bounce' | 'elastic' | 'expo' | 'spring';
+export const EASES: Ease[] = ['linear', 'hold', 'in', 'out', 'inOut', 'back', 'bounce', 'elastic', 'expo', 'spring'];
 
 export interface Key {
   frame: number;
@@ -38,8 +38,33 @@ export interface Cel {
   strokes: Stroke[];
 }
 
-export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'heart' | 'bubble';
-export type TextEffect = 'none' | 'typewriter' | 'rise' | 'pop';
+export const SHAPES = ['rect', 'ellipse', 'line', 'arrow', 'polygon', 'star', 'heart', 'bubble'] as const;
+export type ShapeKind = (typeof SHAPES)[number];
+/** How words arrive. The ones after `pop` work word by word or letter by letter. */
+export const TEXT_EFFECTS = ['none', 'typewriter', 'rise', 'pop', 'words', 'letters', 'wave', 'scramble'] as const;
+export type TextEffect = (typeof TEXT_EFFECTS)[number];
+
+/** How a layer comes, goes and stays alive, worked out from its start and end, so it needs no keys. */
+export const MOVES = ['none', 'fade', 'up', 'down', 'left', 'right', 'pop', 'grow', 'spin', 'blur', 'wipe', 'draw'] as const;
+export type Move = (typeof MOVES)[number];
+export const LOOPS = ['none', 'float', 'pulse', 'sway', 'spin'] as const;
+export type Loop = (typeof LOOPS)[number];
+export interface Motion { enter: Move; enterFrames: number; exit: Move; exitFrames: number; loop: Loop }
+
+/** Something that happens inside a layer at a frame counted from the layer's start. What `do` may be depends on the content. */
+export interface Cue { frame: number; do: string; target: string; text: string }
+
+export const CHARTS = ['columns', 'bars', 'stacked', 'line', 'area', 'scatter', 'donut', 'pie', 'race'] as const;
+export type ChartKind = (typeof CHARTS)[number];
+export const FLOWS = ['auto', 'right', 'down', 'cycle', 'hub'] as const;
+export type Flow = (typeof FLOWS)[number];
+export const DEVICES = ['browser', 'window', 'laptop', 'tablet', 'phone', 'none'] as const;
+export type Device = (typeof DEVICES)[number];
+export const LANGUAGES = ['typescript', 'javascript', 'python', 'go', 'rust', 'java', 'c', 'sql', 'bash', 'json', 'html', 'css', 'terminal', 'text'] as const;
+export type Language = (typeof LANGUAGES)[number];
+
+/** A typeset formula: outlines placed in units of a thousandth of the letter size, kept in the film so that drawing needs no typesetter. */
+export interface Formula { width: number; ascent: number; descent: number; marks: { shape: string; x: number; y: number; sx: number; sy: number; color: string }[] }
 
 export const ACTIONS = [
   'idle', 'walk', 'run', 'jump', 'wave', 'talk', 'point', 'think', 'cheer', 'dance', 'sit', 'sad', 'sleep', 'reach',
@@ -83,10 +108,14 @@ export type Content =
   | {
       type: 'shape'; kind: ShapeKind; width: number; height: number; fill: string; stroke: string;
       strokeWidth: number; sides: number; radius: number;
+      /** A second fill colour, for a gradient along `angle` degrees. */
+      fill2?: string; angle?: number;
     }
   | {
       type: 'text'; text: string; font: string; size: number; color: string; align: 'left' | 'center' | 'right';
       weight: number; outline: string; effect: TextEffect; width: number;
+      /** Colour of the words between *stars*. Without it stars are just stars. */
+      accent?: string;
     }
   | { type: 'image'; assetId: string; width: number; height: number }
   | { type: 'video'; assetId: string; width: number; height: number; offset: number; loop: boolean }
@@ -95,7 +124,40 @@ export type Content =
       type: 'character'; characterId: string; facing: 'left' | 'right';
       actions: { frame: number; action: Action }[];
       expressions: { frame: number; expression: Expression }[];
+    }
+  | {
+      type: 'number'; from: number; to: number; seconds: number; decimals: number; prefix: string; suffix: string;
+      size: number; color: string; font: string; weight: number; align: 'left' | 'center' | 'right';
+    }
+  | { type: 'icon'; name: string; width: number; height: number; color: string; strokeWidth: number }
+  /** Cues: data (text is a new table), highlight (target is a row or column, empty for all), note (target is a row). */
+  | {
+      type: 'chart'; kind: ChartKind; width: number; height: number;
+      /** A table as CSV: the first row names the columns, the first column names the rows. */
+      data: string;
+      title: string; source: string; prefix: string; suffix: string; seconds: number; values: boolean; colors: string[]; cues: Cue[];
+    }
+  /** Cues: set (text is "a = 3"), point, tangent and area (target is a curve, text is "x = 2" or "0..2"), highlight. */
+  | {
+      type: 'plot'; width: number; height: number;
+      /** One curve a line, as `sin(x) : label`, and numbers that can change, as `a = 2`. */
+      functions: string;
+      x: [number, number]; y: [number, number]; seconds: number; colors: string[]; cues: Cue[];
+    }
+  /** Cues: show, highlight (targets are boxes, with commas), flow (target is "A -> B -> C", text rides along). */
+  | { type: 'diagram'; width: number; height: number; source: string; flow: Flow; seconds: number; colors: string[]; cues: Cue[] }
+  /** Cues: code (text is the new code; what stays, moves), highlight (target is lines such as "2-4", empty for all). */
+  | { type: 'code'; width: number; height: number; code: string; language: Language; title: string; size: number; lines: boolean; typing: boolean; dark: boolean; cues: Cue[] }
+  /** Cues: tex (text is the next formula; what stays, moves). `set` holds every formula used, ready to draw. */
+  | { type: 'formula'; tex: string; size: number; color: string; width: number; height: number; writing: boolean; set: Record<string, Formula>; cues: Cue[] }
+  /** Cues: tap, type, set, page, scroll, hover, toast, zoom. Targets are labels on the page or "x%, y%". */
+  | {
+      type: 'screen'; device: Device; width: number; height: number;
+      /** Pages as text, a part a line. See `motion/screen.ts`. */
+      source: string;
+      url: string; dark: boolean; follow: boolean; cues: Cue[];
     };
+export type Cued = Extract<Content, { cues: Cue[] }>;
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter';
 
@@ -113,10 +175,14 @@ export interface Layer {
   pinned: boolean;
   blend: Blend;
   transform: Transform;
+  motion?: Motion;
+  /** A soft shadow under the layer, 0 to 1. */
+  shadow?: number;
   content: Content;
 }
 
-export const TRANSITIONS = ['cut', 'fade', 'crossfade', 'wipe', 'iris', 'slide'] as const;
+/** In `morph`, layers with the same name in both scenes travel from their old place to the new one. */
+export const TRANSITIONS = ['cut', 'fade', 'crossfade', 'wipe', 'iris', 'slide', 'push', 'zoom', 'morph'] as const;
 export type TransitionType = (typeof TRANSITIONS)[number];
 
 export interface Scene {
@@ -210,7 +276,10 @@ export interface Project {
   scenes: Scene[];
   audio: AudioClip[];
   assets: Asset[];
+  /** Colours and letters for the whole film. A colour written as @accent follows it. */
+  theme?: Theme;
 }
+export interface Theme { name: string; bg: string; surface: string; text: string; muted: string; accent: string; accent2: string; font: string; palette: string[] }
 
 /** The part of CanvasRenderingContext2D the engine uses, so the same code draws in a browser and in Node. */
 export type Ctx = CanvasRenderingContext2D;

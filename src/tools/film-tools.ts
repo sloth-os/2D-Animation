@@ -4,12 +4,15 @@ import { checkFilm } from '../engine/check.ts';
 import { newCharacter, newClip, newLayer, newScene, newShape, newText, uid } from '../engine/defaults.ts';
 import { filmLength, overlap, spans } from '../engine/film.ts';
 import { mouthFromText, speechSeconds } from '../engine/lipsync.ts';
+import { isCued } from '../engine/motion/cues.ts';
+import { newMotion } from '../engine/motion/enter.ts';
+import { lookFor } from '../engine/motion/theme.ts';
 import { PROPS } from '../engine/props.ts';
 import { layerCorners } from '../engine/render.ts';
 import { simplify } from '../engine/strokes.ts';
 import { MOODS, SFX } from '../engine/synth.ts';
 import {
-  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, HAIR_STYLES, SPECIES, TRANSITIONS,
+  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, HAIR_STYLES, LOOPS, MOVES, SHAPES, SPECIES, TEXT_EFFECTS, TRANSITIONS,
   type Action, type Character, type Ease, type Expression, type Layer, type Look, type Project, type Scene, type TransitionType,
 } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
@@ -41,7 +44,7 @@ export interface Tool<H extends ToolHost = ToolHost> {
 }
 
 export class ToolError extends Error {}
-const fail = (message: string): never => { throw new ToolError(message); };
+export const fail = (message: string): never => { throw new ToolError(message); };
 
 export function findScene(project: Project, ref: unknown): Scene {
   const scenes = project.scenes, text = String(ref ?? '').trim();
@@ -60,8 +63,8 @@ export function findCharacter(project: Project, ref: unknown): Character {
   return project.characters.find((c) => c.id === text) ?? project.characters.find((c) => c.name.toLowerCase() === text.toLowerCase())
     ?? fail(`There is no character "${text}". The cast is: ${project.characters.map((c) => c.name).join(', ') || 'empty'}`);
 }
-const inScene = (d: Draft<Project>, id: string) => d.scenes.find((s) => s.id === id)!;
-const inLayer = (d: Draft<Project>, scene: string, layer: string) => inScene(d, scene).layers.find((l) => l.id === layer)!;
+export const inScene = (d: Draft<Project>, id: string) => d.scenes.find((s) => s.id === id)!;
+export const inLayer = (d: Draft<Project>, scene: string, layer: string) => inScene(d, scene).layers.find((l) => l.id === layer)!;
 /** The puppet of a character in a scene. */
 function puppet(project: Project, scene: Scene, ref: unknown): Layer {
   const byLayer = scene.layers.find((l) => l.content.type === 'character' && (l.id === ref || l.name.toLowerCase() === String(ref).toLowerCase()));
@@ -70,8 +73,8 @@ function puppet(project: Project, scene: Scene, ref: unknown): Layer {
   return scene.layers.find((l) => l.content.type === 'character' && l.content.characterId === who.id) ?? fail(`${who.name} is not in scene "${scene.name}". Add them with place_character first.`);
 }
 
-const sec = (frames: number, fps: number) => Math.round((frames / fps) * 100) / 100;
-const json = (v: unknown): ToolResult => ({ text: JSON.stringify(v) });
+export const sec = (frames: number, fps: number) => Math.round((frames / fps) * 100) / 100;
+export const json = (v: unknown): ToolResult => ({ text: JSON.stringify(v) });
 const freeName = (scene: Scene, wanted: string) => { let name = wanted, i = 2; while (scene.layers.some((l) => l.name === name)) name = `${wanted} ${i++}`; return name; };
 
 const LOOK = {
@@ -83,21 +86,30 @@ const lookOf = (a: any): Partial<Look> => {
   for (const [from, to] of [['species', 'species'], ['build', 'build'], ['skin', 'skin'], ['hair', 'hair'], ['hair_style', 'hairStyle'], ['top', 'top'], ['bottom', 'bottom'], ['shoes', 'shoes'], ['accessory', 'accessory'], ['accessory_color', 'accessoryColor']]) if (a[from] != null) out[to] = a[from];
   return out as Partial<Look>;
 };
-const SCENE = S.ref('Scene id, name or number (1 is the first)');
-const AT = S.num('Seconds from the start of the scene', 0);
-const PLACE = {
+export const SCENE = S.ref('Scene id, name or number (1 is the first)');
+export const AT = S.num('Seconds from the start of the scene', 0);
+export const PLACE = {
   x: S.num('Pixels from the left edge of the picture'), y: S.num('Pixels from the top edge'), scale: S.num('1 is normal size', 0.01, 50), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1),
   depth: S.num('0 moves with the camera plane, 0.9 is far background, negative is close foreground', -2, 1), name: S.str('Layer name'), start: S.num('Seconds into the scene when it appears', 0), end: S.num('Seconds into the scene when it goes', 0),
   behind: S.str('Put it just below this layer. By default it goes on top'),
+  enter: S.one(MOVES, 'How it arrives'), exit: S.one(MOVES, 'How it leaves'), loop: S.one(LOOPS, 'How it moves while it stays'), shadow: S.num('Soft shadow under it', 0, 1),
 };
+/** Entrance, exit, idle movement and shadow, for tools that add or change a layer. */
+export function setMotion(l: Layer | Draft<Layer>, a: any, fps: number) {
+  if (a.shadow != null) { if (a.shadow) l.shadow = a.shadow; else delete l.shadow; }
+  if (a.enter == null && a.exit == null && a.loop == null && a.enter_seconds == null && a.exit_seconds == null) return;
+  const m = l.motion ?? newMotion(fps);
+  l.motion = { enter: a.enter ?? m.enter, exit: a.exit ?? m.exit, loop: a.loop ?? m.loop, enterFrames: a.enter_seconds != null ? Math.max(1, Math.round(a.enter_seconds * fps)) : m.enterFrames, exitFrames: a.exit_seconds != null ? Math.max(1, Math.round(a.exit_seconds * fps)) : m.exitFrames };
+}
 /** Common placing for every "add something to a scene" tool. */
-function insert(store: Store, sceneId: string, layer: Layer, a: any, label: string): ToolResult {
+export function insert(store: Store, sceneId: string, layer: Layer, a: any, label: string): ToolResult {
   const project = store.project, scene = project.scenes.find((s) => s.id === sceneId)!, t = layer.transform;
   layer.name = freeName(scene, a.name || layer.name);
   if (a.scale != null) { t.scaleX = anim(a.scale); t.scaleY = anim(a.scale); }
   if (a.rotation != null) t.rotation = anim(a.rotation);
   if (a.opacity != null) t.opacity = anim(a.opacity);
   if (a.depth != null) layer.depth = a.depth;
+  setMotion(layer, a, project.fps);
   if (a.start != null) layer.start = Math.round(a.start * project.fps);
   if (a.end != null) layer.end = Math.round(a.end * project.fps);
   if (layer.end !== null && layer.end <= layer.start) fail('end must be after start');
@@ -109,6 +121,13 @@ function insert(store: Store, sceneId: string, layer: Layer, a: any, label: stri
   return json({ layer: layer.name, id: layer.id, scene: scene.name });
 }
 
+/** Charts, code and the like as an agent reads them: the text they are made of, and their cues in scene time. */
+function describeBlock(c: Exclude<Layer['content'], { type: 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' }>, start: number, fps: number) {
+  const { type: _t, ...rest } = c, out: Record<string, unknown> = { ...rest }; delete out.set; delete out.cues;
+  for (const k of ['colors', 'source', 'title', 'prefix', 'suffix', 'url']) if (out[k] === '' || (Array.isArray(out[k]) && !(out[k] as unknown[]).length)) delete out[k];
+  if (isCued(c) && c.cues.length) out.cues = c.cues.map((q) => ({ at: sec(start + q.frame, fps), do: q.do, ...(q.target && { target: q.target }), ...(q.text && { text: q.text.length > 400 ? `${q.text.slice(0, 400)}…` : q.text }) }));
+  return out;
+}
 export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   const c = layer.content, fps = project.fps, t = layer.transform, now = (p: keyof typeof t) => Math.round(sample(t[p], layer.start) * 100) / 100;
   const keys: Record<string, unknown> = {};
@@ -116,11 +135,12 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   const q = layerCorners(project, scene, layer, layer.start);
   const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]) }
     : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), strokes: x.strokes.length })) }
-    : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] } : { asset: c.assetId, size: [c.width, c.height] };
+    : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
+    : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height] } : describeBlock(c, layer.start, fps);
   return {
     id: layer.id, name: layer.name, type: c.type, ...detail, x: now('x'), y: now('y'), scale: now('scaleX'), rotation: now('rotation'), opacity: now('opacity'), depth: layer.depth,
     ...(q && { box_on_screen: [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))].map(Math.round) }),
-    start: sec(layer.start, fps), end: layer.end === null ? null : sec(layer.end, fps), ...(Object.keys(keys).length && { keys }), ...(!layer.visible && { hidden: true }), ...(layer.locked && { locked: true }),
+    start: sec(layer.start, fps), end: layer.end === null ? null : sec(layer.end, fps), ...(Object.keys(keys).length && { keys }), ...(layer.motion && { enter: layer.motion.enter, exit: layer.motion.exit, loop: layer.motion.loop }), ...(layer.shadow && { shadow: layer.shadow }), ...(!layer.visible && { hidden: true }), ...(layer.locked && { locked: true }),
   };
 }
 const describeClip = (project: Project, c: Project['audio'][number]) => ({
@@ -131,7 +151,7 @@ const describeClip = (project: Project, c: Project['audio'][number]) => ({
 export function outline(project: Project) {
   const all = spans(project), fps = project.fps;
   return {
-    name: project.name, size: [project.width, project.height], fps, seconds: sec(filmLength(project), fps), captions: project.captions, script: project.script, style: project.style,
+    name: project.name, size: [project.width, project.height], fps, seconds: sec(filmLength(project), fps), captions: project.captions, ...(project.theme && { theme: project.theme.name }), script: project.script, style: project.style,
     characters: project.characters.map((c) => ({ id: c.id, name: c.name, description: c.description, look: c.look, voice: c.voice })),
     scenes: project.scenes.map((s, i) => ({
       number: i + 1, id: s.id, name: s.name, starts_at: sec(all[i].start, fps), seconds: sec(s.duration, fps), note: s.note,
@@ -142,7 +162,7 @@ export function outline(project: Project) {
   };
 }
 
-const tool = (t: Tool): Tool => t;
+export const tool = (t: Tool): Tool => t;
 export const filmTools: Tool[] = [
   tool({
     name: 'get_film', title: 'Read the film', readOnly: true, description: 'Read the whole film in outline: settings, script, cast, every scene with its layers and sounds. Start here.', parameters: S.obj({}),
@@ -157,7 +177,7 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'list_library', title: 'List the offline library', readOnly: true, description: 'List what the studio can draw and play with no network: scenery, objects and weather for add_prop, sound effects and music moods for add_sound, and character actions, expressions and looks.', parameters: S.obj({}),
+    name: 'list_library', title: 'List the offline library', readOnly: true, description: 'List what the studio can draw and play with no network: scenery, objects and weather for add_prop, moving backgrounds for motion graphics, sound effects and music moods for add_sound, and character actions, expressions and looks. For charts, diagrams, code, formulas, app screens, icons, themes and ready-made scenes see list_motion.', parameters: S.obj({}),
     run: () => {
       const props: Record<string, unknown> = {};
       for (const [k, p] of Object.entries(PROPS)) (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts } as never;
@@ -292,20 +312,23 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'add_text', title: 'Add text', description: 'Add a title or words in the picture. A pinned text ignores the camera.',
-    parameters: S.obj({ scene: SCENE, text: S.str(), ...PLACE, size: S.num('Letter height in pixels', 4, 2000), color: S.color(), outline: S.color('Outline colour'), font: S.one(['rounded', 'sans', 'serif', 'comic', 'mono']), align: S.one(['left', 'center', 'right']), effect: S.one(['none', 'typewriter', 'rise', 'pop']), width: S.num('Wrap at this width', 0), pinned: S.bool() }, ['scene', 'text']),
+    name: 'add_text', title: 'Add text', description: 'Add a title or words in the picture. Put a few words between *stars* to colour them with the accent. The words, letters, wave and scramble effects are for motion graphics. A pinned text ignores the camera.',
+    parameters: S.obj({ scene: SCENE, text: S.str(), ...PLACE, size: S.num('Letter height in pixels', 4, 2000), color: S.color(), outline: S.color('Outline colour'), font: S.one(['rounded', 'sans', 'serif', 'comic', 'mono']), align: S.one(['left', 'center', 'right']), effect: S.one(TEXT_EFFECTS), weight: S.int('400 is regular, 700 bold, 900 heaviest', 100, 900), accent: S.color('Colour of the words between *stars*. @accent by default'), width: S.num('Wrap at this width', 0), pinned: S.bool() }, ['scene', 'text']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), extra: Record<string, unknown> = {};
-      for (const k of ['size', 'color', 'outline', 'font', 'align', 'effect', 'width'] as const) if (a[k] != null) extra[k] = a[k];
-      return insert(store, s.id, newLayer(a.text.slice(0, 24), newText(a.text, extra), a.x ?? p.width / 2, a.y ?? p.height / 2, { pinned: a.pinned ?? true }), a, 'Add text');
+      // With a theme, or on dark paper, words start out in a colour that can be read.
+      if (p.theme) { extra.color = '@text'; extra.font = p.theme.font; } else if (lookFor(p, s).dark) extra.color = lookFor(p, s).text;
+      if (/\*[^*]+\*/.test(a.text)) extra.accent = '@accent';
+      for (const k of ['size', 'color', 'outline', 'font', 'align', 'effect', 'width', 'weight', 'accent'] as const) if (a[k] != null) extra[k] = a[k];
+      return insert(store, s.id, newLayer(a.text.replaceAll('*', '').slice(0, 24), newText(a.text, extra), a.x ?? p.width / 2, a.y ?? p.height / 2, { pinned: a.pinned ?? true }), a, 'Add text');
     },
   }),
   tool({
-    name: 'add_shape', title: 'Add a shape', description: 'Add a flat shape: rectangle, ellipse, line, polygon, star, heart or speech bubble.',
-    parameters: S.obj({ scene: SCENE, shape: S.one(['rect', 'ellipse', 'line', 'polygon', 'star', 'heart', 'bubble']), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), fill: S.color(), stroke: S.color(), stroke_width: S.num(undefined, 0, 400), sides: S.int(undefined, 3, 64), corner_radius: S.num(undefined, 0) }, ['scene', 'shape']),
+    name: 'add_shape', title: 'Add a shape', description: 'Add a flat shape: rectangle, ellipse, line, arrow, polygon, star, heart or speech bubble. A second fill makes a gradient. With enter "draw" its outline is drawn by a pen.',
+    parameters: S.obj({ scene: SCENE, shape: S.one(SHAPES), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), fill: S.color(), fill2: S.color('Second colour, for a gradient'), angle: S.num('Direction of the gradient in degrees'), stroke: S.color(), stroke_width: S.num(undefined, 0, 400), sides: S.int(undefined, 3, 64), corner_radius: S.num(undefined, 0) }, ['scene', 'shape']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene);
-      return insert(store, s.id, newLayer(a.shape, newShape({ kind: a.shape, ...(a.width && { width: a.width }), ...(a.height && { height: a.height }), ...(a.fill != null && { fill: a.fill }), ...(a.stroke != null && { stroke: a.stroke, strokeWidth: a.stroke_width ?? 6 }), ...(a.sides && { sides: a.sides }), ...(a.corner_radius && { radius: a.corner_radius }) }), a.x ?? p.width / 2, a.y ?? p.height / 2), a, `Add ${a.shape}`);
+      return insert(store, s.id, newLayer(a.shape, newShape({ kind: a.shape, ...(a.width && { width: a.width }), ...(a.height && { height: a.height }), ...(a.fill != null ? { fill: a.fill } : p.theme && { fill: '@accent' }), ...(a.fill2 && { fill2: a.fill2, angle: a.angle ?? 45 }), ...(a.stroke != null && { stroke: a.stroke, strokeWidth: a.stroke_width ?? 6 }), ...(a.sides && { sides: a.sides }), ...(a.corner_radius && { radius: a.corner_radius }) }), a.x ?? p.width / 2, a.y ?? p.height / 2), a, `Add ${a.shape}`);
     },
   }),
   tool({
@@ -345,7 +368,7 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'update_layer', title: 'Change a layer', description: 'Change a layer: place, size, visibility, timing, depth, order, or its contents (text, colours, shape). x, y, scale, rotation and opacity here set a still value and remove any animation of that property; use animate to move it over time.',
+    name: 'update_layer', title: 'Change a layer', description: 'Change a layer: place, size, visibility, timing, depth, order, or its contents (text, colours, shape; for charts, diagrams, code, formulas, plots and screens use change_block). x, y, scale, rotation and opacity here set a still value and remove any animation of that property; use animate to move it over time.',
     parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.color('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Prop colours'), facing: S.one(['left', 'right']) }, ['scene', 'layer']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer), below = a.behind ? findLayer(s, a.behind).id : null;
@@ -356,9 +379,10 @@ export const filmTools: Tool[] = [
         if (a.rotation != null) t.rotation = anim(a.rotation); if (a.opacity != null) t.opacity = anim(a.opacity);
         for (const k of ['name', 'depth', 'visible', 'locked', 'pinned', 'blend'] as const) if (a[k] != null) (l as any)[k] = a[k];
         if (a.start != null) l.start = Math.round(a.start * p.fps); if (a.end != null) l.end = Math.round(a.end * p.fps);
+        setMotion(l, a, p.fps);
         if (a.width != null && 'width' in c) c.width = a.width; if (a.height != null && 'height' in c) c.height = a.height;
         if (c.type === 'text') { if (a.text != null) c.text = a.text; if (a.size != null) c.size = a.size; if (a.color != null) c.color = a.color; }
-        if (c.type === 'shape' && a.color != null) c.fill = a.color;
+        if (c.type === 'shape' && a.color != null) c.fill = a.color; if ((c.type === 'number' || c.type === 'icon' || c.type === 'formula') && a.color != null) c.color = a.color; if ((c.type === 'number' || c.type === 'formula' || c.type === 'code') && a.size != null) c.size = a.size;
         if (c.type === 'prop' && a.colors) c.colors = a.colors;
         if (c.type === 'character' && a.facing) c.facing = a.facing;
         const i = x.layers.indexOf(l);
@@ -491,6 +515,8 @@ export function changeFps(d: Draft<Project>, fps: number) {
     for (const l of s.layers) {
       l.start = f(l.start); if (l.end !== null) l.end = Math.max(l.start + 1, f(l.end)); Object.values(l.transform).forEach(keys);
       if (l.content.type === 'drawing') { const seen = new Set<number>(); l.content.cels = l.content.cels.filter((c) => { c.frame = f(c.frame); return !seen.has(c.frame) && !!seen.add(c.frame); }); }
+      if (l.motion) { l.motion.enterFrames = Math.max(1, f(l.motion.enterFrames)); l.motion.exitFrames = Math.max(1, f(l.motion.exitFrames)); }
+      if ('cues' in l.content) for (const c of l.content.cues) c.frame = f(c.frame);
       if (l.content.type === 'character') { for (const c of l.content.actions) c.frame = f(c.frame); for (const c of l.content.expressions) c.frame = f(c.frame); }
     }
   }

@@ -20,6 +20,10 @@ export function ease(kind: Ease, t: number): number {
     }
     case 'elastic':
       return t === 0 || t === 1 ? t : 2 ** (-10 * t) * Math.sin((t * 10 - 0.75) * (TAU / 3)) + 1;
+    // Fast away and a long, soft landing, as interfaces move.
+    case 'expo': return t >= 1 ? 1 : 1 - 2 ** (-10 * t);
+    // A damped spring that settles by the end, with one small overshoot.
+    case 'spring': return t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6.5 * t) * (Math.cos(8.4 * t) + 0.77 * Math.sin(8.4 * t));
     default: return t;
   }
 }
