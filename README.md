@@ -1,0 +1,124 @@
+# 2D Animation Studio
+
+Make 2D animated films in a web browser: draw, stage puppets, animate, add voices and music, and export an MP4. It works offline. AI agents can work on the film with you, from inside the app or over MCP, and [mm-gateway](https://github.com/sloth-os/mm-gateway) can make pictures, video, music and voices for it.
+
+**Try it:** <https://sloth-os.github.io/2D-Animation/>. Open the sample film, press **Film** to watch it, then take it apart.
+
+## Run it
+
+You need Node 22.19 or newer.
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+Then open <http://localhost:5178>. This starts the companion server, which adds MCP and the link to mm-gateway. The public site above is the same app without that server.
+
+For development, `npm run dev` serves the app and the server together with live reload, and `npm run check` runs the type check, the tests and the build.
+
+## What works where
+
+| | Offline | Needs |
+|---|---|---|
+| Drawing, characters, sets, weather, text, camera | Yes | |
+| Frame by frame drawing, keyframes, onion skin, lip sync | Yes | |
+| Sound effects, music and microphone recording | Yes | |
+| Saving, film files, MP4, WebM, GIF, PNG frames, WAV, SRT | Yes | A browser with WebCodecs for fast video export |
+| AI crew | With a model on your own computer | Ollama, LM Studio or similar, or a hosted model with your key |
+| MCP clients | Yes, on your own computer | The companion server |
+| Generated pictures, video, music and voices | No | A running mm-gateway with a provider set up in it |
+
+The app keeps itself on the device after the first visit. Films are kept in the browser's own storage, so save a `.2dfilm` file of anything you care about.
+
+Nothing pretends to be generated. When mm-gateway is out of reach, the app says so, keeps the request, and starts it only when you press Start. Generated material carries a badge and remembers its model and prompt.
+
+## Make a film by hand
+
+1. Pick a set and objects in the **Library**, and drag them on the stage.
+2. Make a character and click it to put it in the scene. Move along the timeline and choose what it does and feels from there on.
+3. Turn on **Auto key**, go to a later frame and move something. It travels there. Or pick a pen and draw, go on a few frames, press N and draw again.
+4. Under **Sound**, type a line. The mouth follows the words. Then record it with the microphone.
+5. Add scenes, choose how each one comes in, and press **Film**.
+6. Press **Export**.
+
+## Connect mm-gateway
+
+Start mm-gateway (its README shows how) and add a provider in its console. Then start the studio:
+
+```bash
+MM_GATEWAY_URL=http://localhost:8000 MM_GATEWAY_KEY=your-generation-key npm start
+```
+
+mm-gateway does not send the headers that let a web page on another address call it. So the companion server passes requests on. It adds the key itself, relays only the generation addresses, and never the management ones.
+
+To try the whole path with no provider account, there is a stand-in that answers with a test card and a hum, both marked as such:
+
+```bash
+node scripts/standin-provider.ts 8999
+MM_GATEWAY_KEY=your-generation-key node scripts/gateway-check.ts --yes
+```
+
+Point an `openai` backend in mm-gateway at `http://127.0.0.1:8999/v1` first.
+
+## Use it from an MCP client
+
+With the server running, point a client at `http://localhost:5178/mcp`. It works on the film that is open in your browser, and you see each change as it happens. A tool that can cost money waits for your yes in the app.
+
+For a client that starts its own servers, on a film file and with no browser:
+
+```json
+{
+  "mcpServers": {
+    "2d-animation": {
+      "command": "node",
+      "args": ["/path/to/2D-Animation/server/main.ts", "--stdio", "--film", "/path/to/my.2dfilm"]
+    }
+  }
+}
+```
+
+Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
+
+There are 36 tools: read the film, cast and direct characters, add sets, draw, animate, add lines and sound, look at the picture, check for mistakes, and generate. In a browser that has WebMCP, the page offers the same tools with no server.
+
+Render a film file to video without a browser (needs `ffmpeg`):
+
+```bash
+node server/main.ts render my.2dfilm my.mp4 1080
+```
+
+## The AI crew
+
+Open **AI crew** and talk to the director, or press **Make a film** and give an idea. A writer, designer, layout artist, animator, sound designer and reviewer work through it with the same tools you have. Undo takes back a whole run. They ask before anything that costs money, unless you turn that off in Settings.
+
+Choose the model in **Settings**. A model on your own computer works offline. It has to be good at calling tools. For Ollama, let the page call it by setting `OLLAMA_ORIGINS` to the studio's address. To keep a key out of the browser, give it to the server:
+
+```bash
+LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=your-model npm start
+```
+
+You can also give the crew tools from other MCP servers, in Settings or with `STUDIO_MCP_SERVERS`.
+
+## Settings of the server
+
+| Variable | Meaning |
+|---|---|
+| `HOST`, `PORT` | Where it listens. `127.0.0.1` and `5178` unless you say otherwise |
+| `STUDIO_ALLOWED_HOSTS` | Other host names browsers may use to reach it, with commas |
+| `MM_GATEWAY_URL`, `MM_GATEWAY_KEY` | mm-gateway's address and generation key |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | A chat model for the crew, held by the server |
+| `STUDIO_MCP_SERVERS` | `{"name": {"url": "...", "headers": {}}}` |
+
+The server has no accounts of its own. If you set `HOST` to listen beyond this computer, put it behind something that signs people in.
+
+## What has been tested
+
+- 38 automated tests: the engine, every tool, film files, the mm-gateway client, the relay's limits, MCP over HTTP with current and 2025 clients, and the crew with a scripted model and over a streamed OpenAI-style chat API.
+- The public site in Chromium: the sample film, drawing, acting, playback, MP4 export, storage across visits and the offline worker.
+- A real mm-gateway with the stand-in provider: a picture and a voice line, made and placed.
+
+Not tested, for want of accounts or devices: a real media provider, a hosted or local language model writing a whole film, Safari, Firefox, a phone, a pen and a microphone.
+
+More: [research](docs/RESEARCH.md) and [design](docs/DESIGN.md).
