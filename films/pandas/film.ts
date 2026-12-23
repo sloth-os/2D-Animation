@@ -3,8 +3,10 @@
  * from the studio's own tools: drawings that take turns, a camera, speed lines, ink frames, freezes and shaking.
  *   node films/pandas/film.ts                       put the film together from the material
  *   node films/pandas/film.ts --make --budget 15    make missing drawings, voices and music (MM_GATEWAY_URL, MM_GATEWAY_KEY)
+ *     --pictures MODEL  one image model for every drawing    --shots a,b  only these shots    --retakes FILE  what to draw again
  *   node films/pandas/film.ts --render out.mp4 [--height 720] [--from 58 --to 90]   --frames DIR [--every 0.25] [--only name]
  */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkFilm } from '../../src/engine/check.ts';
@@ -15,11 +17,19 @@ import { DRAWINGS, EXTRA, type Who } from './drawings.ts';
 import { sheets, STYLE } from './look.ts';
 
 const here = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), has = (n: string) => args.includes(`--${n}`), value = (n: string) => (has(n) ? args[args.indexOf(`--${n}`) + 1] : undefined), url = process.env.MM_GATEWAY_URL;
-const d = await Director.open(value('film') ?? '/tmp/pandas.2dfilm', value('material') ?? join(here, 'material'), { gateway: url ? { url, key: process.env.MM_GATEWAY_KEY ?? '' } : undefined, generate: has('make'), budget: Number(value('budget') ?? 15) });
+const d = await Director.open(value('film') ?? '/tmp/pandas.2dfilm', value('material') ?? join(here, 'material'), { gateway: url ? { url, key: process.env.MM_GATEWAY_KEY ?? '' } : undefined, generate: has('make'), budget: Number(value('budget') ?? 15), pictures: value('pictures') });
+/** What to make again, and with which words. It is kept beside the film, so that the film is the same every time. */
+const notes = value('retakes') ?? join(here, 'retakes.json'), again: { takes?: Record<string, number>; places?: Record<string, string>; drawings?: Record<string, string[]> } = existsSync(notes) ? JSON.parse(readFileSync(notes, 'utf8')) : {};
+d.takes = again.takes ?? {}; d.tunes = ['ace-step-1.5'];
+for (const [id, prompt] of Object.entries(again.places ?? {})) EXTRA[id][0] = prompt;
+for (const [id, keys] of Object.entries(again.drawings ?? {})) DRAWINGS[id].keys = keys;
+// What earlier rounds of the same run have spent counts too.
+const tally = value('tally'); if (tally && existsSync(tally)) d.spent = Number(readFileSync(tally, 'utf8')) || 0;
+process.on('exit', () => { if (tally) writeFileSync(tally, String(d.spent)); });
 await d.do('update_film', { name: 'The Last Bamboo', width: 1920, height: 1080, fps: 24, style: STYLE, captions: false });
 await sheets(d);
 await d.do('update_film', { style: 'one finished drawing from a hand-drawn 2D anime feature film: strong tapered black ink outlines, flat cel shading in two tones, painted gouache backgrounds, dramatic rim light, bold dynamic composition, expressive key animation. Drawn, never 3D, never photographic. One single picture that fills the whole frame: no panels, no border, no lettering, no sound-effect words, no speech bubbles, no watermark' });
-for (const [name, [prompt, like]] of Object.entries(EXTRA)) await d.set(name, prompt, like);
+for (const [name, [prompt, like]] of Object.entries(EXTRA)) await d.set(name, prompt, like, true);
 
 /** The model sheets that a drawing must follow, and how the prompt speaks of them. */
 const CAST: Record<Who, [string, string][]> = {
@@ -33,9 +43,10 @@ await Promise.all(Array.from({ length: d.generate ? 6 : 1 }, async () => {
     const [id, { place, who, keys }] = job, cast = CAST[who], once = who === 'bk' ? ' Exactly one BAO and exactly one KURO.' : who === 'b' ? ' Exactly one panda.' : who === 'k' ? ' Exactly one panda.' : '';
     for (const [i, key] of keys.entries()) {
       const before = `${id}-${i}`, first = i === 0, refs = first ? [...cast.map(([k]) => k), place] : [before, ...cast.map(([k]) => k)], sheet = (n: number) => cast.map(([, text], k) => `Picture ${n + k} is the model sheet of ${text}.`).join(' ');
-      await d.set(`${id}-${i + 1}`, first
+      const made = await d.set(`${id}-${i + 1}`, first
         ? `${sheet(1)} Picture ${cast.length + 1} shows the place, its light and its weather. Draw this shot, from its own new camera angle: ${key}.${once}`
-        : `Picture 1 is the previous drawing of an animated shot. ${sheet(2)} Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: ${key}.${once}`, refs);
+        : `Picture 1 is the previous drawing of an animated shot. ${sheet(2)} Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: ${key}.${once}`, refs, true);
+      if (!made && d.generate) break; // The next one is drawn from this one.
     }
   }
 }));

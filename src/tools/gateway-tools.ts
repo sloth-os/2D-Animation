@@ -36,12 +36,12 @@ const tool = (t: Tool<GatewayHost>) => t;
 export const gatewayTools: Tool<GatewayHost>[] = [
   tool({
     name: 'generate_image', title: 'Generate a picture', spends: true, description: 'Have mm-gateway make a picture: a painted background, a prop, a character pose. It joins the film’s material, and goes into a scene when one is given. The film’s style notes are added to the prompt. Reference assets keep a character or place consistent.',
-    parameters: S.obj({ prompt: S.str(), name: S.str('Short name for the material'), scene: SCENE, fill_picture: S.bool('Cover the whole picture, behind everything. Default true when a scene is given'), width: S.int(undefined, 64, 4096), height: S.int(undefined, 64, 4096), transparent: S.bool('Ask for a see-through background, for cut-outs. Not every model can'), references: S.list(S.str(), 'Asset ids of pictures to follow'), seed: S.int(), ...COMMON }, ['prompt']),
+    parameters: S.obj({ prompt: S.str(), name: S.str('Short name for the material'), scene: SCENE, fill_picture: S.bool('Cover the whole picture, behind everything. Default true when a scene is given'), width: S.int(undefined, 64, 4096), height: S.int(undefined, 64, 4096), transparent: S.bool('Ask for a see-through background, for cut-outs. Not every model can'), references: S.list(S.str(), 'Asset ids of pictures to follow'), seed: S.int(), watermark: S.bool('Whether the provider may stamp its mark on the picture. Some do unless told not to'), ...COMMON }, ['prompt']),
     run: async (a, h) => {
       const p = h.store.project, scene = a.scene != null ? findScene(p, a.scene) : null, refs = await Promise.all((a.references ?? []).map((id: string) => h.assetUri(id)));
       return generate(h, a, {
         kind: 'image', title: a.name ?? a.prompt.slice(0, 40), prompt: a.prompt, place: scene ? { type: 'scene', sceneId: scene.id, fill: a.fill_picture ?? !a.transparent } : undefined,
-        request: { input: [...refs.map((uri) => ({ type: 'image' as const, uri })), { type: 'text', text: styled(a.prompt, p.style) }], parameters: { dimensions: { width: a.width ?? p.width, height: a.height ?? p.height }, output_count: 1, ...(a.transparent && { background: 'transparent', file_format: 'png' }), ...(a.seed != null && { seed: a.seed }) } },
+        request: { input: [...refs.map((uri) => ({ type: 'image' as const, uri })), { type: 'text', text: styled(a.prompt, p.style) }], parameters: { dimensions: { width: a.width ?? p.width, height: a.height ?? p.height }, output_count: 1, ...(a.transparent && { background: 'transparent', file_format: 'png' }), ...(a.seed != null && { seed: a.seed }), ...(a.watermark != null && { watermark: a.watermark }) } },
       });
     },
   }),

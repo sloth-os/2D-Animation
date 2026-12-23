@@ -35,6 +35,13 @@ export class GatewayError extends Error {
   /** Nobody answered, as opposed to a gateway that said no. */
   get offline() { return this.status === 0; }
 }
+/** A picture under the kind its first bytes show: some providers call a JPEG a PNG, and others then refuse it as a reference. */
+async function trueType(blob: Blob): Promise<Blob> {
+  if (!blob.type.startsWith('image/')) return blob;
+  const b = new Uint8Array(await blob.slice(0, 12).arrayBuffer()), at = (i: number, text: string) => [...text].every((c, k) => b[i + k] === c.charCodeAt(0));
+  const type = b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : at(1, 'PNG') ? 'image/png' : at(0, 'RIFF') && at(8, 'WEBP') ? 'image/webp' : blob.type;
+  return type === blob.type ? blob : new Blob([blob], { type });
+}
 export const isDone = (s: TaskStatus) => s === 'succeeded' || s === 'failed' || s === 'cancelled' || s === 'expired';
 
 export interface GatewayConfig {
@@ -133,12 +140,12 @@ export class GatewayClient {
   }
   /** Fetch what a task made: inline data, or a file on a provider's site. */
   async download(output: GatewayOutput, signal?: AbortSignal): Promise<Blob> {
-    if (output.uri.startsWith('data:')) return dataUriToBlob(output.uri);
+    if (output.uri.startsWith('data:')) return trueType(dataUriToBlob(output.uri));
     const http = this.config.fetch ?? globalThis.fetch, get = async (url: string) => {
       const r = await http(url, { signal });
       if (!r.ok) throw new GatewayError(`The generated file could not be fetched (${r.status}).`, r.status, 'media');
       const blob = await r.blob();
-      return output.mime_type && !/^(image|audio|video)\//.test(blob.type) ? new Blob([blob], { type: output.mime_type }) : blob;
+      return trueType(output.mime_type && !/^(image|audio|video)\//.test(blob.type) ? new Blob([blob], { type: output.mime_type }) : blob);
     };
     if (this.config.mediaRelay) return get(`${this.config.mediaRelay}?url=${encodeURIComponent(output.uri)}`);
     try { return await get(output.uri); }

@@ -19,15 +19,21 @@ const PER_SECOND: Record<string, number> = { 'gemini-omni-1.1-flash': 0.102, 'ge
 export class Director {
   h: Headless; dir: string; manifest: Record<string, Made> = {}; generate: boolean; missing: string[] = []; failed: string[] = [];
   private broken: Record<string, number> = {}; spent = 0; budget: number;
-  private ids = new Map<string, string>();
+  /** One image model for every drawing of the film. Without it the gateway's own choice may help out. */
+  pictures?: string;
+  /** Music models to try last, whose price the gateway does not know. */
+  tunes: string[] = [];
+  /** A higher number here makes a piece once more. */
+  takes: Record<string, number> = {};
+  private ids = new Map<string, string>(); private over = false;
   private constructor(h: Headless, dir: string, generate: boolean, budget: number) {
     this.h = h; this.dir = dir; this.generate = generate; this.budget = budget; mkdirSync(dir, { recursive: true });
     if (existsSync(join(dir, 'manifest.json'))) this.manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
   }
   /** A film always starts empty: what the script says is what is in it. */
-  static async open(file: string, dir: string, o: { gateway?: { url: string; key: string }; generate?: boolean; budget?: number } = {}) {
+  static async open(file: string, dir: string, o: { gateway?: { url: string; key: string }; generate?: boolean; budget?: number; pictures?: string } = {}) {
     const h = await Headless.open(file, o.gateway); h.store.load(newProject()); h.material = new Map();
-    return new Director(h, dir, !!o.generate, o.budget ?? 1);
+    const d = new Director(h, dir, !!o.generate, o.budget ?? 1); d.pictures = o.pictures || undefined; return d;
   }
   do = async (name: string, args: Args = {}): Promise<any> => {
     const r = await runTool(allTools, name, args, this.h);
@@ -37,20 +43,20 @@ export class Director {
 
   /** Material by name: from the folder, or made through the studio's gateway tool when it is not there yet. */
   private async material(key: string, kind: 'image' | 'audio', tool: string, args: Args, asked: string): Promise<{ id: string; fresh: boolean } | null> {
-    const same = { ...args, line: undefined, references: undefined }, hash = createHash('sha256').update(JSON.stringify([tool, same, kind === 'image' ? this.h.store.project.style : ''])).digest('hex').slice(0, 12), old = this.manifest[key];
+    const same = { ...args, line: undefined, references: undefined }, hash = createHash('sha256').update(JSON.stringify([tool, same, kind === 'image' ? this.h.store.project.style : '', ...(this.takes[key] ? [this.takes[key]] : [])])).digest('hex').slice(0, 12), old = this.manifest[key];
     if (old && existsSync(join(this.dir, old.file)) && (old.hash === hash || !this.generate)) {
       if (old.hash !== hash) this.missing.push(`${key} (changed since it was made)`);
       const asset = await this.h.add(new Uint8Array(readFileSync(join(this.dir, old.file))), { name: key, kind, mime: old.mime, provenance: { origin: 'gateway', prompt: old.asked, model: old.model, costUsd: old.cost_usd } });
       return { id: asset.id, fresh: false };
     }
     if (!this.generate) { this.missing.push(key); return null; }
-    if (this.spent >= this.budget) throw new Error(`The budget of $${this.budget} is used up.`);
+    if (this.spent >= this.budget) { if (!this.over) console.log(`The budget of $${this.budget} is used up, so nothing more is made.`); this.over = true; this.missing.push(key); return null; }
     // One piece that fails must not lose the others, which are paid for: it is made on the next run.
-    const { text: _text, max_cost_usd, ...rest } = args, what = tool.replace('generate_', ''), named = [...new Set(Object.entries(process.env).filter(([k]) => ({ image: /_IMAGE_MODEL$/, music: /_MUSIC_MODEL$/, speech: /_(AUDIO|TTS)_MODEL$/ })[what]?.test(k)).map(([, v]) => v!).filter(Boolean))].slice(0, 3);
+    const { text: _text, max_cost_usd, ...rest } = args, what = tool.replace('generate_', ''), named = what === 'image' && this.pictures ? [this.pictures] : [...new Set(Object.entries(process.env).filter(([k]) => ({ image: /_IMAGE_MODEL$/, music: /_MUSIC_MODEL$/, speech: /_(AUDIO|TTS)_MODEL$/ })[what]?.test(k)).map(([, v]) => v!).filter(Boolean))].slice(0, 3);
     if ((this.broken[what] ?? 0) >= (what === 'image' ? 8 : 3)) { this.failed.push(key); this.missing.push(key); return null; }
     let r: any = null; const why: string[] = [];
     // The models the environment names, then whatever the gateway chooses. A line of speech costs less than a cent, so its price may be unknown.
-    for (const o of [...named.map((model) => ({ model, max_cost_usd })), ...(what === 'image' ? named.slice(0, 1).flatMap((model) => [{ model, max_cost_usd, after: 6 }, { model, max_cost_usd, after: 20 }]) : []), { max_cost_usd }, ...(what === 'speech' ? [...named.map((model) => ({ model })), {}] : [])]) {
+    for (const o of [...named.map((model) => ({ model, max_cost_usd })), ...(what === 'image' ? named.slice(0, 1).flatMap((model) => [{ model, max_cost_usd, after: 6 }, { model, max_cost_usd, after: 20 }]) : []), ...(what === 'image' && this.pictures ? [] : [{ max_cost_usd }]), ...(what === 'music' ? this.tunes.map((model) => ({ model })) : []), ...(what === 'speech' ? [...named.map((model) => ({ model })), {}] : [])]) {
       // Many drawings at once can be more than a provider takes in a minute, so a picture gets a second and a third chance.
       const { after, ...how } = o as Args & { after?: number }; if (after) await new Promise((ok) => setTimeout(ok, after * 1000));
       try { const x = await this.do(tool, { ...rest, ...how, wait_seconds: 300 }); if (x.state !== 'done') throw new Error('it is still being made'); r = x; break; } catch (e) { why.push(`${(o as Args).model ?? 'any model'}: ${(e as Error).message.split(': ').slice(-2).join(': ').slice(-200)}`); }
@@ -66,9 +72,9 @@ export class Director {
     return { id, fresh: true };
   }
   /** A painted set, shared by the scenes that play in it. `like` keeps it the same place as another set. */
-  async set(key: string, prompt: string, like?: string | string[]) {
+  async set(key: string, prompt: string, like?: string | string[], full = false) {
     const known = this.ids.get(key); if (known) return known;
-    const ref = [like ?? []].flat().map((k) => this.ids.get(k)).filter((x): x is string => !!x), made = await this.material(key, 'image', 'generate_image', { prompt, name: key, width: 1344, height: 768, ...(ref.length && { references: ref }), max_cost_usd: 0.08 }, prompt);
+    const ref = [like ?? []].flat().map((k) => this.ids.get(k)).filter((x): x is string => !!x), made = await this.material(key, 'image', 'generate_image', { prompt, name: key, ...(full && this.pictures ? { width: this.h.store.project.width, height: this.h.store.project.height, watermark: false } : { width: 1344, height: 768 }), ...(ref.length && { references: ref }), max_cost_usd: 0.08 }, prompt);
     if (made) this.ids.set(key, made.id);
     return made?.id ?? null;
   }

@@ -8,12 +8,15 @@ on:
       step: { description: "make the material, or only list the voices", type: choice, options: [make, voices], default: make }
       script: { description: "The script in that folder", type: choice, options: [film, trial], default: film }
       budget: { description: "Stop after this many dollars", default: "1" }
+      pictures: { description: "Who draws: any provider that is set up, or only the one under IMAGE_MODEL", type: choice, options: [any, IMAGE_MODEL], default: any }
+      rounds: { description: "Stop this many times to have the pictures looked at (see films/rounds.sh)", default: "0" }
+      sample: { description: "The shots to make before the first look, with commas", default: "" }
 concurrency: { group: film-material }
 permissions: { contents: write, packages: read }
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 350
     environment: ci
     steps:
       - uses: actions/checkout@v7
@@ -28,7 +31,7 @@ jobs:
       - uses: docker/login-action@v4
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - name: Start mm-gateway
-        env: { SECRETS: "${{ toJSON(secrets) }}", VARS: "${{ toJSON(vars) }}" }
+        env: { SECRETS: "${{ toJSON(secrets) }}", VARS: "${{ toJSON(vars) }}", PICTURES: "${{ inputs.pictures }}" }
         run: |
           set -euo pipefail
           docker pull -q ghcr.io/sloth-os/mm-gateway:latest && docker tag ghcr.io/sloth-os/mm-gateway:latest mm-gateway || docker build -q -t mm-gateway https://github.com/sloth-os/mm-gateway.git
@@ -42,26 +45,26 @@ jobs:
               case "$name" in *_MODEL) echo "$name=${!name}" >> "$GITHUB_ENV";; esac
             done
           done
+          # IMAGE_MODEL is one image provider with its key, address and kind: it takes the place of every other one.
+          if [ "$PICTURES" = IMAGE_MODEL ]; then
+            [ "$(jq -r '.IMAGE_MODEL_TYPE // ""' <<< "$VARS")" = volcengine ] || { echo "IMAGE_MODEL_TYPE is not volcengine, the one kind this workflow knows."; exit 1; }
+            for name in $(compgen -e | grep -E '^[A-Z]+_IMAGE_(API_KEY|BASE_URL|MODEL)$'); do export "$name="; done
+            ARK_IMAGE_API_KEY="$(jq -r .IMAGE_MODEL_API_KEY <<< "$SECRETS")"; ARK_IMAGE_BASE_URL="$(jq -r .IMAGE_MODEL_BASE_URL <<< "$VARS")"; ARK_IMAGE_MODEL="$(jq -r .IMAGE_MODEL <<< "$VARS")"
+            export ARK_IMAGE_API_KEY ARK_IMAGE_BASE_URL ARK_IMAGE_MODEL; pass+=(-e ARK_IMAGE_API_KEY -e ARK_IMAGE_BASE_URL -e ARK_IMAGE_MODEL); echo "PICTURE_MODEL=$ARK_IMAGE_MODEL" >> "$GITHUB_ENV"
+          fi
           docker run -d --name mm-gateway -p 127.0.0.1:8000:8000 -v "$PWD/films:/films:ro" "${pass[@]}" mm-gateway python /films/gateway.py > /dev/null
           for i in $(seq 60); do if curl -fs http://localhost:8000/health; then exit 0; fi; sleep 1; done
           echo "mm-gateway did not start"; docker logs --tail 40 mm-gateway; exit 1
       - name: Make the film
-        env: { MM_GATEWAY_URL: "http://localhost:8000", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", SCRIPT: "${{ inputs.script }}", BUDGET: "${{ inputs.budget }}" }
-        run: node "films/$FILM/$SCRIPT.ts" "--$STEP" --budget "$BUDGET"
+        env: { MM_GATEWAY_URL: "http://localhost:8000", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", SCRIPT: "${{ inputs.script }}", BUDGET: "${{ inputs.budget }}", ROUNDS: "${{ inputs.rounds }}", SAMPLE: "${{ inputs.sample }}" }
+        run: |
+          if [ "$ROUNDS" != 0 ]; then bash films/rounds.sh; exit; fi
+          node "films/$FILM/$SCRIPT.ts" "--$STEP" --budget "$BUDGET" ${PICTURE_MODEL:+--pictures "$PICTURE_MODEL"}
       # Also after a failure: what was paid for is kept.
       - name: Keep the material
         if: always() && inputs.step == 'make'
         env: { FILM: "${{ inputs.film }}" }
-        run: |
-          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -z "$(git ls-files "films/$FILM/material")" ]; then
-            export GIT_INDEX_FILE="$RUNNER_TEMP/material-index"; git add -f "films/$FILM/material"; tree="$(git write-tree)"
-            old="$(git ls-remote origin "refs/heads/material/$FILM" | cut -f1)"
-            new="$(git commit-tree "$tree" ${old:+-p "$old"} -m "Add generated material for $FILM")"
-            git push -q origin "$new:refs/heads/material/$FILM"; exit 0
-          fi
-          git add "films/$FILM/material"; git diff --cached --quiet && exit 0
-          git commit -qm "Add generated material for $FILM [skip ci]"; git pull -q --rebase; git push -q
+        run: bash films/keep.sh
       - name: What mm-gateway said
         if: always()
         run: docker logs mm-gateway 2>&1 | grep '^provider:' || true

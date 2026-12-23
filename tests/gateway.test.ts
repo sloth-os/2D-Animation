@@ -32,6 +32,12 @@ describe('mm-gateway client', () => {
     expect(asset.provenance).toMatchObject({ origin: 'gateway', model: 'stand-in', taskId: 't1', prompt: expect.stringContaining('harbour') }); expect(layer.content).toMatchObject({ type: 'image', assetId: asset.id });
     const post = seen.find((s) => s.path === 'POST /v1/images')!; expect(post.auth).toBe('Bearer k'); expect(post.key).toMatch(/^job/); expect(JSON.stringify(post.body)).toContain('gouache');
   });
+  it('knows a picture by its first bytes, and asks for no provider mark when told so', async () => {
+    const jpeg = await client().download({ uri: `data:image/png;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]).toString('base64')}` }); expect(jpeg.type).toBe('image/jpeg');
+    expect((await client().download({ uri: PNG })).type).toBe('image/png');
+    const { ok } = host(undefined, client()); seen.length = 0; await ok('generate_image', { prompt: 'x', watermark: false });
+    expect(seen.find((s) => s.path === 'POST /v1/images')!.body.parameters).toMatchObject({ watermark: false });
+  });
   it('passes on a refusal, and a second try asks for a new task', async () => {
     const { run, jobs } = host(undefined, client()); fail = true; seen.length = 0;
     const r = await run('generate_image', { prompt: 'x' }); expect(r.isError).toBe(true); expect(r.text).toContain('No model can take this request');
