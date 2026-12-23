@@ -254,11 +254,11 @@
  "cubs": {
   "file": "cubs.webp",
   "mime": "image/webp",
-  "hash": "6f9b56c84aac",
+  "hash": "e9d7c5ad0526",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.045,
-  "asked": "Character model sheet on a plain pale grey background, three figures side by side: on the left LITTLE BAO, a tiny round giant panda cub with big amber eyes in a small plain teal jacket with a rope belt; in the middle LITTLE KURO, a taller, sturdy giant panda boy with a tied-back tuft of black fur, both eyes healthy and dark, a plain charcoal tunic with a high collar and a long red scarf around his neck; on the right the MASTER, a very old, bent giant panda whose black fur has faded to silver grey, long white eyebrows hanging down to his chin, a wide woven straw hat on his back, a patched indigo robe and a bundle of green bamboo shoots under one arm. No emblems on the clothes"
+  "asked": "Character model sheet on a plain pale grey background, three figures side by side, all three are giant pandas covered in fur from head to foot, animal faces, no human skin anywhere: on the left LITTLE BAO, a tiny round giant panda cub, white and black, with big amber eyes and a small plain teal jacket with a rope belt; in the middle LITTLE KURO, a round, sturdy, half-grown giant panda boy, one head taller, white furry face and belly, completely black furry arms, shoulders and legs, a small standing tuft of black fur between his ears, both eyes healthy and dark, a sleeveless plain charcoal jacket and a long red scarf around his neck; on the right the MASTER, a very old, bent giant panda whose black fur has faded to silver grey, long white eyebrows hanging down to his chin, a wide woven straw hat on his back, a patched indigo robe and a bundle of green bamboo shoots under one arm. No emblems on the clothes"
  },
  "spin-1": {
   "file": "spin-1.webp",
@@ -272,7 +272,7 @@
  "planting-1": {
   "file": "planting-1.webp",
   "mime": "image/webp",
-  "hash": "92730da88178",
+  "hash": "375aaa5b8aa4",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
@@ -452,11 +452,11 @@
  "kuro_talk-1": {
   "file": "kuro_talk-1.webp",
   "mime": "image/webp",
-  "hash": "009c6c531540",
+  "hash": "529ed4f438b4",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
-  "asked": "Picture 1 is the model sheet of KURO, the huge panda with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 2 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Tight low-angle close-up of KURO’s face in three-quarter view looking down to the left, collar high, rain running over the scar, mouth closed, tired and cold. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one panda."
+  "asked": "Picture 1 is the model sheet of KURO, the huge panda with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 2 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Tight low-angle close-up, only head and shoulders in the picture: KURO’s face in three-quarter view looking down to the left at someone smaller, high collar, wind in his fur, rain running over the scar, mouth closed, tired and cold. Behind him nothing but the dark violet storm sky and rain, no water and no ground. Exactly one panda."
  },
  "foot-2": {
   "file": "foot-2.webp",
@@ -488,7 +488,7 @@
  "paws-1": {
   "file": "paws-1.webp",
   "mime": "image/webp",
-  "hash": "5da692da3e78",
+  "hash": "fa7846f01aad",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
@@ -515,7 +515,7 @@
  "kuro_talk-2": {
   "file": "kuro_talk-2.webp",
   "mime": "image/webp",
-  "hash": "c5200e76b1fb",
+  "hash": "af0bd61a207b",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
@@ -848,11 +848,11 @@
  "above-2": {
   "file": "above-2.webp",
   "mime": "image/webp",
-  "hash": "c9bd8492fc22",
+  "hash": "20bd92a94b08",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
-  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: BAO comes down heel first, straight at the camera, face fierce. Exactly one panda."
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: BAO plunges down at the camera heel first, extreme foreshortening: the sole of his black foot fills the lower half of the picture, his small fierce face and the red scarf far above it, lightning behind him, no ground is seen. Exactly one panda."
  },
  "cheek-1": {
   "file": "cheek-1.webp",
@@ -875,11 +875,11 @@
  "grab-1": {
   "file": "grab-1.webp",
   "mime": "image/webp",
-  "hash": "5b6fcb0e4b24",
+  "hash": "48b8b7ddc87a",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
-  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Close-up: KURO’s huge black paw has closed around BAO’s ankle, BAO’s shocked face small behind it. The camera lies on the wet ground and is tilted; behind them only the torn stormy sky and the top of one broken column. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one BAO and exactly one KURO."
+  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Close-up: KURO’s huge black paw comes from the right edge and holds BAO by one ankle; BAO hangs upside down from it in the middle of the picture, scarf hanging down, arms dangling, eyes wide with shock. Behind them only the torn stormy sky. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one BAO and exactly one KURO."
  },
  "slabs-3": {
   "file": "slabs-3.webp",
@@ -974,11 +974,11 @@
  "flung-1": {
   "file": "flung-1.webp",
   "mime": "image/webp",
-  "hash": "a3b0bb1a3972",
+  "hash": "646287d43b6f",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
-  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Tracking shot from the side: BAO flies backwards through the air towards the right, back first, folded, arms and legs trailing towards the left, violet smoke behind him, background torn into streaks, a stone pillar close behind his back on the right edge. Behind them runs the long dark side wall of the court with a leaning broken column, everything a little tilted. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one panda."
+  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 shows the place, its light and its weather. Draw this shot, from its own new camera angle: BAO has been struck and flies away from the camera into the depth of the picture, back first: we look at his front, his belly folded, both arms and both legs stretched out loosely towards us, eyes squeezed shut, mouth open in pain, scarf streaming towards us, violet smoke around him; close behind his back stands a thick stone pillar. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one panda."
  },
  "skid-1": {
   "file": "skid-1.webp",
@@ -1010,11 +1010,11 @@
  "flung-2": {
   "file": "flung-2.webp",
   "mime": "image/webp",
-  "hash": "714772c1539d",
+  "hash": "f80d63003f61",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
-  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: BAO’s back breaks through the stone pillar, blocks burst away in all directions, his face twisted with pain. Exactly one panda."
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: BAO’s back smashes into the pillar behind him, it bursts apart, stone blocks fly towards the camera on all sides, his arms and legs still stretched towards us. Exactly one panda."
  },
  "pillars-2": {
   "file": "pillars-2.webp",
@@ -1064,11 +1064,11 @@
  "flung-3": {
   "file": "flung-3.webp",
   "mime": "image/webp",
-  "hash": "eaf00f716c55",
+  "hash": "f7dcff07d646",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
-  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: BAO, smaller, already flies on backwards beyond the falling pillar, the next pillar behind him bursts as well, dust everywhere. Exactly one panda."
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: BAO is much smaller and farther away, still flying backwards into the depth, behind him the second and the third pillar burst as well, blocks and dust fill the front of the picture. Exactly one panda."
  },
  "pillars-3": {
   "file": "pillars-3.webp",
@@ -1208,11 +1208,11 @@
  "cross-1": {
   "file": "cross-1.webp",
   "mime": "image/webp",
-  "hash": "436f0886e0b6",
+  "hash": "3b39ece8d3ca",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
-  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Very wide shot of the bamboo forest from the side: a jade-green streak of light and a violet streak zigzag upwards between the stalks and cross once, tiny sparks where they meet. Exactly one BAO and exactly one KURO."
+  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Seen steeply from below, looking up two neighbouring giant bamboo stalks: BAO on the left stalk and KURO on the right stalk race straight upwards on all fours, claws tearing splinters from the bark, both seen from below and behind, turning their heads to glare at each other, the pale sky far above. Exactly one BAO and exactly one KURO."
  },
  "midair-1": {
   "file": "midair-1.webp",
@@ -1253,11 +1253,11 @@
  "cross-2": {
   "file": "cross-2.webp",
   "mime": "image/webp",
-  "hash": "49a370b7544f",
+  "hash": "ce64103b5e5c",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
-  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: the two streaks are higher and have crossed three more times, broken stalks tip over where they passed. Exactly one BAO and exactly one KURO."
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: same race an instant later, both higher up and smaller, the other paws forward, KURO strikes out sideways at BAO with one arm, splinters fly. Exactly one BAO and exactly one KURO."
  },
  "climb_k-2": {
   "file": "climb_k-2.webp",
@@ -1406,11 +1406,11 @@
  "counter-1": {
   "file": "counter-1.webp",
   "mime": "image/webp",
-  "hash": "4ffd01776e40",
+  "hash": "d3cced983468",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
-  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Close-up, perfectly symmetrical: at the same instant BAO’s fist sinks into KURO’s cheek and KURO’s fist into BAO’s cheek, arms crossed, faces pressed out of shape, drops flying, white flash between them. Exactly one BAO and exactly one KURO."
+  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Extreme close-up of the two faces, a double blow at the same instant: BAO’s fist is buried deep in KURO’s cheek and KURO’s big fist is buried deep in BAO’s cheek, their arms cross in the middle, both faces are pressed out of shape, eyes squeezed, drops fly, white flash behind them, night sky. Exactly one BAO and exactly one KURO."
  },
  "comet-1": {
   "file": "comet-1.webp",
@@ -1496,7 +1496,7 @@
  "carry-1": {
   "file": "carry-1.webp",
   "mime": "image/webp",
-  "hash": "25d2b7666f6b",
+  "hash": "ae920bdd08cf",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
@@ -1532,7 +1532,7 @@
  "gift-1": {
   "file": "gift-1.webp",
   "mime": "image/webp",
-  "hash": "42da344025d9",
+  "hash": "d6b5bed76438",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
@@ -1541,7 +1541,7 @@
  "carry-2": {
   "file": "carry-2.webp",
   "mime": "image/webp",
-  "hash": "820b049bcede",
+  "hash": "f99f5fe5e046",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
@@ -1802,11 +1802,11 @@
  "shatter-1": {
   "file": "shatter-1.webp",
   "mime": "image/webp",
-  "hash": "4323fafe683d",
+  "hash": "67dd8f419c36",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
-  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: In the middle of the picture BAO’s green fist and KURO’s violet fist meet in mid-air, behind them the tiger and the crane burst into a thousand glowing splinters. High in the stormy sky. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one BAO and exactly one KURO."
+  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Extreme low angle, the whole picture is stormy sky: high up BAO comes flying from the left with a burning jade-green fist and KURO from the right with a burning violet fist, the two fists crash together in the middle with a white star; right and left behind them the gigantic green crane of light and the gigantic violet tiger of smoke break into thousands of glowing green and violet splinters. Exactly one BAO and exactly one KURO."
  },
  "tiger-3": {
   "file": "tiger-3.webp",
@@ -1820,11 +1820,11 @@
  "wing-2": {
   "file": "wing-2.webp",
   "mime": "image/webp",
-  "hash": "d89dcdfe83de",
+  "hash": "54f78850d9ee",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
-  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: BAO leaps off the tip of the wing towards the camera, right fist drawn back, burning green. Exactly one panda."
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: BAO has leapt off the wing straight at the camera: extreme foreshortening, his fist burning in jade-green fire fills the left half of the picture, his shouting face behind it, scarf and green feathers of light streaming back. Exactly one panda."
  },
  "barrage-4": {
   "file": "barrage-4.webp",
@@ -2000,11 +2000,11 @@
  "look-1": {
   "file": "look-1.webp",
   "mime": "image/webp",
-  "hash": "6e3dacb4b4ba",
+  "hash": "25f7971e5492",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
-  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: BAO and KURO, still in the storm of light, turn their heads and look at each other, both frightened, both understand. Close, both faces large in the picture, side by side. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one BAO and exactly one KURO."
+  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Close, both faces large in the picture, side by side: BAO on the left and KURO on the right have turned their heads and look into each other’s eyes, both with wide open, frightened eyes and slightly open mouths, all anger gone, green light on BAO and violet light on KURO. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one BAO and exactly one KURO."
  },
  "push-3": {
   "file": "push-3.webp",
@@ -2045,11 +2045,11 @@
  "beam-1": {
   "file": "beam-1.webp",
   "mime": "image/webp",
-  "hash": "97398d996a6c",
+  "hash": "a4c14b80bcd8",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
-  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Very wide shot: a gigantic pillar of twined jade-green and violet light rises from the crater into the storm clouds, two tiny figures at its foot, the stalk behind them. Seen from a far mountain slope. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one BAO and exactly one KURO."
+  "asked": "Picture 1 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 2 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Picture 3 shows the place, its light and its weather. Draw this shot, from its own new camera angle: Very wide shot from a far mountain slope: a gigantic pillar of twined jade-green and violet light rises from a tiny ruined courtyard in a dark valley up into the storm clouds and lights the mountains. No figures are seen, they are too far away. The picture of the place shows only its stone, colours and light: do not repeat its symmetrical front view. Exactly one BAO and exactly one KURO."
  },
  "stump-1": {
   "file": "stump-1.webp",
@@ -2117,11 +2117,11 @@
  "beam-2": {
   "file": "beam-2.webp",
   "mime": "image/webp",
-  "hash": "f774c63ac29c",
+  "hash": "5babbca9cae6",
   "kind": "image",
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
-  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: the pillar has torn a huge round hole into the clouds, golden evening light falls through it. Exactly one BAO and exactly one KURO."
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: the pillar has torn a huge round hole into the clouds, golden evening light falls through it into the valley. Exactly one BAO and exactly one KURO."
  },
  "together-1": {
   "file": "together-1.webp",
@@ -2167,5 +2167,68 @@
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
   "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: only the mouth has changed: it is open, he speaks gently. Exactly one panda."
+ },
+ "standoff-2": {
+  "file": "standoff-2.webp",
+  "mime": "image/webp",
+  "hash": "3517bc172759",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: almost the same drawing: only scarf, coat and rain have moved in the wind, the scarf whips up, the coat blows to the right. Exactly one BAO and exactly one KURO."
+ },
+ "moon-2": {
+  "file": "moon-2.webp",
+  "mime": "image/webp",
+  "hash": "ec4d11ac663c",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: almost the same drawing: only scarf, coat and fur have moved, the scarf now curls upwards, the coat spreads wider, both have drifted a little closer. Exactly one BAO and exactly one KURO."
+ },
+ "standoff-3": {
+  "file": "standoff-3.webp",
+  "mime": "image/webp",
+  "hash": "fb124dca227e",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: almost the same drawing: BAO has sunk deeper into his stance, KURO has clenched his fists, the scarf blows straight to the left. Exactly one BAO and exactly one KURO."
+ },
+ "moon-3": {
+  "file": "moon-3.webp",
+  "mime": "image/webp",
+  "hash": "098ebeef1230",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: almost the same drawing: only scarf, coat and fur have moved, the scarf lies flat to the left, the coat folds in, a few cloud shreds drift up. Exactly one BAO and exactly one KURO."
+ },
+ "counter-2": {
+  "file": "counter-2.webp",
+  "mime": "image/webp",
+  "hash": "0185f588948b",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: an instant later: both heads are thrown back by the blows, BAO to the left and KURO to the right, their arms still stretched, drops hang in the air between them in front of the moon. Exactly one BAO and exactly one KURO."
+ },
+ "gift-2": {
+  "file": "gift-2.webp",
+  "mime": "image/webp",
+  "hash": "508a6933612d",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of the cast LITTLE BAO, LITTLE KURO and the MASTER. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: almost the same drawing: LITTLE KURO has pulled the scarf tight and rests his paw on LITTLE BAO’s head, the ends of the scarf blow to the right."
+ },
+ "together-2": {
+  "file": "together-2.webp",
+  "mime": "image/webp",
+  "hash": "8e17875a6d05",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda, twice as broad, with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: almost the same drawing: the wind has moved the ends of the red scarf and their fur, KURO has closed his eyes and smiles. Exactly one BAO and exactly one KURO."
  }
 }
