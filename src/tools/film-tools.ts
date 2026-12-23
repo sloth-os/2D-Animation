@@ -3,16 +3,16 @@ import { anim, clamp, sample, setKey } from '../engine/anim.ts';
 import { checkFilm } from '../engine/check.ts';
 import { newCharacter, newClip, newLayer, newScene, newShape, newText, uid } from '../engine/defaults.ts';
 import { filmLength, overlap, spans } from '../engine/film.ts';
-import { mouthFromText, speechSeconds } from '../engine/lipsync.ts';
+import { mouthFromAudio, mouthFromText, speechSeconds } from '../engine/lipsync.ts';
 import { isCued } from '../engine/motion/cues.ts';
 import { newMotion } from '../engine/motion/enter.ts';
 import { lookFor } from '../engine/motion/theme.ts';
 import { PROPS } from '../engine/props.ts';
 import { layerCorners } from '../engine/render.ts';
 import { simplify } from '../engine/strokes.ts';
-import { MOODS, SFX } from '../engine/synth.ts';
+import { makeSfx, MOODS, SFX } from '../engine/synth.ts';
 import {
-  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, HAIR_STYLES, LOOPS, MOVES, SHAPES, SPECIES, TEXT_EFFECTS, TRANSITIONS,
+  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, HAIR_STYLES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSITIONS,
   type Action, type Character, type Ease, type Expression, type Layer, type Look, type Project, type Scene, type TransitionType,
 } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
@@ -78,12 +78,12 @@ export const json = (v: unknown): ToolResult => ({ text: JSON.stringify(v) });
 const freeName = (scene: Scene, wanted: string) => { let name = wanted, i = 2; while (scene.layers.some((l) => l.name === name)) name = `${wanted} ${i++}`; return name; };
 
 const LOOK = {
-  species: S.one(SPECIES), build: S.one(BUILDS), skin: S.color('Skin or fur colour, #rrggbb'), hair: S.color('Hair colour'), hair_style: S.one(HAIR_STYLES),
+  species: S.one(SPECIES), stance: S.one(STANCES, 'Animals stand upright like people, or go on all fours. A rooster is always a bird'), beard: S.bool('For a person, in the hair colour'), build: S.one(BUILDS), skin: S.color('Skin or fur colour, #rrggbb'), hair: S.color('Hair colour'), hair_style: S.one(HAIR_STYLES),
   top: S.color('Colour of the top'), bottom: S.color('Colour of trousers or skirt'), shoes: S.color('Shoe colour'), accessory: S.one(ACCESSORIES), accessory_color: S.color('Accessory colour'),
 };
 const lookOf = (a: any): Partial<Look> => {
   const out: Record<string, unknown> = {};
-  for (const [from, to] of [['species', 'species'], ['build', 'build'], ['skin', 'skin'], ['hair', 'hair'], ['hair_style', 'hairStyle'], ['top', 'top'], ['bottom', 'bottom'], ['shoes', 'shoes'], ['accessory', 'accessory'], ['accessory_color', 'accessoryColor']]) if (a[from] != null) out[to] = a[from];
+  for (const [from, to] of [['species', 'species'], ['build', 'build'], ['skin', 'skin'], ['hair', 'hair'], ['hair_style', 'hairStyle'], ['top', 'top'], ['bottom', 'bottom'], ['shoes', 'shoes'], ['accessory', 'accessory'], ['accessory_color', 'accessoryColor'], ['stance', 'stance'], ['beard', 'beard']]) if (a[from] != null) out[to] = a[from];
   return out as Partial<Look>;
 };
 export const SCENE = S.ref('Scene id, name or number (1 is the first)');
@@ -181,7 +181,7 @@ export const filmTools: Tool[] = [
     run: () => {
       const props: Record<string, unknown> = {};
       for (const [k, p] of Object.entries(PROPS)) (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts } as never;
-      return json({ props, sound_effects: Object.fromEntries(Object.entries(SFX).map(([k, v]) => [k, { seconds: v.seconds, loops: !!v.loop }])), music_moods: Object.keys(MOODS), actions: ACTIONS, expressions: EXPRESSIONS, species: SPECIES, builds: BUILDS, hair_styles: HAIR_STYLES, accessories: ACCESSORIES, transitions: TRANSITIONS, eases: EASES, character_height: 'An adult is about 400 px tall at scale 1, a child about 310. x, y is the point on the ground between the feet.' });
+      return json({ props, sound_effects: Object.fromEntries(Object.entries(SFX).map(([k, v]) => [k, { seconds: v.seconds, loops: !!v.loop }])), music_moods: Object.keys(MOODS), actions: ACTIONS, expressions: EXPRESSIONS, species: SPECIES, stances: STANCES, builds: BUILDS, hair_styles: HAIR_STYLES, accessories: ACCESSORIES, transitions: TRANSITIONS, eases: EASES, character_height: 'An adult is about 400 px tall at scale 1, a child about 310. x, y is the point on the ground between the feet.' });
     },
   }),
   tool({
@@ -429,7 +429,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'add_sound', title: 'Add a sound effect or music', description: 'Add an offline sound effect or music mood (see list_library), or a sound from the film’s material. Leave scene out to lay music under the whole film.',
-    parameters: S.obj({ scene: S.ref('Scene id, name or number. Leave out for the whole film'), effect: S.one(Object.keys(SFX)), music: S.one(Object.keys(MOODS)), asset: S.str('Asset id of a recorded or generated sound'), at: S.num('Seconds from the start of the scene, or of the film without a scene', 0), seconds: S.num(undefined, 0.05, 7200), volume: S.num(undefined, 0, 4), loop: S.bool(), fade_in: S.num('Seconds', 0), fade_out: S.num('Seconds', 0), seed: S.int(undefined, 0) }),
+    parameters: S.obj({ scene: S.ref('Scene id, name or number. Leave out for the whole film'), effect: S.one(Object.keys(SFX)), music: S.one(Object.keys(MOODS)), asset: S.str('Asset id of a recorded or generated sound'), track: S.one(['sfx', 'music'], 'For an asset. Music steps back while someone speaks'), character: S.str('Whose mouth makes the sound, such as a rooster crowing. Their mouth moves with it'), at: S.num('Seconds from the start of the scene, or of the film without a scene', 0), seconds: S.num(undefined, 0.05, 7200), volume: S.num(undefined, 0, 4), loop: S.bool(), fade_in: S.num('Seconds', 0), fade_out: S.num('Seconds', 0), seed: S.int(undefined, 0) }),
     run: (a, { store }) => {
       const p = store.project, s = a.scene != null ? findScene(p, a.scene) : null, given = [a.effect, a.music, a.asset].filter(Boolean).length, at = Math.round((a.at ?? 0) * p.fps);
       if (given !== 1) fail('Give exactly one of effect, music or asset.');
@@ -438,9 +438,13 @@ export const filmTools: Tool[] = [
       const loop = a.loop ?? (a.effect ? !!SFX[a.effect].loop && a.seconds != null && a.seconds > SFX[a.effect].seconds : false);
       const duration = Math.max(1, a.seconds != null ? Math.round(a.seconds * p.fps) : loop || a.music ? room : natural);
       const clip = newClip({
-        name: a.effect ? SFX[a.effect].label : a.music ? `${MOODS[a.music].label} music` : m!.name, track: a.effect ? 'sfx' : a.music ? 'music' : 'sfx', sceneId: s?.id ?? null, start: at, duration, loop, volume: a.volume ?? (a.music ? 0.55 : 0.8),
+        name: a.effect ? SFX[a.effect].label : a.music ? `${MOODS[a.music].label} music` : m!.name, track: a.effect ? 'sfx' : a.music ? 'music' : a.track ?? 'sfx', sceneId: s?.id ?? null, start: at, duration, loop, volume: a.volume ?? (a.music ? 0.55 : 0.8),
         fadeIn: Math.round((a.fade_in ?? 0) * p.fps), fadeOut: Math.round((a.fade_out ?? (a.music ? 1 : 0)) * p.fps), source: a.effect ? { type: 'sfx', name: a.effect, seed: a.seed ?? 1 } : a.music ? { type: 'music', mood: a.music, seed: a.seed ?? 1 } : { type: 'asset', assetId: m!.id },
       });
+      if (a.character) {
+        clip.characterId = findCharacter(p, a.character).id;
+        if (a.effect) clip.mouth = mouthFromAudio(makeSfx(a.effect, a.seed ?? 1)); else fail('Only a sound effect can come from a mouth. Use add_dialogue for words.');
+      }
       store.update(`Add ${clip.name}`, (d) => { d.audio.push(clip); });
       return json({ sound: clip.id, at: sec(at, p.fps), seconds: sec(duration, p.fps) });
     },

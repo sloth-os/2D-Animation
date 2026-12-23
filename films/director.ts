@@ -1,0 +1,105 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Headless } from '../server/headless.ts';
+import { newProject } from '../src/engine/defaults.ts';
+import type { Action, Expression } from '../src/engine/types.ts';
+import { voiceLine } from '../src/gateway/place.ts';
+import { allTools, runTool } from '../src/tools/registry.ts';
+
+/**
+ * Directs a film with the studio's own tools, the ones the editor, the AI crew and MCP clients use. Generated pictures,
+ * voices and music are kept in a folder with a manifest, so a film is built again without paying for them twice.
+ */
+export interface Made { file: string; mime: string; hash: string; kind: string; model?: string; cost_usd?: number; asked: string }
+type Args = Record<string, unknown>;
+
+export class Director {
+  h: Headless; dir: string; manifest: Record<string, Made> = {}; generate: boolean; missing: string[] = []; spent = 0; budget: number;
+  private ids = new Map<string, string>();
+  private constructor(h: Headless, dir: string, generate: boolean, budget: number) {
+    this.h = h; this.dir = dir; this.generate = generate; this.budget = budget; mkdirSync(dir, { recursive: true });
+    if (existsSync(join(dir, 'manifest.json'))) this.manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+  }
+  /** A film always starts empty: what the script says is what is in it. */
+  static async open(file: string, dir: string, o: { gateway?: { url: string; key: string }; generate?: boolean; budget?: number } = {}) {
+    const h = await Headless.open(file, o.gateway); h.store.load(newProject()); h.material = new Map();
+    return new Director(h, dir, !!o.generate, o.budget ?? 1);
+  }
+  do = async (name: string, args: Args = {}): Promise<any> => {
+    const r = await runTool(allTools, name, args, this.h);
+    if (r.isError) throw new Error(`${name} ${JSON.stringify(args).slice(0, 200)}: ${r.text}`);
+    return JSON.parse(r.text);
+  };
+
+  /** Material by name: from the folder, or made through the studio's gateway tool when it is not there yet. */
+  private async material(key: string, kind: 'image' | 'audio', tool: string, args: Args, asked: string): Promise<{ id: string; fresh: boolean } | null> {
+    const same = { ...args, line: undefined, references: undefined }, hash = createHash('sha256').update(JSON.stringify([tool, same, kind === 'image' ? this.h.store.project.style : ''])).digest('hex').slice(0, 12), old = this.manifest[key];
+    if (old && existsSync(join(this.dir, old.file)) && (old.hash === hash || !this.generate)) {
+      if (old.hash !== hash) this.missing.push(`${key} (changed since it was made)`);
+      const asset = await this.h.add(new Uint8Array(readFileSync(join(this.dir, old.file))), { name: key, kind, mime: old.mime, provenance: { origin: 'gateway', prompt: old.asked, model: old.model, costUsd: old.cost_usd } });
+      return { id: asset.id, fresh: false };
+    }
+    if (!this.generate) { this.missing.push(key); return null; }
+    if (this.spent >= this.budget) throw new Error(`The budget of $${this.budget} is used up.`);
+    const { text: _text, ...rest } = args, r = await this.do(tool, { ...rest, wait_seconds: 300 }); if (r.state !== 'done') throw new Error(`${key} is still being made.`);
+    const id = r.made[0].asset as string, asset = this.h.store.project.assets.find((a) => a.id === id)!; let bytes = this.h.material.get(id)!, mime = asset.mime;
+    this.spent += r.cost_usd ?? 0; console.log(`${key}: ${r.model}, $${r.cost_usd ?? '?'}, ${asset.width ? `${asset.width}x${asset.height}` : `${asset.seconds?.toFixed(1)} s`}, ${mime}, ${bytes.length >> 10} KB`);
+    if (kind === 'image') { const { createCanvas, loadImage } = await import('@napi-rs/canvas'), img = await loadImage(Buffer.from(bytes)), c = createCanvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0); bytes = c.toBuffer('image/webp', 90); mime = 'image/webp'; }
+    const file = `${key}.${mime.includes('mpeg') ? 'mp3' : mime.split('/')[1].replace(/^x-|;.*$/g, '')}`;
+    writeFileSync(join(this.dir, file), bytes);
+    this.manifest[key] = { file, mime, hash, kind, model: r.model, cost_usd: r.cost_usd, asked }; writeFileSync(join(this.dir, 'manifest.json'), `${JSON.stringify(this.manifest, null, 1)}\n`);
+    return { id, fresh: true };
+  }
+  /** A painted set, shared by the scenes that play in it. `like` keeps it the same place as another set. */
+  async set(key: string, prompt: string, like?: string) {
+    const known = this.ids.get(key); if (known) return known;
+    const ref = like ? this.ids.get(like) : null, made = await this.material(key, 'image', 'generate_image', { prompt, name: key, ...(ref && { references: [ref] }), max_cost_usd: 0.08 }, prompt);
+    if (made) this.ids.set(key, made.id);
+    return made?.id ?? null;
+  }
+  async music(key: string, prompt: string, seconds: number) {
+    const made = await this.material(key, 'audio', 'generate_music', { prompt, name: key, seconds, max_cost_usd: 0.2 }, prompt); if (!made) return null;
+    // The tool lays new music under the film at once; here every piece has its own place.
+    for (const c of this.h.store.project.audio.filter((x) => x.source.type === 'asset' && x.source.assetId === made.id)) await this.do('delete_sound', { sound: c.id });
+    return made.id;
+  }
+  async voice(key: string, line: string, args: Args, text: string) {
+    const made = await this.material(key, 'audio', 'generate_speech', { ...args, text, line, max_cost_usd: 0.05 }, text);
+    if (made && !made.fresh) voiceLine(this.h.store, line, this.h.store.project.assets.find((a) => a.id === made.id)!, this.h.sound(made.id));
+  }
+}
+
+export interface Cue { action?: Action; expression?: Expression; move_to_x?: number; move_to_y?: number; move_seconds?: number; facing?: 'left' | 'right' }
+export interface Voice { voice: string; speed?: number; volume?: number }
+
+/** One scene, written in story order: every line starts when the one before it ends, and cues hang on the lines. */
+export class Scene {
+  d: Director; name: string; now: number; voices: Record<string, Voice>; prefix: string;
+  private cues = new Map<string, ({ at: number } & Cue)[]>();
+  private lines = 0;
+  constructor(d: Director, name: string, voices: Record<string, Voice>, now: number, prefix: string) { this.d = d; this.name = name; this.voices = voices; this.now = now; this.prefix = prefix; }
+  do = (tool: string, args: Args = {}) => this.d.do(tool, { scene: this.name, ...args });
+  wait(seconds: number) { this.now += seconds; return this.now; }
+  cue(who: string, at: number, cue: Cue) { const l = this.cues.get(who) ?? []; l.push({ at: Math.max(0, Math.round(at * 100) / 100), ...cue }); this.cues.set(who, l); }
+  /** Someone speaks (or the narrator). They gesture while they talk unless told otherwise. */
+  async say(who: string, text: string, o: { gap?: number; act?: Action | null; then?: Action; expression?: Expression; at?: number; how?: string } = {}) {
+    const narrator = who === 'Narrator', v = this.voices[who], at = o.at ?? this.now, r = await this.do('add_dialogue', { text, at: Math.round(at * 100) / 100, ...(!narrator && { character: who }) });
+    const key = `${this.prefix}-${String(++this.lines).padStart(2, '0')}-${who.toLowerCase()}`;
+    await this.d.voice(key, r.sound, { voice: v.voice, ...(v.speed && { speed: v.speed }), ...(o.how && { instructions: o.how }) }, text);
+    const p = this.d.h.store.project, clip = p.audio.find((c) => c.id === r.sound)!, to = at + clip.duration / p.fps;
+    if (v.volume) await this.d.do('update_sound', { sound: r.sound, volume: v.volume });
+    if (!narrator && o.act !== null) { this.cue(who, at, { action: o.act ?? 'talk', ...(o.expression && { expression: o.expression }) }); this.cue(who, to, { action: o.then ?? 'idle' }); } else if (!narrator && o.expression) this.cue(who, at, { expression: o.expression });
+    this.now = Math.max(this.now, to + (o.gap ?? 0.35)); return { from: at, to };
+  }
+  async sound(effect: string, at = this.now, o: Args = {}) { return this.do('add_sound', { effect, at: Math.round(Math.max(0, at) * 100) / 100, ...o }); }
+  /** Give everyone their cues, and end the scene. */
+  async end(tail = 0.6) {
+    await this.do('update_scene', { seconds: Math.round((this.now + tail) * 100) / 100 });
+    for (const [character, cues] of this.cues) {
+      cues.sort((a, b) => a.at - b.at); const one: typeof cues = [];
+      for (const c of cues) { const last = one.at(-1); if (last && Math.abs(last.at - c.at) < 0.02) Object.assign(last, c); else one.push({ ...c }); }
+      await this.do('direct_character', { character, cues: one });
+    }
+  }
+}

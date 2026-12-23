@@ -67,20 +67,24 @@ export type Language = (typeof LANGUAGES)[number];
 export interface Formula { width: number; ascent: number; descent: number; marks: { shape: string; x: number; y: number; sx: number; sy: number; color: string }[] }
 
 export const ACTIONS = [
-  'idle', 'walk', 'run', 'jump', 'wave', 'talk', 'point', 'think', 'cheer', 'dance', 'sit', 'sad', 'sleep', 'reach',
+  'idle', 'walk', 'run', 'jump', 'wave', 'talk', 'point', 'think', 'cheer', 'dance', 'sit', 'sad', 'sleep', 'reach', 'kick',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'worried', 'sleepy', 'love'] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 
-export const SPECIES = ['person', 'cat', 'dog', 'bear', 'rabbit', 'robot'] as const;
+export const SPECIES = ['person', 'cat', 'dog', 'bear', 'rabbit', 'robot', 'donkey', 'rooster'] as const;
 export type Species = (typeof SPECIES)[number];
 export const HAIR_STYLES = ['none', 'short', 'long', 'bun', 'curly', 'spiky', 'bob'] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
-export const ACCESSORIES = ['none', 'glasses', 'hat', 'scarf', 'crown', 'cape', 'backpack'] as const;
+export const ACCESSORIES = ['none', 'glasses', 'hat', 'scarf', 'crown', 'cape', 'backpack', 'mask'] as const;
 export type Accessory = (typeof ACCESSORIES)[number];
 export const BUILDS = ['child', 'adult', 'elder', 'big'] as const;
 export type Build = (typeof BUILDS)[number];
+
+/** Animals can go upright like people, or on all fours. */
+export const STANCES = ['upright', 'fours'] as const;
+export type Stance = (typeof STANCES)[number];
 
 export interface Look {
   species: Species;
@@ -93,6 +97,8 @@ export interface Look {
   shoes: string;
   accessory: Accessory;
   accessoryColor: string;
+  stance?: Stance;
+  beard?: boolean;
 }
 export interface Character {
   id: string;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BRAINS, listModels, type Brain } from '../agents/models.ts';
 import { filmLength, timecode } from '../engine/film.ts';
-import { ACCESSORIES, BUILDS, HAIR_STYLES, SPECIES, type Character, type Look } from '../engine/types.ts';
+import { ACCESSORIES, BUILDS, HAIR_STYLES, SPECIES, STANCES, type Character, type Look } from '../engine/types.ts';
 import { download, exportFrames, exportGif, exportSound, fileName, subtitles } from '../export/other.ts';
 import { capabilities, exportVideo, type Capability } from '../export/video.ts';
 import type { McpServerSettings } from '../mcp/client.ts';
@@ -143,6 +143,8 @@ function CharacterDialog({ id, onClose }: { id: string; onClose: () => void }) {
     <div class="cast-edit"><div class="mirror"><Portrait look={c.look} size={280} frame={frame} /><p class="hint">{used ? `In ${used} ${used === 1 ? 'scene' : 'scenes'}. A change shows everywhere.` : 'Not in a scene yet.'}</p></div>
       <div><Text label="Name" value={c.name} onChange={(v) => change('Rename', (x) => { x.name = v; }, 'cname')} /><Text label="Who they are" area rows={2} value={c.description} onChange={(v) => change('Describe', (x) => { x.description = v; }, 'cdesc')} />
         <div class="two"><Select label="Kind" value={c.look.species} options={SPECIES} onChange={(v) => look('species', v)} /><Select label="Build" value={c.look.build} options={BUILDS} onChange={(v) => look('build', v)} /></div>
+        {['cat', 'dog', 'bear', 'rabbit', 'donkey'].includes(c.look.species) && <Select label="Stands" value={c.look.stance ?? 'upright'} options={{ upright: 'Upright, like a person', fours: 'On all fours' } as Record<(typeof STANCES)[number], string>} onChange={(v) => look('stance', v)} />}
+        {person && <Check label="Beard" value={!!c.look.beard} onChange={(v) => look('beard', v)} />}
         <div class="two">{person && <Select label="Hair" value={c.look.hairStyle} options={HAIR_STYLES} onChange={(v) => look('hairStyle', v)} />}<Select label="Wears" value={c.look.accessory} options={ACCESSORIES} onChange={(v) => look('accessory', v)} /></div>
         <div class="colors"><Color label={person ? 'Skin' : c.look.species === 'robot' ? 'Metal' : 'Fur'} value={c.look.skin} onChange={(v) => look('skin', v)} />{person && <Color label="Hair" value={c.look.hair} onChange={(v) => look('hair', v)} />}<Color label="Top" value={c.look.top} onChange={(v) => look('top', v)} /><Color label="Bottom" value={c.look.bottom} onChange={(v) => look('bottom', v)} /><Color label="Shoes" value={c.look.shoes} onChange={(v) => look('shoes', v)} />{c.look.accessory !== 'none' || c.look.species === 'robot' ? <Color label={c.look.accessory === 'none' ? 'Light' : nice(c.look.accessory)} value={c.look.accessoryColor} onChange={(v) => look('accessoryColor', v)} /> : null}</div>
         {voices.length ? <Select label="Voice" value={c.voice ?? ''} options={[{ id: '', name: 'The gateway’s default' }, ...voices.map((v) => ({ id: v.id, name: v.name }))]} onChange={(v) => change('Change voice', (x) => { if (v) x.voice = v; else delete x.voice; })} /> : <Text label="Voice" value={c.voice ?? ''} placeholder="default" onChange={(v) => change('Change voice', (x) => { if (v) x.voice = v; else delete x.voice; }, 'cvoice')} hint="A voice id from mm-gateway, for generated speech" />}

@@ -1,0 +1,51 @@
+name: Film material
+# Makes the voices, music and pictures of a film in films/ with the real providers, and commits what is new.
+# It costs money, so it only runs when somebody starts it.
+on:
+  workflow_dispatch:
+    inputs:
+      film: { description: "Folder in films/", required: true, default: bremen }
+      step: { description: "make the material, or only list the voices", type: choice, options: [make, voices], default: make }
+      budget: { description: "Stop after this many dollars", default: "1" }
+concurrency: { group: film-material }
+permissions: { contents: write, packages: read }
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get install -yq ffmpeg > /dev/null
+      - uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Start mm-gateway
+        env: { SECRETS: "${{ toJSON(secrets) }}", VARS: "${{ toJSON(vars) }}" }
+        run: |
+          set -euo pipefail
+          docker pull -q ghcr.io/sloth-os/mm-gateway:latest && docker tag ghcr.io/sloth-os/mm-gateway:latest mm-gateway || docker build -q -t mm-gateway https://github.com/sloth-os/mm-gateway.git
+          # Hand over the provider settings that are set, and nothing else.
+          want='_(IMAGE|VIDEO|MUSIC|AUDIO|TTS)_(API_KEY|BASE_URL|MODEL)$|^VERTEX_|^GATEWAY_API_KEY$'; pass=()
+          for from in SECRETS VARS; do
+            for name in $(jq -r --arg want "$want" 'to_entries[] | select(.value != "" and (.key | test($want))) | .key' <<< "${!from}"); do
+              export "$name=$(jq -r --arg name "$name" '.[$name]' <<< "${!from}")"; pass+=(-e "$name")
+            done
+          done
+          docker run -d --name mm-gateway -p 127.0.0.1:8000:8000 "${pass[@]}" mm-gateway > /dev/null
+          for i in $(seq 60); do if curl -fs http://localhost:8000/health; then break; fi; sleep 1; done
+      - name: Make the film
+        env: { MM_GATEWAY_URL: "http://localhost:8000", MM_GATEWAY_KEY: "${{ secrets.GATEWAY_API_KEY }}", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", BUDGET: "${{ inputs.budget }}" }
+        run: node "films/$FILM/film.ts" "--$STEP" --budget "$BUDGET"
+      # Also after a failure: what was paid for is kept.
+      - name: Keep the material
+        if: always() && inputs.step == 'make'
+        env: { FILM: "${{ inputs.film }}" }
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "films/$FILM/material"; git diff --cached --quiet && exit 0
+          git commit -qm "Add generated material for $FILM [skip ci]"; git pull -q --rebase; git push -q
+      - if: failure()
+        run: docker logs --tail 60 mm-gateway

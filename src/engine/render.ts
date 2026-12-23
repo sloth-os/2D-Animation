@@ -268,7 +268,7 @@ export function mouthAt(project: Project, sceneIndex: number, characterId: strin
   const scene = project.scenes[sceneIndex];
   let all: ReturnType<typeof spans> | null = null;
   for (const clip of project.audio) {
-    if (clip.characterId !== characterId || clip.track !== 'dialogue' || !clip.mouth.length) continue;
+    if (clip.characterId !== characterId || clip.track === 'music' || !clip.mouth.length) continue;
     let from = clip.start;
     if (clip.sceneId !== scene.id) {
       if (clip.sceneId) continue;

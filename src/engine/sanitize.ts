@@ -3,7 +3,7 @@ import { BLOCKS, DEFAULT_LOOK, newCamera, newProject, newScene, newTransform, ui
 import { THEMES } from './motion/theme.ts';
 import { PROPS } from './props.ts';
 import {
-  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, CHARTS, DEVICES, EASES, EXPRESSIONS, FLOWS, HAIR_STYLES, LANGUAGES, LOOPS, MOVES, SHAPES, SPECIES, TEXT_EFFECTS, TRANSFORM_PROPS, TRANSITIONS,
+  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, CHARTS, DEVICES, EASES, EXPRESSIONS, FLOWS, HAIR_STYLES, LANGUAGES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSFORM_PROPS, TRANSITIONS,
   type Anim, type Asset, type AudioClip, type Cel, type Character, type Content, type Cue, type Formula, type Layer, type Motion, type Project, type Scene,
   type SoundSource, type Stroke, type Theme,
 } from './types.ts';
@@ -112,6 +112,8 @@ const character = (v: unknown): Character => {
     id: str(o.id, '', 64) || uid('chr'), name: str(o.name, 'Character', 80), description: str(o.description, '', 2000),
     look: { species: one(l.species, SPECIES, d.species), build: one(l.build, BUILDS, d.build), hairStyle: one(l.hairStyle, HAIR_STYLES, d.hairStyle), accessory: one(l.accessory, ACCESSORIES, d.accessory), skin: color(l.skin, d.skin), hair: color(l.hair, d.hair), top: color(l.top, d.top), bottom: color(l.bottom, d.bottom), shoes: color(l.shoes, d.shoes), accessoryColor: color(l.accessoryColor, d.accessoryColor) },
   };
+  if (l.stance === 'fours') c.look.stance = one(l.stance, STANCES, 'upright');
+  if (l.beard === true) c.look.beard = true;
   if (typeof o.voice === 'string' && o.voice) c.voice = o.voice.slice(0, 128);
   return c;
 };

@@ -39,12 +39,7 @@ export class Headless implements GatewayHost {
     this.client = gateway?.url ? new GatewayClient({ baseUrl: gateway.url, key: gateway.key }) : null;
     this.jobs = new JobQueue({
       client: () => this.client, film: () => this.store.project,
-      save: async (blob, meta) => {
-        const bytes = new Uint8Array(await blob.arrayBuffer()), asset = newAsset({ ...meta, mime: blob.type, size: bytes.length });
-        this.material.set(asset.id, bytes); Object.assign(asset, await this.decode(asset));
-        this.store.update(`Add ${asset.name}`, (d) => { d.assets.push(asset); });
-        return asset;
-      },
+      save: async (blob, meta) => this.add(new Uint8Array(await blob.arrayBuffer()), { ...meta, mime: blob.type }),
       finished: (job, assets) => placeResult(this.store, job, assets, (id) => this.sounds.get(id) ?? null),
     });
   }
@@ -57,9 +52,19 @@ export class Headless implements GatewayHost {
       h.material = material; h.store.load(project);
       for (const a of project.assets) if (material.has(a.id)) await h.decode(a).catch((e) => console.error(`"${a.name}" could not be read: ${e.message}`));
     }
-    h.store.subscribe(() => { h.saving = h.saving.then(() => h.save()).catch((e) => console.error('The film could not be saved:', e.message)); });
+    // A burst of changes is written once.
+    h.store.subscribe(() => { h.later ??= setTimeout(() => { h.later = null; h.saving = h.saving.then(() => h.save()).catch((e) => console.error('The film could not be saved:', e.message)); }, 150); });
     return h;
   }
+  /** Add a picture, sound or video to the film's material. */
+  async add(bytes: Uint8Array, meta: Omit<Parameters<typeof newAsset>[0], 'size'>) {
+    const asset = newAsset({ ...meta, size: bytes.length });
+    this.material.set(asset.id, bytes); Object.assign(asset, await this.decode(asset));
+    this.store.update(`Add ${asset.name}`, (d) => { d.assets.push(asset); });
+    return asset;
+  }
+  sound(id: string) { return this.sounds.get(id) ?? null; }
+  private later: ReturnType<typeof setTimeout> | null = null;
   private saved = -1;
   private async save() {
     if (this.saved === this.store.version) return;
@@ -68,7 +73,7 @@ export class Headless implements GatewayHost {
     await writeFile(`${this.file}.part`, packFilm(this.store.project, this.material)); await rename(`${this.file}.part`, this.file);
   }
   /** Wait until the film on disk is up to date. */
-  async flush() { this.saving = this.saving.then(() => this.save()); await this.saving; }
+  async flush() { if (this.later) clearTimeout(this.later); this.later = null; this.saving = this.saving.then(() => this.save()); await this.saving; }
 
   private async decode(a: Asset): Promise<Partial<Asset>> {
     const bytes = this.material.get(a.id)!;

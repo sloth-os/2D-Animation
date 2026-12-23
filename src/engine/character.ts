@@ -1,4 +1,5 @@
 import { clamp, lerp, shade, TAU } from './anim.ts';
+import { animalBounds, drawAnimal, isAnimal, mixStand, standOf } from './animal.ts';
 import type { Action, Build, Ctx, Expression, Look } from './types.ts';
 
 /**
@@ -65,6 +66,7 @@ export function poseOf(action: Action, t: number): Pose {
     case 'point':
       p.armNear = [1.5 + breath * 0.02, 0.05]; p.lean = 0.06; p.armFar = [-0.2, 0.3]; break;
     case 'reach': p.armNear = [1.9, 0.1]; p.armFar = [1.75, 0.15]; p.lean = 0.14; p.headTilt = -0.12; break;
+    case 'kick': { const k = (t * 1.1) % 1, up = k < 0.25 ? 0 : Math.sin(clamp((k - 0.25) / 0.5, 0, 1) * Math.PI); p.legNear = [-0.35 * s(clamp(k / 0.25, 0, 1) * Math.PI) + 1.45 * up, -0.9 * (1 - up) * (k < 0.75 ? 1 : 0) * Math.min(1, k * 8)]; p.lean = -0.3 * up; p.armNear = [-0.6 * up, 0.5]; p.armFar = [0.9 * up, 0.5]; break; }
     case 'think':
       p.armNear = [0.75, 2.05]; p.armFar = [0.55, 1.2]; p.headTilt = 0.1 + s(t * 0.8) * 0.04; break;
     case 'cheer':
@@ -146,8 +148,14 @@ export function drawCharacter(ctx: Ctx, perf: Performance) {
   ctx.save();
   if (perf.facing === 'left') ctx.scale(-1, 1);
   const b = BUILD[perf.look.build];
-  ctx.scale(b.scale, b.scale);
   ctx.lineJoin = ctx.lineCap = 'round';
+  if (isAnimal(perf.look)) {
+    let stand = standOf(a.now.action, seconds(a.now.frame));
+    if (a.k < 1) stand = mixStand(standOf(a.before.action, seconds(a.before.frame)), stand, a.k);
+    drawAnimal(ctx, perf.look, stand, face, (c, look, f) => head(c, look, f, ellipse(c)), frame / fps + perf.seed);
+    ctx.restore(); return;
+  }
+  ctx.scale(b.scale, b.scale);
   drawBody(ctx, perf.look, pose, face, b);
   ctx.restore();
 }
@@ -177,10 +185,7 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.lineTo(lerp(x1, x2, 0.35), lerp(y1, y2, 0.35)); ctx.strokeStyle = upper; ctx.stroke();
     return [x2, y2, a1 + a2] as const;
   };
-  const blob = (x: number, y: number, rx: number, ry: number, fill: string, angle = 0, line = 3.5) => {
-    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle, 0, TAU); ctx.fillStyle = fill; ctx.fill();
-    if (line) { ctx.strokeStyle = LINE; ctx.lineWidth = line; ctx.stroke(); }
-  };
+  const blob = ellipse(ctx);
   const leg = (pose: [number, number], far: boolean) => {
     const tint = far ? -0.18 : 0;
     const [x, y, angle] = limb(far ? -9 * w : 9 * w, -4, pose[0], pose[1], thigh, shin, 25,
@@ -205,7 +210,7 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
   ctx.save();
   ctx.rotate(p.lean);
   ctx.scale(1 + p.squash * 0.6, 1 - p.squash);
-  if (animal && !robot) tail(ctx, look, p);
+  if (animal && !robot && look.species !== 'rooster') tail(ctx, look, p);
   if (look.accessory === 'cape') {
     ctx.beginPath(); ctx.moveTo(-24 * w, shoulderY - 8);
     ctx.quadraticCurveTo(-82 * w - Math.abs(p.legNear[0]) * 40, -20, -70 * w - Math.abs(p.legNear[0]) * 46, 62);
@@ -262,10 +267,14 @@ function tail(ctx: Ctx, look: Look, p: Pose) {
   }
 }
 
+const ellipse = (ctx: Ctx): Blob => (x, y, rx, ry, fill, angle = 0, line = 3.5) => {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle, 0, TAU); ctx.fillStyle = fill; ctx.fill();
+  if (line) { ctx.strokeStyle = LINE; ctx.lineWidth = line; ctx.stroke(); }
+};
 type Blob = (x: number, y: number, rx: number, ry: number, fill: string, angle?: number, line?: number) => void;
 
 function head(ctx: Ctx, look: Look, f: Face, blob: Blob) {
-  const cy = -HEAD + 4, skin = look.skin, species = look.species;
+  const cy = -HEAD + 4, skin = look.skin, species = look.species, donkey = species === 'donkey';
   const outline = () => { ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke(); };
   const hair = species === 'person' ? look.hairStyle : 'none';
 
@@ -278,21 +287,28 @@ function head(ctx: Ctx, look: Look, f: Face, blob: Blob) {
   }
   if (hair === 'bun') blob(-40, cy - 50, 24, 24, look.hair);
 
-  if (species === 'cat' || species === 'dog' || species === 'bear' || species === 'rabbit') {
-    for (const [x, inner] of [[-36, -0.28], [32, 0]] as const) {
-      const fur = shade(skin, inner);
-      ctx.save(); ctx.translate(x, cy - 40); ctx.rotate(x < 0 ? -0.3 : 0.25);
-      ctx.beginPath();
-      if (species === 'cat') { ctx.moveTo(-22, 14); ctx.lineTo(-4, -38); ctx.lineTo(22, 10); ctx.closePath(); }
-      else if (species === 'rabbit') ctx.ellipse(0, -44, 15, 56, 0, 0, TAU);
-      else if (species === 'bear') ctx.arc(0, -8, 21, 0, TAU);
-      else { ctx.moveTo(-14, -6); ctx.bezierCurveTo(-34, 0, -40, 52, -20, 62); ctx.bezierCurveTo(-2, 60, 10, 20, 14, -4); ctx.closePath(); }
-      ctx.fillStyle = species === 'dog' ? shade(skin, -0.25) : fur; ctx.fill(); outline();
-      if (species === 'rabbit') { ctx.beginPath(); ctx.ellipse(0, -42, 7, 42, 0, 0, TAU); ctx.fillStyle = '#f7b7c0'; ctx.fill(); }
-      if (species === 'cat') { ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(-3, -20); ctx.lineTo(11, 5); ctx.closePath(); ctx.fillStyle = '#f7b7c0'; ctx.fill(); }
-      ctx.restore();
+  const ears = (which: 'both' | 'near' | 'far' = 'both') => {
+    if (species === 'cat' || species === 'dog' || species === 'bear' || species === 'rabbit' || donkey) {
+      for (const [x, inner] of [[-36, -0.28], [32, 0]] as const) {
+        if (which !== 'both' && (which === 'near') !== x < 0) continue;
+        const fur = shade(skin, inner);
+        ctx.save(); ctx.translate(x, cy - 40); ctx.rotate(x < 0 ? -0.3 : 0.25);
+        if (which === 'far') { ctx.translate(12, 4); ctx.scale(-1, 1); }
+        ctx.beginPath();
+        if (species === 'cat') { ctx.moveTo(-22, 14); ctx.lineTo(-4, -38); ctx.lineTo(22, 10); ctx.closePath(); }
+        else if (species === 'rabbit') ctx.ellipse(0, -44, 15, 56, 0, 0, TAU);
+        else if (donkey) { ctx.moveTo(-13, 6); ctx.bezierCurveTo(-32, -28, -22, -72, 0, -86); ctx.bezierCurveTo(22, -66, 26, -26, 13, 6); ctx.closePath(); }
+        else if (species === 'bear') ctx.arc(0, -8, 21, 0, TAU);
+        else { ctx.moveTo(-14, -6); ctx.bezierCurveTo(-34, 0, -40, 52, -20, 62); ctx.bezierCurveTo(-2, 60, 10, 20, 14, -4); ctx.closePath(); }
+        ctx.fillStyle = species === 'dog' ? shade(skin, x < 0 ? -0.3 : -0.42) : fur; ctx.fill(); outline();
+        if (species === 'rabbit') { ctx.beginPath(); ctx.ellipse(0, -42, 7, 42, 0, 0, TAU); ctx.fillStyle = '#f7b7c0'; ctx.fill(); }
+        if (donkey) { ctx.beginPath(); ctx.moveTo(-5, -4); ctx.bezierCurveTo(-16, -30, -10, -58, 0, -68); ctx.bezierCurveTo(12, -54, 14, -26, 6, -4); ctx.closePath(); ctx.fillStyle = '#e9b9b4'; ctx.fill(); }
+        if (species === 'cat') { ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(-3, -20); ctx.lineTo(11, 5); ctx.closePath(); ctx.fillStyle = '#f7b7c0'; ctx.fill(); }
+        ctx.restore();
+      }
     }
-  }
+  };
+  ears(species === 'dog' ? 'far' : 'both');
 
   if (species === 'robot') {
     ctx.beginPath(); ctx.moveTo(0, cy - 48); ctx.lineTo(0, cy - 78); ctx.strokeStyle = LINE; ctx.lineWidth = 5; ctx.stroke();
@@ -301,15 +317,18 @@ function head(ctx: Ctx, look: Look, f: Face, blob: Blob) {
     ctx.beginPath(); ctx.roundRect(-40, cy - 32, 92, 62, 16); ctx.fillStyle = '#1f2937'; ctx.fill();
   } else {
     if (species === 'person') blob(-50, cy + 6, 11, 14, skin);
-    blob(0, cy, HEAD, HEAD * 0.96, skin);
+    blob(0, donkey ? cy - 2 : cy, donkey ? HEAD * 0.86 : HEAD, HEAD * 0.96, skin);
   }
+  if (donkey) { ctx.beginPath(); ctx.moveTo(-22, cy - 52); for (const [x, y] of [[-12, -78], [-4, -60], [4, -84], [10, -60], [22, -74], [24, -48], [6, -34], [-8, -36]]) ctx.lineTo(x, cy + y); ctx.closePath(); ctx.fillStyle = look.hair; ctx.fill(); outline(); blob(24, cy + 31, 42, 31, shade(skin, 0.6)); for (const x of [10, 40]) blob(x, cy + 21, 4, 5.5, '#4a3a42', 0.2, 0); }
   if (species === 'cat' || species === 'dog' || species === 'bear' || species === 'rabbit') {
     ctx.beginPath(); ctx.ellipse(18, cy + 22, 30, 22, 0, 0, TAU); ctx.fillStyle = shade(skin, 0.55); ctx.fill();
   }
 
+  if (species === 'dog') ears('near');
+
   // Face, set towards the side the puppet looks to.
   const robot = species === 'robot', ink = robot ? '#7ef0d2' : '#221c2b';
-  const ex = [-8, 32], ey = cy - 4;
+  const ex = donkey ? [-10, 30] : [-8, 32], ey = donkey ? cy - 16 : cy - 4;
   if (f.blush > 0) {
     ctx.globalAlpha *= 0.45 * f.blush; ctx.fillStyle = '#ef6f7f';
     for (const x of [-20, 44]) { ctx.beginPath(); ctx.ellipse(x, ey + 21, 10, 6, 0, 0, TAU); ctx.fill(); }
@@ -332,9 +351,9 @@ function head(ctx: Ctx, look: Look, f: Face, blob: Blob) {
       ctx.beginPath(); ctx.moveTo(x - 9, y - tilt * 0.6); ctx.quadraticCurveTo(x, y - 4, x + 9, y + tilt * 0.6); ctx.stroke();
     });
   }
-  const mx = 14, my = cy + (robot ? 16 : 27);
+  const mx = donkey ? 26 : 14, my = cy + (robot ? 16 : donkey ? 41 : 27);
   if (species === 'person') { ctx.beginPath(); ctx.arc(20, cy + 11, 5, -0.4 * Math.PI, 0.45 * Math.PI); ctx.strokeStyle = shade(skin, -0.35); ctx.lineWidth = 3; ctx.stroke(); }
-  else if (!robot) { ctx.beginPath(); ctx.ellipse(18, cy + 11, 8, 5.5, 0, 0, TAU); ctx.fillStyle = species === 'rabbit' ? '#e5798a' : '#33262f'; ctx.fill(); }
+  else if (!robot && !donkey) { ctx.beginPath(); ctx.ellipse(18, cy + 11, 8, 5.5, 0, 0, TAU); ctx.fillStyle = species === 'rabbit' ? '#e5798a' : '#33262f'; ctx.fill(); }
   if (f.mouthOpen > 0.08) {
     const wide = lerp(17, 8.5, f.mouthRound), tall = 3 + f.mouthOpen * 14;
     ctx.beginPath(); ctx.ellipse(mx, my + tall * 0.35, wide, tall, 0, 0, TAU); ctx.fillStyle = robot ? ink : '#6b1f2e'; ctx.fill();
@@ -348,6 +367,15 @@ function head(ctx: Ctx, look: Look, f: Face, blob: Blob) {
   }
 
   if (hair !== 'none') hairFront(ctx, look, cy);
+  if (look.beard && species === 'person') {
+    ctx.beginPath(); ctx.moveTo(-52, cy + 8); ctx.bezierCurveTo(-54, cy + 62, -14, cy + 92, 16, cy + 84); ctx.bezierCurveTo(48, cy + 78, 60, cy + 40, 56, cy + 14); ctx.quadraticCurveTo(44, cy + 34, 34, cy + 20); ctx.quadraticCurveTo(16, cy + 10, -4, cy + 20); ctx.quadraticCurveTo(-30, cy + 36, -52, cy + 8); ctx.closePath(); ctx.fillStyle = look.hair; ctx.fill(); outline();
+    const tall = 2.5 + f.mouthOpen * 13; ctx.beginPath(); ctx.ellipse(mx + 1, my + 5 + tall * 0.3, lerp(15, 9, f.mouthRound), tall, 0, 0, TAU); ctx.fillStyle = '#6b1f2e'; ctx.fill(); outline();
+  }
+  if (look.accessory === 'mask') {
+    ctx.beginPath(); ctx.moveTo(-59, ey - 6); ctx.quadraticCurveTo(0, ey - 22, 60, ey - 8); ctx.lineTo(58, ey + 9); ctx.quadraticCurveTo(14, ey + 20, -59, ey + 10); ctx.closePath();
+    for (const x of ex) { ctx.moveTo(x + 13, ey); ctx.ellipse(x, ey, 13, 11, 0, 0, TAU, true); }
+    ctx.fillStyle = look.accessoryColor; ctx.fill('evenodd'); ctx.strokeStyle = LINE; ctx.lineWidth = 2.5; ctx.stroke();
+  }
   if (look.accessory === 'glasses') {
     ctx.strokeStyle = look.accessoryColor; ctx.lineWidth = 4;
     for (const x of ex) { ctx.beginPath(); ctx.arc(x, ey, 16, 0, TAU); ctx.stroke(); }
@@ -403,6 +431,7 @@ export function heart(ctx: Ctx, x: number, y: number, r: number) {
 
 /** Size of the puppet around its anchor, for selection boxes and framing. */
 export function characterBounds(look: Look) {
+  if (isAnimal(look)) return animalBounds(look);
   const b = BUILD[look.build], h = (148 * b.leg + TORSO + 14 + HEAD * 2 * b.head + 20) * b.scale;
   return { x: -75 * b.wide * b.scale, y: -h, width: 150 * b.wide * b.scale, height: h };
 }

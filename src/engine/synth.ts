@@ -16,6 +16,17 @@ const lowpass = () => { let y = 0; return (x: number, cutoff: number) => (y += (
 /** A tone whose pitch moves without clicks. */
 const glide = () => { let p = 0; return (f: number) => Math.sin((p += (TAU * f) / RATE)); };
 
+/** A voice: a buzz with a changing pitch through the resonances of a throat and mouth, each [frequency, width, loudness]. */
+const throat = () => {
+  let phase = 0, still = 0; const s = [0, 0, 0].map(() => [0, 0]);
+  return (pitch: number, formants: [number, number, number][], breath: number) => {
+    phase = (phase + pitch / RATE) % 1; const raw = (phase < 0.4 ? Math.sin((phase / 0.4) * Math.PI) ** 0.5 : -0.35 * Math.sin(((phase - 0.4) / 0.6) * Math.PI)) + breath, x = raw - (still += (raw - still) * 0.02); let out = 0;
+    formants.forEach(([f, w, a], i) => { const q = s[i], r = Math.exp((-Math.PI * w) / RATE), y = x * (1 - r) + 2 * r * Math.cos((TAU * f) / RATE) * q[0] - r * r * q[1]; q[1] = q[0]; q[0] = y; out += y * a; });
+    return out;
+  };
+};
+const swell = (t: number, from: number, to: number, edge = 0.03) => clamp((t - from) / edge, 0, 1) * clamp((to - t) / edge, 0, 1);
+
 export const SFX: Record<string, Sfx> = {
   footsteps: { label: 'Footsteps', seconds: 2, loop: true, make: () => { const lp = lowpass(); return (t, r) => { const k = t % 0.5, side = Math.floor(t / 0.5) % 2; return lp(noise(r), side ? 520 : 430) * env(k, 0.004, 0.035) * 3 + sine(side ? 88 : 76, k) * env(k, 0.003, 0.03) * 0.5; }; } },
   whoosh: { label: 'Whoosh', seconds: 0.7, make: () => { const lp = lowpass(); return (t, r) => { const k = Math.sin((t / 0.7) * Math.PI); return lp(noise(r), 300 + k * 2600) * k * k * 1.3; }; } },
@@ -44,6 +55,12 @@ export const SFX: Record<string, Sfx> = {
   rocket: { label: 'Rocket', seconds: 3, make: () => { const a = lowpass(); return (t, r) => a(noise(r), 260 + 900 * Math.min(1, t)) * Math.min(1, t * 2.5) * Math.min(1, (3 - t) * 1.4) * 2.6; } },
   laser: { label: 'Laser', seconds: 0.35, make: () => { const g = glide(); return (t) => Math.sign(g(1700 * Math.exp(-t * 8) + 120)) * env(t, 0.002, 0.09) * 0.32; } },
   applause: { label: 'Applause', seconds: 4, make: () => { const lp = lowpass(); let clap = 0; return (t, r) => { if (r() < 0.004) clap = 0.5 + r() * 0.5; clap *= 0.992; const n = noise(r); return (n - lp(n, 700)) * clap * 0.5 * Math.min(1, t * 3, (4 - t) * 1.2); }; } },
+  donkey: { label: 'Donkey braying', seconds: 2.6, make: () => { const v = throat(); return (t, r) => { const k = t % 0.86, hee = swell(k, 0.02, 0.32, 0.05), haw = swell(k, 0.38, 0.8, 0.06), fade = clamp((2.6 - t) * 2, 0, 1); return v(hee ? 620 + 260 * k : 215 - 70 * (k - 0.38) + 14 * Math.sin(t * 160), hee ? [[1000, 160, 1], [2300, 240, 0.8], [3400, 400, 0.4]] : [[680, 130, 1.1], [1180, 170, 0.9], [2500, 300, 0.4]], noise(r) * (hee ? 0.55 : 0.25)) * (hee * 0.75 + haw) * fade * 7; }; } },
+  dog: { label: 'Dog barking', seconds: 1.5, make: () => { const v = throat(); return (t, r) => { const k = t < 0.42 ? t : t < 0.98 ? t - 0.42 : t - 0.98, on = swell(k, 0.005, 0.2, 0.025) * Math.exp(-k * 5); return v(250 + 210 * Math.sin(clamp(k / 0.17, 0, 1) * Math.PI), [[720, 170, 1.2], [1350, 220, 1], [2700, 400, 0.4]], noise(r) * 0.6) * on * 9; }; } },
+  cat: { label: 'Cat meowing', seconds: 1.1, make: () => { const v = throat(); return (t, r) => { const k = clamp(t / 1.0, 0, 1), open = Math.sin(k * Math.PI); return v(520 + 230 * Math.sin(k ** 0.7 * Math.PI) + 9 * Math.sin(t * 40), [[420 + 720 * open, 130, 1], [2300 - 900 * k, 180, 0.8], [3300, 300, 0.35]], noise(r) * 0.08) * swell(t, 0, 1.02, 0.12) * 6; }; } },
+  hiss: { label: 'Cat hissing', seconds: 0.9, make: () => { const lp = lowpass(); return (t, r) => { const n = noise(r); return (n - lp(n, 2600)) * swell(t, 0, 0.88, 0.09) * (0.75 + 0.25 * Math.sin(t * 90)) * 0.55; }; } },
+  rooster: { label: 'Rooster crowing', seconds: 2.5, make: () => { const v = throat(), parts: [number, number, number, number][] = [[0, 0.2, 560, 700], [0.26, 0.48, 760, 860], [0.54, 0.78, 880, 960], [0.84, 2.35, 1050, 560]]; return (t, r) => { const p = parts.find((q) => t >= q[0] && t < q[1]); if (!p) return v(600, [[1100, 200, 0], [2300, 200, 0], [3500, 300, 0]], 0); const k = (t - p[0]) / (p[1] - p[0]); return v(p[2] + (p[3] - p[2]) * k ** 1.8 + 22 * Math.sin(t * 95), [[1250, 180, 1], [2500, 240, 0.9], [3700, 400, 0.45]], noise(r) * 0.3) * swell(t, p[0], p[1], 0.035) * 6; }; } },
+  crash: { label: 'Glass and pots crashing', seconds: 1.8, make: (rnd) => { const n = Array.from({ length: 26 }, () => [rnd() ** 2 * 0.9, 700 + rnd() * 4800, 0.02 + rnd() * 0.14, 0.4 + rnd() * 0.6]), lp = lowpass(); return (t, r) => { let v = 0; for (const [at, f, d, a] of n) { const k = t - at; if (k > 0 && k < 1) v += sine(f, k) * env(k, 0.001, d) * a; } const x = noise(r); return v * 0.16 + (x - lp(x, 1400)) * env(t, 0.002, 0.12) * 0.6; }; } },
   fire: { label: 'Fire crackle', seconds: 4, loop: true, make: () => { const lp = lowpass(); let c = 0; return (_t, r) => { if (r() < 0.00035) c = 1; c *= 0.94; return noise(r) * c * 0.6 + lp(noise(r), 210) * 0.9; }; } },
 };
 
