@@ -50,8 +50,29 @@ From its source and README:
 - [WebCodecs support](https://caniuse.com/webcodecs) is about 92% of use. Safari has the sound half from version 26. Firefox on Android has none.
 - So the studio asks the browser what it can encode, picks the most playable, says which codecs a file will have, and falls back to recording the film as it plays.
 
+## Motion graphics, data, explainers, promos and interface demos
+
+What moves, and how fast:
+
+- [Heer and Robertson's study of animated charts](https://homes.cs.washington.edu/~jheer/files/2007-AnimatedTrans-InfoVis.pdf): moving from one chart to the next helps people follow what changed, more than cutting. Keep each thing the same thing on the way, group like moves, take about a second, ease at both ends, and avoid many small steps. So a `data` cue carries bars and points with the same names to their new place in 1.1 seconds.
+- [How a bar chart race works](https://api.observablehq.com/document/@d3/bar-chart-race-explained): values are filled in between the known moments and the order is worked out again and again. The studio does this as a function of time, and averages each bar's place over half a second so that one glides past another.
+- [How code morphs](https://joyofcode.xyz/how-shiki-magic-move-works): cut both versions into tokens, match them, move what stays, take away first, add last. Code and formulas both work this way here.
+- [Material's motion guidance](https://raw.githubusercontent.com/material-components/material-components-android/master/docs/theming/Motion.md): interfaces leave fast and land softly, in 50 to 1000 ms, with springs that barely overshoot. That gave the `expo` and `spring` eases.
+- [What screen demo tools do](https://www.screen.studio/guide/animations-motion): smooth the pointer, go closer to each click, and rest afterwards. App screens do this from their cues.
+
+How people learn from it:
+
+- [Mayer's principles, reviewed](https://pmc.ncbi.nlm.nih.gov/articles/PMC7940870): put words beside what they name, show one step at a time, point at what matters, leave out decoration. The scene recipes, the `highlight` cues and the motion designer's brief follow these.
+
+What others are built on: [Remotion, Motion Canvas and Revideo compared](https://www.pkgpulse.com/guides/remotion-vs-motion-canvas-vs-revideo-programmatic-video-2026). All three are written as code. Remotion needs a licence for larger companies and a headless browser to render. This studio keeps a film as data instead, so a person can drag it, an agent can change one word of it, and the same renderer draws it anywhere.
+
+Libraries used: [MathJax](https://docs.mathjax.org/en/v4.0/server/direct.html) sets formulas without a page, and 248 outlines come from [Lucide](https://lucide.dev). Charts, diagrams, code colouring and curves are the studio's own, because each has to be drawn at any moment of its movement, the same way in a browser and in Node.
+
+The population figures in the data sample are the World Bank's, read through FRED: [world](https://fred.stlouisfed.org/data/SPPOPTOTLWLD), [China](https://fred.stlouisfed.org/data/POPTOTCNA647NWDB), [India](https://fred.stlouisfed.org/data/POPTOTINA647NWDB), [United States](https://fred.stlouisfed.org/data/POPTOTUSA647NWDB), [Brazil](https://fred.stlouisfed.org/data/POPTOTBRA647NWDB), [Pakistan](https://fred.stlouisfed.org/data/POPTOTPKA647NWDB), [Nigeria](https://fred.stlouisfed.org/data/POPTOTNGA647NWDB), [Japan](https://fred.stlouisfed.org/data/POPTOTJPA647NWDB) and [Russia](https://fred.stlouisfed.org/data/POPTOTRUA647NWDB).
+
 ## Not chosen
 
 - **A video diffusion pipeline inside the app.** It would need a strong graphics card, could not work offline on most computers, and mm-gateway already covers generated shots.
 - **WebGL or WebGPU drawing.** Canvas 2D draws these scenes in time and draws the same in Node, which gives headless rendering and tests from one renderer.
 - **Bones and meshes on imported art.** Useful, and large. Puppets that are drawn by code came first. See the design's list of what is left out.
+- **Motion blur.** It would need several drawings for each frame. Fast exits and soft landings do most of its work.

@@ -57,12 +57,12 @@ describe('pictures', () => {
   it('simplifies a line without moving its ends', () => { const pts: number[] = []; for (let i = 0; i <= 100; i++) pts.push(i, 0, 1); const s = simplify(pts, 0.5); expect(s.length).toBeLessThan(30); expect(s.slice(0, 2)).toEqual([0, 0]); expect(s.slice(-3, -1)).toEqual([100, 0]); });
 });
 describe('film files', () => {
-  it('come back the same, with their material', () => { const film = sampleFilm(), asset = { id: 'a1', name: 'x', kind: 'image', mime: 'image/png', size: 3, provenance: { origin: 'imported' }, createdAt: '2026-01-01' }; film.assets.push(asset as never); const back = unpackFilm(packFilm(film, new Map([['a1', new Uint8Array([1, 2, 3])]]))); expect(JSON.parse(JSON.stringify(back.project))).toEqual(film); expect([...back.material.get('a1')!]).toEqual([1, 2, 3]); expect(back.missing).toEqual([]); });
+  it('come back the same, with their material', async () => { const film = await sampleFilm(), asset = { id: 'a1', name: 'x', kind: 'image', mime: 'image/png', size: 3, provenance: { origin: 'imported' }, createdAt: '2026-01-01' }; film.assets.push(asset as never); const back = unpackFilm(packFilm(film, new Map([['a1', new Uint8Array([1, 2, 3])]]))); expect(JSON.parse(JSON.stringify(back.project))).toEqual(film); expect([...back.material.get('a1')!]).toEqual([1, 2, 3]); expect(back.missing).toEqual([]); });
   it('refuse what is not a film, and repair what is broken', () => {
     expect(() => unpackFilm(new Uint8Array([1, 2, 3, 4]))).toThrow(/could not be opened/);
     const bad = sanitize({ format: '2d-animation', name: 5, fps: -3, width: 1e9, scenes: [{ duration: 'x', layers: [null, { content: { type: 'evil' } }, { content: { type: 'text', text: 'hi' } }] }], audio: 'no', characters: [{ look: { species: 'dragon' } }] });
     expect(bad.scenes[0].duration).toBeGreaterThan(0); expect(bad.scenes[0].layers).toHaveLength(1); expect(bad.width).toBeLessThanOrEqual(8192); expect(bad.fps).toBeGreaterThan(0); expect(bad.audio).toEqual([]);
     expect(sanitize({ format: '2d-animation' }).scenes.length).toBeGreaterThan(0); expect(() => sanitize(null)).toThrow(/not a 2D/); expect(() => sanitize({ format: '2d-animation', version: 9 })).toThrow();
   });
-  it('gives subtitles in film time', () => { const srt = subtitles(sampleFilm()); expect(srt).toMatch(/^1\r?\n00:00:\d\d,\d{3} --> 00:00:\d\d,\d{3}/); });
+  it('gives subtitles in film time', async () => { const srt = subtitles(await sampleFilm()); expect(srt).toMatch(/^1\r?\n00:00:\d\d,\d{3} --> 00:00:\d\d,\d{3}/); });
 });

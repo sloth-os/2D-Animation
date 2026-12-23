@@ -29,6 +29,6 @@ export default defineConfig({
   base: './',
   plugins: [offline(), companion()],
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-  build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 1200 },
+  build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 1400 },
   server: { port: 5178 },
 });

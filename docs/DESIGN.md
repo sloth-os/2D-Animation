@@ -6,7 +6,7 @@ A film is one JSON document: scenes, layers, characters, sound clips and a list 
 
 ```
  person ─────────► editor ──────────────┐
- AI crew (pi) ───► 36 tools ────────────┤
+ AI crew (pi) ───► 50 tools ────────────┤
  MCP client ─► server ─► tab ─► tools ──┼──► Store ──► film.json ──► renderer ─► stage, export, headless
  WebMCP ─────────► tools ───────────────┘                    └─────► mixer ────► speakers, export
 ```
@@ -39,12 +39,33 @@ A tool has a name, a schema, a plain error for each mistake, and three marks: wh
 
 **The whole run of the crew is one undo step.** The crew can be let loose on a film without fear for it.
 
+## Motion graphics
+
+Eight kinds of layer (number, icon, chart, diagram, code, formula, curves, app screen) follow three rules.
+
+**Text is the source.** A chart is a CSV table, a diagram is lines such as `Browser -> Server: request`, an app screen is one part a line, curves are ordinary maths. A person can type it, an agent can write it, and a diff shows what changed. `src/engine/motion/` reads each one and draws it.
+
+**Time is a list of cues.** Each cue has a moment, a verb, a target and a text: `{at: 2, do: "highlight", target: "2024"}`. The verbs belong to the kind of layer and are listed in one table, `cues.ts`, which the tools, the inspector, the timeline and the film check all read. A cue that would do nothing is refused with the reason.
+
+**A frame depends on the film and the moment, and nothing else.** No block remembers the frame before. Where the pointer is, how far a page has scrolled, which bar is third: each is worked out from the cues. So scrubbing, export and the render in Node agree.
+
+| Choice | Why |
+|---|---|
+| Formulas are typeset once and kept in the film as outlines | The typesetter is 0.5 MB compressed. It loads when a formula is written, and drawing never waits for it |
+| Curves have their own small calculator | It reads numbers, names and functions. It cannot run code |
+| A film has a theme, and colours may be written `@accent` | One choice recolours every scene. Words switch to an ink that can be read when a scene's paper is unlike the theme's |
+| Chart colours keep a fixed order | Neighbours can be told apart by colour-blind viewers. A chart with one series wears the accent |
+| Entrances and exits are settings, not keys | They follow the layer when it is moved in time |
+| `morph` joins scenes by layer name | A shape grows into the shape with the same name. Other layers fade |
+| Ready-made scenes are recipes in code, not files | Each is measured from the picture, so it fits wide, square and tall, in any theme |
+
 ## The crew
 
 ```
 person ◄──► director ──► writer, designer, layout artist, animator, sound designer, reviewer
 ```
 
+- A story goes through writer, designer, layout artist, animator and sound designer. The other five kinds of film go from the writer's script to one motion designer, who sets the theme and builds every scene, so that they look like one piece.
 - Each specialist is its own pi agent, with a short brief and only the tools of its craft.
 - In a talk, the director decides whom to ask. For a whole film the order is fixed in code: write, design, stage and animate (three scenes at once), sound, review. A fixed order is cheaper and easier to follow than a model deciding what comes next, and it can pause between stages.
 - The reviewer answers in a fixed form. Only scenes with faults go back, at most twice.

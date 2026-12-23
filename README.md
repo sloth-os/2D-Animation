@@ -1,8 +1,8 @@
 # 2D Animation Studio
 
-Make 2D animated films in a web browser: draw, stage puppets, animate, add voices and music, and export an MP4. It works offline. AI agents can work on the film with you, from inside the app or over MCP, and [mm-gateway](https://github.com/sloth-os/mm-gateway) can make pictures, video, music and voices for it.
+Make 2D films in a web browser: animated stories, motion graphics, data stories, science and tech explainers, product promos and app demos. Draw, stage puppets, build charts and diagrams, add voices and music, and export an MP4. It works offline. AI agents can work on the film with you, from inside the app or over MCP, and [mm-gateway](https://github.com/sloth-os/mm-gateway) can make pictures, video, music and voices for it.
 
-**Try it:** <https://sloth-os.github.io/2D-Animation/>. Open the sample film, press **Film** to watch it, then take it apart.
+**Try it:** <https://sloth-os.github.io/2D-Animation/>. Open one of the six samples, press **Film** to watch it, then take it apart.
 
 ## Run it
 
@@ -39,6 +39,7 @@ For development, `npm run dev` serves the app and the server together with live 
 |---|---|---|
 | Drawing, characters, sets, weather, text, camera | Yes | |
 | Frame by frame drawing, keyframes, onion skin, lip sync | Yes | |
+| Motion graphics: charts, diagrams, code, formulas, curves, app screens, themes, 17 ready-made scenes | Yes | |
 | Sound effects, music and microphone recording | Yes | |
 | Saving, film files, MP4, WebM, GIF, PNG frames, WAV, SRT | Yes | A browser with WebCodecs for fast video export |
 | AI crew | With a model on your own computer | Ollama, LM Studio or similar, or a hosted model with your key |
@@ -57,6 +58,38 @@ Nothing pretends to be generated. When mm-gateway is out of reach, the app says 
 4. Under **Sound**, type a line. The mouth follows the words. Then record it with the microphone.
 5. Add scenes, choose how each one comes in, and press **Film**.
 6. Press **Export**.
+
+## Make motion graphics, data stories, explainers, promos and demos
+
+Under **Films**, open a sample of the kind you want, or choose **Motion graphics** to start from a ready-made scene. Each fits a wide, square or tall picture. Then:
+
+1. Pick a **theme** in the scene's panel. Everything follows its colours, and you can put in your own.
+2. Click a chart, diagram, code window, formula, curve or app screen and change its text. A chart is a table you can paste from a spreadsheet. A diagram is one line for each arrow.
+3. Under **What happens**, add what changes over time, at the playhead. A chart moves to a new table, a formula turns into the next one, code changes while the lines that stay glide along, and a pointer taps and types in an app screen.
+4. Choose how each layer **arrives and leaves**.
+
+| Kind of video | What it is built from |
+|---|---|
+| Motion graphics | Moving words, shapes that grow into each other, icons drawn by a pen, eleven moving backgrounds, entrances, exits and nine ways between scenes |
+| Data visualization | Columns, bars, stacked, lines, area, scatter, pie, donut and a race over time, with highlights, notes and sources |
+| Science and tech explainers | Diagrams with pulses along the arrows, code that changes, handwritten formulas, curves with points and tangents, terminals |
+| Product promos | Features beside a device, cards, big numbers, logo and end card, wide or tall |
+| App demos | Pages written as text or your own screenshots, in a browser, laptop, tablet or phone, used by a pointer |
+
+What the blocks look like as text:
+
+```text
+Browser (globe) -> Server (server): request
+Server --> Cache (zap) | 1 ms
+```
+
+```text
+brand: Acme
+title: Good morning, Ada
+stats: Revenue = $48,200 (+12%) | Orders = 1,204
+toggle: Email alerts = off
+button: Save | Cancel
+```
 
 ## Connect mm-gateway
 
@@ -98,7 +131,7 @@ For a client that starts its own servers, on a film file and with no browser:
 
 Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
 
-There are 36 tools: read the film, cast and direct characters, add sets, draw, animate, add lines and sound, look at the picture, check for mistakes, and generate. In a browser that has WebMCP, the page offers the same tools with no server.
+There are 50 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
 
 Render a film file to video without a browser (needs `ffmpeg`):
 
@@ -108,7 +141,7 @@ node server/main.ts render my.2dfilm my.mp4 1080
 
 ## The AI crew
 
-Open **AI crew** and talk to the director, or press **Make a film** and give an idea. A writer, designer, layout artist, animator, sound designer and reviewer work through it with the same tools you have. Undo takes back a whole run. They ask before anything that costs money, unless you turn that off in Settings.
+Open **AI crew** and talk to the director, or press **Make a film**, choose the kind of film and give an idea. A writer, designer, layout artist, animator, motion designer, sound designer and reviewer work through it with the same tools you have. Undo takes back a whole run. They ask before anything that costs money, unless you turn that off in Settings.
 
 Choose the model in **Settings**. A model on your own computer works offline. It has to be good at calling tools. For Ollama, let the page call it by setting `OLLAMA_ORIGINS` to the studio's address. To keep a key out of the browser, give it to the server:
 
@@ -132,7 +165,7 @@ The server has no accounts of its own. If you set `HOST` to listen beyond this c
 
 ## What has been tested
 
-- 41 automated tests: the engine, the tools, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, and the crew with a scripted model and over a streamed OpenAI-style chat API.
+- 63 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, and the crew with a scripted model and over a streamed OpenAI-style chat API.
 - The public site in Chromium: the sample film, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - Each Docker image, on a real amd64 or arm64 machine before it is published: the page, MCP, and a film rendered to MP4.
 - The published image with a real mm-gateway and real providers, on each push to `main`: an MCP client has a picture, a voice line, music and a video shot made for a film open in Chrome, and the film is exported to MP4. The film is kept with the run, as `end-to-end-film`.
@@ -141,4 +174,4 @@ The last one spends a little money each time. It takes the keys and models from 
 
 Not tested, for want of accounts or devices: a hosted or local language model writing a whole film, Safari, Firefox, a phone, a pen and a microphone.
 
-More: [research](docs/RESEARCH.md) and [design](docs/DESIGN.md).
+More: [research](docs/RESEARCH.md) and [design](docs/DESIGN.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).

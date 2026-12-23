@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ComponentChildren } from 'preact';
 import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { sample } from '../engine/anim.ts';
+import { paint } from '../engine/motion/theme.ts';
 import type { Anim } from '../engine/types.ts';
 import { Studio } from '../studio.ts';
 
@@ -13,6 +14,7 @@ export function useStudio() {
 }
 
 const PATHS: Record<string, string> = {
+  chart: 'M4 4v16h16M9 16v-5M13 16V7M17 16v-3', diagram: 'M4 5h6v5H4zM14 14h6v5h-6zM10 7.500h4a3 3 0 013 3V14', code: 'M9 7l-5 5 5 5M15 7l5 5-5 5', formula: 'M17 5H7l6 7-6 7h10', curve: 'M4 4v16h16M5 16c4 0 4-9 8-9 3 0 3 6 7 6', screen: 'M3 5h18v14H3zM3 9h18M6 7h.010M8.500 7h.010', number: 'M9 4L7 20M17 4l-2 16M4 9h16M4 15h16', theme: 'M12 3a9 9 0 100 18c1.500 0 2-1 1.500-2.200-.600-1.500.400-2.800 2-2.800H18a3 3 0 003-3c0-5.500-4-10-9-10zM8 10v.100M12 7.500v.100M16 10v.100',
   play: 'M7 4.5v15l12-7.5z', pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', stop: 'M6 6h12v12H6z', first: 'M6 5v14M19 5l-9 7 9 7z', last: 'M18 5v14M5 5l9 7-9 7z', prev: 'M15 5l-8 7 8 7', next: 'M9 5l8 7-8 7',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3', plus: 'M12 5v14M5 12h14', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z', eyeOff: 'M3 3l18 18M10 6a9 9 0 012-.2c6 0 10 6.2 10 6.2a18 18 0 01-3 3.500M6 7.500A18 18 0 002 12s4 6.500 10 6.500c1.300 0 2.500-.300 3.600-.800', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3', unlock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 016.600-1.600',
@@ -43,8 +45,10 @@ export function Select<T extends string>({ label, value, options, onChange }: { 
   const list = Array.isArray(options) ? (options as (T | { id: T; name: string })[]).map((o) => (typeof o === 'string' ? { id: o, name: nice(o) } : o)) : Object.entries(options as Record<T, string>).map(([id, name]) => ({ id: id as T, name: name as string }));
   return <label class="field"><span>{label}</span><select value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>{list.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>;
 }
+/** A theme colour such as @accent as the colour it stands for now. */
+const plain = (value: string) => paint(studio.project.theme, value);
 export function Color({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return <label class="field color"><span>{label}</span><input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#000000'} onInput={(e) => onChange(e.currentTarget.value)} /></label>;
+  return <label class="field color"><span>{label}</span><input type="color" value={/^#[0-9a-f]{6}$/i.test(plain(value)) ? plain(value) : '#000000'} onInput={(e) => onChange(e.currentTarget.value)} /></label>;
 }
 export function Check({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return <label class="field check"><input type="checkbox" checked={value} onChange={(e) => onChange(e.currentTarget.checked)} /><span>{label}{hint && <small>{hint}</small>}</span></label>;

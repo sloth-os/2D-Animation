@@ -5,7 +5,7 @@ import type { GatewayHost } from '../tools/gateway-tools.ts';
 import { runTool } from '../tools/registry.ts';
 import { S } from '../tools/schema.ts';
 import type { Connected } from './models.ts';
-import { DIRECTOR, filmFacts, ROLES, type RoleId } from './roles.ts';
+import { DIRECTOR, filmFacts, KINDS, ROLES, type Kind, type RoleId } from './roles.ts';
 
 export interface Entry {
   id: number; who: RoleId | 'person'; kind: 'say' | 'tool' | 'stage' | 'error'; text: string;
@@ -23,7 +23,7 @@ export interface TeamOptions {
   onChange: () => void;
 }
 export interface Review { approved: boolean; issues: { scene: string; problem: string; fix: string }[] }
-export interface FilmBrief { idea: string; seconds: number; style: string; voices: boolean; art: 'offline' | 'generated'; pause: boolean }
+export interface FilmBrief { kind?: Kind; idea: string; seconds: number; style: string; voices: boolean; art: 'offline' | 'generated'; pause: boolean }
 export const STAGES = ['Write', 'Design', 'Stage and animate', 'Sound', 'Review'] as const;
 
 const MAX_TURNS = 40, AT_ONCE = 3;
@@ -152,6 +152,9 @@ export class Team {
       const mine = () => film().scenes.filter((s) => !had.has(s.id) && (s.note || s.layers.length));
       const keep = had.size ? `\nThe film already has ${had.size} scene(s) that belong to the person. Leave them as they are and add the new scenes after them.` : '';
 
+      const kind = b.kind ?? 'story';
+      if (kind !== 'story') await this.motion(kind, b, brief, keep, mine);
+      else {
       await this.enter(0, b.pause);
       await this.work(this.specialist('writer'), `Write this film and set it up.\n${brief}${keep}`);
       if (!mine().length) throw new Error('The writer made no scenes. Try again, or choose a stronger model in Settings: the crew needs one that is good at using tools.');
@@ -167,6 +170,7 @@ export class Team {
         await this.work(this.specialist('layout'), `Stage ${where}. Work only on this scene. Its note: ${s.note}`);
         await this.work(this.specialist('animator'), `Animate ${where}. Work only on this scene. Its note: ${s.note}`);
       });
+      }
 
       await this.enter(3, b.pause);
       await this.work(this.specialist('sound'), `Do the sound for the film.\n${brief}\n${b.voices ? 'The person wants spoken voices from mm-gateway.' : 'No generated voices or music: use the offline library, and turn captions on if anyone speaks.'}`);
@@ -179,7 +183,7 @@ export class Team {
         if (!r || r.approved || !r.issues.length) break;
         const ours = (ref: string) => mine().some((s) => s.id === ref || s.name === ref || String(film().scenes.indexOf(s) + 1) === ref);
         const byScene = Map.groupBy(r.issues.filter((i) => ours(i.scene)), (i) => i.scene);
-        await each([...byScene], AT_ONCE, async ([scene, issues]) => { await this.work(this.specialist('animator'), `Fix these faults in scene ${scene}. Change nothing else.\n${issues.map((i) => `- ${i.problem} Fix: ${i.fix}`).join('\n')}`); });
+        await each([...byScene], AT_ONCE, async ([scene, issues]) => { await this.work(this.specialist(kind === 'story' ? 'animator' : 'motion'), `Fix these faults in scene ${scene}. Change nothing else.\n${issues.map((i) => `- ${i.problem} Fix: ${i.fix}`).join('\n')}`); });
       }
       this.stage = STAGES.length;
       this.log({ who: 'director', kind: 'stage', text: 'The film is ready to watch', state: 'done' });
@@ -204,6 +208,18 @@ export class Team {
       this.entries = this.entries.map((e) => (e.state === 'working' ? { ...e, state: e.kind === 'stage' ? 'done' : 'failed' } : e));
       this.busy = false; this.waiting = null; this.o.onChange();
     }
+  }
+  /** Titles, data, explainers, promos and demos: one hand builds all the scenes, so that they look like one piece. */
+  private async motion(kind: Kind, b: FilmBrief, brief: string, keep: string, mine: () => { name: string; id: string }[]) {
+    const film = () => this.o.host.store.project, before = film().script;
+    await this.enter(0, b.pause);
+    await this.work(this.specialist('writer'), `Write the script of this video and save it with update_film (script). ${KINDS[kind].write}\n${brief}\nGive each scene a number, a length in seconds, its headline, exactly what is shown (with the data, code, formula or app page written out in full) and the words spoken over it, if any. Do not add scenes, characters or lines: a motion designer builds them from your script.`);
+    if (!film().script.trim() || film().script === before) throw new Error('The writer saved no script. Try again, or choose a stronger model in Settings: the crew needs one that is good at using tools.');
+    await this.enter(1, b.pause);
+    await this.work(this.specialist('motion'), `Choose the look for this video: a theme that fits the subject, with the brand’s own colours if the idea gives any (set_theme). Save two sentences of style notes only if there are none. Build no scenes yet.\n${brief}`);
+    await this.enter(2, b.pause);
+    await this.work(this.specialist('motion'), `Build this video from its script, scene by scene, in order. ${KINDS[kind].write}\n${brief}${keep}\nGive a scene’s spoken words in say, or with add_dialogue when they must land at exact moments, and time the cues to them. The script:\n${film().script.slice(0, 20000)}`);
+    if (!mine().length) throw new Error('The motion designer made no scenes. Try again, or choose a stronger model in Settings.');
   }
   stop() { this.stopper.abort(); for (const a of this.live) a.abort(); }
 }

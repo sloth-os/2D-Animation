@@ -3,7 +3,7 @@ import { BRAINS } from '../agents/models.ts';
 import { STAGES, type Entry } from '../agents/team.ts';
 import { Button, Icon, nice, Text, useStudio } from './common.tsx';
 
-const NAMES: Record<string, string> = { person: 'You', director: 'Director', writer: 'Writer', designer: 'Designer', layout: 'Layout artist', animator: 'Animator', sound: 'Sound designer', reviewer: 'Reviewer' };
+const NAMES: Record<string, string> = { person: 'You', director: 'Director', writer: 'Writer', designer: 'Designer', layout: 'Layout artist', animator: 'Animator', motion: 'Motion designer', sound: 'Sound designer', reviewer: 'Reviewer' };
 
 export function Crew() {
   const s = useStudio(), team = s.team, entries = team?.entries ?? [], [text, setText] = useState(''), end = useRef<HTMLDivElement>(null), ready = !!s.settings.brain.model, busy = !!team?.busy;
@@ -14,8 +14,8 @@ export function Crew() {
     {!ready && <p class="hint">The crew needs a language model. It can run on your own computer (Ollama, LM Studio), which works offline, or at a provider with your key. <button type="button" class="link" onClick={() => s.set({ dialog: 'settings' })}>Choose one</button></p>}
     {team && team.stage >= 0 && <ol class="stages">{STAGES.map((name, i) => <li key={name} class={i < team.stage ? 'done' : i === team.stage ? 'now' : ''}>{name}</li>)}</ol>}
     <div class="log" aria-live="polite">
-      {entries.length === 0 && <div class="intro"><p>Tell the director what you want. They do small changes themselves and hand bigger jobs to the writer, designer, layout artist, animator, sound designer and reviewer.</p>
-        {['Add a second scene where it starts to rain', 'Make the character look sad when the light goes out', 'Watch the film and tell me what is weak'].map((t) => <button type="button" class="suggest" key={t} onClick={() => setText(t)}>{t}</button>)}</div>}
+      {entries.length === 0 && <div class="intro"><p>Tell the director what you want. They do small changes themselves and hand bigger jobs to the writer, designer, layout artist, animator, motion designer, sound designer and reviewer.</p>
+        {['Add a second scene where it starts to rain', 'Make the character look sad when the light goes out', 'Turn this table into a chart that builds up', 'Watch the film and tell me what is weak'].map((t) => <button type="button" class="suggest" key={t} onClick={() => setText(t)}>{t}</button>)}</div>}
       {entries.map((e) => <Line key={e.id} e={e} />)}
       {s.approvals.map((a) => <div class="approve" key={a.id} role="alertdialog" aria-label={a.title}><b>{NAMES[a.who] ?? 'An MCP client'} asks: {a.title.toLowerCase()}?</b><p>{Object.entries(a.args).filter(([, v]) => typeof v !== 'object').map(([k, v]) => <span key={k}><i>{nice(k)}</i> {String(v).slice(0, 300)}</span>)}</p>{a.estimate && <p class="hint">Cost: {a.estimate}</p>}<div class="row-buttons"><Button kind="primary" onClick={() => a.answer(true)}>Go ahead</Button><Button onClick={() => a.answer(false)}>No</Button></div></div>)}
       {team?.waiting && <div class="approve"><b>Next: {team.waiting.stage.toLowerCase()}</b><p>Have a look at the film so far. You can change things before the crew goes on.</p><div class="row-buttons"><Button kind="primary" onClick={() => team.waiting!.go(true)}>Go on</Button><Button onClick={() => team.waiting!.go(false)}>Stop here</Button></div></div>}

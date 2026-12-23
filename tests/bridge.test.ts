@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.ts';
 import { readConfig } from '../server/config.ts';
 import { registerWebMcp, startBridge } from '../src/mcp/bridge.ts';
+import { allTools } from '../src/tools/registry.ts';
 import { host } from './help.ts';
 
 let server: Server, base = '';

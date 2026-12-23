@@ -38,6 +38,19 @@ describe('the crew', () => {
     await team.makeFilm({ idea: 'Mina is late', seconds: 6, style: '', voices: false, art: 'offline', pause: false });
     expect(team.entries.filter((e) => e.kind === 'error')).toEqual([]); expect(store.project.scenes.map((s) => [s.name, s.layers.length])).toEqual([['Kitchen', 2], ['Street', 2]]); expect(reviews).toBe(2); expect(fixes).toHaveLength(1); expect(store.past).toHaveLength(1);
   });
+  it('makes a data story from a script, with a motion designer', async () => {
+    const seen: string[] = [];
+    const { team, store } = crew((c) => {
+      const t = tools(c), all = text(c); if (last(c).role !== 'user') return say('Done.');
+      if (t.includes('submit_review')) return say(call('submit_review', { approved: true, issues: [] }));
+      if (all.includes('Write the script')) { seen.push('script'); expect(t).not.toContain('add_template'); return say(call('update_film', { script: '1. Sales doubled. 4 s.' })); }
+      if (all.includes('Choose the look')) { seen.push('look'); return say(call('set_theme', { theme: 'mint' })); }
+      if (all.includes('Build this video')) { seen.push('build'); expect(all).toContain('Sales doubled'); return say(call('add_template', { template: 'chart', title: 'Sales *doubled*', data: 'Year,Sales\n2023,4\n2024,8', source: 'Example numbers' })); }
+      return say('Nothing to add.');
+    });
+    await team.makeFilm({ kind: 'data', idea: 'Sales by year: 2023 4, 2024 8', seconds: 10, style: '', voices: false, art: 'offline', pause: false });
+    expect(team.entries.filter((e) => e.kind === 'error')).toEqual([]); expect(seen).toEqual(['script', 'look', 'build']); expect(store.project.theme?.name).toBe('mint'); expect(store.project.scenes.map((s) => s.layers.map((l) => l.content.type))).toEqual([['text', 'chart']]); expect(store.past).toHaveLength(1);
+  });
   it('asks before spending, and a no is final', async () => {
     const asked: string[] = []; const { team, jobs } = crew((c) => (last(c).role === 'user' ? say(call('generate_image', { prompt: 'a harbour' })) : say('Understood.')), async (a) => { asked.push(a.title); return false; });
     await team.ask('Paint a harbour'); expect(asked).toEqual(['Generate a picture']); expect(jobs.jobs).toHaveLength(0); expect(team.entries.find((e) => e.kind === 'tool')?.state).toBe('failed');

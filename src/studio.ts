@@ -20,7 +20,7 @@ import type { GatewayHost } from './tools/gateway-tools.ts';
 import { allTools } from './tools/registry.ts';
 
 export type ToolName = 'select' | BrushTool | 'pan';
-export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | { character: string };
+export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
   tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean;

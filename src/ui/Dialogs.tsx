@@ -5,11 +5,13 @@ import { ACCESSORIES, BUILDS, HAIR_STYLES, SPECIES, type Character, type Look } 
 import { download, exportFrames, exportGif, exportSound, fileName, subtitles } from '../export/other.ts';
 import { capabilities, exportVideo, type Capability } from '../export/video.ts';
 import type { McpServerSettings } from '../mcp/client.ts';
-import { sampleFilm } from '../sample.ts';
+import { KINDS, type Kind as FilmKind } from '../agents/roles.ts';
+import { sampleFilm, SAMPLES, type SampleId } from '../sample.ts';
 import { EXTENSION } from '../storage/package.ts';
 import type { FilmRecord } from '../storage/db.ts';
 import { allTools } from '../tools/registry.ts';
 import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio } from './common.tsx';
+import { Templates } from './Blocks.tsx';
 import { Portrait } from './Panels.tsx';
 
 /** A size people can read: small files in kB, the rest in MB. */
@@ -19,7 +21,7 @@ export function Dialogs() {
   const s = useStudio(), d = s.ui.dialog, close = () => s.set({ dialog: null });
   if (!d) return null;
   if (typeof d === 'object') return <CharacterDialog id={d.character} onClose={close} />;
-  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} /> }[d];
+  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} /> }[d];
 }
 
 function Films({ onClose }: { onClose: () => void }) {
@@ -28,11 +30,13 @@ function Films({ onClose }: { onClose: () => void }) {
   return <Dialog title="Films" wide onClose={onClose}>
     <div class="starts">
       <button type="button" class="start" onClick={() => void s.newFilm()}><Icon name="plus" size={26} /><b>Empty film</b><span>Wide, 24 pictures a second</span></button>
-      <button type="button" class="start" onClick={() => void s.open(sampleFilm())}><Icon name="film" size={26} /><b>Sample: The Last Lamp</b><span>A short film to take apart. Made without a network.</span></button>
+      <button type="button" class="start" onClick={() => void s.newFilm().then(() => s.set({ dialog: 'templates' }))}><Icon name="chart" size={26} /><b>Motion graphics</b><span>Start from a ready-made scene: a chart, a title, an app demo</span></button>
       <button type="button" class="start" onClick={() => s.set({ dialog: 'makefilm' })}><Icon name="crew" size={26} /><b>Let the crew make one</b><span>Write an idea and AI agents build it</span></button>
       <button type="button" class="start" onClick={() => input.current!.click()}><Icon name="export" size={26} /><b>Open a file</b><span>A {EXTENSION} film</span></button>
       <input ref={input} type="file" hidden accept={`${EXTENSION},.json,application/zip`} onChange={async (e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) try { await s.openFile(f); } catch (error) { s.note(error instanceof Error ? error.message : 'The file could not be opened.', 'error'); } }} />
     </div>
+    <h3>Samples to take apart</h3>
+    <div class="samples">{(Object.keys(SAMPLES) as SampleId[]).map((id) => <button type="button" key={id} onClick={() => void sampleFilm(id).then((f) => s.open(f)).catch(() => s.note('The sample could not be read. Load the page again.', 'error'))}><Icon name={SAMPLES[id].icon} size={18} /><b>{SAMPLES[id].name}</b><span>{SAMPLES[id].about}</span></button>)}</div>
     <h3>On this device</h3>
     {films === null ? <p class="hint">Reading…</p> : films.length === 0 ? <p class="blank">No films yet.</p> : <div class="films">{films.map((f) => <div class={`film ${f.id === s.project.id ? 'on' : ''}`} key={f.id}>
       <button type="button" onClick={() => (f.id === s.project.id ? onClose() : void s.open(f.project))}>{f.poster ? <img src={f.poster} alt="" /> : <span class="ph" />}<b>{f.name}</b><small>{f.scenes} {f.scenes === 1 ? 'scene' : 'scenes'}, {Math.round(f.seconds)}s · {new Date(f.updatedAt).toLocaleDateString()}</small></button>
@@ -110,19 +114,20 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
 }
 
 function MakeFilm({ onClose }: { onClose: () => void }) {
-  const s = useStudio(), [idea, setIdea] = useState(''), [seconds, setSeconds] = useState(30), [style, setStyle] = useState(''), [voices, setVoices] = useState(false), [art, setArt] = useState(false), [pause, setPause] = useState(true), [fresh, setFresh] = useState(s.project.scenes.some((x) => x.layers.length)), on = s.gatewayState.status === 'on', ready = !!s.settings.brain.model;
+  const s = useStudio(), [kind, setKind] = useState<FilmKind>('story'), [idea, setIdea] = useState(''), [seconds, setSeconds] = useState(30), [style, setStyle] = useState(''), [voices, setVoices] = useState(false), [art, setArt] = useState(false), [pause, setPause] = useState(true), [fresh, setFresh] = useState(s.project.scenes.some((x) => x.layers.length)), on = s.gatewayState.status === 'on', ready = !!s.settings.brain.model;
   const go = async () => {
     try {
       if (fresh) await s.newFilm({ name: idea.split(/[.\n]/)[0].slice(0, 50) || 'New film' });
-      const crew = await s.crew(); s.set({ dialog: null, right: 'crew' }); await crew.makeFilm({ idea: idea.trim(), seconds, style: style.trim(), voices: voices && on, art: art && on ? 'generated' : 'offline', pause });
+      const crew = await s.crew(); s.set({ dialog: null, right: 'crew' }); await crew.makeFilm({ kind, idea: idea.trim(), seconds, style: style.trim(), voices: voices && on, art: art && on ? 'generated' : 'offline', pause });
     } catch (error) { s.note(error instanceof Error ? error.message : String(error), 'error'); }
   };
   return <Dialog title="Make a film with the crew" onClose={onClose} footer={<Button icon="film" kind="primary" disabled={!idea.trim() || !ready} onClick={go}>Start</Button>}>
-    <Text label="The idea" area rows={4} value={idea} onChange={setIdea} placeholder="A lighthouse keeper’s cat has to light the lamp alone when a storm comes" />
-    <div class="two"><Num label="About how long" suffix="s" min={5} max={300} step={5} value={seconds} onChange={setSeconds} /><Text label="Style, if you have one in mind" value={style} onChange={setStyle} placeholder="Storybook, dusk colours" /></div>
+    <fieldset class="kinds"><legend class="sr">Kind of film</legend>{(Object.keys(KINDS) as FilmKind[]).map((k) => <label key={k} class={kind === k ? 'on' : ''}><input type="radio" name="filmkind" checked={kind === k} onChange={() => setKind(k)} /><b>{KINDS[k].label}</b><span>{KINDS[k].hint}</span></label>)}</fieldset>
+    <Text label="The idea" area rows={4} value={idea} onChange={setIdea} placeholder={KINDS[kind].placeholder} />
+    <div class="two"><Num label="About how long" suffix="s" min={5} max={300} step={5} value={seconds} onChange={setSeconds} /><Text label="Style, if you have one in mind" value={style} onChange={setStyle} placeholder={kind === 'story' ? 'Storybook, dusk colours' : 'Dark, calm, our green #00805f'} /></div>
     {s.project.scenes.some((x) => x.layers.length) && <Check label="Start a new film" hint="Otherwise the crew adds scenes after yours" value={fresh} onChange={setFresh} />}
     <Check label="Stop after each stage so I can look" value={pause} onChange={setPause} />
-    <Check label="Generate backgrounds with mm-gateway" hint={on ? 'Can cost money' : 'mm-gateway is not connected'} value={art && on} onChange={setArt} />
+    {kind === 'story' && <Check label="Generate backgrounds with mm-gateway" hint={on ? 'Can cost money' : 'mm-gateway is not connected'} value={art && on} onChange={setArt} />}
     <Check label="Voice the lines with mm-gateway" hint={on ? 'Can cost money' : 'mm-gateway is not connected. The lines get captions instead.'} value={voices && on} onChange={setVoices} />
     {!ready && <p class="hint bad">The crew needs a language model first. <button type="button" class="link" onClick={() => s.set({ dialog: 'settings' })}>Choose one in Settings</button></p>}
     <p class="hint">Undo takes back the whole run. {BRAINS[s.settings.brain.brain].needsKey ? 'Your provider charges for the words the crew reads and writes.' : ''}</p>
@@ -147,8 +152,8 @@ function CharacterDialog({ id, onClose }: { id: string; onClose: () => void }) {
 
 function Help({ onClose }: { onClose: () => void }) {
   return <Dialog title="How to make a film" wide onClose={onClose}><div class="help">
-    <ol><li><b>Set the scene.</b> Pick a set, weather and objects from the Library. Drag them on the stage, and use the squares to resize.</li><li><b>Cast someone.</b> Make a character and click them to put them in the scene. Move along the timeline and choose what they do and feel from there on.</li><li><b>Make it move.</b> Turn on Auto key, go to a later frame and move something: it travels there. Or draw: pick a pen, draw, step a few frames on, press N and draw again.</li><li><b>Let them speak.</b> Under Sound, type a line. The mouth follows. Then record it.</li><li><b>Add scenes,</b> choose how each comes in with the small button between them, and press Film to watch it all.</li><li><b>Export</b> an MP4, WebM or GIF. It is encoded on your device.</li></ol>
+    <ol><li><b>Set the scene.</b> Pick a set, weather and objects from the Library. Drag them on the stage, and use the squares to resize.</li><li><b>Cast someone.</b> Make a character and click them to put them in the scene. Move along the timeline and choose what they do and feel from there on.</li><li><b>Make it move.</b> Turn on Auto key, go to a later frame and move something: it travels there. Or draw: pick a pen, draw, step a few frames on, press N and draw again.</li><li><b>Let them speak.</b> Under Sound, type a line. The mouth follows. Then record it.</li><li><b>Or explain something.</b> Under Motion graphics, pick a ready-made scene: a title, a chart, a diagram, code, a formula, an app demo. Set a theme in the scene’s panel, change the words and numbers, and add what happens over time.</li><li><b>Add scenes,</b> choose how each comes in with the small button between them, and press Film to watch it all.</li><li><b>Export</b> an MP4, WebM or GIF. It is encoded on your device.</li></ol>
     <div><h3>With and without a network</h3><p>Drawing, characters, sets, animation, sound effects, music, recording, saving and exporting all work offline once this page has loaded.</p><p>Generated pictures, video, music and voices need a running mm-gateway. The crew needs a language model, which can run offline on your own computer.</p>
-      <h3>Keys</h3><dl>{[['Space', 'Play or pause the scene'], ['Shift Space', 'Play the film'], ['← →', 'One frame (Shift: ten)'], ['Home End', 'First or last frame'], ['V P B M E F', 'Select, pencil, ink, marker, eraser, fill'], ['[ ]', 'Smaller or bigger brush'], ['N, Shift N', 'New or copied drawing here'], ['K', 'Set a key on the layer'], ['Ctrl Z, Ctrl Shift Z', 'Undo, redo'], ['Ctrl D, Delete', 'Copy or delete'], ['Alt arrows', 'Nudge the layer'], ['Ctrl S', 'Save a film file']].map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl></div>
+      <h3>Keys</h3><dl>{[['Space', 'Play or pause the scene'], ['Shift Space', 'Play the film'], ['← →', 'One frame (Shift: ten)'], ['Home End', 'First or last frame'], ['V P B M E F', 'Select, pencil, ink, marker, eraser, fill'], ['[ ]', 'Smaller or bigger brush'], ['N, Shift N', 'New or copied drawing here'], ['K', 'Set a key on the layer'], ['Ctrl Z, Ctrl Shift Z', 'Undo, redo'], ['Ctrl D, Delete', 'Copy or delete'], ['Alt arrows', 'Nudge the layer'], ['Ctrl S', 'Save a film file']].map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl><p class="hint">Icons by <a href="./third-party.txt" target="_blank" rel="noopener">Lucide, formulas by MathJax</a>.</p></div>
   </div></Dialog>;
 }

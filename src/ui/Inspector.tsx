@@ -5,6 +5,7 @@ import { checkFilm } from '../engine/check.ts';
 import { FONTS } from '../engine/render.ts';
 import { PROPS } from '../engine/props.ts';
 import { ACTIONS, EASES, EXPRESSIONS, TRANSFORM_PROPS, TRANSITIONS, type AudioClip, type Content, type Ease, type Layer } from '../engine/types.ts';
+import { BlockPanel, isBlock, MotionSection, ThemeSection } from './Blocks.tsx';
 import { AnimNum, Button, Check, Color, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
 import { deleteSelected, duplicateLayer, editClip, editLayer, editScene, setCamera, setLineText, setProp, toggleCameraKey, toggleKey, tool } from './edit.ts';
 
@@ -26,6 +27,7 @@ function ScenePanel() {
       <div class="two"><Select label="Picture" value={`${p.width}x${p.height}`} options={sizes(p.width, p.height)} onChange={(v) => { const [width, height] = v.split('x').map(Number); void tool('update_film', { width, height }); }} /><Select label="Frame rate" value={String(fps)} options={[...new Set([12, 15, 24, 25, 30, 60, fps])].sort((a, b) => a - b).map((n) => ({ id: String(n), name: `${n} a second` }))} onChange={(v) => void tool('update_film', { fps: Number(v) })} /></div>
       <Check label="Captions" hint="Show the spoken lines in the picture" value={p.captions} onChange={(v) => void tool('update_film', { captions: v })} />
     </section>
+    <ThemeSection />
     <section><h3>Check</h3>{issues.length === 0 ? <p class="hint">No problems found.</p> : <ul class="issues">{issues.slice(0, 12).map((i, n) => <li key={n} class={i.level}>{i.scene && <b>{i.scene}</b>} {i.text}</li>)}{issues.length > 12 && <li>and {issues.length - 12} more</li>}</ul>}</section>
   </>;
 }
@@ -54,7 +56,8 @@ function LayerPanel({ layer }: { layer: Layer }) {
   const same = Math.abs(sample(t.scaleX, f)) === Math.abs(sample(t.scaleY, f));
   return <>
     <section><div class="title"><Text label="Layer" value={layer.name} onChange={(v) => set('Rename layer', (l) => { l.name = v; }, 'lname')} /><Button icon="copy" tip="Copy layer (Ctrl+D)" onClick={duplicateLayer} /><Button icon="trash" tip="Delete layer (Delete)" onClick={deleteSelected} /></div></section>
-    <ContentPanel layer={layer} set={set} />
+    {isBlock(layer.content) ? <BlockPanel layer={layer} /> : <ContentPanel layer={layer} set={set} />}
+    {layer.content.type !== 'character' && <MotionSection layer={layer} />}
     <section><h3>Place</h3>
       <div class="two">{num('x', 'X')}{num('y', 'Y')}</div>
       <div class="two"><AnimNum label={same ? 'Size' : 'Width'} anim={{ value: Math.abs(t.scaleX.value), keys: t.scaleX.keys.map((k) => ({ ...k, value: Math.abs(k.value) })) }} frame={f} step={0.05} min={0.01} digits={2} onChange={(v) => { setProp(layer, 'scaleX', v * Math.sign(sample(t.scaleX, f) || 1)); if (same) setProp(layer, 'scaleY', v * Math.sign(sample(t.scaleY, f) || 1)); }} onKey={(has) => toggleKey(layer, ['scaleX', 'scaleY'], has)} />{num('rotation', 'Turn', { suffix: '°' })}</div>
@@ -94,15 +97,18 @@ function ContentPanel({ layer, set }: { layer: Layer; set: (label: string, fn: (
       <Text label="Words" area rows={2} value={c.text} onChange={(v) => edit('text', 'Change text', (x) => { x.text = v; }, 'text')} />
       <div class="two"><Select label="Letters" value={c.font} options={Object.keys(FONTS)} onChange={(v) => edit('text', 'Change font', (x) => { x.font = v; })} /><Num label="Size" value={c.size} min={4} onChange={(v) => edit('text', 'Change size', (x) => { x.size = v; }, 'tsize')} /></div>
       <div class="two"><Color label="Colour" value={c.color} onChange={(v) => edit('text', 'Change colour', (x) => { x.color = v; }, 'tcol')} /><Select label="Appears" value={c.effect} options={{ none: 'At once', typewriter: 'Typed', rise: 'Rising', pop: 'With a pop', words: 'Word by word', letters: 'Letter by letter', wave: 'In a wave', scramble: 'Out of a scramble' }} onChange={(v) => edit('text', 'Change effect', (x) => { x.effect = v; })} /></div>
+      <div class="two"><Num label="Weight" value={c.weight} step={100} min={100} max={900} onChange={(v) => edit('text', 'Change weight', (x) => { x.weight = Math.round(v); }, 'tweight')} /><Num label="Wrap at" value={c.width} min={0} step={10} onChange={(v) => edit('text', 'Change width', (x) => { x.width = v; }, 'twidth')} /></div>
+      <div class="two"><Check label="Colour *these* words" value={!!c.accent} onChange={(v) => edit('text', 'Accent', (x) => { if (v) x.accent = '@accent'; else delete x.accent; })} />{c.accent && <Color label="In" value={c.accent} onChange={(v) => edit('text', 'Accent', (x) => { x.accent = v; }, 'tacc')} />}</div>
       <div class="two"><Check label="Outline" value={!!c.outline} onChange={(v) => edit('text', 'Change outline', (x) => { x.outline = v ? '#ffffff' : ''; })} />{c.outline && <Color label="Outline" value={c.outline} onChange={(v) => edit('text', 'Change outline', (x) => { x.outline = v; }, 'tout')} />}</div></section>;
     case 'shape': return <section><h3>{nice(c.kind)}</h3><div class="two"><Num label="Width" value={c.width} min={1} onChange={(v) => edit('shape', 'Change width', (x) => { x.width = v; }, 'sw')} /><Num label="Height" value={c.height} min={1} onChange={(v) => edit('shape', 'Change height', (x) => { x.height = v; }, 'sh')} /></div>
       <div class="two"><Color label="Fill" value={c.fill} onChange={(v) => edit('shape', 'Change fill', (x) => { x.fill = v; }, 'sf')} /><Color label="Line" value={c.stroke || '#2a2433'} onChange={(v) => edit('shape', 'Change line', (x) => { x.stroke = v; x.strokeWidth ||= 6; }, 'ss')} /></div>
-      <div class="two"><Num label="Line width" value={c.strokeWidth} min={0} onChange={(v) => edit('shape', 'Change line', (x) => { x.strokeWidth = v; }, 'sl')} />{c.kind === 'rect' ? <Num label="Corners" value={c.radius} min={0} onChange={(v) => edit('shape', 'Change corners', (x) => { x.radius = v; }, 'sr')} /> : (c.kind === 'star' || c.kind === 'polygon') && <Num label="Points" value={c.sides} min={3} max={64} onChange={(v) => edit('shape', 'Change points', (x) => { x.sides = Math.round(v); }, 'sp')} />}</div></section>;
+      <div class="two"><Num label="Line width" value={c.strokeWidth} min={0} onChange={(v) => edit('shape', 'Change line', (x) => { x.strokeWidth = v; }, 'sl')} />{c.kind === 'rect' ? <Num label="Corners" value={c.radius} min={0} onChange={(v) => edit('shape', 'Change corners', (x) => { x.radius = v; }, 'sr')} /> : (c.kind === 'star' || c.kind === 'polygon') && <Num label="Points" value={c.sides} min={3} max={64} onChange={(v) => edit('shape', 'Change points', (x) => { x.sides = Math.round(v); }, 'sp')} />}</div>
+      <div class="two"><Check label="Two colours" value={!!c.fill2} onChange={(v) => edit('shape', 'Gradient', (x) => { if (v) { x.fill2 = '@accent2'; x.angle = 45; } else { delete x.fill2; delete x.angle; } })} />{c.fill2 && <Color label="To" value={c.fill2} onChange={(v) => edit('shape', 'Gradient', (x) => { x.fill2 = v; }, 'sf2')} />}</div></section>;
     case 'prop': { const d = PROPS[c.kind]; return <section><h3>{d?.label}</h3><div class="colors">{d?.parts.map((part, i) => <Color key={i} label={nice(part)} value={c.colors[i] || d.colors[i]} onChange={(v) => edit('prop', 'Change colour', (x) => { while (x.colors.length <= i) x.colors.push(''); x.colors[i] = v; }, `pc${i}`)} />)}</div>
       <div class="two"><Num label="Own movement" value={c.speed} step={0.25} min={0} max={20} digits={2} onChange={(v) => edit('prop', 'Change speed', (x) => { x.speed = v; }, 'ps')} /><Button onClick={() => edit('prop', 'Rearrange', (x) => { x.seed += 1; })}>Rearrange</Button></div></section>; }
     case 'drawing': return <section><h3>Drawing</h3><p class="hint">{c.cels.length === 0 ? 'Choose a pen above the stage and draw.' : `${c.cels.length} ${c.cels.length === 1 ? 'drawing' : 'drawings'}. Each stays until the next one, so go on a few frames and draw again.`}</p>
       {c.cels.some((x) => x.frame === f - layer.start) && <Button icon="trash" onClick={() => edit('drawing', 'Delete drawing', (x) => { x.cels = x.cels.filter((q) => q.frame !== f - layer.start); })}>Delete the drawing here</Button>}</section>;
-    default: { const a = p.assets.find((x) => x.id === c.assetId); return <section><h3>{c.type === 'video' ? 'Video' : 'Picture'}</h3><p class="hint">{a ? `${a.name}${a.provenance.origin === 'gateway' ? ', made by mm-gateway' : ''}` : 'The material is missing.'}</p>{c.type === 'video' && <div class="two"><Num label="Skip" suffix="s" digits={2} step={0.1} min={0} value={c.offset} onChange={(v) => edit('video', 'Trim video', (x) => { x.offset = v; }, 'vo')} /><Check label="Loop" value={c.loop} onChange={(v) => edit('video', 'Loop video', (x) => { x.loop = v; })} /></div>}</section>; }
+    case 'image': case 'video': { const a = p.assets.find((x) => x.id === c.assetId); return <section><h3>{c.type === 'video' ? 'Video' : 'Picture'}</h3><p class="hint">{a ? `${a.name}${a.provenance.origin === 'gateway' ? ', made by mm-gateway' : ''}` : 'The material is missing.'}</p>{c.type === 'video' && <div class="two"><Num label="Skip" suffix="s" digits={2} step={0.1} min={0} value={c.offset} onChange={(v) => edit('video', 'Trim video', (x) => { x.offset = v; }, 'vo')} /><Check label="Loop" value={c.loop} onChange={(v) => edit('video', 'Loop video', (x) => { x.loop = v; })} /></div>}</section>; }
   }
 }
 

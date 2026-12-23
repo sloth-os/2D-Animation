@@ -46,7 +46,7 @@ export function drawPlot(c: Plot, d: Draw) {
   const strong = emphasis(c.cues, d, 0.18), drawn = go(d.t, 0.35, Math.max(0.05, c.seconds), 'inOut'), which = (target: string) => { const k = target.trim().toLowerCase(), i = curves.findIndex((q) => q.name.toLowerCase() === k || q.source.toLowerCase() === k); return i >= 0 ? i : /^\d+$/.test(k) && curves[Number(k) - 1] ? Number(k) - 1 : 0; };
   ctx.save(); ctx.beginPath(); ctx.rect(-w / 2, -h / 2 - fs, w, h + 2 * fs); ctx.clip();
   for (const q of c.cues) if (q.do === 'area' && at(q, d.fps) <= d.t && f.length) {
-    const m = q.text.match(/-?[\d.]+(?:e-?\d+)?(?=\s*(?:\.\.|to|,|–|$))/gi)?.map((x) => Number(x.replace(/\.+$/, ''))) ?? [], i = which(q.target), a = Math.min(m[0] ?? x0, m[1] ?? x1), b = Math.max(m[0] ?? x0, m[1] ?? x1), k = go(d.t, at(q, d.fps), 1), to = lerp(a, b, k); ctx.beginPath(); ctx.moveTo(X(a), Y(0));
+    const m = q.text.split(/\.\.+|\bto\b|,|–/).map((x) => parseFloat(x)).filter(Number.isFinite), i = which(q.target), a = Math.min(m[0] ?? x0, m[1] ?? x1), b = Math.max(m[0] ?? x0, m[1] ?? x1), k = go(d.t, at(q, d.fps), 1), to = lerp(a, b, k); ctx.beginPath(); ctx.moveTo(X(a), Y(0));
     for (let s = 0; s <= 120; s++) { const x = lerp(a, to, s / 120), y = f[i](x); if (Number.isFinite(y)) ctx.lineTo(X(x), Y(clamp(y, y0 - (y1 - y0), y1 + (y1 - y0)))); } ctx.lineTo(X(to), Y(0)); ctx.closePath(); ctx.fillStyle = alpha(colors[i % 8], 0.24); ctx.fill();
   }
   f.forEach((run, i) => {

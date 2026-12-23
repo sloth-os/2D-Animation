@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { setKey } from '../engine/anim.ts';
 import { spans, timecode } from '../engine/film.ts';
 import { CAMERA_PROPS, TRANSFORM_PROPS, TRANSITIONS, type Anim, type AudioClip, type Layer } from '../engine/types.ts';
+import { paint } from '../engine/motion/theme.ts';
 import { Button, drag, Icon, nice, studio, useStudio } from './common.tsx';
 import { addScene, deleteScene, duplicateScene, editClip, editLayer, editScene, moveScene, newCel, reorder } from './edit.ts';
 
 const HEAD = 170;
-const LAYER_ICON: Record<string, string> = { drawing: 'pencil', shape: 'shapes', text: 'text', image: 'image', video: 'film', prop: 'image', character: 'crew' };
+const LAYER_ICON: Record<string, string> = { drawing: 'pencil', shape: 'shapes', text: 'text', image: 'image', video: 'film', prop: 'image', character: 'crew', number: 'number', icon: 'spark', chart: 'chart', plot: 'curve', diagram: 'diagram', code: 'code', formula: 'formula', screen: 'screen' };
 
 export function Timeline() {
   const s = useStudio(), p = s.project, ui = s.ui, scene = s.scene, [px, setPx] = useState(7), scroller = useRef<HTMLDivElement>(null);
@@ -70,7 +71,7 @@ function Keys({ anims, px, onMove }: { anims: Anim[]; px: number; onMove: (from:
 function LayerRow({ layer, px, width }: { layer: Layer; px: number; width: number }) {
   const s = studio, scene = s.scene, end = layer.end ?? scene.duration, c = layer.content, on = s.ui.layerId === layer.id;
   const edge = (e: PointerEvent, side: 'start' | 'end') => { e.stopPropagation(); const from = side === 'start' ? layer.start : end; drag(e, (dx) => editLayer(layer.id, 'Change timing', (l) => { const f = Math.round(from + dx / px); if (side === 'start') l.start = Math.max(0, Math.min(f, end - 1)); else l.end = f >= scene.duration ? null : Math.max(layer.start + 1, f); }, `edge-${side}`)); };
-  const marks = c.type === 'drawing' ? c.cels.map((x) => ({ f: x.frame + layer.start, cls: `cel ${x.strokes.length ? '' : 'blank'}`, t: 'Drawing' })) : c.type === 'character' ? c.actions.filter((a, i) => i || a.frame).map((a) => ({ f: a.frame, cls: 'cue', t: nice(a.action) })) : [];
+  const marks = c.type === 'drawing' ? c.cels.map((x) => ({ f: x.frame + layer.start, cls: `cel ${x.strokes.length ? '' : 'blank'}`, t: 'Drawing' })) : c.type === 'character' ? c.actions.filter((a, i) => i || a.frame).map((a) => ({ f: a.frame, cls: 'cue', t: nice(a.action) })) : 'cues' in c ? c.cues.map((q) => ({ f: q.frame + layer.start, cls: 'cue', t: nice(q.do) })) : [];
   return <div class={`row ${on ? 'selected' : ''} ${layer.visible ? '' : 'dim'}`}>
     <div class="head">
       <button type="button" class="name" onClick={() => s.select(layer.id)} onDblClick={() => s.set({ right: 'inspect' })}><Icon name={LAYER_ICON[c.type]} size={15} /><span>{layer.name}</span></button>
@@ -79,10 +80,10 @@ function LayerRow({ layer, px, width }: { layer: Layer; px: number; width: numbe
       <button type="button" class="mini" title={layer.locked ? 'Unlock' : 'Lock'} aria-label={`${layer.locked ? 'Unlock' : 'Lock'} ${layer.name}`} onClick={() => editLayer(layer.id, 'Lock or unlock', (l) => { l.locked = !l.locked; })}><Icon name={layer.locked ? 'lock' : 'unlock'} size={14} /></button>
     </div>
     <div class="lane" style={{ width: `${width}px` }} onPointerDown={() => s.select(layer.id)}>
-      <div class={`bar ${c.type}`} style={{ left: `${layer.start * px}px`, width: `${Math.max(2, (end - layer.start) * px)}px` }}><i class="edge l" onPointerDown={(e) => edge(e, 'start')} /><i class="edge r" onPointerDown={(e) => edge(e, 'end')} /></div>
+      <div class={`bar ${c.type}`} style={{ left: `${layer.start * px}px`, width: `${Math.max(2, (end - layer.start) * px)}px` }}><i class="edge l" onPointerDown={(e) => edge(e, 'start')} />{layer.motion && layer.motion.enter !== 'none' && <span class="coming" style={{ width: `${layer.motion.enterFrames * px}px` }} />}{layer.motion && layer.motion.exit !== 'none' && <span class="going" style={{ width: `${layer.motion.exitFrames * px}px` }} />}<i class="edge r" onPointerDown={(e) => edge(e, 'end')} /></div>
       {marks.map((m, i) => <button type="button" key={`${m.f}-${i}`} class={`mark ${m.cls}`} style={{ left: `${(m.f + (c.type === 'drawing' ? 0 : 0.5)) * px}px` }} title={`${m.t} at frame ${m.f + 1}`} aria-label={`${m.t} at frame ${m.f + 1}`} onPointerDown={(e) => {
         e.stopPropagation(); let at = m.f;
-        drag(e, (dx) => { const to = Math.max(layer.start, Math.round(m.f + dx / px)); if (to === at) return; const a = at; at = to; editLayer(layer.id, 'Move in time', (l) => { const list = l.content.type === 'drawing' ? l.content.cels : l.content.type === 'character' ? l.content.actions : [], k = l.content.type === 'drawing' ? l.start : 0, own = list.find((x) => x.frame === a - k); if (own && !list.some((x) => x.frame === to - k)) { own.frame = to - k; (list as { frame: number }[]).sort((x, y) => x.frame - y.frame); } else at = a; }, 'retime'); }, (moved) => { if (!moved) { s.select(layer.id); s.seek(m.f); } });
+        drag(e, (dx) => { const to = Math.max(layer.start, Math.round(m.f + dx / px)); if (to === at) return; const a = at; at = to; editLayer(layer.id, 'Move in time', (l) => { const list = l.content.type === 'drawing' ? l.content.cels : l.content.type === 'character' ? l.content.actions : 'cues' in l.content ? l.content.cues : [], cued = 'cues' in l.content, k = l.content.type === 'drawing' || cued ? l.start : 0, own = list.find((x) => x.frame === a - k && (!cued || nice((x as unknown as { do: string }).do) === m.t)); if (own && (cued || !list.some((x) => x.frame === to - k))) { own.frame = to - k; (list as { frame: number }[]).sort((x, y) => x.frame - y.frame); } else at = a; }, 'retime'); }, (moved) => { if (!moved) { s.select(layer.id); s.seek(m.f); } });
       }}>{m.cls === 'cue' ? m.t : null}</button>)}
       <Keys px={px} anims={TRANSFORM_PROPS.map((k) => layer.transform[k])} onMove={(a, b) => editLayer(layer.id, 'Move key', (l) => TRANSFORM_PROPS.forEach((k) => shift(l.transform[k], a, b)), 'layerkey')} />
     </div>
@@ -98,6 +99,9 @@ function ClipRow({ clip, px, width, offset }: { clip: AudioClip; px: number; wid
   </div>;
 }
 
+/** A number for each object, to notice when it is another one. */
+const stamps = new WeakMap<object, number>(); let stampCount = 0;
+const stamp = (x: unknown) => { if (!x || typeof x !== 'object') return 0; if (!stamps.has(x)) stamps.set(x, ++stampCount); return stamps.get(x)!; };
 const posters = new Map<string, { scene: unknown; cast: unknown; media: number; url: string }>();
 function SceneStrip() {
   const s = useStudio(), p = s.project, [, bump] = useState(0);
@@ -106,10 +110,10 @@ function SceneStrip() {
     if (s.ui.playing || s.team?.busy) return;
     const t = setTimeout(async () => {
       for (const [i, scene] of p.scenes.entries()) {
-        const own = posters.get(scene.id);
-        if (own?.scene === scene && own.cast === p.characters && own.media === p.assets.length) continue;
+        const own = posters.get(scene.id), cast = [p.characters, p.theme, p.width, p.height].map((x, n) => (n < 2 ? stamp(x) : x)).join();
+        if (own?.scene === scene && own.cast === cast && own.media === p.assets.length) continue;
         const r = await s.renderFrame(i, Math.floor(scene.duration / 2), 200).catch(() => null);
-        if (r) posters.set(scene.id, { scene, cast: p.characters, media: p.assets.length, url: `data:${r.mimeType};base64,${r.data}` });
+        if (r) posters.set(scene.id, { scene, cast, media: p.assets.length, url: `data:${r.mimeType};base64,${r.data}` });
       }
       bump((n) => n + 1);
     }, 350);
@@ -117,8 +121,8 @@ function SceneStrip() {
   }, [p, s.ui.playing, s.team?.busy]);
   return <div class="strip" role="list" aria-label="Scenes">
     {p.scenes.map((scene, i) => <div role="listitem" key={scene.id} class={`shot ${scene.id === s.scene.id ? 'on' : ''}`} draggable onDragStart={(e) => e.dataTransfer!.setData('text/scene', scene.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer!.getData('text/scene'); if (id) { e.preventDefault(); e.stopPropagation(); moveScene(id, i); } }}>
-      {i > 0 && <button type="button" class={`join ${scene.transition.type}`} title={`Transition: ${nice(scene.transition.type)}. Click to change.`} aria-label={`Transition into scene ${i + 1}: ${scene.transition.type}`} onClick={() => editScene('Change transition', (d) => { const n = TRANSITIONS[(TRANSITIONS.indexOf(d.transition.type) + 1) % TRANSITIONS.length]; d.transition = { type: n, frames: n === 'cut' ? 0 : d.transition.frames || Math.round(p.fps / 2) }; }, undefined, scene.id)}>{({ cut: '|', fade: '◐', crossfade: '✕', wipe: '▶', iris: '◎', slide: '⇆' } as const)[scene.transition.type]}</button>}
-      <button type="button" class="card" onClick={() => s.goScene(scene.id)} title={scene.note || scene.name}>{posters.get(scene.id) ? <img src={posters.get(scene.id)!.url} alt="" /> : <span class="ph" style={{ background: scene.background }} />}<span class="cap"><b>{i + 1}</b> {scene.name}<i>{(scene.duration / p.fps).toFixed(1)}s</i></span></button>
+      {i > 0 && <button type="button" class={`join ${scene.transition.type}`} title={`Transition: ${nice(scene.transition.type)}. Click to change.`} aria-label={`Transition into scene ${i + 1}: ${scene.transition.type}`} onClick={() => editScene('Change transition', (d) => { const n = TRANSITIONS[(TRANSITIONS.indexOf(d.transition.type) + 1) % TRANSITIONS.length]; d.transition = { type: n, frames: n === 'cut' ? 0 : d.transition.frames || Math.round(p.fps / 2) }; }, undefined, scene.id)}>{({ cut: '|', fade: '◐', crossfade: '✕', wipe: '▶', iris: '◎', slide: '⇆', push: '⇅', zoom: '⊕', morph: '∞' } as const)[scene.transition.type]}</button>}
+      <button type="button" class="card" onClick={() => s.goScene(scene.id)} title={scene.note || scene.name}>{posters.get(scene.id) ? <img src={posters.get(scene.id)!.url} alt="" /> : <span class="ph" style={{ background: paint(p.theme, scene.background) }} />}<span class="cap"><b>{i + 1}</b> {scene.name}<i>{(scene.duration / p.fps).toFixed(1)}s</i></span></button>
       {scene.id === s.scene.id && <span class="acts"><button type="button" title="Copy scene" aria-label="Copy scene" onClick={() => duplicateScene(scene.id)}><Icon name="copy" size={13} /></button><button type="button" title="Delete scene" aria-label="Delete scene" onClick={() => deleteScene(scene.id)}><Icon name="trash" size={13} /></button></span>}
     </div>)}
     <button type="button" class="shot add" onClick={addScene}><Icon name="plus" /><span>Scene</span></button>
