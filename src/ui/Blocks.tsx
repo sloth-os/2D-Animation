@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { newBlock, newProject } from '../engine/defaults.ts';
 import { blockProblem, cueProblem } from '../engine/motion/block.ts';
 import { readTable } from '../engine/motion/chart.ts';
-import { CUES, isCued } from '../engine/motion/cues.ts';
+import { cueName, CUES, isCued } from '../engine/motion/cues.ts';
 import { readDiagram } from '../engine/motion/diagram.ts';
 import { LOOP_NAMES, MOVE_NAMES, newMotion } from '../engine/motion/enter.ts';
 import { drawIcon, ICONS } from '../engine/motion/icon.ts';
@@ -17,7 +17,7 @@ import { Store } from '../state/store.ts';
 import { motionTools } from '../tools/motion-tools.ts';
 import { runTool } from '../tools/registry.ts';
 import { TEMPLATES } from '../tools/templates.ts';
-import { Button, Check, Color, Dialog, Icon, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
+import { Button, cap, Check, Color, Dialog, Icon, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
 import { add, editLayer, tool } from './edit.ts';
 
 type Block = Exclude<Content, { type: 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' }>;
@@ -47,7 +47,7 @@ export function BlockPanel({ layer }: { layer: Layer }) {
       {c.type === 'code' && <><Text label="Code" area rows={8} value={c.code} onChange={(v) => set('Change code', { code: v }, 'code')} /><div class="two"><Select label="Language" value={c.language} options={LANGUAGES} onChange={(v) => set('Change language', { language: v })} /><Num label="Letters" value={c.size} min={4} digits={1} onChange={(v) => set('Change size', { size: v }, 'size')} /></div><Text label="File name" value={c.title} onChange={(v) => set('Change file name', { title: v }, 'title')} /><div class="two"><Check label="Dark" value={c.dark} onChange={(v) => set('Dark or light', { dark: v })} /><Check label="Line numbers" value={c.lines} onChange={(v) => set('Line numbers', { lines: v })} /></div><Check label="Type it out" hint={c.language === 'terminal' ? 'Lines that start with $ are typed, the rest is printed' : undefined} value={c.typing} onChange={(v) => set('Typing', { typing: v })} />{size}</>}
       {c.type === 'formula' && <><Tex layer={layer} /><div class="two"><Num label="Size" value={c.size} min={4} onChange={(v) => set('Change size', { size: v }, 'size')} /><Color label="Colour" value={c.color || lookFor(studio.project, studio.scene).text} onChange={(v) => set('Change colour', { color: v }, 'col')} /></div><Check label="Write it by hand" value={c.writing} onChange={(v) => set('Writing', { writing: v })} />{size}</>}
       {c.type === 'screen' && <><Text label="Pages" area rows={11} value={c.source} onChange={(v) => set('Change screen', { source: v }, 'src')} /><details class="more"><summary>What can go on a page</summary><ul>{Object.entries(PARTS).map(([k, v]) => <li key={k}><code>{v}</code></li>)}</ul></details><div class="two"><Select label="In a" value={c.device} options={DEVICES} onChange={(v) => set('Change device', { device: v })} /><Text label="Address" value={c.url} onChange={(v) => set('Change address', { url: v }, 'url')} /></div><Check label="Dark" value={c.dark} onChange={(v) => set('Dark or light', { dark: v })} /><Check label="Go closer to taps and typing" value={c.follow} onChange={(v) => set('Follow', { follow: v })} />{size}</>}
-      {wrong && <p class="hint bad">{nice(wrong)}.</p>}
+      {wrong && <p class="hint bad">{cap(wrong)}.</p>}
     </section>
     {isCued(c) && <Cues layer={layer} content={c} />}
   </>;
@@ -80,14 +80,14 @@ function Cues({ layer, content: c }: { layer: Layer; content: Cued }) {
   return <section><h3>What happens <small>over time</small></h3>
     <datalist id={id}>{[...new Set(targets)].slice(0, 80).map((t) => <option key={t} value={t} />)}</datalist>
     {c.cues.map((q, i) => { const v = verbs[q.do], bad = cueProblem(c, q), long = q.do === 'code' || q.do === 'data' || q.do === 'tex'; return <div class="cue-edit" key={i}>
-      <div class="two"><Num label="At" suffix="s" digits={2} step={0.1} min={layer.start / fps} value={(layer.start + q.frame) / fps} onChange={(x) => change('Move cue', (list) => { list[i].frame = Math.max(0, Math.round(x * fps) - layer.start); }, `at${i}`)} /><Select label="It" value={q.do} options={Object.fromEntries(Object.keys(verbs).map((k) => [k, nice(k)])) as Record<string, string>} onChange={(x) => change('Change cue', (list) => { list[i].do = x; })} /></div>
-      {v?.target && <label class="field"><span>{nice(v.target)}</span><input value={q.target} list={id} onInput={(e) => { const x = e.currentTarget.value; change('Change cue', (list) => { list[i].target = x; }, `target${i}`); }} /></label>}
-      {v?.text && <Text label={nice(v.text)} area={long} rows={q.do === 'tex' ? 2 : 5} value={c.type === 'formula' ? draft[i] ?? q.text : q.text} onChange={(x) => { if (c.type === 'formula') { setDraft({ ...draft, [i]: x }); void keep(layer.id, { cues: c.cues.map((k, n) => (n === i ? { ...k, text: x } : k)) }).then(setWhy); } else change('Change cue', (list) => { list[i].text = x; }, `text${i}`); }} />}
-      <div class="row-buttons"><Button onClick={() => s.seek(layer.start + q.frame)}>Go there</Button><Button icon="trash" tip="Remove" onClick={() => { setDraft({}); change('Remove cue', (list) => { list.splice(i, 1); }); }} /></div>{bad && <p class="hint bad">{nice(bad)}.</p>}
+      <div class="two"><Num label="At" suffix="s" digits={2} step={0.1} min={layer.start / fps} value={(layer.start + q.frame) / fps} onChange={(x) => change('Move cue', (list) => { list[i].frame = Math.max(0, Math.round(x * fps) - layer.start); }, `at${i}`)} /><Select label="It" value={q.do} options={Object.fromEntries(Object.keys(verbs).map((k) => [k, cueName(k)])) as Record<string, string>} onChange={(x) => change('Change cue', (list) => { list[i].do = x; })} /></div>
+      {v?.target && <label class="field"><span>{cap(v.target)}</span><input value={q.target} list={id} onInput={(e) => { const x = e.currentTarget.value; change('Change cue', (list) => { list[i].target = x; }, `target${i}`); }} /></label>}
+      {v?.text && <Text label={cap(v.text)} area={long} rows={q.do === 'tex' ? 2 : 5} value={c.type === 'formula' ? draft[i] ?? q.text : q.text} onChange={(x) => { if (c.type === 'formula') { setDraft({ ...draft, [i]: x }); void keep(layer.id, { cues: c.cues.map((k, n) => (n === i ? { ...k, text: x } : k)) }).then(setWhy); } else change('Change cue', (list) => { list[i].text = x; }, `text${i}`); }} />}
+      <div class="row-buttons"><Button onClick={() => s.seek(layer.start + q.frame)}>Go there</Button><Button icon="trash" tip="Remove" onClick={() => { setDraft({}); change('Remove cue', (list) => { list.splice(i, 1); }); }} /></div>{bad && <p class="hint bad">{cap(bad)}.</p>}
     </div>; })}
     {why && <p class="hint bad">{why}</p>}
     <Button icon="plus" class="full" onClick={() => change('Add cue', (list) => { list.push(fresh()); })}>Add at the playhead</Button>
-    <details class="more"><summary>What each one does</summary><dl>{Object.entries(verbs).map(([k, v]) => <><dt>{nice(k)}</dt><dd>{nice(v.does)}.</dd></>)}</dl></details>
+    <details class="more"><summary>What each one does</summary><dl>{Object.entries(verbs).map(([k, v]) => <><dt>{cueName(k)}</dt><dd>{cap(v.does)}.</dd></>)}</dl></details>
   </section>;
 }
 

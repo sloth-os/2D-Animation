@@ -58,6 +58,8 @@ export function AnimNum({ label, anim, frame, onChange, onKey, ...rest }: { labe
   const has = anim.keys.some((k) => k.frame === frame), moving = anim.keys.length > 0;
   return <div class="anim"><Num label={label} value={sample(anim, frame)} onChange={onChange} {...rest} /><button type="button" class={`diamond ${has ? 'here' : moving ? 'moving' : ''}`} title={has ? `Remove the ${label.toLowerCase()} key here` : `Set a ${label.toLowerCase()} key here`} aria-label={has ? `Remove the ${label} key here` : `Set a ${label} key here`} onClick={() => onKey(has)}><Icon name="key" size={14} /></button></div>;
 }
+/** Start a sentence with a capital and leave the rest alone. */
+export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 export const nice = (s: string) => (s ? s[0].toUpperCase() + s.slice(1).replace(/([A-Z])/g, ' $1').replace(/[_-]/g, ' ').toLowerCase() : s);
 
 export function Dialog({ title, children, wide, onClose, footer }: { title: string; children: ComponentChildren; wide?: boolean; onClose: () => void; footer?: ComponentChildren }) {

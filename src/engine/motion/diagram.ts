@@ -143,7 +143,7 @@ export function drawDiagram(c: Diagram, d: Draw) {
   });
   labels.forEach((f) => f());
   // Pulses that run along the arrows.
-  const pulses: { x: number; y: number; k: number; text: string }[] = [], touched = new Map<number, number>();
+  const pulses: { x: number; y: number; k: number; text: string; below: boolean }[] = [], touched = new Map<number, number>();
   for (const q of c.cues) if (q.do === 'flow') {
     const way_ = q.target.split(/\s*(?:->|→|>|,)\s*/).map(key).filter(Boolean).map((x) => g.nodes.findIndex((m) => m.id === x)), hop = 0.75, t = d.t - at(q, d.fps);
     if (t < 0 || t > hop * way_.length) continue;
@@ -153,7 +153,7 @@ export function drawDiagram(c: Diagram, d: Draw) {
     const j = g.edges.findIndex((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a)); if (j < 0) continue;
     const back = g.edges[j].from !== a, [x, y] = on(paths[j], back ? 1 - k : k);
     for (let s = 1; s <= 6; s++) { const kk = clamp(k - s * 0.035, 0, 1), [tx, ty] = on(paths[j], back ? 1 - kk : kk); ctx.save(); ctx.globalAlpha *= 0.32 * (1 - s / 7); ctx.beginPath(); ctx.arc(tx, ty, size * 0.34 * (1 - s / 9), 0, 7); ctx.fillStyle = look.accent; ctx.fill(); ctx.restore(); }
-    pulses.push({ x, y, k, text: q.text });
+    pulses.push({ x, y, k, text: q.text, below: !!g.edges[j].label && way === 'right' });
   }
   g.nodes.forEach((m, i) => {
     const k = go(d.t, starts[i], 0.45, 'back'); if (k <= 0) return;
@@ -166,7 +166,7 @@ export function drawDiagram(c: Diagram, d: Draw) {
     else { setFont(ctx, size, 650, look.font); const w = Math.min(ctx.measureText(m.name).width, b.w - size * (m.icon ? 2.6 : 1)), left = m.icon ? -(w + size * 1.6) / 2 : -w / 2; if (m.icon) drawIcon(ctx, m.icon, left + size * 0.6, mid, size * 1.25, size * 1.25, color, 2.1); write(ctx, m.name, left + (m.icon ? size * 1.6 : 0), mid, { size, weight: 650, font: look.font, color: look.text, max: b.w - size * (m.icon ? 2.6 : 1) }); if (m.note) write(ctx, m.note, 0, size * 0.62, { size: size * 0.7, weight: 450, font: look.font, color: look.muted, align: 'center', max: b.w - size }); }
     ctx.restore();
   });
-  for (const p of pulses) { ctx.save(); ctx.beginPath(); ctx.arc(p.x, p.y, size * 0.38, 0, 7); ctx.fillStyle = look.accent; ctx.fill(); ctx.strokeStyle = look.bg; ctx.lineWidth = line; ctx.stroke(); if (p.text) { setFont(ctx, size * 0.78, 700, look.font); const w = ctx.measureText(p.text).width + size * 0.9; round(ctx, p.x - w / 2, p.y - size * 1.95, w, size * 1.3, size * 0.35); ctx.fillStyle = look.accent; ctx.fill(); write(ctx, p.text, p.x, p.y - size * 1.28, { size: size * 0.78, weight: 700, font: look.font, color: look.dark ? look.bg : '#ffffff', align: 'center' }); } ctx.restore(); }
+  for (const p of pulses) { ctx.save(); ctx.beginPath(); ctx.arc(p.x, p.y, size * 0.38, 0, 7); ctx.fillStyle = look.accent; ctx.fill(); ctx.strokeStyle = look.bg; ctx.lineWidth = line; ctx.stroke(); if (p.text) { const drop = p.below ? size * 2.6 : 0; setFont(ctx, size * 0.78, 700, look.font); const w = ctx.measureText(p.text).width + size * 0.9; round(ctx, p.x - w / 2, p.y - size * 1.95 + drop, w, size * 1.3, size * 0.35); ctx.fillStyle = look.accent; ctx.fill(); write(ctx, p.text, p.x, p.y - size * 1.28 + drop, { size: size * 0.78, weight: 700, font: look.font, color: look.dark ? look.bg : '#ffffff', align: 'center' }); } ctx.restore(); }
 }
 export function diagramProblem(c: Diagram): string | null {
   const g = readDiagram(c.source);

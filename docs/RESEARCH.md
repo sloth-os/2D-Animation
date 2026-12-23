@@ -68,7 +68,7 @@ What others are built on: [Remotion, Motion Canvas and Revideo compared](https:/
 
 Libraries used: [MathJax](https://docs.mathjax.org/en/v4.0/server/direct.html) sets formulas without a page, and 248 outlines come from [Lucide](https://lucide.dev). Charts, diagrams, code colouring and curves are the studio's own, because each has to be drawn at any moment of its movement, the same way in a browser and in Node.
 
-The population figures in the data sample are the World Bank's, read through FRED: [world](https://fred.stlouisfed.org/data/SPPOPTOTLWLD), [China](https://fred.stlouisfed.org/data/POPTOTCNA647NWDB), [India](https://fred.stlouisfed.org/data/POPTOTINA647NWDB), [United States](https://fred.stlouisfed.org/data/POPTOTUSA647NWDB), [Brazil](https://fred.stlouisfed.org/data/POPTOTBRA647NWDB), [Pakistan](https://fred.stlouisfed.org/data/POPTOTPKA647NWDB), [Nigeria](https://fred.stlouisfed.org/data/POPTOTNGA647NWDB), [Japan](https://fred.stlouisfed.org/data/POPTOTJPA647NWDB) and [Russia](https://fred.stlouisfed.org/data/POPTOTRUA647NWDB).
+The population figures in the data sample are the World Bank's, read through FRED, the St. Louis Fed's database: the series SPPOPTOTLWLD for the world, and POPTOTCNA647NWDB and its sisters for each country.
 
 ## Not chosen
 

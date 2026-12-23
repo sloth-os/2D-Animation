@@ -70,7 +70,7 @@ Under **Films**, open a sample of the kind you want, or choose **Motion graphics
 
 | Kind of video | What it is built from |
 |---|---|
-| Motion graphics | Moving words, shapes that grow into each other, icons drawn by a pen, eleven moving backgrounds, entrances, exits and nine ways between scenes |
+| Motion graphics | Moving words, shapes that grow into each other, icons drawn by a pen, ten moving backgrounds, entrances, exits and eight ways between scenes |
 | Data visualization | Columns, bars, stacked, lines, area, scatter, pie, donut and a race over time, with highlights, notes and sources |
 | Science and tech explainers | Diagrams with pulses along the arrows, code that changes, handwritten formulas, curves with points and tangents, terminals |
 | Product promos | Features beside a device, cards, big numbers, logo and end card, wide or tall |

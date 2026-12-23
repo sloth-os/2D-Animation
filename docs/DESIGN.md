@@ -17,7 +17,7 @@ A tool has a name, a schema, a plain error for each mistake, and three marks: wh
 
 | Folder | What it holds |
 |---|---|
-| `src/engine` | Keys and easing, film time, puppets, 55 sets and props, strokes, the renderer, lip sync, the synthesiser and the mixer. No browser and no network |
+| `src/engine` | Keys and easing, film time, puppets, motion graphics, 65 sets and props, strokes, the renderer, lip sync, the synthesiser and the mixer. No browser and no network |
 | `src/state`, `src/storage` | Undo, decoded material, IndexedDB, `.2dfilm` files |
 | `src/tools` | The tools and their schemas |
 | `src/gateway` | The mm-gateway client (a thin layer over the mm-gateway-ts SDK that adds polling, clear errors and downloads), the job queue, and putting results in the film |

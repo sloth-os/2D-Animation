@@ -5,7 +5,7 @@ import { filmLength, locate, spans } from './engine/film.ts';
 import { mouthFromAudio } from './engine/lipsync.ts';
 import { mixdown } from './engine/mix.ts';
 import { caption, renderFilm, renderScene, videosAt } from './engine/render.ts';
-import type { Asset, BrushTool, Project, Provenance } from './engine/types.ts';
+import type { Asset, BrushTool, Project, Provenance, Scene } from './engine/types.ts';
 import { blobToDataUri, GatewayClient, type GatewayModel, type GatewayVoice, type Modality } from './gateway/client.ts';
 import { JobQueue, type Job } from './gateway/jobs.ts';
 import { placeResult, voiceLine } from './gateway/place.ts';
@@ -36,6 +36,9 @@ export type GatewayState = { status: 'off' | 'checking' | 'on' | 'unreachable'; 
 const DEFAULTS: Settings = {
   gatewayUrl: '', gatewayKey: '', brain: { brain: 'local', model: '', key: '', baseUrl: 'http://localhost:11434/v1', images: false }, rememberKeys: false, askBeforeSpending: true, mcpServers: [], mcpOn: true,
 };
+
+/** The frame at which a scene looks like itself: its middle when its layers build up, else its first. */
+const settled = (scene: Scene) => (scene.layers.some((l) => 'cues' in l.content || (l.motion && l.motion.enter !== 'none')) ? Math.floor(scene.duration / 2) : 0);
 
 /** The running studio: the open film, its material, and everything outside it that it can talk to. */
 export class Studio implements GatewayHost {
@@ -135,8 +138,8 @@ export class Studio implements GatewayHost {
     if (this.team?.busy) this.team.stop();
     if (this.saveState !== 'saved') await this.saveNow();
     this.stop(); this.media.clear(); this.team = null;
-    this.ui = { ...this.ui, sceneId: project.scenes[0].id, frame: 0, layerId: null, clipId: null, camera: false, dialog: null };
-    this.store.load(project); clearTimeout(this.saver); this.saveState = 'saved'; this.emit();
+    this.ui = { ...this.ui, sceneId: project.scenes[0].id, frame: settled(project.scenes[0]), layerId: null, clipId: null, camera: false, dialog: null };
+    this.resting = this.ui.frame > 0; this.store.load(project); clearTimeout(this.saver); this.saveState = 'saved'; this.emit();
     if (save) await this.saveNow(); else await db.set('lastFilm', project.id).catch(() => {});
     await this.media.load(project);
   }
@@ -207,8 +210,12 @@ export class Studio implements GatewayHost {
 
   // Editing -----------------------------------------------------------------------------------------------------
   select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
-  goScene(id: string, frame = 0) { if (id !== this.ui.sceneId) { this.stop(); this.set({ sceneId: id, frame, layerId: null, clipId: null, camera: false }); } else this.seek(frame); }
-  seek(frame: number) { const was = this.ui.playing; if (was) this.stop(); this.set({ frame: Math.max(0, Math.min(Math.round(frame), this.scene.duration - 1)) }); }
+  /** True while the playhead sits where a scene can be seen whole, and nobody has moved it. Then playing starts from the scene's beginning. */
+  private resting = false;
+  /** Look at a scene. One whose layers all arrive would be blank on its first frame, so it is shown in the middle. */
+  visit(id: string) { const scene = this.project.scenes.find((x) => x.id === id); if (!scene) return; const frame = settled(scene); this.goScene(id, frame); this.resting = frame > 0; }
+  goScene(id: string, frame = 0) { this.resting = false; if (id !== this.ui.sceneId) { this.stop(); this.set({ sceneId: id, frame, layerId: null, clipId: null, camera: false }); } else this.seek(frame); }
+  seek(frame: number) { this.resting = false; const was = this.ui.playing; if (was) this.stop(); this.set({ frame: Math.max(0, Math.min(Math.round(frame), this.scene.duration - 1)) }); }
 
   // Playback ----------------------------------------------------------------------------------------------------
   private audio: AudioContext | null = null;
@@ -217,6 +224,7 @@ export class Studio implements GatewayHost {
   filmFrame = 0;
   play(mode: 'scene' | 'film' = 'scene') {
     if (this.ui.playing) { this.stop(); return; }
+    if (this.resting) this.seek(0);
     const p = this.project, all = spans(p), here = all[this.sceneIndex], atEnd = this.ui.frame >= this.scene.duration - 1;
     const start = mode === 'film' ? here.start + (atEnd && this.sceneIndex === all.length - 1 ? -here.start : this.ui.frame) : here.start + (atEnd ? 0 : this.ui.frame), end = mode === 'film' ? filmLength(p) : here.end, loopFrom = mode === 'film' ? 0 : here.start;
     const token = ++this.playToken, context = (this.audio ??= new AudioContext({ sampleRate: 48000 })), bus = context.createGain();

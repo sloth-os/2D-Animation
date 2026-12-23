@@ -38,6 +38,8 @@ export const CUES: Record<Cued['type'], Record<string, { does: string; target: s
     zoom: { does: 'go close to something; no target goes back out', target: 'a label on the page', text: '' },
   },
 };
+/** What a cue is called for a person. */
+export const cueName = (verb: string) => ({ tex: 'New formula', code: 'New code', data: 'New data', flow: 'Send a pulse', set: 'Change' } as Record<string, string>)[verb] ?? verb[0].toUpperCase() + verb.slice(1);
 export const isCued = (c: Content): c is Cued => 'cues' in c;
 
 /** What a block draws with. `t` is seconds since its layer began. */
