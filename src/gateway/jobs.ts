@@ -97,18 +97,19 @@ export class JobQueue {
       if (task.status !== 'succeeded') throw new Error(task.error?.message ?? `The task ended as ${task.status}.`);
       this.change(id, { state: 'saving', model: task.model, costUsd: task.usage?.cost ?? undefined });
       const assets = await this.collect(job, task, client, stop.signal);
-      const done = this.change(id, { state: 'done', assetIds: assets.map((a) => a.id), words: task.outputs[0]?.words ?? undefined });
+      const done = this.change(id, { state: 'done', assetIds: assets.map((a) => a.id), words: task.outputs?.[0]?.words ?? undefined });
       await this.deps.finished(done, assets);
     } catch (error) {
       if (!stop.signal.aborted) this.change(id, { state: 'failed', error: message(error) });
     } finally { this.running.delete(id); }
   }
   private async collect(job: Job, task: GatewayTask, client: GatewayClient, signal: AbortSignal) {
-    if (!task.outputs.length) throw new Error('The gateway finished but returned nothing.');
+    const made = task.outputs ?? [];
+    if (!made.length) throw new Error('The gateway finished but returned nothing.');
     const kind: Asset['kind'] = job.kind === 'image' ? 'image' : job.kind === 'video' ? 'video' : 'audio', out: Asset[] = [];
-    for (const [i, output] of task.outputs.entries()) {
+    for (const [i, output] of made.entries()) {
       const blob = await client.download(output, signal);
-      out.push(await this.deps.save(blob, { name: task.outputs.length > 1 ? `${job.title} ${i + 1}` : job.title, kind, provenance: { origin: 'gateway', taskId: task.id, model: task.model, prompt: job.prompt, costUsd: task.usage?.cost == null ? undefined : task.usage.cost / task.outputs.length } }, job.filmId));
+      out.push(await this.deps.save(blob, { name: made.length > 1 ? `${job.title} ${i + 1}` : job.title, kind, provenance: { origin: 'gateway', taskId: task.id, model: task.model, prompt: job.prompt, costUsd: task.usage?.cost == null ? undefined : task.usage.cost / made.length } }, job.filmId));
     }
     return out;
   }

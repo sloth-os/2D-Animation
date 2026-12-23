@@ -16,6 +16,21 @@ npm start
 
 Then open <http://localhost:5178>. This starts the companion server, which adds MCP and the link to mm-gateway. The public site above is the same app without that server.
 
+Or run it in Docker, with mm-gateway beside it. The images are for Intel and AMD processors (amd64) and ARM ones (arm64):
+
+```bash
+docker compose up
+```
+
+The studio alone, and a film rendered to video with nothing installed:
+
+```bash
+docker run --rm -p 127.0.0.1:5178:5178 ghcr.io/sloth-os/2d-animation
+docker run --rm -v "$PWD:/films" ghcr.io/sloth-os/2d-animation render my.2dfilm my.mp4 1080
+```
+
+The studio answers only when it is opened as `localhost`. For another name, set `STUDIO_ALLOWED_HOSTS`.
+
 For development, `npm run dev` serves the app and the server together with live reload, and `npm run check` runs the type check, the tests and the build.
 
 ## What works where
@@ -44,6 +59,8 @@ Nothing pretends to be generated. When mm-gateway is out of reach, the app says 
 6. Press **Export**.
 
 ## Connect mm-gateway
+
+The studio talks to mm-gateway through its own TypeScript SDK, [mm-gateway-ts](https://github.com/sloth-os/mm-gateway-ts), fixed to one version in `package.json`.
 
 Start mm-gateway (its README shows how) and add a provider in its console. Then start the studio:
 

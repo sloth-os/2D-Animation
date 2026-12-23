@@ -23,6 +23,8 @@
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/node": "^2.1.3",
     "@modelcontextprotocol/server": "^2.6.0",
+    "@sloth-os/mm-gateway-ts": "github:sloth-os/mm-gateway-ts#9d7f7dbb2372f4958352508de245213f1295b836",
+    "axios": "^1.23.0",
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",
     "immer": "^11.2.26",
@@ -33,6 +35,7 @@
     "@types/node": "^26.6.12",
     "fake-indexeddb": "^6.2.9",
     "happy-dom": "^21.0.4",
+    "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

@@ -13,7 +13,7 @@ import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio 
 import { Portrait } from './Panels.tsx';
 
 /** A size people can read: small files in kB, the rest in MB. */
-const fileSize = (bytes: number) => bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${(bytes / 1048576).toFixed(1)} MB`
+const fileSize = (bytes: number) => bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
 export function Dialogs() {
   const s = useStudio(), d = s.ui.dialog, close = () => s.set({ dialog: null });

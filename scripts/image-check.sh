@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Try a built image: the page, the MCP endpoint, a render with no browser, and the processor it was made for.
+# Run: bash scripts/image-check.sh IMAGE [linux/amd64|linux/arm64]
+set -euo pipefail
+image=$1; want=${2:-}; name=studio-check-$$; out=$(mktemp -d); chmod 777 "$out"
+trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+got=$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image"); echo "Made for $got"
+if [ -n "$want" ] && [ "$got" != "$want" ]; then echo "It should be $want."; exit 1; fi
+
+docker run -d --name "$name" -p 127.0.0.1::5178 "$image" >/dev/null
+port=$(docker port "$name" 5178/tcp | head -1 | sed 's/.*://'); base=http://localhost:$port
+for _ in $(seq 30); do curl -fs "$base/studio/info" >/dev/null && break; sleep 1; done
+curl -fsS "$base/studio/info"; echo
+curl -fsS "$base/" | grep -q '<title>2D Animation Studio' && echo "The page is there."
+curl -fsS "$base/mcp" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"image-check","version":"1"}}}' | grep -q serverInfo && echo "MCP answers."
+if curl -fs "$base/studio/info" -H 'host: elsewhere.example' >/dev/null; then echo "It answered to a strange host name."; exit 1; fi
+
+docker run --rm -v "$out:/films" "$image" render /app/examples/the-last-lamp.json lamp.mp4 360 2>&1 | tail -1
+docker run --rm -v "$out:/films" --entrypoint ffprobe "$image" -v error -show_entries stream=codec_name,duration -of compact lamp.mp4 | tee "$out/streams"
+grep -q 'h264' "$out/streams" && grep -q 'aac' "$out/streams" && echo "It renders a film."

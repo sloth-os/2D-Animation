@@ -1,0 +1,28 @@
+# The studio with mm-gateway beside it: docker compose up
+# Then open http://localhost:5178, and add a provider in mm-gateway's console at http://localhost:8000/admin/.
+services:
+  studio:
+    image: ghcr.io/sloth-os/2d-animation:latest
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:${STUDIO_PORT:-5178}:5178"]
+    environment:
+      MM_GATEWAY_URL: http://mm-gateway:8000
+      MM_GATEWAY_KEY: ${GATEWAY_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    depends_on: [mm-gateway]
+  mm-gateway:
+    image: ghcr.io/sloth-os/mm-gateway:latest
+    build: https://github.com/sloth-os/mm-gateway.git
+    restart: unless-stopped
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8000}:8000"]
+    environment:
+      HOST: 0.0.0.0
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:-}
+      MANAGEMENT_API_KEY: ${MANAGEMENT_API_KEY:-mm-gateway-admin}
+      MANAGEMENT_CONFIG_PATH: /app/data/management.json
+    volumes: ["mm-gateway-data:/app/data"]
+volumes:
+  mm-gateway-data:

@@ -1,0 +1,282 @@
+name: Check and publish
+on:
+  push: { branches: [main], tags: ["v*"] }
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      kinds: { description: "What the real end-to-end test makes", default: "image audio music video" }
+permissions: { contents: read }
+concurrency: { group: "publish-${{ github.ref }}", cancel-in-progress: false }
+env:
+  # Image names are lower case, unlike the repository's.
+  IMAGE: ghcr.io/sloth-os/2d-animation
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+
+  site:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+  # Each kind of processor builds and tests its own image on a real machine of that kind, with no emulation.
+  image:
+    name: Image (${{ matrix.arch }})
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: studio:test
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,scope=${{ matrix.arch }},mode=max
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Test the image
+        run: bash scripts/image-check.sh studio:test linux/${{ matrix.arch }}
+      - name: Sign in to GitHub's registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      # Exactly the image that was tested, under a name of its own until both kinds are ready.
+      - name: Push
+        if: github.event_name != 'pull_request'
+        run: |
+          docker tag studio:test "$IMAGE:sha-${{ matrix.arch }}-${GITHUB_SHA::7}"
+          docker push "$IMAGE:sha-${{ matrix.arch }}-${GITHUB_SHA::7}"
+
+  publish:
+    name: Publish the image
+    if: github.event_name != 'pull_request'
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - id: hub
+        env: { USERNAME: "${{ secrets.DOCKERHUB_USERNAME }}", TOKEN: "${{ secrets.DOCKERHUB_TOKEN }}" }
+        run: if [ -n "$USERNAME" ] && [ -n "$TOKEN" ]; then echo "image=$USERNAME/2d-animation" >> "$GITHUB_OUTPUT"; fi
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ${{ env.IMAGE }}
+            ${{ steps.hub.outputs.image }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-,format=short
+      - uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      # Docker Hub too, once DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are set, as in mm-gateway.
+      - if: steps.hub.outputs.image
+        uses: docker/login-action@v4
+        with: { username: "${{ secrets.DOCKERHUB_USERNAME }}", password: "${{ secrets.DOCKERHUB_TOKEN }}" }
+      - name: Join both kinds under each name
+        env: { TAGS: "${{ steps.meta.outputs.tags }}" }
+        run: |
+          for tag in $TAGS; do docker buildx imagetools create -t "$tag" "$IMAGE:sha-amd64-${GITHUB_SHA::7}" "$IMAGE:sha-arm64-${GITHUB_SHA::7}"; done
+          docker buildx imagetools inspect "$IMAGE:sha-${GITHUB_SHA::7}"
+      - name: See whether anyone can pull it
+        run: |
+          docker logout ghcr.io
+          docker buildx imagetools inspect "$IMAGE:sha-${GITHUB_SHA::7}" > /dev/null && echo "The image is public." || echo "::warning::The image is private. Its owner can make it public in the package's settings."
+
+  # The published image with a real mm-gateway and real providers. This spends money: one generation of each kind.
+  # Put [skip e2e] in a commit message to leave it out.
+  e2e:
+    name: End to end (real providers)
+    if: github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[skip e2e]')
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: read, packages: read }
+    # The provider keys and models live here, under the same names as in mm-gateway.
+    environment: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Get mm-gateway
+        run: |
+          docker pull -q ghcr.io/sloth-os/mm-gateway:latest && docker tag ghcr.io/sloth-os/mm-gateway:latest mm-gateway || docker build -q -t mm-gateway https://github.com/sloth-os/mm-gateway.git
+      - name: Start mm-gateway and the studio
+        id: start
+        env:
+          OPENAI_AUDIO_API_KEY: ${{ secrets.OPENAI_AUDIO_API_KEY }}
+          OPENAI_AUDIO_BASE_URL: ${{ vars.OPENAI_AUDIO_BASE_URL }}
+          OPENAI_AUDIO_MODEL: ${{ vars.OPENAI_AUDIO_MODEL }}
+          ELEVENLABS_AUDIO_API_KEY: ${{ secrets.ELEVENLABS_AUDIO_API_KEY }}
+          ELEVENLABS_AUDIO_BASE_URL: ${{ vars.ELEVENLABS_AUDIO_BASE_URL }}
+          ELEVENLABS_AUDIO_MODEL: ${{ vars.ELEVENLABS_AUDIO_MODEL }}
+          MINIMAX_AUDIO_API_KEY: ${{ secrets.MINIMAX_AUDIO_API_KEY }}
+          MINIMAX_AUDIO_BASE_URL: ${{ vars.MINIMAX_AUDIO_BASE_URL }}
+          MINIMAX_AUDIO_MODEL: ${{ vars.MINIMAX_AUDIO_MODEL }}
+          MINIMAX_TTS_API_KEY: ${{ secrets.MINIMAX_TTS_API_KEY }}
+          MINIMAX_TTS_BASE_URL: ${{ vars.MINIMAX_TTS_BASE_URL }}
+          MINIMAX_TTS_MODEL: ${{ vars.MINIMAX_TTS_MODEL }}
+          FISH_AUDIO_API_KEY: ${{ secrets.FISH_AUDIO_API_KEY }}
+          FISH_AUDIO_BASE_URL: ${{ vars.FISH_AUDIO_BASE_URL }}
+          FISH_AUDIO_MODEL: ${{ vars.FISH_AUDIO_MODEL }}
+          FISH_TTS_API_KEY: ${{ secrets.FISH_TTS_API_KEY }}
+          FISH_TTS_BASE_URL: ${{ vars.FISH_TTS_BASE_URL }}
+          FISH_TTS_MODEL: ${{ vars.FISH_TTS_MODEL }}
+          OPENAI_IMAGE_API_KEY: ${{ secrets.OPENAI_IMAGE_API_KEY }}
+          OPENAI_IMAGE_BASE_URL: ${{ vars.OPENAI_IMAGE_BASE_URL }}
+          OPENAI_IMAGE_MODEL: ${{ vars.OPENAI_IMAGE_MODEL }}
+          OPENAI_VIDEO_API_KEY: ${{ secrets.OPENAI_VIDEO_API_KEY }}
+          OPENAI_VIDEO_BASE_URL: ${{ vars.OPENAI_VIDEO_BASE_URL }}
+          OPENAI_VIDEO_MODEL: ${{ vars.OPENAI_VIDEO_MODEL }}
+          ARK_IMAGE_API_KEY: ${{ secrets.ARK_IMAGE_API_KEY }}
+          ARK_IMAGE_BASE_URL: ${{ vars.ARK_IMAGE_BASE_URL }}
+          ARK_IMAGE_MODEL: ${{ vars.ARK_IMAGE_MODEL }}
+          ARK_VIDEO_API_KEY: ${{ secrets.ARK_VIDEO_API_KEY }}
+          ARK_VIDEO_BASE_URL: ${{ vars.ARK_VIDEO_BASE_URL }}
+          ARK_VIDEO_MODEL: ${{ vars.ARK_VIDEO_MODEL }}
+          GOOGLE_IMAGE_API_KEY: ${{ secrets.GOOGLE_IMAGE_API_KEY }}
+          GOOGLE_IMAGE_BASE_URL: ${{ vars.GOOGLE_IMAGE_BASE_URL }}
+          GOOGLE_IMAGE_MODEL: ${{ vars.GOOGLE_IMAGE_MODEL }}
+          GOOGLE_VIDEO_API_KEY: ${{ secrets.GOOGLE_VIDEO_API_KEY }}
+          GOOGLE_VIDEO_BASE_URL: ${{ vars.GOOGLE_VIDEO_BASE_URL }}
+          GOOGLE_VIDEO_MODEL: ${{ vars.GOOGLE_VIDEO_MODEL }}
+          VERTEX_CREDENTIALS_JSON: ${{ secrets.VERTEX_CREDENTIALS_JSON }}
+          VERTEX_PROJECT: ${{ vars.VERTEX_PROJECT }}
+          VERTEX_LOCATION: ${{ vars.VERTEX_LOCATION }}
+          VERTEX_IMAGE_MODEL: ${{ vars.VERTEX_IMAGE_MODEL }}
+          VERTEX_VIDEO_MODEL: ${{ vars.VERTEX_VIDEO_MODEL }}
+          VERTEX_MUSIC_MODEL: ${{ vars.VERTEX_MUSIC_MODEL }}
+          XAI_IMAGE_API_KEY: ${{ secrets.XAI_IMAGE_API_KEY }}
+          XAI_IMAGE_BASE_URL: ${{ vars.XAI_IMAGE_BASE_URL }}
+          XAI_IMAGE_MODEL: ${{ vars.XAI_IMAGE_MODEL }}
+          XAI_VIDEO_API_KEY: ${{ secrets.XAI_VIDEO_API_KEY }}
+          XAI_VIDEO_BASE_URL: ${{ vars.XAI_VIDEO_BASE_URL }}
+          XAI_VIDEO_MODEL: ${{ vars.XAI_VIDEO_MODEL }}
+          FLUX_IMAGE_API_KEY: ${{ secrets.FLUX_IMAGE_API_KEY }}
+          FLUX_IMAGE_BASE_URL: ${{ vars.FLUX_IMAGE_BASE_URL }}
+          FLUX_IMAGE_MODEL: ${{ vars.FLUX_IMAGE_MODEL }}
+          FLUX_VIDEO_API_KEY: ${{ secrets.FLUX_VIDEO_API_KEY }}
+          FLUX_VIDEO_BASE_URL: ${{ vars.FLUX_VIDEO_BASE_URL }}
+          FLUX_VIDEO_MODEL: ${{ vars.FLUX_VIDEO_MODEL }}
+          DASHSCOPE_IMAGE_API_KEY: ${{ secrets.DASHSCOPE_IMAGE_API_KEY }}
+          DASHSCOPE_IMAGE_BASE_URL: ${{ vars.DASHSCOPE_IMAGE_BASE_URL }}
+          DASHSCOPE_IMAGE_MODEL: ${{ vars.DASHSCOPE_IMAGE_MODEL }}
+          DASHSCOPE_VIDEO_API_KEY: ${{ secrets.DASHSCOPE_VIDEO_API_KEY }}
+          DASHSCOPE_VIDEO_BASE_URL: ${{ vars.DASHSCOPE_VIDEO_BASE_URL }}
+          DASHSCOPE_VIDEO_MODEL: ${{ vars.DASHSCOPE_VIDEO_MODEL }}
+          STABILITY_IMAGE_API_KEY: ${{ secrets.STABILITY_IMAGE_API_KEY }}
+          STABILITY_IMAGE_BASE_URL: ${{ vars.STABILITY_IMAGE_BASE_URL }}
+          STABILITY_IMAGE_MODEL: ${{ vars.STABILITY_IMAGE_MODEL }}
+          STABILITY_VIDEO_API_KEY: ${{ secrets.STABILITY_VIDEO_API_KEY }}
+          STABILITY_VIDEO_BASE_URL: ${{ vars.STABILITY_VIDEO_BASE_URL }}
+          STABILITY_VIDEO_MODEL: ${{ vars.STABILITY_VIDEO_MODEL }}
+          OPENROUTER_IMAGE_API_KEY: ${{ secrets.OPENROUTER_IMAGE_API_KEY }}
+          OPENROUTER_IMAGE_BASE_URL: ${{ vars.OPENROUTER_IMAGE_BASE_URL }}
+          OPENROUTER_IMAGE_MODEL: ${{ vars.OPENROUTER_IMAGE_MODEL }}
+          OPENROUTER_VIDEO_API_KEY: ${{ secrets.OPENROUTER_VIDEO_API_KEY }}
+          OPENROUTER_VIDEO_BASE_URL: ${{ vars.OPENROUTER_VIDEO_BASE_URL }}
+          OPENROUTER_VIDEO_MODEL: ${{ vars.OPENROUTER_VIDEO_MODEL }}
+          MINIMAX_VIDEO_API_KEY: ${{ secrets.MINIMAX_VIDEO_API_KEY }}
+          MINIMAX_VIDEO_BASE_URL: ${{ vars.MINIMAX_VIDEO_BASE_URL }}
+          MINIMAX_VIDEO_MODEL: ${{ vars.MINIMAX_VIDEO_MODEL }}
+          VIDU_IMAGE_API_KEY: ${{ secrets.VIDU_IMAGE_API_KEY }}
+          VIDU_IMAGE_BASE_URL: ${{ vars.VIDU_IMAGE_BASE_URL }}
+          VIDU_IMAGE_MODEL: ${{ vars.VIDU_IMAGE_MODEL }}
+          VIDU_VIDEO_API_KEY: ${{ secrets.VIDU_VIDEO_API_KEY }}
+          VIDU_VIDEO_BASE_URL: ${{ vars.VIDU_VIDEO_BASE_URL }}
+          VIDU_VIDEO_MODEL: ${{ vars.VIDU_VIDEO_MODEL }}
+          GOOGLE_MUSIC_API_KEY: ${{ secrets.GOOGLE_MUSIC_API_KEY }}
+          GOOGLE_MUSIC_BASE_URL: ${{ vars.GOOGLE_MUSIC_BASE_URL }}
+          GOOGLE_MUSIC_MODEL: ${{ vars.GOOGLE_MUSIC_MODEL }}
+          ELEVENLABS_MUSIC_API_KEY: ${{ secrets.ELEVENLABS_MUSIC_API_KEY }}
+          ELEVENLABS_MUSIC_BASE_URL: ${{ vars.ELEVENLABS_MUSIC_BASE_URL }}
+          ELEVENLABS_MUSIC_MODEL: ${{ vars.ELEVENLABS_MUSIC_MODEL }}
+          MINIMAX_MUSIC_API_KEY: ${{ secrets.MINIMAX_MUSIC_API_KEY }}
+          MINIMAX_MUSIC_BASE_URL: ${{ vars.MINIMAX_MUSIC_BASE_URL }}
+          MINIMAX_MUSIC_MODEL: ${{ vars.MINIMAX_MUSIC_MODEL }}
+          UDIOAPI_MUSIC_API_KEY: ${{ secrets.UDIOAPI_MUSIC_API_KEY }}
+          UDIOAPI_MUSIC_BASE_URL: ${{ vars.UDIOAPI_MUSIC_BASE_URL }}
+          UDIOAPI_MUSIC_MODEL: ${{ vars.UDIOAPI_MUSIC_MODEL }}
+          MUREKA_MUSIC_API_KEY: ${{ secrets.MUREKA_MUSIC_API_KEY }}
+          MUREKA_MUSIC_BASE_URL: ${{ vars.MUREKA_MUSIC_BASE_URL }}
+          MUREKA_MUSIC_MODEL: ${{ vars.MUREKA_MUSIC_MODEL }}
+          ACESTEP_MUSIC_API_KEY: ${{ secrets.ACESTEP_MUSIC_API_KEY }}
+          ACESTEP_MUSIC_BASE_URL: ${{ vars.ACESTEP_MUSIC_BASE_URL }}
+          ACESTEP_MUSIC_MODEL: ${{ vars.ACESTEP_MUSIC_MODEL }}
+          GATEWAY_API_KEY: ${{ secrets.GATEWAY_API_KEY }}
+        run: |
+          set -euo pipefail
+          docker network create studio
+          # Hand over only what is set: a name with nothing in it is a provider that is not set up.
+          pass=(); ready=()
+          for name in $(compgen -e | grep -E '_(IMAGE|VIDEO|MUSIC|AUDIO|TTS)_(API_KEY|BASE_URL|MODEL)$|^VERTEX_|^GATEWAY_API_KEY$'); do
+            if [ -n "${!name}" ]; then pass+=(-e "$name"); fi
+          done
+          for name in $(compgen -e | grep -E '_(IMAGE|VIDEO|MUSIC|AUDIO|TTS)_MODEL$'); do
+            key="${name%_MODEL}_API_KEY"; case "$name" in VERTEX_*) key=VERTEX_CREDENTIALS_JSON;; esac
+            if [ -n "${!name}" ] && [ -n "${!key:-}" ]; then ready+=("${name%_MODEL}"); echo "$name=${!name}" >> "$GITHUB_ENV"; fi
+          done
+          echo "Set up: ${ready[*]:-nothing}"
+          if [ ${#ready[@]} -eq 0 ]; then echo "::warning::No provider is set up in the ci environment, so nothing real was tested."; exit 0; fi
+          docker run -d --name mm-gateway --network studio "${pass[@]}" mm-gateway
+          docker run -d --name studio --network studio -p 127.0.0.1:5178:5178 -e MM_GATEWAY_URL=http://mm-gateway:8000 -e MM_GATEWAY_KEY="$GATEWAY_API_KEY" "$IMAGE:sha-${GITHUB_SHA::7}"
+          for i in $(seq 60); do if curl -fs http://localhost:5178/gateway/health; then break; fi; sleep 1; done
+          curl -fsS http://localhost:5178/gateway/health
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+      - name: Make a film
+        if: steps.start.outputs.ready
+        env: { E2E_KINDS: "${{ inputs.kinds }}" }
+        run: node scripts/e2e.ts --yes
+      - name: Look inside the video, and render the film without a browser
+        if: steps.start.outputs.ready
+        run: |
+          chmod 777 out/e2e
+          run() { docker run --rm -v "$PWD/out/e2e:/films" "$@"; }
+          run --entrypoint ffprobe "$IMAGE:sha-${GITHUB_SHA::7}" -v error -show_entries stream=codec_name,width,height,duration -of compact harbour-light.mp4 | tee out/e2e/streams.txt
+          grep -q h264 out/e2e/streams.txt
+          run "$IMAGE:sha-${GITHUB_SHA::7}" render harbour-light.2dfilm harbour-light-server.mp4 720
+      - name: What mm-gateway said
+        if: failure() && steps.start.outcome != 'skipped'
+        run: docker logs --tail 80 mm-gateway; docker logs --tail 40 studio
+      - if: always() && steps.start.outputs.ready
+        uses: actions/upload-artifact@v7
+        with: { name: end-to-end-film, path: out/e2e }
+      - if: always()
+        run: docker rm -f mm-gateway studio || true
