@@ -38,7 +38,7 @@ const DEFAULTS: Settings = {
 };
 
 /** The frame at which a scene looks like itself: its middle when its layers build up, else its first. */
-const settled = (scene: Scene) => (scene.layers.some((l) => 'cues' in l.content || (l.motion && l.motion.enter !== 'none')) ? Math.floor(scene.duration / 2) : 0);
+const settled = (scene: Scene) => (scene.layers.some((l) => 'cues' in l.content || (l.content.type === 'text' && l.content.effect !== 'none' && scene.layers.every((x) => x.content.type !== 'character')) || (l.motion && l.motion.enter !== 'none')) ? Math.floor(scene.duration / 2) : 0);
 
 /** The running studio: the open film, its material, and everything outside it that it can talk to. */
 export class Studio implements GatewayHost {
