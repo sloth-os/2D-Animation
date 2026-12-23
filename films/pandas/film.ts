@@ -6,21 +6,25 @@
  *     --pictures MODEL  one image model for every drawing    --shots a,b  only these shots    --retakes FILE  what to draw again
  *   node films/pandas/film.ts --render out.mp4 [--height 720] [--from 58 --to 90]   --frames DIR [--every 0.25] [--only name]
  */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkFilm } from '../../src/engine/check.ts';
 import { spans } from '../../src/engine/film.ts';
 import { Director } from '../director.ts';
-import { edit, THEMES } from './edit.ts';
+import { edit } from './edit.ts';
 import { DRAWINGS, EXTRA, type Who } from './drawings.ts';
 import { sheets, STYLE } from './look.ts';
+import { score } from './score.ts';
 
 const here = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), has = (n: string) => args.includes(`--${n}`), value = (n: string) => (has(n) ? args[args.indexOf(`--${n}`) + 1] : undefined), url = process.env.MM_GATEWAY_URL;
-const d = await Director.open(value('film') ?? '/tmp/pandas.2dfilm', value('material') ?? join(here, 'material'), { gateway: url ? { url, key: process.env.MM_GATEWAY_KEY ?? '' } : undefined, generate: has('make'), budget: Number(value('budget') ?? 15), pictures: value('pictures') });
+const d = await Director.open(value('film') ?? '/tmp/pandas.2dfilm', value('material') ?? join(here, 'material'), { gateway: url ? { url, key: process.env.MM_GATEWAY_KEY ?? '' } : undefined, generate: has('make'), budget: Number(value('budget') ?? 15), pictures: value('pictures') ?? (has('make') ? undefined : 'any') });
 /** What to make again, and with which words. It is kept beside the film, so that the film is the same every time. */
 const notes = value('retakes') ?? join(here, 'retakes.json'), again: { takes?: Record<string, number>; places?: Record<string, string>; drawings?: Record<string, string[]> } = existsSync(notes) ? JSON.parse(readFileSync(notes, 'utf8')) : {};
-d.takes = again.takes ?? {}; d.tunes = ['ace-step-1.5'];
+d.takes = again.takes ?? {};
 for (const [id, prompt] of Object.entries(again.places ?? {})) EXTRA[id][0] = prompt;
 for (const [id, keys] of Object.entries(again.drawings ?? {})) DRAWINGS[id].keys = keys;
 // What earlier rounds of the same run have spent counts too.
@@ -53,9 +57,15 @@ await Promise.all(Array.from({ length: d.generate ? 6 : 1 }, async () => {
 await edit(d);
 
 const p = d.h.store.project, all = spans(p), total = all.at(-1)!.end / 24, at = (name: string) => { const i = p.scenes.findIndex((s) => s.name === name); if (i < 0) throw new Error(`There is no shot "${name}".`); return all[i].start / 24; };
-for (const [key, from, to, volume, fadeIn, fadeOut] of THEMES(at, total)) {
-  const id = await d.music(`music-${key.name}`, key.prompt, key.seconds); if (!id) continue; const long = p.assets.find((a) => a.id === id)?.seconds ?? d.h.store.project.assets.find((a) => a.id === id)!.seconds!;
-  await d.do('add_sound', { asset: id, track: 'music', at: from, seconds: Math.min(long, to - from), volume, fade_in: fadeIn, fade_out: fadeOut });
+// The music is written for these cuts, so it is worked out again whenever the timing changes.
+{
+  const cuts = p.scenes.map((x, i) => [x.name, all[i].start]), key = createHash('sha1').update(JSON.stringify(cuts) + readFileSync(join(here, 'score.ts'), 'utf8')).digest('hex').slice(0, 10), file = join(tmpdir(), `pandas-score-${key}.mp3`);
+  if (!existsSync(file)) {
+    const { left, right } = score(at, total), raw = new Float32Array(left.length * 2); for (let i = 0; i < left.length; i++) { raw[2 * i] = left[i]; raw[2 * i + 1] = right[i]; }
+    const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', 'pipe:0', '-b:a', '224k', file], { input: Buffer.from(raw.buffer), maxBuffer: 1 << 28 }); if (r.status !== 0) throw new Error(`The music could not be written: ${r.stderr}`);
+  }
+  const made = await d.h.add(new Uint8Array(readFileSync(file)), { name: 'Score', kind: 'audio', mime: 'audio/mpeg', provenance: { origin: 'rendered' } });
+  await d.do('add_sound', { asset: made.id, track: 'music', at: 0, seconds: total, volume: 0.62 });
 }
 for (const i of checkFilm(d.h.store.project)) if (i.level === 'problem') console.log(`${i.scene ?? ''} ${i.text}`);
 if (has('list')) all.forEach((x, i) => console.log(`${(x.start / 24).toFixed(1).padStart(6)}  ${p.scenes[i].name} (${(p.scenes[i].duration / 24).toFixed(1)} s)`));

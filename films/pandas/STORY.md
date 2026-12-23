@@ -14,7 +14,7 @@ nearly destroy the thing they are fighting over, and it is saving it together th
 | --- | --- | --- | --- |
 | 0:00 | Rain | The burnt grove in the rain. One green stalk in a ruined courtyard. A heavy foot in a puddle. | Paintings, 2 shots |
 | 0:18 | He came back | Kuro in the gate, lit by lightning. Bao opens his eyes under the stalk. "You came back." "For the last bamboo. Step aside, little brother." | 2 shots, close paintings |
-| 0:34 | Two cubs | Warm light: an old red panda with two cubs. "Guard it together." "Master is dead. And you still obey." | Paintings |
+| 0:34 | Two cubs | Warm light: an old silver-grey panda with two cubs. "Guard it together." "Master is dead. And you still obey." | Paintings |
 | 0:46 | The leaf | Bao tightens the cloth on his fist. A leaf falls between them, touches the water, and both are gone. | 2 shots |
 | 0:58 | First exchange | Fists, forearms, spinning kicks. The camera circles. Rain flies off every blow. | 2 shots, impact frames |
 | 1:15 | Flying stones | Kuro strikes the ground and the courtyard rises. Bao runs up the falling stones and kicks him in the face. Kuro does not move. "Is that all he taught you?" | 3 shots, 1 close painting |

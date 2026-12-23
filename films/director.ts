@@ -80,6 +80,16 @@ export class Director {
   }
   /** The asset of a picture made earlier by `set`, or nothing when it is missing. */
   known(key: string) { return this.ids.get(key) ?? null; }
+  /** One drawing with a soft round spot of another laid over it, so that only a mouth changes and no line around it moves. */
+  async patch(base: string, over: string, o: { x: number; y: number; rx: number; ry: number; zoom?: number; dx?: number; dy?: number }) {
+    const [a, b] = [this.ids.get(base), this.ids.get(over)]; if (!a || !b) return a ?? b ?? null;
+    const { createCanvas, loadImage } = await import('@napi-rs/canvas'), [p, q] = await Promise.all([a, b].map((id) => loadImage(Buffer.from(this.h.material.get(id)!)))), spot = createCanvas(p.width, p.height), s = spot.getContext('2d'), z = o.zoom ?? 1;
+    s.drawImage(q, o.x + (o.dx ?? 0) - o.x * z, o.y + (o.dy ?? 0) - o.y * z, q.width * z, q.height * z);
+    s.globalCompositeOperation = 'destination-in'; s.translate(o.x, o.y); s.scale(o.rx, o.ry); const g = s.createRadialGradient(0, 0, 0, 0, 0, 1.12); g.addColorStop(0.8, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = g; s.beginPath(); s.arc(0, 0, 1.2, 0, Math.PI * 2); s.fill();
+    // What lies outside the circle has to go too.
+    const all = createCanvas(p.width, p.height), c = all.getContext('2d'); c.drawImage(p, 0, 0); c.drawImage(spot, 0, 0);
+    return (await this.h.add(new Uint8Array(all.toBuffer('image/webp', 92)), { name: `${base}, mouth closed`, kind: 'image', mime: 'image/webp', provenance: { origin: 'rendered' } })).id;
+  }
   /** Where a piece of this film's material lies on the disk. */
   fileOf(id: string) { const key = [...this.ids].find(([, v]) => v === id)?.[0]; if (!key || !this.manifest[key]) throw new Error(`"${id}" is not in the folder.`); return join(this.dir, this.manifest[key].file); }
   /** A moving shot. It starts from a picture, or follows pictures that show who and what is in it. Only one try: every try is paid for. */
