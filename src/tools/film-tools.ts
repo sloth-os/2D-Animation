@@ -136,7 +136,7 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]) }
     : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), strokes: x.strokes.length })) }
     : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
-    : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height] } : describeBlock(c, layer.start, fps);
+    : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height], ...(c.type === 'video' && c.time && { shows: c.time.keys.map((k) => [sec(k.frame + layer.start, fps), k.value, k.ease]) }), ...(c.type === 'video' && c.hold && { hold: c.hold }) } : describeBlock(c, layer.start, fps);
   return {
     id: layer.id, name: layer.name, type: c.type, ...detail, x: now('x'), y: now('y'), scale: now('scaleX'), rotation: now('rotation'), opacity: now('opacity'), depth: layer.depth,
     ...(q && { box_on_screen: [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))].map(Math.round) }),
@@ -177,7 +177,7 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'list_library', title: 'List the offline library', readOnly: true, description: 'List what the studio can draw and play with no network: scenery, objects and weather for add_prop, moving backgrounds for motion graphics, sound effects and music moods for add_sound, and character actions, expressions and looks. For charts, diagrams, code, formulas, app screens, icons, themes and ready-made scenes see list_motion.', parameters: S.obj({}),
+    name: 'list_library', title: 'List the offline library', readOnly: true, description: 'List what the studio can draw and play with no network: scenery, objects, weather and action effects for add_prop, moving backgrounds for motion graphics, sound effects and music moods for add_sound, and character actions, expressions and looks. For charts, diagrams, code, formulas, app screens, icons, themes and ready-made scenes see list_motion.', parameters: S.obj({}),
     run: () => {
       const props: Record<string, unknown> = {};
       for (const [k, p] of Object.entries(PROPS)) (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts } as never;
@@ -301,7 +301,7 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'add_prop', title: 'Add scenery, an object or weather', description: 'Add something from the offline library (see list_library): scenery fills the picture, objects stand where you put them, weather moves by itself. Give far scenery a depth such as 0.6 so a camera move gets parallax. For objects y is the middle, so an object h px tall stands on the ground at y = ground - h/2.',
+    name: 'add_prop', title: 'Add scenery, an object, weather or an action effect', description: 'Add something from the offline library (see list_library): scenery fills the picture, objects stand where you put them, weather moves by itself, and action effects (focus_lines, impact, shockwave, aura, debris, dust, slash…) begin when their layer starts. impact_frame and negative redraw everything under them, for one to three frames of a blow. Give far scenery a depth such as 0.6 so a camera move gets parallax. For objects y is the middle, so an object h px tall stands on the ground at y = ground - h/2.',
     parameters: S.obj({ scene: SCENE, kind: S.one(Object.keys(PROPS)), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Colours for the parts in list_library order; "" keeps the default'), speed: S.num('How fast it moves by itself, 0 is still', 0, 20), seed: S.int('Another number gives another arrangement', 0) }, ['scene', 'kind']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), def = PROPS[a.kind], full = def.size[0] >= 1600;
@@ -368,6 +368,20 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
+    name: 'time_video', title: 'Time a video shot', description: 'Decide which moment of a video shot is on screen when: slow motion, speed ramps, freezes and fast forward. Each key says "at this second of the scene, show this second of the shot". Two keys that show the same moment freeze it, which gives a blow its weight. hold 2 or 3 keeps each picture for that many film frames, so that smooth generated video moves like drawn animation.',
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id of the video'), keys: S.list(S.obj({ at: AT, shows: S.num('Seconds into the shot', 0), ease: S.one(EASES, 'How the time travels to the next key. Default linear') }, ['at', 'shows']), 'Empty plays it normally'), hold: S.int('Film frames that each picture stays. 1 is every frame', 1, 12) }, ['scene', 'layer']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer), c = layer.content; if (c.type !== 'video') return fail(`"${layer.name}" is not a video.`);
+      const long = p.assets.find((x) => x.id === c.assetId)?.seconds, late = (a.keys ?? []).find((k: { shows: number }) => long && k.shows > long + 0.05); if (late) fail(`The shot is ${long!.toFixed(2)} seconds long, so it cannot show second ${late.shows}.`);
+      store.update(`Time ${layer.name}`, (d) => {
+        const v = inLayer(d, s.id, layer.id).content; if (v.type !== 'video') return;
+        if (a.keys) { delete v.time; if (a.keys.length) { v.time = anim(a.keys[0].shows); for (const k of a.keys) setKey(v.time, Math.round(k.at * p.fps) - layer.start, k.shows, (k.ease ?? 'linear') as Ease); } }
+        if (a.hold != null) { if (a.hold > 1) v.hold = a.hold; else delete v.hold; }
+      });
+      return json({ ok: true });
+    },
+  }),
+  tool({
     name: 'update_layer', title: 'Change a layer', description: 'Change a layer: place, size, visibility, timing, depth, order, or its contents (text, colours, shape; for charts, diagrams, code, formulas, plots and screens use change_block). x, y, scale, rotation and opacity here set a still value and remove any animation of that property; use animate to move it over time.',
     parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.color('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Prop colours'), facing: S.one(['left', 'right']) }, ['scene', 'layer']),
     run: (a, { store }) => {
@@ -399,13 +413,13 @@ export const filmTools: Tool[] = [
     run: (a, { store }) => { const s = findScene(store.project, a.scene), l = findLayer(s, a.layer); store.update(`Delete ${l.name}`, (d) => { const x = inScene(d, s.id); x.layers = x.layers.filter((y) => y.id !== l.id); }); return json({ deleted: l.name }); },
   }),
   tool({
-    name: 'animate', title: 'Animate a layer or the camera', description: 'Move, scale, turn or fade a layer over time, or move the camera (layer "camera": x, y is the point it looks at, zoom 1 shows the whole picture, 2 is twice as close). Each key names the values at a time; the ease says how it travels to the next key.',
-    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id, or "camera"'), keys: S.list(S.obj({ at: AT, x: S.num(), y: S.num(), scale: S.num(undefined, 0, 50), scale_x: S.num(), scale_y: S.num(), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1), zoom: S.num('Camera only', 0.05, 20), ease: S.one(EASES) }, ['at']), undefined, 1), replace: S.bool('Remove earlier keys of the same properties first. Default true') }, ['scene', 'layer', 'keys']),
+    name: 'animate', title: 'Animate a layer or the camera', description: 'Move, scale, turn or fade a layer over time, or move the camera (layer "camera": x, y is the point it looks at, zoom 1 shows the whole picture, 2 is twice as close, shake for impacts). Each key names the values at a time; the ease says how it travels to the next key.',
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id, or "camera"'), keys: S.list(S.obj({ at: AT, x: S.num(), y: S.num(), scale: S.num(undefined, 0, 50), scale_x: S.num(), scale_y: S.num(), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1), zoom: S.num('Camera only', 0.05, 20), shake: S.num('Camera only: how far a blow throws the picture about, in pixels. 0 is still, 14 a hit, 40 an explosion. Let it die away with a second key at 0', 0, 400), ease: S.one(EASES) }, ['at']), undefined, 1), replace: S.bool('Remove earlier keys of the same properties first. Default true') }, ['scene', 'layer', 'keys']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), camera = a.layer.toLowerCase() === 'camera' && !s.layers.some((l) => l.name.toLowerCase() === 'camera'), layer = camera ? null : findLayer(s, a.layer);
-      const names = camera ? ({ x: ['x'], y: ['y'], zoom: ['zoom'], rotation: ['rotation'] } as Record<string, string[]>) : ({ x: ['x'], y: ['y'], scale: ['scaleX', 'scaleY'], scale_x: ['scaleX'], scale_y: ['scaleY'], rotation: ['rotation'], opacity: ['opacity'] } as Record<string, string[]>);
+      const names = camera ? ({ x: ['x'], y: ['y'], zoom: ['zoom'], rotation: ['rotation'], shake: ['shake'] } as Record<string, string[]>) : ({ x: ['x'], y: ['y'], scale: ['scaleX', 'scaleY'], scale_x: ['scaleX'], scale_y: ['scaleY'], rotation: ['rotation'], opacity: ['opacity'] } as Record<string, string[]>);
       let count = 0;
-      for (const k of a.keys) for (const prop of Object.keys(k)) if (prop !== 'at' && prop !== 'ease' && !names[prop]) fail(camera ? `The camera has no "${prop}". It has x, y, zoom and rotation.` : `A layer has no "${prop}".`);
+      for (const k of a.keys) for (const prop of Object.keys(k)) if (prop !== 'at' && prop !== 'ease' && !names[prop]) fail(camera ? `The camera has no "${prop}". It has x, y, zoom, rotation and shake.` : `A layer has no "${prop}".`);
       store.update(camera ? 'Move the camera' : `Animate ${layer!.name}`, (d) => {
         const target = (camera ? inScene(d, s.id).camera : inLayer(d, s.id, layer!.id).transform) as Record<string, ReturnType<typeof anim>>, cleared = new Set<string>();
         for (const k of a.keys) for (const [prop, into] of Object.entries(names)) if (k[prop] != null) for (const name of into) {
@@ -521,6 +535,7 @@ export function changeFps(d: Draft<Project>, fps: number) {
       if (l.content.type === 'drawing') { const seen = new Set<number>(); l.content.cels = l.content.cels.filter((c) => { c.frame = f(c.frame); return !seen.has(c.frame) && !!seen.add(c.frame); }); }
       if (l.motion) { l.motion.enterFrames = Math.max(1, f(l.motion.enterFrames)); l.motion.exitFrames = Math.max(1, f(l.motion.exitFrames)); }
       if ('cues' in l.content) for (const c of l.content.cues) c.frame = f(c.frame);
+      if (l.content.type === 'video' && l.content.time) keys(l.content.time);
       if (l.content.type === 'character') { for (const c of l.content.actions) c.frame = f(c.frame); for (const c of l.content.expressions) c.frame = f(c.frame); }
     }
   }

@@ -35,8 +35,8 @@ function PropPicture({ kind }: { kind: string }) {
   useEffect(() => {
     const c = ref.current!, r = Math.min(2, devicePixelRatio || 1), w = 104, h = 62, p = PROPS[kind]; c.width = w * r; c.height = h * r;
     const ctx = c.getContext('2d')!, scenic = p.size[0] >= 1600, moving = p.group === 'motion', k = scenic ? Math.max(w / p.size[0], h / p.size[1]) : Math.min((w * 0.86) / p.size[0], (h * 0.86) / p.size[1]);
-    if (moving) { ctx.fillStyle = paint(studio.project.theme, '@bg'); ctx.fillRect(0, 0, c.width, c.height); } else if (p.group === 'weather') { ctx.fillStyle = '#44506b'; ctx.fillRect(0, 0, c.width, c.height); } else if (p.group === 'scenery') { ctx.fillStyle = '#cfe3ee'; ctx.fillRect(0, 0, c.width, c.height); }
-    ctx.scale(r, r); ctx.translate(w / 2, h / 2); drawProp(ctx, kind, p.size[0] * k, p.size[1] * k, [], 3, moving && kind === 'burst' ? 0.5 : 2, (x) => paint(studio.project.theme, x));
+    if (moving) { ctx.fillStyle = paint(studio.project.theme, '@bg'); ctx.fillRect(0, 0, c.width, c.height); } else if (p.group === 'weather' || p.group === 'action') { ctx.fillStyle = '#44506b'; ctx.fillRect(0, 0, c.width, c.height); } else if (p.group === 'scenery') { ctx.fillStyle = '#cfe3ee'; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.scale(r, r); ctx.translate(w / 2, h / 2); drawProp(ctx, kind, p.size[0] * k, p.size[1] * k, [], 3, moving && kind === 'burst' ? 0.5 : p.own ? 0.17 : 2, (x) => paint(studio.project.theme, x));
   }, [kind, PROPS[kind].group === 'motion' ? studio.project.theme : null]);
   return <canvas ref={ref} aria-hidden="true" />;
 }
@@ -53,7 +53,7 @@ function Library() {
     {!find && <section><h3>Draw and write</h3><div class="row-buttons"><Button icon="pencil" onClick={() => { drawingLayer(); s.set({ tool: 'ink' }); }}>Drawing layer</Button><Button icon="text" onClick={() => add('add_text', { text: 'Your title' })}>Text</Button></div>
       <div class="row-buttons">{(['rect', 'ellipse', 'star', 'heart', 'bubble', 'line', 'arrow'] as const).map((k) => <Button key={k} onClick={() => add('add_shape', { shape: k })}>{nice(k)}</Button>)}</div></section>}
     {!find && <MotionKit />}
-    {(['scenery', 'object', 'weather', 'motion'] as const).map((g) => { const items = group(g); return items.length > 0 && <section key={g}><h3>{{ scenery: 'Sets and scenery', object: 'Objects', weather: 'Weather and light', motion: 'Moving backgrounds and accents' }[g]}</h3><div class="grid">{items.map(([k, d]) => <button type="button" class="tile" key={k} title={`Add ${d.label}`} onClick={() => add('add_prop', { kind: k, ...(g === 'object' && { y: Math.round(p.height * 0.88 - d.size[1] / 2) }) })}><PropPicture kind={k} /><span>{d.label}</span></button>)}</div></section>; })}
+    {(['scenery', 'object', 'weather', 'action', 'motion'] as const).map((g) => { const items = group(g); return items.length > 0 && <section key={g}><h3>{{ scenery: 'Sets and scenery', object: 'Objects', weather: 'Weather and light', action: 'Action and impact', motion: 'Moving backgrounds and accents' }[g]}</h3><div class="grid">{items.map(([k, d]) => <button type="button" class="tile" key={k} title={`Add ${d.label}`} onClick={() => add('add_prop', { kind: k, ...(g === 'object' && { y: Math.round(p.height * 0.88 - d.size[1] / 2) }) })}><PropPicture kind={k} /><span>{d.label}</span></button>)}</div></section>; })}
   </>;
 }
 const NAMES = ['Mina', 'Otto', 'Pip', 'Juno', 'Bo', 'Tess', 'Rolo', 'Ivy', 'Gus', 'Nell'];

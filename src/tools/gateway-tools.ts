@@ -61,11 +61,12 @@ export const gatewayTools: Tool<GatewayHost>[] = [
   }),
   tool({
     name: 'generate_video', title: 'Generate a video shot', spends: true, description: 'Have mm-gateway make a moving shot, from words or starting from a picture in the film’s material. It goes into a scene when one is given. Video takes minutes and usually costs far more than a picture.',
-    parameters: S.obj({ prompt: S.str(), scene: SCENE, seconds: S.num(undefined, 1, 60), first_frame: S.str('Asset id of the picture to start from'), last_frame: S.str('Asset id of the picture to end on'), name: S.str(), still_camera: S.bool(), ...COMMON }, ['prompt']),
+    parameters: S.obj({ prompt: S.str(), scene: SCENE, seconds: S.num(undefined, 1, 60), first_frame: S.str('Asset id of the picture to start from'), last_frame: S.str('Asset id of the picture to end on'), references: S.list(S.str(), 'Asset ids of pictures that show who and what is in the shot, instead of a first frame'), name: S.str(), still_camera: S.bool(), width: S.int('Smaller costs less. Default: the film’s size', 64, 4096), height: S.int(undefined, 64, 4096), ...COMMON }, ['prompt']),
     run: async (a, h) => {
       const p = h.store.project, scene = a.scene != null ? findScene(p, a.scene) : null, input: GenerationRequest['input'] = [{ type: 'text', text: styled(a.prompt, p.style) }];
       for (const [id, role] of [[a.first_frame, 'first_frame'], [a.last_frame, 'last_frame']] as const) if (id) input.push({ type: 'image', uri: await h.assetUri(id), role });
-      return generate(h, a, { kind: 'video', title: a.name ?? a.prompt.slice(0, 40), prompt: a.prompt, place: scene ? { type: 'scene', sceneId: scene.id, fill: true } : undefined, request: { input, parameters: { dimensions: { width: p.width, height: p.height }, ...(a.seconds && { duration_seconds: a.seconds }), ...(a.still_camera && { camera_motion: 'fixed' }) } } });
+      if (!a.first_frame && !a.last_frame) for (const id of a.references ?? []) input.push({ type: 'image', uri: await h.assetUri(id), role: 'reference_image' });
+      return generate(h, a, { kind: 'video', title: a.name ?? a.prompt.slice(0, 40), prompt: a.prompt, place: scene ? { type: 'scene', sceneId: scene.id, fill: true } : undefined, request: { input, parameters: { dimensions: { width: a.width ?? p.width, height: a.height ?? p.height }, ...(a.seconds && { duration_seconds: a.seconds }), ...(a.still_camera && { camera_motion: 'fixed' }) } } });
     },
   }),
   tool({

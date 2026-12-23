@@ -1,3 +1,4 @@
+import { ACTION } from './action.ts';
 import { clamp, lerp, random, shade, TAU } from './anim.ts';
 import { heart } from './character.ts';
 import { alpha, mix, paint as named } from './motion/theme.ts';
@@ -9,13 +10,15 @@ import type { Ctx } from './types.ts';
  */
 interface Draw { ctx: Ctx; w: number; h: number; t: number; c: string[]; rnd: () => number; seed: number }
 export interface PropDef {
-  group: 'scenery' | 'object' | 'weather' | 'motion';
+  group: 'scenery' | 'object' | 'weather' | 'motion' | 'action';
   label: string;
   size: [number, number];
   colors: string[];
   /** What each colour paints, in order. */
   parts: string[];
   draw: (d: Draw) => void;
+  /** Its time starts with its layer, not with the scene. */
+  own?: boolean;
 }
 
 const LINE = '#2a2433';
@@ -246,6 +249,8 @@ export const PROPS: Record<string, PropDef> = {
   bokeh: def('motion', 'Soft lights', FULL, ['one', 'two'], ['@accent', '@accent2'], (d) => { for (let i = 0; i < 26; i++) { const s = 0.02 + d.rnd() * 0.04, x = (d.rnd() - 0.5) * d.w, y = (((d.rnd() - d.t * s) % 1) + 1) % 1, r = 14 + d.rnd() * 62; disc(d.ctx, x + Math.sin(d.t * 0.4 + i) * 20, (y - 0.5) * d.h * 1.25, r); fill(d.ctx, alpha(d.c[i % 2], 0.05 + 0.1 * Math.abs(Math.sin(d.t * 0.5 + i)))); } }),
   burst: def('motion', 'Burst of confetti', FULL, ['one', 'two', 'three', 'four'], ['@accent', '@accent2', '@c3', '@c4'], (d) => { for (let i = 0; i < 90; i++) { const a = d.rnd() * TAU, v = 240 + d.rnd() * 620, life = 1.5 + d.rnd(), turn = d.rnd() * 9, size = 8 + d.rnd() * 10; if (d.t <= 0 || d.t > life) continue; const drag = 1 - Math.exp(-d.t * 2.6); d.ctx.save(); d.ctx.translate(Math.cos(a) * v * drag, Math.sin(a) * v * drag * 0.8 + 130 * d.t * d.t); d.ctx.rotate(turn + d.t * 6); d.ctx.globalAlpha *= clamp((life - d.t) * 2, 0, 1); box(d.ctx, -size / 2, -size * 0.32, size, size * 0.64, 2); fill(d.ctx, d.c[i % 4]); d.ctx.restore(); } }),
   rings: def('motion', 'Spreading rings', [600, 600], ['rings'], ['@accent'], ({ ctx, w, c, t }) => { for (let i = 0; i < 4; i++) { const k = (((t * 0.32 + i / 4) % 1) + 1) % 1; disc(ctx, 0, 0, (w / 2) * k); line(ctx, 4, alpha(c[0], 0.55 * (1 - k))); } }),
+
+  ...ACTION,
 };
 
 export function drawProp(ctx: Ctx, kind: string, w: number, h: number, colors: string[], seed: number, t: number, tint: (color: string) => string = (x) => named(undefined, x)) {

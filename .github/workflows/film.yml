@@ -6,6 +6,7 @@ on:
     inputs:
       film: { description: "Folder in films/", required: true, default: bremen }
       step: { description: "make the material, or only list the voices", type: choice, options: [make, voices], default: make }
+      script: { description: "The script in that folder", type: choice, options: [film, trial], default: film }
       budget: { description: "Stop after this many dollars", default: "1" }
 concurrency: { group: film-material }
 permissions: { contents: write, packages: read }
@@ -19,6 +20,10 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      # Video is too big for the main branch: a film without its own material there keeps it on a branch of its own.
+      - name: Fetch the material made so far
+        env: { FILM: "${{ inputs.film }}" }
+        run: if git fetch -q origin "material/$FILM"; then git restore --source FETCH_HEAD -- "films/$FILM/material"; fi
       - run: sudo apt-get install -yq ffmpeg > /dev/null
       - uses: docker/login-action@v4
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
@@ -41,14 +46,20 @@ jobs:
           for i in $(seq 60); do if curl -fs http://localhost:8000/health; then exit 0; fi; sleep 1; done
           echo "mm-gateway did not start"; docker logs --tail 40 mm-gateway; exit 1
       - name: Make the film
-        env: { MM_GATEWAY_URL: "http://localhost:8000", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", BUDGET: "${{ inputs.budget }}" }
-        run: node "films/$FILM/film.ts" "--$STEP" --budget "$BUDGET"
+        env: { MM_GATEWAY_URL: "http://localhost:8000", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", SCRIPT: "${{ inputs.script }}", BUDGET: "${{ inputs.budget }}" }
+        run: node "films/$FILM/$SCRIPT.ts" "--$STEP" --budget "$BUDGET"
       # Also after a failure: what was paid for is kept.
       - name: Keep the material
         if: always() && inputs.step == 'make'
         env: { FILM: "${{ inputs.film }}" }
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git ls-files "films/$FILM/material")" ]; then
+            export GIT_INDEX_FILE="$RUNNER_TEMP/material-index"; git add -f "films/$FILM/material"; tree="$(git write-tree)"
+            old="$(git ls-remote origin "refs/heads/material/$FILM" | cut -f1)"
+            new="$(git commit-tree "$tree" ${old:+-p "$old"} -m "Add generated material for $FILM")"
+            git push -q origin "$new:refs/heads/material/$FILM"; exit 0
+          fi
           git add "films/$FILM/material"; git diff --cached --quiet && exit 0
           git commit -qm "Add generated material for $FILM [skip ci]"; git pull -q --rebase; git push -q
       - name: What mm-gateway said

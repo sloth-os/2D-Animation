@@ -13,6 +13,8 @@ import { allTools, runTool } from '../src/tools/registry.ts';
  */
 export interface Made { file: string; mime: string; hash: string; kind: string; model?: string; cost_usd?: number; asked: string }
 type Args = Record<string, unknown>;
+/** Dollars for a second of 720p video, where the gateway does not know a price: about what the provider lists. */
+const PER_SECOND: Record<string, number> = { 'gemini-omni-1.1-flash': 0.102, 'gemini-omni-1.1-flash-preview': 0.102 };
 
 export class Director {
   h: Headless; dir: string; manifest: Record<string, Made> = {}; generate: boolean; missing: string[] = []; failed: string[] = [];
@@ -62,11 +64,32 @@ export class Director {
     return { id, fresh: true };
   }
   /** A painted set, shared by the scenes that play in it. `like` keeps it the same place as another set. */
-  async set(key: string, prompt: string, like?: string) {
+  async set(key: string, prompt: string, like?: string | string[]) {
     const known = this.ids.get(key); if (known) return known;
-    const ref = like ? this.ids.get(like) : null, made = await this.material(key, 'image', 'generate_image', { prompt, name: key, width: 1344, height: 768, ...(ref && { references: [ref] }), max_cost_usd: 0.08 }, prompt);
+    const ref = [like ?? []].flat().map((k) => this.ids.get(k)).filter((x): x is string => !!x), made = await this.material(key, 'image', 'generate_image', { prompt, name: key, width: 1344, height: 768, ...(ref.length && { references: ref }), max_cost_usd: 0.08 }, prompt);
     if (made) this.ids.set(key, made.id);
     return made?.id ?? null;
+  }
+  /** A moving shot. It starts from a picture, or follows pictures that show who and what is in it. Only one try: every try is paid for. */
+  async clip(key: string, prompt: string, seconds: number, o: { from?: string; to?: string; like?: string[]; model?: string } = {}) {
+    const known = this.ids.get(key); if (known) return known;
+    const id = (k?: string) => (k ? this.ids.get(k) : undefined), model = o.model ?? 'gemini-omni-1.1-flash', needs = [o.from, o.to, ...(o.like ?? [])].filter((k): k is string => !!k);
+    const hash = createHash('sha256').update(JSON.stringify([prompt, seconds, o, this.h.store.project.style])).digest('hex').slice(0, 12), old = this.manifest[key], file = `${key}.mp4`;
+    if (old && existsSync(join(this.dir, old.file)) && (old.hash === hash || !this.generate)) {
+      if (old.hash !== hash) this.missing.push(`${key} (changed since it was made)`);
+      const asset = await this.h.add(new Uint8Array(readFileSync(join(this.dir, old.file))), { name: key, kind: 'video', mime: old.mime, provenance: { origin: 'gateway', prompt: old.asked, model: old.model, costUsd: old.cost_usd } }); this.ids.set(key, asset.id); return asset.id;
+    }
+    const cost = Math.round(seconds * (PER_SECOND[model] ?? 0.2) * 1000) / 1000;
+    if (!this.generate || needs.some((k) => !id(k))) { this.missing.push(key); return null; }
+    if (this.spent + cost > this.budget) { console.log(`${key} was not made: it would cost about $${cost}, and $${this.spent.toFixed(2)} of $${this.budget} is spent.`); this.missing.push(key); return null; }
+    try {
+      const r = await this.do('generate_video', { prompt, name: key, seconds, model, width: 1280, height: 720, ...(o.from && { first_frame: id(o.from) }), ...(o.to && { last_frame: id(o.to) }), ...(o.like && { references: o.like.map((k) => id(k)!) }), wait_seconds: 900 });
+      if (r.state !== 'done') throw new Error('it is still being made');
+      const asset = this.h.store.project.assets.find((a) => a.id === r.made[0].asset)!, paid = r.cost_usd ?? cost, bytes = this.h.material.get(asset.id)!; this.spent += paid; this.ids.set(key, asset.id);
+      writeFileSync(join(this.dir, file), bytes); this.manifest[key] = { file, mime: asset.mime, hash, kind: 'video', model: r.model, cost_usd: paid, asked: prompt }; writeFileSync(join(this.dir, 'manifest.json'), `${JSON.stringify(this.manifest, null, 1)}\n`);
+      console.log(`${key}: ${r.model}, about $${paid}, ${asset.width}x${asset.height}, ${asset.seconds?.toFixed(1)} s, ${bytes.length >> 10} KB`); return asset.id;
+      // A failed try is counted as paid, so that the limit holds whatever the provider charges for it.
+    } catch (e) { this.spent += cost; this.failed.push(key); this.missing.push(key); console.log(`${key} failed. ${(e as Error).message.slice(-400)}`); return null; }
   }
   async music(key: string, prompt: string, seconds: number) {
     const made = await this.material(key, 'audio', 'generate_music', { prompt, name: key, seconds, max_cost_usd: 0.2 }, prompt); if (!made) return null;

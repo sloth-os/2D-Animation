@@ -16,7 +16,7 @@ export const newTransform = (x: number, y: number): Transform => ({
   x: anim(x), y: anim(y), scaleX: anim(1), scaleY: anim(1), rotation: anim(0), opacity: anim(1),
 });
 export const newCamera = (width: number, height: number): Camera => ({
-  x: anim(width / 2), y: anim(height / 2), zoom: anim(1), rotation: anim(0),
+  x: anim(width / 2), y: anim(height / 2), zoom: anim(1), rotation: anim(0), shake: anim(0),
 });
 
 export function newLayer(name: string, content: Content, x: number, y: number, extra: Partial<Layer> = {}): Layer {

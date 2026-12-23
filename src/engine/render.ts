@@ -1,3 +1,4 @@
+import { TREATMENTS, treat } from './action.ts';
 import { clamp, ease, lerp, random, sample, TAU } from './anim.ts';
 import { characterBounds, drawCharacter, heart } from './character.ts';
 import { clipStart, locate, spans } from './film.ts';
@@ -7,7 +8,7 @@ import { pose, type Pose } from './motion/enter.ts';
 import { drawIcon } from './motion/icon.ts';
 import { lookFor, mix, paint, themed } from './motion/theme.ts';
 import { FONTS } from './fonts.ts';
-import { drawProp } from './props.ts';
+import { drawProp, PROPS } from './props.ts';
 import { celAt, drawStroke, strokesBounds } from './strokes.ts';
 import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
 
@@ -46,11 +47,17 @@ export function invert(m: Matrix): Matrix {
   return [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det];
 }
 
+/** Where a shaken camera is thrown at a frame: to the other side every time, never twice the same way. */
+function jolt(frame: number): [number, number, number] {
+  const r = random(Math.floor(frame) * 6151 + 29), side = Math.floor(frame) % 2 ? 1 : -1;
+  return [side * (0.45 + r() * 0.55), (r() - 0.5) * 2, r() - 0.5];
+}
 /** Camera view of a plane. Farther planes move less, which is what gives a pan its depth. */
 export function cameraMatrix(project: Pick<Project, 'width' | 'height'>, camera: Camera, frame: number, depth = 0): Matrix {
   const cx = project.width / 2, cy = project.height / 2, near = 1 - clamp(depth, -2, 1);
-  const x = cx + (sample(camera.x, frame) - cx) * near, y = cy + (sample(camera.y, frame) - cy) * near;
-  const zoom = Math.max(0.01, sample(camera.zoom, frame)) ** near, a = (-sample(camera.rotation, frame) * Math.PI) / 180;
+  const s = camera.shake ? sample(camera.shake, frame) : 0, [jx, jy, turn] = s ? jolt(frame) : [0, 0, 0];
+  const x = cx + (sample(camera.x, frame) - cx + jx * s) * near, y = cy + (sample(camera.y, frame) - cy + jy * s) * near;
+  const zoom = Math.max(0.01, sample(camera.zoom, frame)) ** near, a = (-(sample(camera.rotation, frame) + turn * s * 0.022) * Math.PI) / 180;
   const cos = Math.cos(a) * zoom, sin = Math.sin(a) * zoom;
   return [cos, sin, -sin, cos, cx - (cos * x - sin * y), cy - (sin * x + cos * y)];
 }
@@ -164,6 +171,7 @@ function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, fra
   const scene = project.scenes[index], scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale), c = layer.content;
   const p = over.still ? pose(project, scene, { ...layer, motion: undefined }, frame) : pose(project, scene, layer, frame), alpha = clamp(sample(layer.transform.opacity, frame), 0, 1) * p.alpha * (over.alpha ?? 1);
   if (alpha <= 0 || p.wipe <= 0) return;
+  if (c.type === 'prop' && TREATMENTS.includes(c.kind)) { treat(ctx, c.kind, w, h, PROPS[c.kind].colors.map((x, i) => paint(project.theme, c.colors[i] || x)), c.seed, (frame - layer.start) / project.fps, (a, b) => res.createCanvas(a, b)); return; }
   let m = multiply([scale, 0, 0, scale, p.dx * scale, p.dy * scale], over.matrix ?? layerMatrix(project, scene, layer, frame, options.ignoreCamera));
   if (p.scale !== 1 || p.turn) {
     // Around the middle of what is drawn, wherever its anchor is.
@@ -223,14 +231,14 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
     case 'shape': drawShape(ctx, c, p.draw); break;
     case 'icon': drawIcon(ctx, c.name, 0, 0, c.width, c.height, c.color || lookFor(project, project.scenes[sceneIndex]).accent, c.strokeWidth, p.draw); break;
     case 'text': drawText(ctx, c, seconds); break;
-    case 'prop': drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, frame / project.fps * c.speed, (x) => paint(project.theme, x)); break;
+    case 'prop': drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, (PROPS[c.kind]?.own ? own : frame) / project.fps * c.speed, (x) => paint(project.theme, x)); break;
     case 'image': {
       const image = res.image(c.assetId);
       image ? ctx.drawImage(image, -c.width / 2, -c.height / 2, c.width, c.height) : missing(ctx, c, 'Picture is not on this device');
       break;
     }
     case 'video': {
-      const image = res.video(c.assetId, videoTime(project, c, seconds));
+      const image = res.video(c.assetId, videoTime(project, c, own));
       image ? ctx.drawImage(image, -c.width / 2, -c.height / 2, c.width, c.height) : missing(ctx, c, 'Video is not ready');
       break;
     }
@@ -248,19 +256,19 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
 }
 const hash = (s: string) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 
-function videoTime(project: Project, c: Extract<Content, { type: 'video' }>, seconds: number) {
-  const length = project.assets.find((a) => a.id === c.assetId)?.seconds ?? 0, t = seconds + c.offset;
-  return !length ? t : c.loop ? t % length : Math.min(t, Math.max(0, length - 0.04));
+function videoTime(project: Project, c: Extract<Content, { type: 'video' }>, own: number) {
+  const length = project.assets.find((a) => a.id === c.assetId)?.seconds ?? 0, frame = own - (own % (c.hold ?? 1)), t = c.time ? Math.max(0, sample(c.time, frame)) : frame / project.fps + c.offset;
+  return !length ? t : c.loop && !c.time ? t % length : Math.min(t, Math.max(0, length - 0.04));
 }
 /** Every video shown at a film frame with the moment it needs, so an exporter can seek before drawing. */
-export function videosAt(project: Project, frame: number): { assetId: string; seconds: number }[] {
+export function videosAt(project: Project, frame: number): { assetId: string; seconds: number; retimed: boolean }[] {
   const at = locate(project, frame);
   if (!at) return [];
-  const out: { assetId: string; seconds: number }[] = [];
+  const out: { assetId: string; seconds: number; retimed: boolean }[] = [];
   for (const { index, local } of [at, ...(at.leaving ? [at.leaving] : [])])
     for (const layer of project.scenes[index].layers)
       if (layer.content.type === 'video' && isShown(layer, local))
-        out.push({ assetId: layer.content.assetId, seconds: videoTime(project, layer.content, (local - layer.start) / project.fps) });
+        out.push({ assetId: layer.content.assetId, seconds: videoTime(project, layer.content, local - layer.start), retimed: !!layer.content.time || (layer.content.hold ?? 1) > 1 });
   return out;
 }
 

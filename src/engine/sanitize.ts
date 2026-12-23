@@ -48,7 +48,7 @@ function content(v: unknown): Content | null {
     case 'shape': return { type: 'shape', kind: one(o.kind, SHAPES, 'rect'), width: w, height: h, fill: color(o.fill, '#e76f51'), stroke: color(o.stroke, ''), strokeWidth: num(o.strokeWidth, 0, 0, 400), sides: int(o.sides, 5, 3, 64), radius: num(o.radius, 0, 0, 5000), ...(o.fill2 ? { fill2: color(o.fill2, ''), angle: num(o.angle, 45, -360, 360) } : {}) };
     case 'text': return { type: 'text', text: str(o.text, '', 5000), font: str(o.font, 'rounded', 40), size: num(o.size, 64, 4, 2000), color: color(o.color, '#1d2433'), align: one(o.align, ['left', 'center', 'right'] as const, 'center'), weight: int(o.weight, 700, 100, 900), outline: color(o.outline, ''), effect: one(o.effect, TEXT_EFFECTS, 'none'), width: num(o.width, 0, 0, 20000), ...(o.accent ? { accent: color(o.accent, '') } : {}) };
     case 'image': return { type: 'image', assetId: str(o.assetId, '', 64), width: w, height: h };
-    case 'video': return { type: 'video', assetId: str(o.assetId, '', 64), width: w, height: h, offset: num(o.offset, 0, 0, 1e5), loop: bool(o.loop, false) };
+    case 'video': return { type: 'video', assetId: str(o.assetId, '', 64), width: w, height: h, offset: num(o.offset, 0, 0, 1e5), loop: bool(o.loop, false), ...(o.time ? { time: animated(o.time, 0) } : {}), ...(int(o.hold, 1, 1, 12) > 1 ? { hold: int(o.hold, 1, 1, 12) } : {}) };
     case 'prop': {
       const kind = str(o.kind, '', 40);
       return Object.hasOwn(PROPS, kind) ? { type: 'prop', kind, width: num(o.width, PROPS[kind].size[0], 1, 20000), height: num(o.height, PROPS[kind].size[1], 1, 20000), colors: list(o.colors, 8).map((c) => color(c, '')), seed: int(o.seed, 1), speed: num(o.speed, 1, 0, 20) } : null;

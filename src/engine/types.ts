@@ -19,7 +19,8 @@ export const TRANSFORM_PROPS = ['x', 'y', 'scaleX', 'scaleY', 'rotation', 'opaci
 export type TransformProp = (typeof TRANSFORM_PROPS)[number];
 export type Transform = Record<TransformProp, Anim>;
 
-export const CAMERA_PROPS = ['x', 'y', 'zoom', 'rotation'] as const;
+/** `shake` is how far the camera is thrown about, in pixels. */
+export const CAMERA_PROPS = ['x', 'y', 'zoom', 'rotation', 'shake'] as const;
 export type CameraProp = (typeof CAMERA_PROPS)[number];
 export type Camera = Record<CameraProp, Anim>;
 
@@ -124,7 +125,13 @@ export type Content =
       accent?: string;
     }
   | { type: 'image'; assetId: string; width: number; height: number }
-  | { type: 'video'; assetId: string; width: number; height: number; offset: number; loop: boolean }
+  | {
+      type: 'video'; assetId: string; width: number; height: number; offset: number; loop: boolean;
+      /** The moment of the shot shown at each frame of the layer, in seconds: slow motion, speed ramps and freezes. Replaces `offset` and `loop`. */
+      time?: Anim;
+      /** Film frames that each picture stays, as in drawn animation: 2 is "on twos". */
+      hold?: number;
+    }
   | { type: 'prop'; kind: string; width: number; height: number; colors: string[]; seed: number; speed: number }
   | {
       type: 'character'; characterId: string; facing: 'left' | 'right';

@@ -45,11 +45,13 @@ export class Media implements Resources {
     }));
   }
   /** Keep videos roughly in time while the film plays. */
-  follow(list: { assetId: string; seconds: number }[], playing: boolean) {
-    const wanted = new Map(list.map((x) => [x.assetId, x.seconds]));
+  follow(list: { assetId: string; seconds: number; retimed?: boolean }[], filming: boolean) {
+    const wanted = new Map(list.map((x) => [x.assetId, x]));
     for (const [id, v] of this.videos) {
-      const t = wanted.get(id);
-      if (t === undefined) { if (!v.paused) v.pause(); continue; }
+      const x = wanted.get(id);
+      if (!x) { if (!v.paused) v.pause(); continue; }
+      // A shot with its own timing is shown picture by picture.
+      const t = x.seconds, playing = filming && !x.retimed;
       if (Math.abs(v.currentTime - t) > (playing ? 0.2 : 0.01) && !v.seeking) v.currentTime = t;
       if (playing && v.paused) void v.play().catch(() => {}); else if (!playing && !v.paused) v.pause();
     }
