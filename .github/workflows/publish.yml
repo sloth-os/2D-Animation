@@ -75,7 +75,8 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           docker tag studio:test "$IMAGE:sha-${{ matrix.arch }}-${GITHUB_SHA::7}"
-          docker push "$IMAGE:sha-${{ matrix.arch }}-${GITHUB_SHA::7}"
+          # The registry drops an upload now and then. What is already there is not sent twice.
+          for try in 1 2 3; do docker push "$IMAGE:sha-${{ matrix.arch }}-${GITHUB_SHA::7}" && exit 0; sleep $((try * 10)); done; exit 1
 
   publish:
     name: Publish the image
