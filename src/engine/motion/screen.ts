@@ -124,23 +124,27 @@ export function drawScreen(c: ScreenBlock, d: Draw) {
   let forced = false; const acts = c.cues.filter((q) => q.do === 'zoom' || (c.follow && ['tap', 'type'].includes(q.do)));
   acts.forEach((q, i) => {
     const t = at(q, fps); if (q.do === 'zoom') { forced = !!q.target; goTo(t, q.target ? spotAt(pageAt(t), q.target, t + 1) : null, phone ? 1.5 : 2); return; }
-    if (forced) return; const [x, y] = aim({ page: pageAt(t - 0.01), target: q.target, t, kind: q.do }); goTo(t - 0.75, { x, y, w: 1, h: 1 }, close);
+    if (forced) return; const [x, y] = aim({ page: pageAt(t - 0.01), target: q.target, t, kind: q.do }); const r = spotAt(pageAt(t - 0.01), q.target, t), whole = r && r.w * close < W * 0.96 && r.h * close < H * 0.9; goTo(t - 0.75, { x: whole ? r.x + r.w / 2 : x, y: whole ? r.y + r.h / 2 : y, w: 1, h: 1 }, close);
     const until = t + (q.do === 'type' ? q.text.length / 15 + 0.9 : 1.5), next = acts[i + 1]; if (!next || at(next, fps) - 0.75 > until + 1.1) goTo(until, null, 1);
   });
   let cam = shots[0]; for (const s of shots.slice(1)) { if (s.t > d.t) break; const k = go(d.t, s.t, 0.85, 'inOut'); cam = { t: 0, x: lerp(cam.x, s.x, k), y: lerp(cam.y, s.y, k), z: lerp(cam.z, s.z, k) }; }
 
   ctx.save(); ctx.translate(-c.width / 2, -c.height / 2);
-  if (cam.z > 1.001) { const cx = fr.l * u + W / 2, cy = fr.t * u + H / 2, fx = fr.l * u + cam.x, fy = fr.t * u + cam.y, k = (cam.z - 1) / cam.z; ctx.translate(cx, cy); ctx.scale(cam.z, cam.z); ctx.translate(-lerp(cx, fx, Math.min(1, k * 1.9)), -lerp(cy, fy, Math.min(1, k * 1.9))); }
+// Going closer happens behind the device's own edges, so nothing grows over the words beside it.
+  const near = () => { if (cam.z <= 1.001) return; const hw = W / cam.z / 2, hh = H / cam.z / 2; ctx.scale(cam.z, cam.z); ctx.translate(hw - clamp(cam.x, hw, W - hw), hh - clamp(cam.y, hh, H - hh)); };
   shell(c, d, u, fr, tone);
   ctx.translate(fr.l * u, fr.t * u); ctx.save();
   const inner = c.device === 'phone' ? u * 2.5 : c.device === 'tablet' ? u * 0.9 : c.device === 'laptop' ? u * 0.3 : u * 0.68; round(ctx, 0, 0, W, H, c.device === 'browser' || c.device === 'window' ? [0, 0, inner, inner] : inner); ctx.fillStyle = tone.bg; ctx.fill(); ctx.clip();
+  ctx.save(); near();
   const step = steps.findLastIndex((s) => s.t <= d.t), turn = step > 0 ? go(d.t, steps[step].t, 0.5, 'expo') : 1, menu = (i: number) => { const p = pages[i], all = [...p.nav, ...p.side].map((x) => x.label.toLowerCase()); return steps.slice(0, step + 1).map((x) => pages[x.page].name.toLowerCase()).findLast((x) => all.includes(x)) ?? all[0]; }, state = { value: (label: string) => valueAt(values, label, d.t), t: d.t, stops, tabs: (page: number, i: number) => values.get(`tabs:${page}:${i}`)?.findLast((x) => x.t <= d.t)?.value };
   const show = (i: number, dx: number, dy: number, a: number) => { ctx.save(); ctx.translate(dx, dy); ctx.globalAlpha *= a; ctx.fillStyle = tone.bg; ctx.fillRect(0, 0, W, H); paintPage(d, c, pages[i], i, place_(i).spots, view(pages[i]), W, H, tone, main, font, state, scrollAt(i, d.t), menu(i)); ctx.restore(); };
   if (turn < 1) { const back = steps[step].page < steps[step - 1].page ? -1 : 1; if (phone) { show(steps[step - 1].page, -W * 0.3 * turn * back, 0, 1); show(steps[step].page, W * (1 - turn) * back, 0, 1); } else { show(steps[step - 1].page, 0, 0, 1); show(steps[step].page, 0, (1 - turn) * u * 1.6, turn); } } else show(steps[step].page, 0, 0, 1);
+  ctx.restore();
   const toast = c.cues.findLast((q) => q.do === 'toast' && at(q, fps) <= d.t);
   if (toast && toast.text) { const t = d.t - at(toast, fps), k = go(t, 0, 0.45, 'back') * (1 - go(t, 2.6, 0.35, 'in')); if (k > 0) { setFont(ctx, u * 0.98, 600, font); const tw = Math.min(W * 0.86, ctx.measureText(toast.text).width + u * 4), ty = phone ? u * 3.1 : H - u * 4.6, y = phone ? lerp(-u * 3, ty, k) : lerp(H + u, ty, k); round(ctx, (W - tw) / 2, y, tw, u * 2.9, u * 0.75); ctx.fillStyle = dark ? '#eef2fb' : '#18202e'; ctx.fill(); drawIcon(ctx, 'circle-check', (W - tw) / 2 + u * 1.5, y + u * 1.45, u * 1.35, u * 1.35, dark ? '#0a7a3c' : '#5fe39a', 2.4); write(ctx, toast.text, (W - tw) / 2 + u * 2.7, y + u * 1.48, { size: u * 0.98, weight: 600, font, color: dark ? '#18202e' : '#ffffff', max: tw - u * 3.5 }); } }
   if (c.device === 'phone') { round(ctx, W / 2 - u * 3.2, u * 0.55, u * 6.4, u * 1.55, u * 0.8); ctx.fillStyle = '#000'; ctx.fill(); }
   ctx.restore();
+  near();
   if (stops.length) pointer(d, stops.map((s) => ({ ...s, at: aim(s) })), W, H, u, phone || c.device === 'tablet', main);
   ctx.restore();
 }
