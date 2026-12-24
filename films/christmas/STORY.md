@@ -12,17 +12,17 @@ The two live in a lantern maker's cottage high over a village. Colour tells the 
 | --- | --- | --- | --- |
 | 0:00 | Blue hour | Over the snowed-in valley to one lit window on the hill. The title is written in red wool. | dusk blue, one amber dot |
 | 0:16 | The tree | Sammy brings a tree that is far too big and gets stuck in the door. Roise pulls, then runs, and everyone lands under the tree. | fire from the left, snow light from the door |
-| 0:46 | Getting ready | Quick pictures: dough on the glasses, garland round both of them, a gingerbread house that loses its roof to Sammy. | amber, candles |
-| 1:10 | Two secrets | Back to back at the same table. Roise ties off a long red scarf. Sammy sets the glass in a tiny lantern. Each hides it when the other turns round. | two pools of light |
+| 0:40 | Getting ready | Quick pictures: dough on the glasses, garland round both of them, a gingerbread house that loses its roof to Sammy. | amber, candles |
+| 1:12 | Two secrets | Back to back at the same table. Roise ties off a long red scarf. Sammy sets the glass in a tiny lantern. Each hides it when the other turns round. | two pools of light |
 | 1:36 | The dark | A gust. Down in the village the lights go out, one after another. Far out on the pass, one small spark swings and falls over. | the window turns from gold to blue |
-| 1:54 | One day early | At the door Roise looks into the dark and stops. Sammy gives away the secret: "It was for tomorrow." The lantern wakes in Roise's paws. | a face lit from below, slowly |
-| 2:16 | The thread | Snow swallows their tracks. Roise ties the scarf to the door handle and lets it unravel behind them: a red line over the white hill. | lantern against moonless blue |
-| 2:46 | Pip | The spark was a sledge with the star for the village tree, and Pip, up to the ears in snow. | lantern low, long shadows |
-| 3:08 | Out | The lantern dies. Black. Paws find the wool. Three shapes go hand over hand along the red line. | nearly nothing: rims and red |
-| 3:34 | Lights | Someone holds the other end. The whole village has followed the thread up the hill, each with a candle: a string of lights on the red line. | hundreds of small warm lights |
-| 4:02 | The star | Everyone round the big tree outside the cottage. Sammy lifts Roise, Roise lifts Pip, Pip lifts the star. | the brightest picture of the film |
-| 4:26 | Nothing left to open | On the step, side by side, with an empty box each. The old goat hands them the wool, wound up again. Roise knits. | embers, first stars |
-| 4:44 | One scarf | Morning. One scarf, long enough for two. "Merry Christmas, Sammy." "Merry Christmas, Roise." The red line runs up into the sky and writes the end. | pink and gold |
+| 1:55 | One day early | At the door Roise looks into the dark and stops. Sammy gives away the secret: "It was for tomorrow." The lantern wakes in Roise's paws. | a face lit from below, slowly |
+| 2:25 | The thread | Snow swallows their tracks. Roise ties the scarf to the door handle and lets it unravel behind them: a red line over the white hill. | lantern against moonless blue |
+| 2:47 | Pip | The spark was a sledge with the star for the village tree, and Pip, up to the ears in snow. | lantern low, long shadows |
+| 3:23 | Out | The lantern dies. Black. Paws find the wool. Three shapes go hand over hand along the red line. | nearly nothing: rims and red |
+| 3:47 | Lights | Someone holds the other end. The whole village has followed the thread up the hill, each with a candle: a string of lights on the red line. | hundreds of small warm lights |
+| 4:14 | The star | Everyone round the big tree outside the cottage. Sammy lifts Roise, Roise lifts Pip, Pip lifts the star. | the brightest picture of the film |
+| 4:36 | Nothing left to open | On the step, side by side, with an empty box each. The old goat hands them the wool, wound up again. Roise knits. | embers, first stars |
+| 4:59 | One scarf | Morning. One scarf, long enough for two. "Merry Christmas, Sammy." "Merry Christmas, Roise." The red line runs up into the sky and writes the end. | pink and gold |
 
 ## How it is made
 
