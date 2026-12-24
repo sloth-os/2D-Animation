@@ -21,6 +21,13 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run check
+      - name: Open it in Chrome
+        run: |
+          npm start > out-server.log 2>&1 & for i in $(seq 30); do curl -fs http://localhost:5178/ > /dev/null && break; sleep 1; done
+          node scripts/smoke.ts
+      - if: failure()
+        uses: actions/upload-artifact@v5
+        with: { name: smoke, path: out/smoke.png, if-no-files-found: ignore }
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with: { path: dist }
