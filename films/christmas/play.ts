@@ -12,7 +12,9 @@ export type X = ReturnType<Canvas['getContext']>;
 export const clamp = (v: number) => Math.max(0, Math.min(1, v)), ease = (v: number) => { const t = clamp(v); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, k: number) => a + (b - a) * k;
 export const buffer = (w = W, h = H) => createCanvas(w, h), chance = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 24634.6345; return s - Math.floor(s); };
 const here = dirname(fileURLToPath(import.meta.url)), seen = new Map<string, Promise<Image>>();
-export const picture = (name: string) => { let p = seen.get(name); if (!p) { p = loadImage(join(here, 'material', `${name}.webp`)); seen.set(name, p); } return p; };
+/** The paintings are not on the main branch. With `empty` the cut list can be read without them: every painting is a clear sheet. */
+export const paintings = { empty: false };
+export const picture = (name: string) => { let p = seen.get(name); if (!p) { p = paintings.empty ? Promise.resolve(createCanvas(W, H) as unknown as Image) : loadImage(join(here, 'material', `${name}.webp`)); seen.set(name, p); } return p; };
 /** Where a flame is in the picture, and how large it was drawn. */
 export type Flame = [number, number, number];
 /** How a view goes from one place to another: middle and size, at the start and at the end. */
