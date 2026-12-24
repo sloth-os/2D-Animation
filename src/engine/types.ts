@@ -268,6 +268,8 @@ export interface Provenance {
   prompt?: string;
   costUsd?: number;
   gateway?: string;
+  /** The file in the asset folder it was taken from, and which version of it. */
+  file?: { path: string; etag: string };
 }
 export interface Asset {
   id: string;

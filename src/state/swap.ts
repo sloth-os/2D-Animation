@@ -1,0 +1,24 @@
+import type { Draft } from 'immer';
+import type { Asset, Project } from '../engine/types.ts';
+
+/** Does anything in the film show or play this material? */
+export const isUsed = (p: Project, id: string) => JSON.stringify([p.scenes, p.audio, p.characters]).includes(`"${id}"`);
+
+/** Put a new version of some material wherever the old one was, in one step. What it is placed as keeps its width; a new shape changes the height. */
+export function swapAsset(d: Draft<Project>, old: Asset, fresh: Asset) {
+  const at = d.assets.findIndex((a) => a.id === old.id); if (at < 0) d.assets.push(fresh); else d.assets[at] = fresh;
+  const shape = old.width && old.height && fresh.width && fresh.height ? (fresh.height / fresh.width) / (old.height / old.width) : 1;
+  const walk = (v: unknown) => {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    const o = v as Record<string, unknown>;
+    if (o.assetId === old.id) { o.assetId = fresh.id; if (Math.abs(shape - 1) > 0.01 && typeof o.height === 'number' && typeof o.width === 'number') o.height = Math.round(o.height * shape); }
+    for (const k in o) walk(o[k]);
+  };
+  walk(d.scenes);
+  for (const c of d.audio) if (c.source.type === 'asset' && c.source.assetId === old.id) {
+    c.source.assetId = fresh.id;
+    // A sound that was heard to its end still is.
+    if (!c.loop && old.seconds && fresh.seconds && Math.abs(c.duration / d.fps + c.offset - old.seconds) < 2 / d.fps) c.duration = Math.max(1, Math.round((fresh.seconds - c.offset) * d.fps));
+  }
+}

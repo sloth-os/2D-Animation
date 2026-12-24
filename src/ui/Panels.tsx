@@ -6,6 +6,8 @@ import { MOODS, SFX } from '../engine/synth.ts';
 import type { Asset, Look } from '../engine/types.ts';
 import type { Modality } from '../gateway/client.ts';
 import type { Job } from '../gateway/jobs.ts';
+import { kindOfName } from '../storage/kinds.ts';
+import type { ShelfFile } from '../storage/shelf.ts';
 import { styled } from '../tools/gateway-tools.ts';
 import { MotionKit } from './Blocks.tsx';
 import { Button, Icon, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
@@ -71,7 +73,24 @@ function Material() {
     <Button icon="plus" kind="primary" class="full" onClick={() => input.current!.click()}>Import files</Button>
     <p class="hint">Pictures, sound and video. You can also drop files on the stage. They stay on this device.</p>
     {assets.length === 0 ? <p class="blank">No material yet.</p> : <div class="grid">{assets.map((a) => <AssetTile key={a.id} asset={a} />)}</div>}
+    {s.shelf && <Files />}
   </section>;
+}
+const TILE: Record<string, string> = { image: 'image', audio: 'sound', video: 'film' };
+/** The asset folder on the studio's server: what other films and other programs share with this one. */
+function Files() {
+  const s = useStudio(), shelf = s.shelf!, write = s.companion?.files?.write, [at, setAt] = useState('Assets'), [list, setList] = useState<ShelfFile[] | null>(null), [why, setWhy] = useState(''), [busy, setBusy] = useState(false), loose = s.project.assets.filter((a) => !a.provenance.file).length;
+  const load = async (path = at) => { setWhy(''); try { setList((await shelf.list(path)).filter((f) => f.folder || kindOfName(f.name))); setAt(path); await s.lookForNewer(); } catch (e) { setList([]); setWhy(e instanceof Error ? e.message : 'The folder could not be opened.'); } };
+  const work = async (fn: () => Promise<unknown>) => { setBusy(true); setWhy(''); try { await fn(); } catch (e) { setWhy(e instanceof Error ? e.message : 'That did not work.'); } setBusy(false); };
+  useEffect(() => { void load(); const again = () => { if (document.visibilityState === 'visible') void load(); }; window.addEventListener('focus', again); return () => window.removeEventListener('focus', again); }, [at]);
+  return <div class="files"><h3>Asset folder</h3>
+    <p class="hint">Shared by all your films, and open to other programs. <button type="button" class="link" onClick={() => s.set({ dialog: 'settings' })}>How to open it</button></p>
+    {s.newer.length > 0 && <div class="newer"><span>{s.newer.length === 1 ? `"${s.newer[0].file.name}" has a new version.` : `${s.newer.length} files have new versions.`}</span><Button kind="primary" disabled={busy} onClick={() => void work(() => s.takeNewer())}>Update the film</Button></div>}
+    {at !== 'Assets' && <button type="button" class="line" onClick={() => void load(at.split('/').slice(0, -1).join('/'))}><Icon name="prev" size={15} /><span>{at.split('/').slice(1).join(' / ')}</span></button>}
+    {list?.map((f) => <button type="button" class="line" key={f.path} disabled={busy} title={f.folder ? `Open ${f.name}` : `Put ${f.name} in this scene`} onClick={() => (f.folder ? void load(f.path) : void work(() => s.takeFile(f)))}><Icon name={f.folder ? 'menu' : TILE[kindOfName(f.name)!]} size={15} /><span>{f.name}</span></button>)}
+    {list && !list.length && !why && <p class="blank">{at === 'Assets' ? 'Nothing here yet.' : 'This folder is empty.'}</p>}{why && <p class="hint bad" role="alert">{why}</p>}
+    {write && loose > 0 && <Button disabled={busy} onClick={() => void work(async () => { for (const a of [...s.project.assets].filter((x) => !x.provenance.file)) await s.giveFile(a); await load(); })}>Copy this film’s material there ({loose})</Button>}
+  </div>;
 }
 function AssetTile({ asset }: { asset: Asset }) {
   const [url, setUrl] = useState<string | null>(null);

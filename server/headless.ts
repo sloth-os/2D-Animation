@@ -13,12 +13,17 @@ import { blobToDataUri, GatewayClient } from '../src/gateway/client.ts';
 import { JobQueue } from '../src/gateway/jobs.ts';
 import { placeResult } from '../src/gateway/place.ts';
 import { Store } from '../src/state/store.ts';
+import { swapAsset } from '../src/state/swap.ts';
 import { packFilm, unpackFilm } from '../src/storage/package.ts';
 import type { GatewayHost } from '../src/tools/gateway-tools.ts';
 import type { ToolImage } from '../src/tools/film-tools.ts';
 import { Sharp } from '../src/engine/sharp.ts';
 import { vectorize } from '../src/engine/vectorize.ts';
+import { filmSource } from '../src/review/film-source.ts';
+import { reviewForAgent } from '../src/review/tool.ts';
+import type { Source } from '../src/review/types.ts';
 import { Footage } from './footage.ts';
+import { nodeKit } from './review-file.ts';
 
 type Napi = typeof import('@napi-rs/canvas');
 
@@ -64,9 +69,16 @@ export class Headless implements GatewayHost {
   /** Add a picture, sound or video to the film's material. */
   async add(bytes: Uint8Array, meta: Omit<Parameters<typeof newAsset>[0], 'size'>) {
     const asset = newAsset({ ...meta, size: bytes.length });
-    this.material.set(asset.id, bytes); Object.assign(asset, await this.decode(asset));
+    this.material.set(asset.id, bytes); try { Object.assign(asset, await this.decode(asset)); } catch (e) { this.material.delete(asset.id); throw e; }
     this.store.update(`Add ${asset.name}`, (d) => { d.assets.push(asset); });
     return asset;
+  }
+  /** A new version of some material, wherever the film shows or plays the old one. Undo brings the old one back. */
+  async replace(id: string, bytes: Uint8Array, mime: string) {
+    const old = this.store.project.assets.find((a) => a.id === id); if (!old) throw new Error(`There is no material "${id}".`);
+    const fresh = newAsset({ name: old.name, kind: old.kind, mime, provenance: { origin: 'imported' }, size: bytes.length }); this.material.set(fresh.id, bytes);
+    try { Object.assign(fresh, await this.decode(fresh)); } catch (e) { this.material.delete(fresh.id); throw e; }
+    this.store.update(`New version of ${old.name}`, (d) => swapAsset(d, old, fresh)); return fresh;
   }
   sound(id: string) { return this.sounds.get(id) ?? null; }
   private later: ReturnType<typeof setTimeout> | null = null;
@@ -113,6 +125,9 @@ export class Headless implements GatewayHost {
     renderScene(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, p, index, frame, this.resources, { scale });
     return { data: canvas.toBuffer('image/jpeg', 80).toString('base64'), mimeType: 'image/jpeg' };
   }
+  /** The film, ready to be reviewed: drawn afresh, with nothing exported. */
+  async source(range?: { from: number; to: number }): Promise<Source> { return filmSource(this.store.project, await nodeKit(), { resources: this.resources, sound: (id) => this.sounds.get(id) ?? null, seek: (f) => this.seek(f) }, range); }
+  review: NonNullable<GatewayHost['review']> = async (o) => reviewForAgent(await this.source(o.to === undefined ? undefined : { from: o.from ?? 0, to: o.to }), { project: o.to === undefined ? this.store.project : undefined, look: o.look });
   repaint: NonNullable<GatewayHost['repaint']> = async (id, name, painter) => {
     const old = this.store.project.assets.find((x) => x.id === id), img = this.images.get(id) as { width: number; height: number } | undefined; if (!old || !img) throw new Error(`There is no picture "${id}".`);
     const c = this.napi.createCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img as never, 0, 0); const data = x.getImageData(0, 0, img.width, img.height), part = painter(data as never) ?? { x: 0, y: 0, width: img.width, height: img.height }; x.putImageData(data, 0, 0);

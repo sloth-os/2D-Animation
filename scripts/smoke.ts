@@ -1,6 +1,6 @@
 /**
  * Opens the built studio in Chrome as a person would, before it is published: it starts, a picture is brought in,
- * cut out, turned into vectors and drawn, with no error on the page. It uses no provider and costs nothing.
+ * cut out, turned into vectors and drawn, the film is reviewed, and the asset folder works, with no error on the page. It uses no provider and costs nothing.
  *
  * Run: npm run build && npm start, then STUDIO_URL=http://localhost:5178 node scripts/smoke.ts
  */
@@ -20,6 +20,24 @@ try {
   await page.getByRole('button', { name: 'Cut out the backdrop' }).click(); await page.getByText('Ball cut out', { exact: false }).first().waitFor();
   await page.getByRole('button', { name: 'Turn into vectors' }).click(); await page.getByRole('button', { name: 'Save as SVG' }).waitFor({ timeout: 60_000 });
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save as SVG' }).click()]); console.log('Saved', file.suggestedFilename());
+
+  // The film is reviewed as it stands: every frame is measured, on this device.
+  await page.getByRole('button', { name: 'Review' }).click(); await page.getByRole('button', { name: 'Check it' }).click(); await page.getByText('Checked for', { exact: false }).waitFor({ timeout: 90_000 });
+  console.log('Review:', await page.locator('.verdict b').innerText(), '|', (await page.locator('.findings li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).join(' | ')); await page.screenshot({ path: 'out/review.png' }); await page.getByRole('button', { name: 'Close' }).click();
+  const served = await page.evaluate(() => fetch('/studio/info').then((r) => r.json()).then((i) => !!i.files?.on, () => false));
+  if (served) {
+    // The asset folder: material goes there, another program saves a new version, and the film takes it.
+    const put = (path: string, data: Buffer, type: string) => page.request.put(`${studio}/dav/${path}`, { data, headers: { 'content-type': type } });
+    await page.getByRole('button', { name: /Copy this film’s material there/ }).click(); await page.getByRole('button', { name: 'Ball.png', exact: true }).waitFor(); x.fillStyle = '#3050d0'; x.beginPath(); x.arc(320, 240, 140, 0, 7); x.fill();
+    if (!(await put('Assets/Ball.png', c.toBuffer('image/png'), 'image/png')).ok()) throw new Error('The asset folder did not take a file.'); await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.getByText('has a new version', { exact: false }).waitFor(); await page.screenshot({ path: 'out/files.png' }); await page.getByRole('button', { name: 'Update the film' }).click(); await page.getByText('is up to date everywhere', { exact: false }).waitFor(); console.log('The film takes a new version from the asset folder.');
+    // A finished video goes to Deliverables, and its review lies beside it.
+    await page.getByRole('button', { name: 'Export', exact: true }).first().click(); await page.locator('dialog footer').getByRole('button', { name: 'Export' }).click(); await page.getByRole('button', { name: 'Keep in Deliverables' }).click({ timeout: 90_000 }); await page.getByText('Kept as Deliverables/', { exact: false }).waitFor();
+    await page.getByRole('button', { name: 'Review this file' }).click(); await page.getByText('Checked for', { exact: false }).waitFor({ timeout: 90_000 }); console.log('Review of the file:', await page.locator('.verdict b').innerText(), '|', (await page.locator('.findings li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).join(' | ')); await page.screenshot({ path: 'out/deliverable.png' });
+    await page.waitForTimeout(500); const kept = await page.evaluate(() => fetch('/dav/Deliverables/', { method: 'PROPFIND', headers: { depth: '1' } }).then((r) => r.text())); if (!/\.review\.html/.test(kept)) throw new Error('The review was not kept beside the file.');
+    const report = await page.context().newPage(); await report.setViewportSize({ width: 900, height: 900 }); await report.goto(new URL(decodeURIComponent(/<D:href>([^<]+\.review\.html)/.exec(kept)![1]), studio).href); await report.getByText('What was found').or(report.getByText('Nothing found')).first().waitFor(); await report.screenshot({ path: 'out/report.png' }); await report.close();
+    await page.getByRole('button', { name: 'Close' }).click(); await page.getByRole('button', { name: 'Settings' }).click(); await page.getByText('/dav/', { exact: false }).first().waitFor(); await page.screenshot({ path: 'out/settings.png' }); await page.getByRole('button', { name: 'Close' }).click();
+  }
   await page.reload(); await page.getByRole('button', { name: 'Material' }).or(page.getByRole('tab', { name: 'Material' })).first().waitFor();
   // A film kept by an older version of the studio, which knew no camera shake, still opens.
   await page.waitForTimeout(1500);

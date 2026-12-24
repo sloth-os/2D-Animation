@@ -7,6 +7,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { allTools, runTool } from '../src/tools/registry.ts';
 import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
+import { davState } from './dav/dav.ts';
 import { mcpServer, type CallTool } from './mcp.ts';
 
 const HELP = `2D Animation Studio
@@ -15,8 +16,12 @@ const HELP = `2D Animation Studio
   node server/main.ts --film my.2dfilm        The same, but MCP clients work on this file, with no browser
   node server/main.ts --stdio [--film FILE]   Speak MCP over stdin and stdout, for clients that start their servers
   node server/main.ts render FILE OUT.mp4 [HEIGHT]   Render a film to video (needs ffmpeg)
+  node server/main.ts review FILE [--out DIR] [--look quick|normal|thorough] [--brief TEXT]
+                                              Review a finished video or a film: every frame is measured, and with
+                                              --look the model in LLM_BASE_URL looks at pictures from it
 
-Environment: HOST, PORT, STUDIO_ALLOWED_HOSTS, MM_GATEWAY_URL, MM_GATEWAY_KEY, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, STUDIO_MCP_SERVERS`;
+Environment: HOST, PORT, STUDIO_ALLOWED_HOSTS, MM_GATEWAY_URL, MM_GATEWAY_KEY, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, STUDIO_MCP_SERVERS,
+             STUDIO_FILES, STUDIO_DAV (on, read, off), STUDIO_DAV_USER, STUDIO_DAV_PASSWORD`;
 
 async function main() {
   const args = process.argv.slice(2), config = readConfig(), at = args.indexOf('--film'), film = at >= 0 ? args[at + 1] : undefined;
@@ -30,10 +35,11 @@ async function main() {
     await h.render(output, height ? Number(height) : undefined, (n, total) => { if (n % 24 === 0 || n === total) process.stderr.write(`\r${n}/${total} frames`); });
     process.stderr.write(`\nSaved ${output}\n`); return;
   }
+  if (args[0] === 'review') { const { reviewCommand } = await import('./review-command.ts'); process.exitCode = await reviewCommand(args.slice(1), config); return; }
 
-  let call: CallTool | undefined;
+  let call: CallTool | undefined, open: import('./headless.ts').Headless | null = null;
   if (film) {
-    const { Headless } = await import('./headless.ts'), h = await Headless.open(film, { url: config.gatewayUrl, key: config.gatewayKey });
+    const { Headless } = await import('./headless.ts'), h = await Headless.open(film, { url: config.gatewayUrl, key: config.gatewayKey }); open = h;
     call = async (name, input, signal) => { const r = await runTool(allTools, name, input, Object.assign(Object.create(h), { signal })); await h.flush(); return r; };
   }
   const stdio = args.includes('--stdio'), say = stdio ? console.error : console.log;
@@ -41,13 +47,13 @@ async function main() {
 
   const dist = join(fileURLToPath(new URL('..', import.meta.url)), 'dist');
   if (!existsSync(join(dist, 'index.html'))) throw new Error('The studio is not built yet. Run: npm run build');
-  const app = createApp({ config, dist, call }), server = createServer((req, res) => void app.handler(req, res));
+  const app = createApp({ config, dist, call, film: open }), server = createServer((req, res) => void app.handler(req, res));
   const url = `http://localhost:${config.port}`;
   server.on('error', async (error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE' && stdio) { serveStdio(await through(`${url}/mcp`)); return; }
     console.error(error.code === 'EADDRINUSE' ? `Port ${config.port} is in use. Is the studio already running at ${url}? Set PORT to use another.` : error.message); process.exit(1);
   });
-  server.listen(config.port, config.host, () => { say(`2D Animation Studio: ${url}\nMCP endpoint:        ${url}/mcp${film ? ` (working on ${film})` : ' (works on the film open in the browser)'}\nmm-gateway:          ${config.gatewayUrl || 'none'}`); if (stdio) serveStdio(() => mcpServer(allTools, app.bridge.call.bind(app.bridge))); });
+  server.listen(config.port, config.host, () => { say(`2D Animation Studio: ${url}\nMCP endpoint:        ${url}/mcp${film ? ` (working on ${film})` : ' (works on the film open in the browser)'}\nAsset folder:        ${davState(config).on ? `${url}/dav/ (WebDAV, files in ${config.files})` : davState(config).why}\nmm-gateway:          ${config.gatewayUrl || 'none'}`); if (stdio) serveStdio(() => mcpServer(allTools, app.bridge.call.bind(app.bridge))); });
 }
 
 /** Another studio server already runs here: pass calls on to it. */

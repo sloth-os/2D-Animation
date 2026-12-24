@@ -76,3 +76,12 @@ The population figures in the data sample are the World Bank's, read through FRE
 - **WebGL or WebGPU drawing.** Canvas 2D draws these scenes in time and draws the same in Node, which gives headless rendering and tests from one renderer.
 - **Bones and meshes on imported art.** Useful, and large. Puppets that are drawn by code came first. See the design's list of what is left out.
 - **Motion blur.** It would need several drawings for each frame. Fast exits and soft landings do most of its work.
+
+## Reviewing finished films, and an asset folder (December 2026)
+
+| Question | What we found | What we did |
+|---|---|---|
+| Can a model judge a finished film? | Ready-made models that see are right about 47 to 67 percent of the time on faults in made videos. One plain question for each fault works best, on frames chosen where much moves ([Artifact-Aware Evaluation](https://arxiv.org/html/2601.20297v1), [AnimationBench](https://arxiv.org/pdf/2604.15299)) | Plain yes-or-no questions, moments chosen by change, and a second look at every yes |
+| What do studios check by machine? | Black, freezes, silence, loudness, clipping and the container, with most alarms false, so people decide ([a survey of file QC](https://www.forasoft.com/learn/video-quality/articles-vqm/automated-quality-control-overview)) | The same checks on every frame, in three levels, each with "This is fine" |
+| When is flashing dangerous? | Three flashes in a second is the limit, for swings of a tenth of full light over a quarter of what the eye takes in at once ([WCAG](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)) | Counted for light and for strong red |
+| What do Finder and Explorer need from WebDAV? | Finder needs locks to write, sends uploads of unknown length and drops small files everywhere. Explorer needs its own headers, and by default refuses passwords without https ([Finder](https://sabre.io/dav/clients/finder/), [Explorer](https://sabre.io/dav/clients/windows/)) | Classes 1 and 2, small files kept in memory, a folder at `/dav/` |

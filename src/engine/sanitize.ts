@@ -123,7 +123,7 @@ const asset = (v: unknown): Asset | null => {
   const maybe = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined), text = (x: unknown, max = 4000) => (typeof x === 'string' ? x.slice(0, max) : undefined);
   return {
     id, name: str(o.name, 'Material', 200), kind: one(o.kind, ['image', 'audio', 'video'] as const, 'image'), mime: str(o.mime, 'application/octet-stream', 100), size: num(o.size, 0, 0, 1e12), width: maybe(o.width), height: maybe(o.height), seconds: maybe(o.seconds), createdAt: str(o.createdAt, '', 40),
-    provenance: { origin: one(p.origin, ['imported', 'recorded', 'gateway', 'rendered'] as const, 'imported'), taskId: text(p.taskId, 200), model: text(p.model, 200), prompt: text(p.prompt), costUsd: maybe(p.costUsd), gateway: text(p.gateway, 300) },
+    provenance: { origin: one(p.origin, ['imported', 'recorded', 'gateway', 'rendered'] as const, 'imported'), taskId: text(p.taskId, 200), model: text(p.model, 200), prompt: text(p.prompt), costUsd: maybe(p.costUsd), gateway: text(p.gateway, 300), ...(text(obj(p.file).path, 1000) && { file: { path: text(obj(p.file).path, 1000)!, etag: text(obj(p.file).etag, 200) ?? '' } }) },
   };
 };
 const unique = <T extends { id: string }>(items: T[], prefix: string): T[] => {

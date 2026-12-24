@@ -9,6 +9,8 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { allTools } from '../src/tools/registry.ts';
 import { Bridge } from './bridge.ts';
 import type { Config } from './config.ts';
+import { Dav, davState } from './dav/dav.ts';
+import type { Headless } from './headless.ts';
 import { mcpServer, type CallTool } from './mcp.ts';
 
 const TYPES: Record<string, string> = {
@@ -19,11 +21,11 @@ const MAX_BODY = 96 * 1024 * 1024;
 /** What the relay lets through to mm-gateway: making and reading material, never its management side. */
 const GATEWAY_PATHS = /^\/(health|v1\/(images|videos|music|audio|voices|models|usage)(\/.*)?)$/;
 
-export interface AppOptions { config: Config; dist?: string; bridge?: Bridge; call?: CallTool; fetch?: typeof fetch }
+export interface AppOptions { config: Config; dist?: string; bridge?: Bridge; call?: CallTool; fetch?: typeof fetch; /** The film this server works on by itself, whose material shows in the asset folder. */ film?: Headless | null }
 
 /** The companion server: the web app, an MCP endpoint for it, and relays for what a browser may not call itself. */
 export function createApp(o: AppOptions) {
-  const { config } = o, bridge = o.bridge ?? new Bridge(), call: CallTool = o.call ?? ((n, a, s) => bridge.call(n, a, s)), http = o.fetch ?? fetch;
+  const { config } = o, bridge = o.bridge ?? new Bridge(), call: CallTool = o.call ?? ((n, a, s) => bridge.call(n, a, s)), http = o.fetch ?? fetch, dav = new Dav(config, o.film);
   const mcp = toNodeHandler(createMcpHandler(() => mcpServer(allTools, call), { onerror: (e) => console.error('[mcp]', e.message) }));
   /** Files that mm-gateway itself reported; the media relay fetches these and nothing else. */
   const media = new Map<string, true>();
@@ -31,12 +33,14 @@ export function createApp(o: AppOptions) {
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const url = new URL(req.url ?? '/', 'http://studio'), path = url.pathname;
-    const api = /^\/(mcp|studio|bridge|gateway|llm|mcp-out)(\/|$)/.test(path);
+    const api = /^\/(mcp|studio|bridge|gateway|llm|mcp-out|dav)(\/|$)/.test(path);
     if (!trusted(req, config)) { send(res, 403, { error: 'This address is not allowed to use the studio server.' }); return true; }
+    // Windows asks the top of the server first whether it speaks WebDAV at all.
+    if (/^\/dav(\/|$)/.test(path) || (path === '/' && ['OPTIONS', 'PROPFIND'].includes(req.method ?? ''))) { if (path === '/') req.url = '/dav/'; await dav.handle(req, res); return true; }
     if (!api) return o.dist ? serve(o.dist, path, req, res) : false;
 
     if (path === '/mcp') { await mcp(req, res); return true; }
-    if (path === '/studio/info') { send(res, 200, { studio: '2d-animation', version: '0.1.0', gateway: !!config.gatewayUrl, llm: config.llmUrl ? { model: config.llmModel } : null, mcp: '/mcp', mcpServers: Object.keys(config.mcpServers) }); return true; }
+    if (path === '/studio/info') { send(res, 200, { studio: '2d-animation', version: '0.1.0', gateway: !!config.gatewayUrl, llm: config.llmUrl ? { model: config.llmModel } : null, mcp: '/mcp', mcpServers: Object.keys(config.mcpServers), files: { ...davState(config), address: '/dav/', password: !!config.davPassword, write: config.davWrite, film: !!o.film } }); return true; }
     if (path === '/bridge/events') { bridge.open(url.searchParams.get('tab') ?? 'tab', req, res); return true; }
     if (path === '/bridge/focus' || path === '/bridge/result') {
       if (req.method !== 'POST' || !json(req)) { send(res, 415, { error: 'Send JSON.' }); return true; }

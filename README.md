@@ -43,6 +43,8 @@ For development, `npm run dev` serves the app and the server together with live 
 | Sound effects, music and microphone recording | Yes | |
 | Saving, film files, MP4, WebM, GIF, PNG frames, WAV, SRT | Yes | A browser with WebCodecs for fast video export |
 | AI crew | With a model on your own computer | Ollama, LM Studio or similar, or a hosted model with your key |
+| Review of a finished film: every measured check | Yes | A model that sees pictures, for the part that looks |
+| Asset folder for other programs (WebDAV) | Yes | The companion server |
 | MCP clients | Yes, on your own computer | The companion server |
 | Generated pictures, video, music and voices | No | A running mm-gateway with a provider set up in it |
 
@@ -136,6 +138,20 @@ node films/christmas/scenes.ts --sound film.wav
 
 There are 172 main poses and three drawings on the way from each to the next, all made by an image model as sheets of four: about four new drawings a second while somebody moves. The camera, the light and the air move in all 24 frames. All pictures and voices together cost $12.05 at list price, trial and redraws included.
 
+## Review a film before you send it
+
+Press **Review**, then **Check it**. The studio goes through every frame and the whole sound on your own device, and finds black gaps, frames that do not belong, flashing that may set off seizures, streaked edges, sound that is too quiet or crackles, and files that will not play everywhere. Then, if you like, a model that sees pictures looks at moments from the whole film and answers plain questions, such as whether an arm is missing. Every doubt gets a second look. It works on the open film and on any video file, and from a terminal:
+
+```bash
+node server/main.ts review my-film.mp4
+```
+
+It does not watch the film in motion, so watch it once yourself. [What it checks, and how well](docs/REVIEW.md).
+
+## Keep assets in a folder that every program can open
+
+The studio's server keeps an asset folder and opens it over WebDAV, at `http://localhost:5178/dav/`, in Finder, Explorer and other programs. Save a new version of a picture there and the film takes it wherever it shows. Finished videos and their reviews go in the same place, under `Deliverables`. It opens on this computer only, unless you set a password. [How to open it, and who can](docs/FILES.md).
+
 ## Connect mm-gateway
 
 The studio talks to mm-gateway through its own TypeScript SDK, [mm-gateway-ts](https://github.com/sloth-os/mm-gateway-ts), fixed to one version in `package.json`.
@@ -176,7 +192,7 @@ For a client that starts its own servers, on a film file and with no browser:
 
 Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
 
-There are 51 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
+There are 55 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
 
 Render a film file to video without a browser (needs `ffmpeg`):
 
@@ -205,21 +221,25 @@ You can also give the crew tools from other MCP servers, in Settings or with `ST
 | `MM_GATEWAY_URL`, `MM_GATEWAY_KEY` | mm-gateway's address and generation key |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | A chat model for the crew, held by the server |
 | `STUDIO_MCP_SERVERS` | `{"name": {"url": "...", "headers": {}}}` |
+| `STUDIO_FILES` | Where the asset folder is. `2D Animation Studio` in your home folder unless you say otherwise |
+| `STUDIO_DAV_PASSWORD`, `STUDIO_DAV_USER` | The password and name for the asset folder. Needed when other computers can reach the server. The name is `studio` unless you say otherwise |
+| `STUDIO_DAV` | `read` to let other programs only read the asset folder, `off` to close it |
 
-The server has no accounts of its own. If you set `HOST` to listen beyond this computer, put it behind something that signs people in.
+Apart from the asset folder's password, the server has no accounts of its own. If you set `HOST` to listen beyond this computer, put it behind something that signs people in.
 
 ## What has been tested
 
-- 85 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, and the crew with a scripted model and over a streamed OpenAI-style chat API.
+- 120 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save.
 - The public site in Chromium: five of the seven samples (the story, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
-- The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, and opens a film kept by an older version.
-- Each Docker image, on a real amd64 or arm64 machine before it is published: the page, MCP, and a film rendered to MP4.
+- The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it.
+- The asset folder with programs other people wrote, on each push: litmus (all 104 checks), rclone, and a mounted disk.
+- Each Docker image, on a real amd64 or arm64 machine before it is published: the page, MCP, and a film rendered to MP4 and reviewed, and the asset folder with its password.
 - The published image with a real mm-gateway and real providers, on each push to `main`: an MCP client has a picture, a voice line, music and a video shot made for a film open in Chrome, and the film is exported to MP4. The film is kept with the run, as `end-to-end-film`.
 - A whole film with real providers: The Town Musicians of Bremen. MiniMax spoke its 56 lines, Gemini painted its 12 sets and Lyria made its two tunes, for $0.85. A script directed it through the studio's tools, not a language model.
 - A second film with a real image model: The Last Bamboo, five minutes, 105 shots. Seedream 5.0 pro drew 234 pictures for about $14 at list price, MiniMax spoke ten lines, and no video model was used.
 
 The end-to-end test spends a little money each time. It takes the keys and models from the `ci` environment on GitHub, under the same names as mm-gateway's own test. Put `[skip e2e]` in a commit message to leave it out.
 
-Not tested, for want of accounts or devices: a hosted or local language model writing a whole film, Safari, Firefox, a phone, a pen and a microphone.
+Not tested, for want of accounts or devices: a hosted or local language model writing a whole film or looking at one in a review, Finder and Explorer on the asset folder, Safari, Firefox, a phone, a pen and a microphone.
 
-More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md) and [vectors](docs/VECTORS.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).
+More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).

@@ -17,12 +17,16 @@ import { kindOf, measure, Media } from './state/media.ts';
 import { Store } from './state/store.ts';
 import { db, sweepBlobs, type FilmRecord, type StoredBlob } from './storage/db.ts';
 import { packFilm, unpackFilm } from './storage/package.ts';
+import { assetFile, kindOfName, TYPES, ending } from './storage/kinds.ts';
+import { Shelf, type ShelfFile } from './storage/shelf.ts';
+import { swapAsset } from './state/swap.ts';
+import { Desk } from './review/desk.ts';
 import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
 import type { GatewayHost } from './tools/gateway-tools.ts';
 import { allTools } from './tools/registry.ts';
 
 export type ToolName = 'select' | BrushTool | 'pan';
-export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | { character: string };
+export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
   tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean;
@@ -32,7 +36,7 @@ export interface Ui {
 export interface Settings {
   gatewayUrl: string; gatewayKey: string; brain: BrainSettings; rememberKeys: boolean; askBeforeSpending: boolean; mcpServers: McpServerSettings[]; mcpOn: boolean;
 }
-export interface Companion { version: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[] }
+export interface Companion { version: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[]; /** The asset folder this server keeps, and how other programs reach it. */ files?: { on: boolean; why: string; address: string; password: boolean; write: boolean; film: boolean } }
 export type GatewayState = { status: 'off' | 'checking' | 'on' | 'unreachable'; detail: string; models: GatewayModel[]; voices: GatewayVoice[] };
 
 const DEFAULTS: Settings = {
@@ -58,6 +62,11 @@ export class Studio implements GatewayHost {
   calls: { at: number; name: string; ok: boolean }[] = [];
   mcpStatus = new Map<string, string>();
   team: Team | null = null;
+  /** The asset folder on the studio's server, when there is one. */
+  shelf: Shelf | null = null;
+  desk = new Desk(this);
+  /** Material whose file in the asset folder has changed since it was taken from there. */
+  newer: { asset: Asset; file: ShelfFile }[] = [];
   approvals: (Approval & { answer: (ok: boolean) => void })[] = [];
   saveState: 'saved' | 'saving' | 'failed' = 'saved';
   jobs: JobQueue;
@@ -111,7 +120,7 @@ export class Studio implements GatewayHost {
   private async findCompanion() {
     try {
       const r = await fetch('/studio/info', { signal: AbortSignal.timeout(4000) }), body = r.ok && /json/.test(r.headers.get('content-type') ?? '') ? await r.json() : null;
-      if (body?.studio === '2d-animation') this.companion = body;
+      if (body?.studio === '2d-animation') { this.companion = body; this.shelf = body.files?.on ? new Shelf(body.files.address) : null; }
     } catch { /* a static site, or offline */ }
     this.emit();
   }
@@ -192,6 +201,39 @@ export class Studio implements GatewayHost {
       } catch (error) { this.note(`"${file.name}" could not be opened${error instanceof Error ? `: ${error.message}` : '.'}`, 'error'); }
     }
   }
+  /** Take a file from the asset folder into the film. It remembers where it came from, so a new version there can take its place. */
+  async takeFile(file: ShelfFile) {
+    const kind = kindOfName(file.name); if (!kind) { this.note(`"${file.name}" is not a picture, sound or video.`, 'error'); return; }
+    const had = this.project.assets.find((a) => a.provenance.file?.path === file.path && a.provenance.file.etag === file.etag); if (had) { this.placeAsset(had); return; }
+    const { blob, etag } = await this.shelf!.get(file.path); this.placeAsset(await this.keep(new Blob([blob], { type: TYPES[ending(file.name)] }), { name: file.name.replace(/\.[^.]+$/, ''), kind, provenance: { origin: 'imported', file: { path: file.path, etag: etag || file.etag } } }));
+  }
+  /** Put some material into the asset folder, for other films and other programs. */
+  async giveFile(asset: Asset) {
+    const stored = await db.get<StoredBlob>('blobs', asset.id); if (!stored) throw new Error('This material is missing on this device.');
+    const old = asset.provenance.file, now = old && await this.shelf!.about(old.path).catch(() => null);
+    if (now && now.etag === old!.etag) return old!.path;
+    const to = await this.shelf!.put(`Assets/${assetFile(asset)}`, stored.blob, true); this.store.update(`Keep ${asset.name} in the asset folder`, (d) => { const a = d.assets.find((x) => x.id === asset.id); if (a) a.provenance.file = to; }); return to.path;
+  }
+  /** Which files of the asset folder that this film uses have changed there? */
+  async lookForNewer() {
+    const from = this.shelf ? this.project.assets.filter((a) => a.provenance.file) : [], found: typeof this.newer = [];
+    for (const asset of from) { const file = await this.shelf!.about(asset.provenance.file!.path).catch(() => null); if (file && !file.folder && file.etag !== asset.provenance.file!.etag) found.push({ asset, file }); }
+    this.newer = found; this.emit();
+  }
+  /** Put the new versions wherever the film shows or plays the old ones, as one step. */
+  async takeNewer() {
+    const swaps: { old: Asset; fresh: Asset }[] = [];
+    for (const { asset, file } of this.newer) try {
+      const { blob, etag } = await this.shelf!.get(file.path), kind = kindOfName(file.name); if (kind !== asset.kind) continue; const typed = new Blob([blob], { type: TYPES[ending(file.name)] });
+      const fresh = newAsset({ name: asset.name, kind, mime: typed.type, size: typed.size, provenance: { ...asset.provenance, file: { path: file.path, etag: etag || file.etag } }, ...(await measure(typed, kind)) }); await db.put('blobs', { id: fresh.id, blob: typed } as StoredBlob); await this.media.ensure(fresh); swaps.push({ old: asset, fresh });
+    } catch (e) { this.note(`"${file.name}" could not be updated${e instanceof Error ? `: ${e.message}` : '.'}`, 'error'); }
+    if (swaps.length) { this.store.update('Update from the asset folder', (d) => { for (const { old, fresh } of swaps) swapAsset(d, old, fresh); }); this.note(swaps.length === 1 ? `"${swaps[0].fresh.name}" is up to date everywhere.` : `${swaps.length} files are up to date everywhere.`, 'info', { label: 'Undo', run: () => this.store.undo() }); }
+    await this.lookForNewer();
+  }
+  review: NonNullable<GatewayHost['review']> = async (o) => {
+    const p = this.project; if (this.desk.busy) throw new Error('A review is running already.'); await this.media.load(p); this.stop(); const [{ openFilm }, { reviewForAgent }] = await Promise.all([import('./review/browser.ts'), import('./review/tool.ts')]);
+    return reviewForAgent(openFilm(p, this.media, o.to === undefined ? undefined : { from: o.from ?? 0, to: o.to }), { project: o.to === undefined ? p : undefined, look: o.look });
+  };
   placeAsset(asset: Asset) {
     const p = this.project, s = this.scene;
     if (asset.kind === 'audio') {

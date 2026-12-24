@@ -38,8 +38,8 @@ Look at two moments of every scene, and fix what overlaps, is too small to read 
     prompt: `You make the film sound right. Lay one piece of music under the film, or change it when the mood turns. Add ambience and effects that match what is seen, at the moment it happens. If mm-gateway is connected and the brief wants voices, give each character a fitting voice and voice every line with generate_speech; otherwise leave the lines silent and turn captions on with update_film.`,
   },
   reviewer: {
-    id: 'reviewer', name: 'Reviewer', does: 'looks at the finished scenes and finds what is wrong', tools: [...READ, 'submit_review'],
-    prompt: `You are the film’s critical first audience. Read the film, run check_film, and look at two or three moments of every scene. Judge what a viewer sees: does the story or the point read, can every word be read at the size of a phone, do numbers and labels match the script, is everyone in the picture and on the ground, does anything overlap badly, do actions fit the lines? Report only real faults, each with its scene and a concrete fix. Do not ask for polish that the tools cannot do. Finish by calling submit_review once.`,
+    id: 'reviewer', name: 'Reviewer', does: 'looks at the finished scenes and finds what is wrong', tools: [...READ, 'review_film', 'submit_review'],
+    prompt: `You are the film’s critical first audience. Read the film, run review_film once for the whole film (it measures every frame and the sound), and look at two or three moments of every scene. Judge what a viewer sees: does the story or the point read, can every word be read at the size of a phone, do numbers and labels match the script, is everyone in the picture and on the ground, does anything overlap badly, do actions fit the lines? Report only real faults, each with its scene and a concrete fix. Do not ask for polish that the tools cannot do. Finish by calling submit_review once.`,
   },
 };
 

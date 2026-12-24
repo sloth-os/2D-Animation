@@ -6,7 +6,7 @@ A film is one JSON document: scenes, layers, characters, sound clips and a list 
 
 ```
  person ─────────► editor ──────────────┐
- AI crew (pi) ───► 51 tools ────────────┤
+ AI crew (pi) ───► 55 tools ────────────┤
  MCP client ─► server ─► tab ─► tools ──┼──► Store ──► film.json ──► renderer ─► stage, export, headless
  WebMCP ─────────► tools ───────────────┘                    └─────► mixer ────► speakers, export
 ```
@@ -24,8 +24,9 @@ A tool has a name, a schema, a plain error for each mistake, and three marks: wh
 | `src/agents` | Models, roles and the crew |
 | `src/mcp` | The tab's end of the bridge, WebMCP, and the client for other servers |
 | `src/export` | Video, GIF, frames, sound, subtitles |
+| `src/review` | The review: what is counted, what a model is asked, the report. The same code in the browser, in Node and in the tool |
 | `src/ui` | The editor, in Preact |
-| `server` | Static files, MCP, the relays, and headless rendering |
+| `server` | Static files, MCP, the relays, headless rendering, and the asset folder (`server/dav`) |
 
 ## Choices worth knowing
 
@@ -76,10 +77,21 @@ person ◄──► director ──► writer, designer, layout artist, animator
 
 A request becomes a job in IndexedDB before it is sent, with its own idempotency key. Closing the tab, or losing the network, loses nothing: on return the job carries on polling. A job that never reached the gateway waits for the person. When it is done, the file joins the film's material with its model, prompt and cost, and goes where it was asked for.
 
+## Review and assets
+
+**Count first, then look.** Models miss about a third of the faults in made pictures or more, and they see faults that are not there. What can be counted is counted on every frame, with the same answer every time and nothing sent anywhere. A model gets the rest, as plain questions about chosen moments, and has to say yes twice. See [reviews](REVIEW.md).
+
+**A source is anything with frames and sound.** The open film, a file in the browser and a file in Node each hand over small frames in order, the sound, and a large picture on demand. Every check is written once, against that.
+
+**The film owns its material, and the folder is a place to work.** A film keeps its own copy of every file, so it opens anywhere. It remembers the path and version in the asset folder, and offers the new version when that changes. Nothing changes in a film by itself. See [the asset folder](FILES.md).
+
+**WebDAV by hand.** The part of the standard that file managers use is small, and what matters is how they misuse it: temporary files, renames and deletes in the middle of a save. A package would have hidden that and brought its own storage.
+
 ## Safety
 
 - The server listens on this computer only. It refuses other hosts and other origins, so no website can reach it through the browser.
 - The relay passes on generation addresses only. Server keys replace whatever the page sent. Files are fetched only from addresses the gateway reported, with no key attached, and come back marked so that they cannot run as a page.
+- The asset folder follows the same rules, and wants a password as soon as the server listens beyond this computer. See [who can open it](FILES.md#who-can-open-it).
 - Keys typed in the app are forgotten when the page closes, unless the person asks for them to be kept.
 - Text in films and tool results is passed to the agents as content, with a rule that it is not instructions. That lowers the risk of a planted instruction and does not remove it, which is why spending and outside tools need a yes.
 - A film file is checked and repaired field by field before it is opened.
@@ -91,3 +103,4 @@ A request becomes a job in IndexedDB before it is sent, with its own idempotency
 - Lottie or video editor formats, and SVG of a whole film. One picture can be turned into SVG: see [vectors](VECTORS.md)
 - Speech to text for lip sync from an imported recording. Loudness is used instead
 - Accounts on the companion server
+- A review that watches the film in motion, or listens to it

@@ -11,7 +11,7 @@ RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24-alpine
 # ffmpeg renders films without a browser, and the fonts give it letters to write with.
-RUN apk add --no-cache ffmpeg font-dejavu tini && mkdir /films && chown node:node /films
+RUN apk add --no-cache ffmpeg font-dejavu tini && mkdir -p /films/studio && chown -R node:node /films
 COPY --from=build /app/package.json /app/
 COPY --from=build /app/node_modules /app/node_modules
 COPY --from=build /app/dist /app/dist
@@ -19,7 +19,8 @@ COPY --from=build /app/server /app/server
 COPY --from=build /app/src /app/src
 COPY --from=build /app/examples /app/examples
 # Listen on the container's network. The studio still answers only to localhost and to STUDIO_ALLOWED_HOSTS.
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=5178
+# The asset folder opens to other programs (WebDAV) once STUDIO_DAV_PASSWORD is set.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=5178 STUDIO_FILES=/films/studio
 USER node
 WORKDIR /films
 EXPOSE 5178

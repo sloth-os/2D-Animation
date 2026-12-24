@@ -13,6 +13,7 @@ import { allTools } from '../tools/registry.ts';
 import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio } from './common.tsx';
 import { Templates } from './Blocks.tsx';
 import { Portrait } from './Panels.tsx';
+import { ReviewDialog } from './Review.tsx';
 
 /** A size people can read: small files in kB, the rest in MB. */
 const fileSize = (bytes: number) => bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${(bytes / 1048576).toFixed(1)} MB`;
@@ -21,7 +22,7 @@ export function Dialogs() {
   const s = useStudio(), d = s.ui.dialog, close = () => s.set({ dialog: null });
   if (!d) return null;
   if (typeof d === 'object') return <CharacterDialog id={d.character} onClose={close} />;
-  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} /> }[d];
+  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} />, review: <ReviewDialog onClose={close} /> }[d];
 }
 
 function Films({ onClose }: { onClose: () => void }) {
@@ -50,13 +51,13 @@ function Films({ onClose }: { onClose: () => void }) {
 type Kind = 'mp4' | 'webm' | 'gif' | 'frames' | 'sound' | 'srt' | 'file';
 function Export({ onClose }: { onClose: () => void }) {
   const s = useStudio(), p = s.project, total = filmLength(p), [kind, setKind] = useState<Kind>('mp4'), [height, setHeight] = useState(String(p.height)), [can, setCan] = useState<Capability[] | null>(null), [sound, setSound] = useState(true), [clear, setClear] = useState(false);
-  const [run, setRun] = useState<{ done: number; total: number; stop: AbortController } | null>(null), [made, setMade] = useState<{ blob: Blob; url: string; name: string } | null>(null), [error, setError] = useState('');
+  const [run, setRun] = useState<{ done: number; total: number; stop: AbortController } | null>(null), [made, setMade] = useState<{ blob: Blob; url: string; name: string } | null>(null), [error, setError] = useState(''), [kept, setKept] = useState('');
   useEffect(() => { let live = true; capabilities(p, Number(height)).then((c) => { if (!live) return; setCan(c); if (c.length && !c.some((x) => x.kind === 'mp4' && (x.audio || !p.audio.length)) && kind === 'mp4') setKind('webm'); }).catch(() => live && setCan([])); return () => { live = false; }; }, [height]);
   useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
   const video = kind === 'mp4' || kind === 'webm', now = can?.find((c) => c.kind === kind);
   const go = async () => {
     const stop = new AbortController(), h = Number(height), onProgress = (done: number, t: number) => setRun({ done, total: t, stop });
-    s.stop(); setError(''); setMade(null); setRun({ done: 0, total, stop });
+    s.stop(); setError(''); setMade(null); setKept(''); setRun({ done: 0, total, stop });
     try {
       await s.media.load(p);
       const o = { height: h, onProgress, signal: stop.signal };
@@ -73,7 +74,7 @@ function Export({ onClose }: { onClose: () => void }) {
     {(video || kind === 'gif' || kind === 'frames') && <div class="two"><Select label="Height" value={height} options={heights.map((h) => ({ id: String(h), name: `${h} px${h === p.height ? ' (the film’s own)' : ''}` }))} onChange={setHeight} />{video && <Check label="Sound" value={sound} onChange={setSound} />}{kind === 'frames' && <Check label="See-through paper" value={clear} onChange={setClear} />}</div>}
     <p class="hint">{timecode(total, p.fps)} long, {total} frames. {video && can && (now ? `Encoded here, on this device (${CODECS[now.video] ?? now.video}${loud ? now.audio ? ` and ${CODECS[now.audio] ?? now.audio}` : ', no sound possible in this kind here' : ''}).${loud && kind === 'mp4' && now.audio === 'opus' ? ' This browser cannot write AAC sound, so the file has Opus, which QuickTime and some older players do not play. Chrome on Windows or a Mac writes AAC.' : ''}` : 'This browser has no fast encoder for this kind, so the film plays once while it is recorded.')}{kind === 'gif' && total / p.fps > 15 && ' A GIF this long will be very large.'}</p>
     {error && <p class="hint bad" role="alert">{error}</p>}
-    {made && <div class="made" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}><p><b>{made.name}</b>, {fileSize(made.blob.size)}. If it did not download, <a href={made.url} download={made.name}>save it here</a>.</p>{(kind === 'mp4' || kind === 'webm') && <video src={made.url} controls playsInline />}{kind === 'gif' && <img src={made.url} alt="The exported GIF" />}</div>}
+    {made && <div class="made" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}><p><b>{made.name}</b>, {fileSize(made.blob.size)}. If it did not download, <a href={made.url} download={made.name}>save it here</a>.</p>{(kind === 'mp4' || kind === 'webm') && <video src={made.url} controls playsInline />}{(kind === 'mp4' || kind === 'webm') && <div class="row-buttons"><Button icon="eye" kind="primary" onClick={() => { s.desk.choose({ kind: 'file', blob: made.blob, name: made.name, ...(kept && { path: kept }) }); s.set({ dialog: 'review' }); }}>Review this file</Button>{s.shelf && s.companion?.files?.write && (kept ? <span class="hint">Kept as {kept}</span> : <Button icon="copy" onClick={() => void s.shelf!.put(`Deliverables/${made.name}`, made.blob, true).then((r) => setKept(r.path), (e) => setError(e.message))}>Keep in Deliverables</Button>)}</div>}{kind === 'gif' && <img src={made.url} alt="The exported GIF" />}</div>}
   </Dialog>;
 }
 
@@ -99,6 +100,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       {(b.brain === 'local' || b.brain === 'relay') && <Check label="It can see pictures" hint="Then the crew looks at the frames it makes" value={b.images} onChange={(v) => brain({ images: v })} />}
       <Check label="Remember keys on this device" hint="Otherwise they are forgotten when you close the page. Keys are kept unencrypted in this browser: leave this off on a shared computer." value={set.rememberKeys} onChange={(v) => void s.saveSettings({ rememberKeys: v })} />
     </section>
+    <section><h3>Asset folder <small>WebDAV</small></h3><AssetFolder /></section>
     <section><h3>MCP: let other agents work here</h3>
       <Check label="Accept MCP clients" value={set.mcpOn} onChange={(v) => { void s.saveSettings({ mcpOn: v }); s.connectMcpClients(); }} />
       <div class={`status ${s.bridge === 'on' ? 'on' : 'off'}`}><i />{s.bridge === 'on' ? 'Clients can work on this film' : s.companion ? 'Off' : 'Needs the studio’s server'}</div>
@@ -112,6 +114,13 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       <div class="row-buttons"><Button icon="plus" onClick={() => servers([...set.mcpServers, { id: `m${Date.now()}`, name: 'Server', url: '', enabled: true }])}>Add a server</Button><Button onClick={() => void s.connectServers()}>Connect</Button></div>
     </section></div>
   </Dialog>;
+}
+
+/** How to open the studio's files with other programs. */
+function AssetFolder() {
+  const s = useStudio(), f = s.companion?.files, address = f ? new URL(f.address, location.href).href : '', mac = /Mac/.test(navigator.platform), win = /Win/.test(navigator.platform);
+  return <><div class={`status ${f?.on ? 'on' : 'off'}`}><i />{f?.on ? `Open${f.write ? '' : ', to read only'}${f.password ? ', with a password' : ', on this computer only'}` : f ? 'Off' : 'Needs the studio’s server'}</div>
+    {f?.on ? <><code class="block">{address}</code><p class="hint">{mac ? 'In Finder, press Command K and enter this address.' : win ? `In Explorer, right-click This PC, choose Map network drive, and enter this address.${address.startsWith('http:') && f.password ? ' Windows sends a password only over https.' : ''}` : 'In your file manager, connect to a server with this address (dav:// in place of http://).'} Save a picture there and the film can take the new version everywhere it shows.</p><p class="hint"><b>Assets</b> is shared by all your films, and <b>Deliverables</b> holds finished videos and their reviews.{f.film ? ' Film holds the material of the film this server works on.' : ''}</p></> : <p class="hint">{f?.why || 'Start the studio with npm start, and its assets open as a folder in Finder, Explorer and other programs.'}</p>}</>;
 }
 
 function MakeFilm({ onClose }: { onClose: () => void }) {

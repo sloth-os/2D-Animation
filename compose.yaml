@@ -12,6 +12,9 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      # Set a password to open the asset folder at http://localhost:5178/dav/ in Finder, Explorer and other programs.
+      STUDIO_DAV_PASSWORD: ${STUDIO_DAV_PASSWORD:-}
+    volumes: ["studio-files:/films/studio"]
     depends_on: [mm-gateway]
   mm-gateway:
     image: ghcr.io/sloth-os/mm-gateway:latest
@@ -25,4 +28,5 @@ services:
       MANAGEMENT_CONFIG_PATH: /app/data/management.json
     volumes: ["mm-gateway-data:/app/data"]
 volumes:
+  studio-files:
   mm-gateway-data:

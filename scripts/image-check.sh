@@ -18,3 +18,9 @@ if curl -fs "$base/studio/info" -H 'host: elsewhere.example' >/dev/null; then ec
 docker run --rm -v "$out:/films" "$image" render /app/examples/the-last-lamp.json lamp.mp4 360 2>&1 | tail -1
 docker run --rm -v "$out:/films" --entrypoint ffprobe "$image" -v error -show_entries stream=codec_name,duration -of compact lamp.mp4 | tee "$out/streams"
 grep -q 'h264' "$out/streams" && grep -q 'aac' "$out/streams" && echo "It renders a film."
+docker run --rm -v "$out:/films" "$image" review lamp.mp4 | tail -2 && test -s "$out/lamp.review.html" && echo "It reviews a finished video."
+
+docker rm -f "$name" >/dev/null; docker run -d --name "$name" -e STUDIO_DAV_PASSWORD=check -p 127.0.0.1::5178 "$image" >/dev/null
+port=$(docker port "$name" 5178/tcp | head -1 | sed 's/.*://'); base=http://localhost:$port/dav; for _ in $(seq 30); do curl -fs "$base/../studio/info" >/dev/null && break; sleep 1; done
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/")" = 401 ] || { echo "The asset folder is open without its password."; exit 1; }
+echo hello | curl -fsS -u studio:check -T - "$base/Assets/hello.txt" && [ "$(curl -fsS -u studio:check "$base/Assets/hello.txt")" = hello ] && echo "The asset folder opens with its password."

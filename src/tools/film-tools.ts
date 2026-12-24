@@ -28,6 +28,8 @@ export interface ToolHost {
   /** Draw a frame of a scene as a PNG or JPEG. */
   renderFrame?(sceneIndex: number, frame: number, width: number): Promise<ToolImage>;
   signal?: AbortSignal;
+  /** Go through the finished picture and sound of the film, or of some frames of it, frame by frame. */
+  review?(o: { from?: number; to?: number; look: boolean }): Promise<ToolResult>;
   /** Paint a picture of the material anew, as a new piece of material with see-through parts. The painter may say which part to keep. */
   repaint?(assetId: string, name: string, painter: (p: { data: Uint8ClampedArray; width: number; height: number }) => { x: number; y: number; width: number; height: number } | null): Promise<{ id: string; name: string; width?: number; height?: number }>;
   /** Turn a picture of the material into shapes, as a new piece of material. */
@@ -545,6 +547,13 @@ export const filmTools: Tool[] = [
   tool({
     name: 'check_film', title: 'Check the film for mistakes', readOnly: true, description: 'Find mistakes before export: empty scenes, characters outside the picture, lines that run past their scene, missing material, lines with no voice.', parameters: S.obj({}),
     run: (_a, { store }) => { const issues = checkFilm(store.project); return json(issues.length ? issues : { ok: 'No problems found.' }); },
+  }),
+  tool({
+    name: 'review_film', title: 'Review the finished film', readOnly: true, description: 'Go through every frame and the whole sound as an audience will get them, before the film is delivered. Finds black gaps, pictures that jump or do not belong, frozen or flashing pictures, streaked edges, quiet, silent or crackling sound, and the mistakes of check_film. With look, you also get sheets of pictures from the whole film and the questions to answer about them. Takes a while on a long film: give a scene to review just that one.', parameters: S.obj({ scene: SCENE, look: S.bool('Also send pictures for you to look at. Leave out if you cannot see pictures.') }),
+    run: async (a, host) => {
+      const p = host.store.project; if (!host.review) return fail('The film cannot be reviewed here.'); if (!p.scenes.length) return fail('The film has no scenes yet.');
+      const part = a.scene === undefined ? null : spans(p)[p.scenes.indexOf(findScene(p, a.scene))]; return host.review({ ...(part && { from: part.start, to: part.end }), look: !!a.look });
+    },
   }),
   tool({
     name: 'undo', title: 'Undo the last change', description: 'Undo the last change to the film.', parameters: S.obj({}),

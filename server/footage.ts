@@ -31,12 +31,12 @@ export class Footage {
     this.close();
     const process = spawn('ffmpeg', ['-loglevel', 'error', '-ss', String(at / fps), '-i', this.file, '-an', '-r', String(fps), '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'], { stdio: ['ignore', 'pipe', 'ignore'] });
     process.on('error', () => {});
-    this.reader = { process, pictures: pictures(process, this.width * this.height * 4), next: at, fps };
+    this.reader = { process, pictures: frames(process, this.width * this.height * 4), next: at, fps };
   }
   /** SIGKILL, because an ffmpeg that waits for someone to read its next picture does not hear a polite request. */
   close() { this.reader?.process.stdout?.destroy(); this.reader?.process.kill('SIGKILL'); this.reader = null; }
 }
-async function* pictures(process: ChildProcess, size: number): AsyncGenerator<Buffer> {
+export async function* frames(process: ChildProcess, size: number): AsyncGenerator<Buffer> {
   let parts: Buffer[] = [], have = 0;
   for await (const part of process.stdout! as AsyncIterable<Buffer>) {
     parts.push(part); have += part.length;
@@ -46,10 +46,10 @@ async function* pictures(process: ChildProcess, size: number): AsyncGenerator<Bu
     parts = [all]; have = all.length;
   }
 }
-function run(command: string, args: string[]): Promise<string> {
+export function run(command: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     const p = spawn(command, args, { stdio: ['ignore', 'pipe', 'ignore'] }); let text = '';
-    p.on('error', () => reject(new Error('ffmpeg is needed to read this video, and it is not installed.'))); p.stdout.on('data', (d) => { text += d; });
+    p.on('error', () => reject(new Error('ffmpeg is needed to read a video, and it is not installed.'))); p.stdout.on('data', (d) => { text += d; });
     p.on('close', (code) => (code ? reject(new Error('the video could not be read')) : resolve(text)));
   });
 }
