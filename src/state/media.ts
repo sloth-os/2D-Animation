@@ -1,10 +1,14 @@
 import type { Resources } from '../engine/render.ts';
+import { Sharp } from '../engine/sharp.ts';
 import type { Asset, Pcm, Project } from '../engine/types.ts';
 import { db, type StoredBlob } from '../storage/db.ts';
 
 /** Decoded pictures, sounds and videos for the open film, and the sheets the renderer draws on. */
 export class Media implements Resources {
   private images = new Map<string, ImageBitmap>();
+  /** Vector pictures as they are, to be drawn at any size. */
+  private vectors = new Map<string, HTMLImageElement>();
+  private sharp = new Sharp<ImageBitmap | HTMLCanvasElement>();
   private sounds = new Map<string, Pcm>();
   private videos = new Map<string, HTMLVideoElement>();
   private urls = new Map<string, string>();
@@ -27,7 +31,10 @@ export class Media implements Resources {
     else { own.ctx.setTransform(1, 0, 0, 1, 0, 0); own.ctx.globalAlpha = 1; own.ctx.globalCompositeOperation = 'source-over'; own.ctx.clearRect(0, 0, width, height); }
     return own;
   }
-  image(id: string) { return this.images.get(id) ?? null; }
+  image(id: string, across?: number): ImageBitmap | HTMLCanvasElement | null {
+    const base = this.images.get(id) ?? null, vector = this.vectors.get(id); if (!base || !vector || !across) return base;
+    return this.sharp.at(id, base, across, (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(vector, 0, 0, w, h); return c; });
+  }
   sound = (id: string): Pcm | null => this.sounds.get(id) ?? null;
   video(id: string, _seconds: number) { const v = this.videos.get(id); return v && v.readyState >= 2 ? v : null; }
 
@@ -77,7 +84,7 @@ export class Media implements Resources {
     return work;
   }
   private async decode(asset: Asset, blob: Blob) {
-    if (asset.kind === 'image') this.images.set(asset.id, await decodeImage(blob));
+    if (asset.kind === 'image') { if (blob.type === 'image/svg+xml') this.vectors.set(asset.id, await openVector(blob)); this.images.set(asset.id, await decodeImage(blob)); }
     else if (asset.kind === 'audio') this.sounds.set(asset.id, await decodeAudio(blob));
     else {
       const url = URL.createObjectURL(blob); this.urls.set(asset.id, url);
@@ -95,20 +102,20 @@ export class Media implements Resources {
     for (const b of this.images.values()) b.close?.();
     for (const v of this.videos.values()) { v.pause(); v.removeAttribute('src'); v.load(); }
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
-    this.images.clear(); this.sounds.clear(); this.videos.clear(); this.urls.clear(); this.failed.clear();
+    this.images.clear(); this.vectors.clear(); this.sharp.clear(); this.sounds.clear(); this.videos.clear(); this.urls.clear(); this.failed.clear();
   }
 }
 
 async function decodeImage(blob: Blob): Promise<ImageBitmap> {
   if (blob.type !== 'image/svg+xml') return createImageBitmap(blob);
-  // Browsers only decode SVG through an <img>, where its scripts and outside links do not run.
+  const img = await openVector(blob), w = img.naturalWidth || 1024, h = img.naturalHeight || 1024, k = Math.max(1, 1024 / Math.max(w, h)), canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return createImageBitmap(canvas);
+}
+/** Browsers only decode SVG through an <img>, where its scripts and outside links do not run. */
+async function openVector(blob: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(blob);
-  try {
-    const img = new Image(); img.src = url; await img.decode();
-    const w = img.naturalWidth || 1024, h = img.naturalHeight || 1024, k = Math.max(1, 1024 / Math.max(w, h)), canvas = document.createElement('canvas');
-    canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return await createImageBitmap(canvas);
-  } finally { URL.revokeObjectURL(url); }
+  try { const img = new Image(); img.src = url; await img.decode(); return img; } finally { URL.revokeObjectURL(url); }
 }
 let decoder: OfflineAudioContext | null = null;
 export async function decodeAudio(blob: Blob): Promise<Pcm> {

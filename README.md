@@ -109,6 +109,7 @@ The script writes each scene in story order. Lines follow one another, and what 
 - **Camera:** pushes, whips, zooms and shaking, with blur in the direction of the move.
 - **Blows:** speed lines, sparks, shock rings, debris, two frames of ink and one negative frame, under **Action and impact** in the editor.
 - **Time:** freezes and slow motion with `time_video` for clips, or a longer pose for drawings.
+- **Vectors:** `vectorize`, or **Turn into vectors** beside a picture in the editor, redraws a picture as shapes. It stays crisp in close-ups and 4K, and can be saved as SVG. It works offline and costs nothing. [What it does for cost, speed and quality](docs/VECTORS.md).
 - **Score:** [score.ts](films/pandas/score.ts) plays drums, strings, a flute, a choir and a piano by arithmetic, laid out on the cuts.
 
 ```bash
@@ -158,7 +159,7 @@ For a client that starts its own servers, on a film file and with no browser:
 
 Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
 
-There are 50 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
+There are 51 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
 
 Render a film file to video without a browser (needs `ffmpeg`):
 
@@ -192,7 +193,7 @@ The server has no accounts of its own. If you set `HOST` to listen beyond this c
 
 ## What has been tested
 
-- 79 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, and the crew with a scripted model and over a streamed OpenAI-style chat API.
+- 84 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, and the crew with a scripted model and over a streamed OpenAI-style chat API.
 - The public site in Chromium: five of the seven samples (the story, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - Each Docker image, on a real amd64 or arm64 machine before it is published: the page, MCP, and a film rendered to MP4.
 - The published image with a real mm-gateway and real providers, on each push to `main`: an MCP client has a picture, a voice line, music and a video shot made for a film open in Chrome, and the film is exported to MP4. The film is kept with the run, as `end-to-end-film`.
@@ -203,4 +204,4 @@ The end-to-end test spends a little money each time. It takes the keys and model
 
 Not tested, for want of accounts or devices: a hosted or local language model writing a whole film, Safari, Firefox, a phone, a pen and a microphone.
 
-More: [research](docs/RESEARCH.md) and [design](docs/DESIGN.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).
+More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md) and [vectors](docs/VECTORS.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).

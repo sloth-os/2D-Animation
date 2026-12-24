@@ -1,3 +1,4 @@
+import type { Vector } from './engine/vectorize.ts';
 import { connect, type BrainSettings } from './agents/models.ts';
 import { Team, type Approval } from './agents/team.ts';
 import { uid, newAsset, newClip, newProject } from './engine/defaults.ts';
@@ -213,9 +214,21 @@ export class Studio implements GatewayHost {
     const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png')); if (!blob) throw new Error('The picture could not be saved.');
     return this.keep(blob, { name, kind: 'image', provenance: { ...old.provenance } });
   };
+  vectorize: NonNullable<GatewayHost['vectorize']> = async (id, name, options) => {
+    const old = this.project.assets.find((a) => a.id === id), img = this.media.image(id); if (!old || !img) throw new Error(`There is no picture "${id}" on this device.`);
+    const { width, height } = img, c = document.createElement('canvas'); c.width = width; c.height = height; const x = c.getContext('2d')!; x.drawImage(img, 0, 0); const { data } = x.getImageData(0, 0, width, height);
+    const worker = new Worker(new URL('./engine/vectorize-worker.ts', import.meta.url), { type: 'module' });
+    try {
+      const made = await new Promise<Vector>((resolve, reject) => { worker.onmessage = (e) => (e.data.made ? resolve(e.data.made) : reject(new Error(e.data.error))); worker.onerror = () => reject(new Error('The picture could not be turned into vectors.')); worker.postMessage({ data, width, height, options }, [data.buffer]); });
+      return { ...(await this.keep(new Blob([made.svg], { type: 'image/svg+xml' }), { name, kind: 'image', provenance: { ...old.provenance } })), shapes: made.shapes };
+    } finally { worker.terminate(); }
+  };
   async assetUri(id: string) {
     const stored = await db.get<StoredBlob>('blobs', id);
     if (!stored) throw new Error(`There is no material "${id}" on this device.`);
+    // Picture and video models read pixels only.
+    const img = stored.blob.type === 'image/svg+xml' && this.media.image(id);
+    if (img) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d')!.drawImage(img, 0, 0); return c.toDataURL('image/png'); }
     return blobToDataUri(stored.blob);
   }
 

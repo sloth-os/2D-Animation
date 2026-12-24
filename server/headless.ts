@@ -16,6 +16,8 @@ import { Store } from '../src/state/store.ts';
 import { packFilm, unpackFilm } from '../src/storage/package.ts';
 import type { GatewayHost } from '../src/tools/gateway-tools.ts';
 import type { ToolImage } from '../src/tools/film-tools.ts';
+import { Sharp } from '../src/engine/sharp.ts';
+import { vectorize } from '../src/engine/vectorize.ts';
 import { Footage } from './footage.ts';
 
 type Napi = typeof import('@napi-rs/canvas');
@@ -27,6 +29,9 @@ export class Headless implements GatewayHost {
   jobs: JobQueue;
   private client: GatewayClient | null;
   private images = new Map<string, unknown>();
+  /** Vector pictures as they are, to be drawn at any size. */
+  private vectors = new Map<string, unknown>();
+  private sharp = new Sharp<{ width: number; height: number }>();
   private sounds = new Map<string, Pcm>();
   private videos = new Map<string, Footage>();
   /** Where videos are unpacked: ffmpeg has to jump about in them, which it cannot do in a pipe. */
@@ -80,10 +85,11 @@ export class Headless implements GatewayHost {
 
   private async decode(a: Asset): Promise<Partial<Asset>> {
     const bytes = this.material.get(a.id)!;
-    if (a.kind === 'image') { const img = await this.napi.loadImage(Buffer.from(bytes)); this.images.set(a.id, img); return { width: img.width, height: img.height }; }
+    if (a.kind === 'image') { const img = await this.napi.loadImage(Buffer.from(bytes)); if (a.mime === 'image/svg+xml') { this.vectors.set(a.id, img); this.images.set(a.id, this.at(img, img.width, img.height)); } else this.images.set(a.id, img); return { width: img.width, height: img.height }; }
     if (a.kind === 'audio') { const pcm = fromWav(bytes) ?? fromWav(await ffmpeg(['-i', 'pipe:0', '-f', 'wav', '-c:a', 'pcm_s16le', 'pipe:1'], bytes)); if (!pcm) throw new Error('not a sound'); this.sounds.set(a.id, pcm); return { seconds: pcm.channels[0].length / pcm.sampleRate }; }
     return this.addVideo(a.id, bytes);
   }
+  private at(vector: unknown, width: number, height: number) { const c = this.napi.createCanvas(width, height); c.getContext('2d').drawImage(vector as never, 0, 0, width, height); return c; }
   private async addVideo(id: string, bytes: Uint8Array) {
     this.shelf ??= mkdtemp(join(tmpdir(), 'studio-')).then((dir) => { process.once('exit', () => rmSync(dir, { recursive: true, force: true })); return dir; });
     const file = join(await this.shelf, id); await writeFile(file, bytes);
@@ -95,7 +101,10 @@ export class Headless implements GatewayHost {
   private async seek(frame: number) { for (const v of videosAt(this.store.project, frame)) await this.videos.get(v.assetId)?.seek(v.seconds, this.store.project.fps); }
   resources: Resources = {
     createCanvas: (w, h) => { const canvas = this.napi.createCanvas(w, h); return { canvas: canvas as unknown as CanvasImageSource, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D }; },
-    image: (id) => (this.images.get(id) as CanvasImageSource) ?? null,
+    image: (id, across) => {
+      const base = this.images.get(id) as { width: number; height: number } | undefined, vector = this.vectors.get(id);
+      return ((base && vector && across ? this.sharp.at(id, base, across, (w, h) => this.at(vector, w, h)) : base) as unknown as CanvasImageSource) ?? null;
+    },
     video: (id) => (this.videos.get(id)?.picture as unknown as CanvasImageSource) ?? null,
   };
   async renderFrame(index: number, frame: number, width: number): Promise<ToolImage> {
@@ -110,10 +119,17 @@ export class Headless implements GatewayHost {
     const out = this.napi.createCanvas(part.width, part.height); out.getContext('2d').drawImage(c, part.x, part.y, part.width, part.height, 0, 0, part.width, part.height);
     return this.add(new Uint8Array(out.toBuffer('image/png')), { name, kind: 'image', mime: 'image/png', provenance: { ...old.provenance } });
   };
+  vectorize: NonNullable<GatewayHost['vectorize']> = async (id, name, options) => {
+    const old = this.store.project.assets.find((x) => x.id === id), img = this.images.get(id) as { width: number; height: number } | undefined; if (!old || !img) throw new Error(`There is no picture "${id}".`);
+    const c = this.napi.createCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img as never, 0, 0); const v = vectorize(x.getImageData(0, 0, img.width, img.height) as never, options);
+    return { ...(await this.add(new TextEncoder().encode(v.svg), { name, kind: 'image', mime: 'image/svg+xml', provenance: { ...old.provenance } })), shapes: v.shapes };
+  };
   gateway() { return this.client; }
   async assetUri(id: string) {
     const a = this.store.project.assets.find((x) => x.id === id), bytes = a && this.material.get(id);
     if (!a || !bytes) throw new Error(`There is no material "${id}".`);
+    // Picture and video models read pixels only.
+    if (this.vectors.has(id)) return `data:image/png;base64,${(this.images.get(id) as import('@napi-rs/canvas').Canvas).toBuffer('image/png').toString('base64')}`;
     return blobToDataUri(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime }));
   }
 

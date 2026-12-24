@@ -17,6 +17,7 @@ import {
   type Action, type Character, type Ease, type Expression, type Layer, type Look, type Project, type Scene, type TransitionType,
 } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
+import type { VectorOptions } from '../engine/vectorize.ts';
 import { S, type Schema } from './schema.ts';
 
 export interface ToolImage { data: string; mimeType: string }
@@ -29,6 +30,8 @@ export interface ToolHost {
   signal?: AbortSignal;
   /** Paint a picture of the material anew, as a new piece of material with see-through parts. The painter may say which part to keep. */
   repaint?(assetId: string, name: string, painter: (p: { data: Uint8ClampedArray; width: number; height: number }) => { x: number; y: number; width: number; height: number } | null): Promise<{ id: string; name: string; width?: number; height?: number }>;
+  /** Turn a picture of the material into shapes, as a new piece of material. */
+  vectorize?(assetId: string, name: string, options: VectorOptions): Promise<{ id: string; name: string; width?: number; height?: number; size: number; shapes: number }>;
 }
 export interface Tool<H extends ToolHost = ToolHost> {
   name: string;
@@ -397,6 +400,17 @@ export const filmTools: Tool[] = [
       const hex = /^#([0-9a-f]{6})$/i.exec(a.color ?? '')?.[1], color = hex && ([0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]); if (a.color && !color) fail('Give the colour as #rrggbb.');
       const made = await h.repaint(m.id, a.name ?? `${m.name} cut out`, (q) => { const left = cutOut(q, color || undefined, a.reach ?? 1); return left.width ? left : fail('Nothing would be left. Name the backdrop colour, or use a smaller reach.'); });
       return json({ asset: made.id, name: made.name, size: [made.width, made.height] });
+    },
+  }),
+  tool({
+    name: 'vectorize', title: 'Turn a picture into vectors', description: 'Redraw a picture made of pixels as shapes with smooth outlines (SVG). It stays sharp in any close-up and in 4K, loses its grain, and takes on the flat look of a painted cel. Best for drawn figures and cut-outs; keep soft painted backgrounds as pixels, since their runs of colour turn into steps. Works on this device and costs nothing. Gives a new picture.',
+    parameters: S.obj({ asset: S.str('Asset id or name'), name: S.str('Name of the new picture'), detail: S.num('How much is kept: 0.25 is a poster, 1 is usual, 2 to 4 keeps fine marks and makes a larger file', 0.25, 4), replace: S.bool('Use the new picture wherever the film uses the old one. Default false') }, ['asset']),
+    run: async (a, h) => {
+      const p = h.store.project, m = p.assets.find((x) => x.id === a.asset) ?? p.assets.find((x) => x.name.toLowerCase() === a.asset.toLowerCase()) ?? fail(`There is no material "${a.asset}".`);
+      if (m.kind !== 'image') fail(`"${m.name}" is not a picture.`); if (m.mime === 'image/svg+xml') fail(`"${m.name}" is a vector picture already.`); if (!h.vectorize) return fail('Pictures cannot be changed here.');
+      const made = await h.vectorize(m.id, a.name ?? `${m.name} vector`, { detail: a.detail ?? 1 }); let places = 0;
+      if (a.replace) h.store.update(`Turn ${m.name} into vectors`, (d) => { for (const s of d.scenes) for (const l of s.layers) if (l.content.type === 'image') { if (l.content.assetId === m.id) { l.content.assetId = made.id; places++; } for (const q of l.content.poses ?? []) if (q.assetId === m.id) { q.assetId = made.id; places++; } } });
+      return json({ asset: made.id, name: made.name, size: [made.width, made.height], shapes: made.shapes, kilobytes: Math.round(made.size / 1024), ...(a.replace ? { places } : {}) });
     },
   }),
   tool({

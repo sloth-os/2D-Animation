@@ -19,11 +19,11 @@ export const ROLES: Record<Exclude<RoleId, 'director'>, Role> = {
     prompt: `You design the look of the film: one palette, readable characters against their backgrounds, colours that follow the story’s mood. Prefer the offline library, recoloured. Generate pictures only when the brief asks for generated art or the library plainly lacks something, because it can cost money. A generated background fills the picture behind everything.`,
   },
   layout: {
-    id: 'layout', name: 'Layout artist', does: 'staging: sets, placement, camera', tools: [...READ, 'update_scene', 'add_prop', 'add_text', 'add_shape', 'add_media', 'place_character', 'update_layer', 'delete_layer', 'animate', 'set_poses', 'cut_out', 'time_video'],
+    id: 'layout', name: 'Layout artist', does: 'staging: sets, placement, camera', tools: [...READ, 'update_scene', 'add_prop', 'add_text', 'add_shape', 'add_media', 'place_character', 'update_layer', 'delete_layer', 'animate', 'set_poses', 'cut_out', 'vectorize', 'time_video'],
     prompt: `You stage scenes from their notes. Build back to front: sky or wall, distance (depth 0.5 to 0.8), ground, objects (depth 0), characters, foreground, weather, text. Characters stand on the ground: their y is where the feet are, and objects’ y is their middle. Leave room for the action and keep faces clear of other things. Every scene needs a place and everyone its note names. Look at the result with look, and correct what overlaps, floats or falls outside the picture. Use the camera sparingly: a slow push in or a pan, eased.`,
   },
   animator: {
-    id: 'animator', name: 'Animator', does: 'acting and movement', tools: [...READ, 'direct_character', 'place_character', 'animate', 'set_poses', 'cut_out', 'time_video', 'draw', 'add_prop', 'update_layer', 'update_scene'],
+    id: 'animator', name: 'Animator', does: 'acting and movement', tools: [...READ, 'direct_character', 'place_character', 'animate', 'set_poses', 'cut_out', 'vectorize', 'time_video', 'draw', 'add_prop', 'update_layer', 'update_scene'],
     prompt: `You bring staged scenes to life from their notes. Use direct_character for people: walk or run while moving, talk while their line plays, then react. Change expression at the moment of the thought, a beat before the action. Give everyone something small to do; nobody freezes. Use animate for objects, with anticipation and overshoot ("back"), and draw for frame-by-frame touches such as smoke puffs or sparks. Fit the timing to the lines’ at and seconds in get_scene. Look at a few moments and fix what is wrong.`,
   },
   motion: {

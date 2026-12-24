@@ -9,6 +9,7 @@ on:
       script: { description: "The script in that folder", type: choice, options: [film, trial], default: film }
       budget: { description: "Stop after this many dollars", default: "1" }
       pictures: { description: "Who draws: any provider that is set up, or only the one under IMAGE_MODEL", type: choice, options: [any, IMAGE_MODEL], default: any }
+      at_once: { description: "How many pictures are asked for at the same time. More is faster, if the provider allows it", default: "6" }
       rounds: { description: "Stop this many times to have the pictures looked at (see films/rounds.sh)", default: "0" }
       sample: { description: "The shots to make before the first look, with commas", default: "" }
 concurrency: { group: film-material }
@@ -56,7 +57,7 @@ jobs:
           for i in $(seq 60); do if curl -fs http://localhost:8000/health; then exit 0; fi; sleep 1; done
           echo "mm-gateway did not start"; docker logs --tail 40 mm-gateway; exit 1
       - name: Make the film
-        env: { MM_GATEWAY_URL: "http://localhost:8000", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", SCRIPT: "${{ inputs.script }}", BUDGET: "${{ inputs.budget }}", ROUNDS: "${{ inputs.rounds }}", SAMPLE: "${{ inputs.sample }}" }
+        env: { MM_GATEWAY_URL: "http://localhost:8000", FILM: "${{ inputs.film }}", STEP: "${{ inputs.step }}", SCRIPT: "${{ inputs.script }}", BUDGET: "${{ inputs.budget }}", ROUNDS: "${{ inputs.rounds }}", SAMPLE: "${{ inputs.sample }}", AT_ONCE: "${{ inputs.at_once }}" }
         run: |
           if [ "$ROUNDS" != 0 ]; then bash films/rounds.sh; exit; fi
           node "films/$FILM/$SCRIPT.ts" "--$STEP" --budget "$BUDGET" ${PICTURE_MODEL:+--pictures "$PICTURE_MODEL"}

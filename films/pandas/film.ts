@@ -42,7 +42,7 @@ const CAST: Record<Who, [string, string][]> = {
   c: [['cubs', 'the cast LITTLE BAO, LITTLE KURO and the MASTER']], m: [],
 };
 const only = value('shots')?.split(','), jobs = Object.entries(DRAWINGS).filter(([id]) => !only || only.includes(id));
-await Promise.all(Array.from({ length: d.generate ? 6 : 1 }, async () => {
+await Promise.all(Array.from({ length: d.generate ? Number(process.env.AT_ONCE) || 6 : 1 }, async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {
     const [id, { place, who, keys }] = job, cast = CAST[who], once = who === 'bk' ? ' Exactly one BAO and exactly one KURO.' : who === 'b' ? ' Exactly one panda.' : who === 'k' ? ' Exactly one panda.' : '';
     for (const [i, key] of keys.entries()) {

@@ -15,7 +15,8 @@ import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
 /** What the renderer needs from its host (a browser tab, or Node for headless renders and tests). */
 export interface Resources {
   createCanvas(width: number, height: number): { canvas: CanvasImageSource; ctx: Ctx };
-  image(assetId: string): CanvasImageSource | null;
+  /** A picture. A vector one comes as large as it is needed: `across` output pixels wide. */
+  image(assetId: string, across?: number): CanvasImageSource | null;
   /** The decoded video frame nearest to `seconds`. Seek with `videosAt` first when exactness matters. */
   video(assetId: string, seconds: number): CanvasImageSource | null;
 }
@@ -247,7 +248,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
     case 'text': drawText(ctx, c, seconds); break;
     case 'prop': drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, (PROPS[c.kind]?.own ? own : frame) / project.fps * c.speed, (x) => paint(project.theme, x)); break;
     case 'image': {
-      const q = poseAt(c, own), image = res.image(q.assetId);
+      const q = poseAt(c, own), t = ctx.getTransform?.(), image = res.image(q.assetId, t && q.width * Math.hypot(t.a, t.b));
       image ? ctx.drawImage(image, q.x - q.width / 2, q.y - q.height / 2, q.width, q.height) : missing(ctx, c, 'Picture is not on this device');
       break;
     }
