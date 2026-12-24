@@ -1,19 +1,8 @@
 {
  "run": 51536219868,
- "round": 2,
- "stage": "keys",
- "only": [
-  "sill",
-  "garland",
-  "ginger",
-  "admire",
-  "call",
-  "heave",
-  "warm",
-  "tug",
-  "folk",
-  "mother",
-  "tower"
+ "round": 3,
+ "stage": [
+  "halves"
  ],
  "sheets": {
   "sill": {
