@@ -120,6 +120,20 @@ node films/pandas/film.ts --render bamboo.mp4
 
 The drawings are too many for the main branch, so they live on `material/pandas`. The **Film material** workflow can make them in rounds: it draws a few shots, waits until somebody has looked and said what to draw again ([rounds.sh](films/rounds.sh)), and goes on.
 
+### Light on flat drawings: The Long Red Scarf
+
+![Four trial shots](docs/christmas.webp)
+
+[The Long Red Scarf](films/christmas/STORY.md) is a Christmas film in the making, and four trial shots of it are done. Places are painted without anybody in them, actors are drawn in flat colours on a magenta wall, and [light.ts](films/light.ts) paints the light on them, frame by frame: air, lamp, bounce, rim, dents and brush. A lantern that moves lights both faces as it goes. Snow, mist, glow and wool come from [stage.ts](films/stage.ts), and [players.ts](films/players.ts) plays the music.
+
+```sh
+git fetch origin material/christmas && git restore --source FETCH_HEAD -- films/christmas/material
+node films/christmas/scenes.ts --shot gift --out gift.mp4
+node films/christmas/scenes.ts --sound trial.wav
+```
+
+The trial's 20 pictures, redraws included, cost $1.10 at list price.
+
 ## Connect mm-gateway
 
 The studio talks to mm-gateway through its own TypeScript SDK, [mm-gateway-ts](https://github.com/sloth-os/mm-gateway-ts), fixed to one version in `package.json`.

@@ -27,9 +27,9 @@ export function snow(x: SKRSContext2D, w: number, h: number, t: number, o: Snow)
     const depth = [0.35, 0.6, 1, 1.9, 3.4][layer], n = Math.round(o.amount * [260, 170, 90, 26, 8][layer]), size = [1.5, 2.3, 3.6, 8, 19][layer], W = w + 300, H = h + 120, fast = Math.hypot(o.wind, o.fall) * depth;
     for (let i = 0; i < n; i++) {
       const s = i * 7.3 + layer * 100 + (o.seed ?? 0), a = chance(s, 1), b = chance(s, 2), c = chance(s, 3), px = ((((a * W + t * o.wind * depth * (0.8 + c * 0.4) + Math.sin(t * (0.7 + c) + a * 9) * 14 * depth) % W) + W) % W) - 150, py = ((((b * H + t * o.fall * depth * (0.8 + a * 0.4)) % H) + H) % H) - 60;
-      let color: Colour = [0.78, 0.86, 1], alpha = [0.4, 0.55, 0.75, 0.3, 0.14][layer]; if (o.lamp) { const k = Math.max(0, 1 - Math.hypot(px - o.lamp.x, py - o.lamp.y) / o.lamp.r) ** 1.5; color = color.map((v, q) => v * (1 - k) + o.lamp!.color[q] * k) as Colour; alpha = Math.min(1, alpha * (0.75 + 1.6 * k)); }
+      let color: Colour = [0.78, 0.86, 1], alpha = [0.4, 0.55, 0.75, 0.2, 0.1][layer]; if (o.lamp) { const k = Math.max(0, 1 - Math.hypot(px - o.lamp.x, py - o.lamp.y) / o.lamp.r) ** 1.5; color = color.map((v, q) => v * (1 - k) + o.lamp!.color[q] * k) as Colour; alpha = Math.min(1, alpha * (0.75 + 1.6 * k)); }
       // In a storm a flake is a stroke, as long as it flies while a frame is seen.
-      const long = Math.min(60 * depth, fast / 48), k = long / Math.max(1, Math.hypot(o.wind, o.fall)); x.strokeStyle = rgba(color, alpha); x.lineWidth = size * (0.7 + c * 0.6); x.lineCap = 'round'; x.beginPath(); x.moveTo(px, py); x.lineTo(px - o.wind * k + 0.01, py - o.fall * k); x.stroke();
+      const long = Math.min(60 * depth, fast / 48), k = long / Math.max(1, Math.hypot(o.wind, o.fall)); x.strokeStyle = rgba(color, alpha); x.lineWidth = (size * (0.7 + c * 0.6)) / (1 + long / (size * 9)); x.lineCap = 'round'; x.beginPath(); x.moveTo(px, py); x.lineTo(px - o.wind * k + 0.01, py - o.fall * k); x.stroke();
     }
   }
 }
@@ -42,8 +42,8 @@ export function shadow(x: SKRSContext2D, px: number, py: number, wide: number, c
 
 let paper: Canvas | null = null;
 /** The end of every frame: corners a little darker, and the grain of paper, which changes twelve times a second. */
-export function finish(x: SKRSContext2D, w: number, h: number, t: number, grain = 0.05, corners = 0.4) {
+export function finish(x: SKRSContext2D, w: number, h: number, t: number, grain = 0.035, corners = 0.4) {
   const v = x.createRadialGradient(w / 2, h / 2, h * 0.45, w / 2, h / 2, w * 0.66); v.addColorStop(0, 'rgba(6,8,24,0)'); v.addColorStop(1, `rgba(6,8,24,${corners})`); x.fillStyle = v; x.fillRect(0, 0, w, h);
-  if (!paper) { paper = createCanvas(512, 512); const p = paper.getContext('2d'), I = p.createImageData(512, 512); for (let i = 0; i < 512 * 512; i++) { const a = 128 + (chance(i % 512, Math.floor(i / 512)) - 0.5) * 210; I.data[i * 4] = I.data[i * 4 + 1] = I.data[i * 4 + 2] = a; I.data[i * 4 + 3] = 255; } p.putImageData(I, 0, 0); }
+  if (!paper) { paper = createCanvas(512, 512); const p = paper.getContext('2d'), I = p.createImageData(512, 512); let seed = 77; for (let i = 0; i < 512 * 512; i++) { seed = (seed + 0x6d2b79f5) | 0; let q = Math.imul(seed ^ (seed >>> 15), 1 | seed); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; const a = 128 + (((q ^ (q >>> 14)) >>> 0) / 4294967296 - 0.5) * 210; I.data[i * 4] = I.data[i * 4 + 1] = I.data[i * 4 + 2] = a; I.data[i * 4 + 3] = 255; } p.putImageData(I, 0, 0); }
   const n = Math.floor(t * 12); x.save(); x.globalCompositeOperation = 'soft-light'; x.globalAlpha = grain * 4; const dx = Math.floor(chance(n, 1) * 512), dy = Math.floor(chance(n, 2) * 512); for (let a = -dx; a < w; a += 512) for (let b = -dy; b < h; b += 512) x.drawImage(paper, a, b); x.restore();
 }

@@ -44,9 +44,16 @@ export function relief(c: Canvas, size = c.height): Relief {
   // A line is a thin run of dots that are darker than what lies around them. A dark patch is not a line.
   const fine = soft(grey, w, h, size / 500), near = soft(grey, w, h, size / 130), wide = soft(inside, w, h, size / 130), line = new Float32Array(n);
   for (let i = 0; i < n; i++) line[i] = Math.max(0, near[i] / Math.max(0.05, wide[i]) - fine[i]) / 255 * (inside[i] > 0.9 ? 1 : 0);
-  const out = away((i) => inside[i] < 0.5, w, h), part = away((i) => inside[i] < 0.5 || line[i] > 0.1, w, h), dome = (d: number, r: number) => { const t = Math.min(1, d / r); return Math.sqrt(t * (2 - t)) * r; };
-  const body = size * 0.16, limb = size * 0.05; let height = new Float32Array(n); for (let i = 0; i < n; i++) height[i] = dome(out[i], body) * 0.75 + dome(part[i], limb) * 0.55;
-  const big = soft(height, w, h, size / 90), small = soft(height, w, h, size / 260), under = soft(height, w, h, size / 30);
+  // Stitches, whiskers and wrinkles are short. Only a line that runs on parts one shape from another.
+  const wall = new Uint8Array(n), seen = new Uint8Array(n), least = size * 0.11;
+  for (let i = 0; i < n; i++) {
+    if (seen[i] || line[i] <= 0.09) continue; const run = [i]; seen[i] = 1; let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (let k = 0; k < run.length; k++) { const p = run[k], x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (const q of [p - 1, p + 1, p - w, p + w, p - w - 1, p - w + 1, p + w - 1, p + w + 1]) if (q >= 0 && q < n && !seen[q] && line[q] > 0.09) { seen[q] = 1; run.push(q); } }
+    if (Math.hypot(x1 - x0, y1 - y0) > least) for (const p of run) wall[p] = 1;
+  }
+  const out = away((i) => inside[i] < 0.5, w, h), part = away((i) => inside[i] < 0.5 || !!wall[i], w, h), dome = (d: number, r: number) => { const t = Math.min(1, d / r); return Math.sqrt(t * (2 - t)) * r; };
+  const body = size * 0.16, limb = size * 0.05; let height = new Float32Array(n); for (let i = 0; i < n; i++) height[i] = dome(out[i], body) * 0.75 + dome(part[i], limb) * 0.5;
+  const big = soft(height, w, h, size / 70), small = soft(height, w, h, size / 200), under = soft(height, w, h, size / 30);
   const r: Relief = { w, h, color, nx: new Float32Array(n), ny: new Float32Array(n), nz: new Float32Array(n), dent: new Float32Array(n), edge: out, brush: strokes(w, h, size) };
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     const i = y * w + x; if (!inside[i]) continue;
