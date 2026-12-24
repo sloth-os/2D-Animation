@@ -64,7 +64,7 @@ Vectors give back the crisp outline, and lose small things such as the lines of 
 | Send SVG as text to a language model | It costs far more | One drawing is about 3 million characters. As a picture it is a few tiles of 258 tokens. |
 | Buy a small picture and enlarge it as vectors for 4K | Yes, about half | Seedream 5.0 pro lists $0.045 up to 2.6 million pixels and $0.09 above. Plain enlarging saves the same and looks softer. |
 | Move a drawing instead of buying the next one | A little | Of 127 pairs of neighbouring drawings in the film, 16 differ in less than a tenth of the picture. That is about 6% of the bill, and it does not need vectors. |
-| Several small drawings in one paid picture | Yes, to about a quarter each | A sheet of 2×2 at 2150×1209 gives four of 1075×605 for one price. Vectors then help with crispness. Whether a model keeps four poses consistent on one sheet has not been tried. |
+| Several small drawings in one paid picture | Yes, to about a quarter each | A sheet of 2×2 at 2150×1209 gives four of 1075×605 for one price. Vectors then help with crispness. Seedream keeps four poses consistent on one sheet: see [the trial](#one-blow-in-sixteen-drawings). |
 
 ## What makes a film faster
 
@@ -91,7 +91,32 @@ So the gap is drawings and the choice of poses. It is not sharpness, and vectors
 | Four on a sheet, Seedream 5.5 | 450 | about $16 |
 | A video model at $0.10 a second, for comparison | none | about $30 a take |
 
-Retakes added about a seventh last time. The next thing to try is one fight shot drawn as sheets, beside the same shot as it is now.
+Retakes added about a seventh when each picture held one drawing. In the trial below, seven sheets were bought to keep four. At that rate the $23 becomes about $45.
+
+## One blow in sixteen drawings
+
+![Sixteen drawings of one blow](blow.webp)
+
+The hook and the palm of the panda film, six drawings there, were drawn again as sixteen, on four sheets of 2×2 from Seedream 5.0 pro. Each sheet was given the last drawings of the sheet before. `node films/pandas/poses.ts --render out.mp4` makes the comparison: the shot as it is in the film, the new one, and the new one at half speed with nothing over it.
+
+| | In the film | Four on a sheet |
+| --- | --- | --- |
+| Drawings | 6 in 3.2 seconds | 16 in 3.6 seconds |
+| Paid pictures | 6 | 7, of which 4 were kept |
+| Cost at list prices | $0.324 | $0.396 |
+| Size of a drawing | 1920×1080 | 1072×603, enlarged to full HD |
+
+What held up:
+
+- **The characters:** face, scarf, coat and armour stayed the same in all sixteen.
+- **The place:** the drawings lay up to 24 full HD pixels apart. `films/cels.ts` lays them over each other and gives them all one background, so only the figures move.
+- **The poses:** wind-up, swing, duck, turn, lunge, blow, flight, landing and crouch all came as asked.
+
+What did not:
+
+- **Direction:** the model lost track of which way a turning or flying figure faces. One turned to the front too soon, one had the two fighters change sides, and one flew with his head the wrong way round. Those were the three sheets bought again. Saying where the face, the chest and the belly point fixed it.
+- **Even steps:** some neighbouring drawings are nearly the same, and others are half a turn apart, as the first two are. How long each one stays on screen hides part of that.
+- **Fine detail:** at a quarter of the picture each, lines are softer than in the film. It shows in close-ups, not in a wide shot like this one.
 
 Other steps, in the order we would take them:
 
