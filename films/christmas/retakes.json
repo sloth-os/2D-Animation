@@ -1,15 +1,17 @@
 {
  "run": 51536219868,
- "round": 4,
+ "round": 5,
  "stage": [
+  "keys",
+  "halves",
   "quarters"
  ],
  "sheets": {
   "sill": {
    "1": [
-    "ROISE has both paws on the sill and the nose nearly on the glass, seen from behind and from the side, up on tiptoe",
-    "ROISE wipes the frost from the glass with one sleeve in a big circle",
-    "ROISE turns the head to us over the shoulder, eyes huge with joy, mouth open, the body still turned to the left",
+    "ROISE in profile, facing left, both paws raised in front of the chest, nose stretched forward, eyes wide with curiosity",
+    "ROISE in profile, facing left, leans far forward and shades the eyes with one paw",
+    "ROISE turns the head to us, eyes huge with joy, mouth open, the body still turned to the left",
     "ROISE, still from the chest up and as large as before, throws both arms up in the air with joy, eyes closed, laughing"
    ]
   },
@@ -61,10 +63,10 @@
   },
   "warm": {
    "1": [
-    "PIP shivers with closed eyes, SAMMY has both big arms round PIP and rests the chin between PIP's ears, eyes closed, ROISE watches, anxious; PIP sits inside SAMMY's waistcoat, only PIP's head, ears and blue mittens show; ROISE on the left holds the lantern with the glowing cyan glass; exactly one PIP",
-    "PIP opens the eyes and looks at the lantern, amazed; PIP sits inside SAMMY's waistcoat, only PIP's head, ears and blue mittens show; ROISE on the left holds the lantern with the glowing cyan glass; exactly one PIP",
-    "PIP holds up a golden star with eight points in one mitten, SAMMY and ROISE look at it; PIP sits inside SAMMY's waistcoat, only PIP's head, ears and blue mittens show; ROISE on the left holds the lantern with the glowing cyan glass; exactly one PIP",
-    "PIP hugs the golden star and looks up at SAMMY, mouth a little open, asking, SAMMY and ROISE smile at PIP; PIP sits inside SAMMY's waistcoat, only PIP's head, ears and blue mittens show; ROISE on the left holds the lantern with the glowing cyan glass; exactly one PIP"
+    "PIP looks out of the front of SAMMY's waistcoat below SAMMY's chin: head, ears and two blue mittens, shivering, eyes closed; SAMMY's big arms are round PIP; ROISE on the left holds the lantern with the glowing cyan glass in one paw, the other paw is not seen, ROISE looks worried",
+    "PIP looks out of the front of SAMMY's waistcoat below SAMMY's chin: head, ears and two blue mittens, the eyes open now and look at the lantern, amazed; ROISE on the left holds the lantern with the glowing cyan glass in one paw, the other paw is not seen",
+    "PIP looks out of the front of SAMMY's waistcoat below SAMMY's chin: head, ears and two blue mittens; PIP holds a golden star with eight points up between the two blue mittens, right under SAMMY's chin; ROISE on the left holds the lantern with the glowing cyan glass in one paw, the other paw is not seen, ROISE looks at the star",
+    "PIP looks out of the front of SAMMY's waistcoat below SAMMY's chin: head, ears and two blue mittens; PIP hugs the golden star with both blue mittens and looks up at SAMMY with a question, SAMMY looks down at PIP and smiles; ROISE on the left holds the lantern with the glowing cyan glass in one paw, the other paw is not seen, ROISE smiles"
    ]
   },
   "tug": {
@@ -98,12 +100,35 @@
     "a straight living tower in the middle of the picture, seen whole from head to foot: SAMMY stands at the bottom on both feet, ROISE stands upright on SAMMY's shoulders, PIP stands upright on ROISE's head; the tower fills the height of the picture; exactly one of each; the tower is straight and calm, all look up, PIP lifts the golden star to the forehead",
     "a straight living tower in the middle of the picture, seen whole from head to foot: SAMMY stands at the bottom on both feet, ROISE stands upright on SAMMY's shoulders, PIP stands upright on ROISE's head; the tower fills the height of the picture; exactly one of each; the tower is straight, SAMMY and ROISE on tiptoe, PIP stretches both arms up as high as possible with the golden star at the very top of the picture"
    ]
+  },
+  "boxes": {
+   "2": [
+    "ROISE has just put a box on SAMMY's head like a hat with both arms, SAMMY looks up at it; there is a second box on SAMMY's lap",
+    "one box sits on SAMMY's head like a hat, and SAMMY puts the second box on ROISE's head, on top of the teal hat, with one paw",
+    "one box sits on SAMMY's head like a hat, the other box sits on ROISE's head on top of the hat; both sit very straight and dignified",
+    "one box sits on SAMMY's head like a hat, the other box sits on ROISE's head on top of the hat; ROISE leans against SAMMY, both tired and happy, eyes half closed"
+   ]
   }
  },
  "views": {
   "folk": "Seen from the front, full bodies, five villagers side by side in one row with a little space between them, all come towards us. Every flame is one flat drop of pure cyan (#00FFFF)",
   "tower": "Seen from the front and a little from below, full bodies, small enough that all of it fits",
-  "sill": "Seen from inside the room, close, from the chest up. Only ROISE, large, in the middle of the picture, stands at a window on the left that is not drawn, turned to the left"
+  "sill": "Close, from the chest up. Only ROISE, large, in the middle of the picture. ROISE looks at something far away to the left. Nothing but ROISE is drawn: no window, no window frame, no glass, no wall, no sill, no cloth"
  },
- "takes": {}
+ "takes": {
+  "sill-s1-h": 1,
+  "sill-s1-q": 1,
+  "sill-s1-t": 1,
+  "boxes-s2-h": 1,
+  "boxes-s2-q": 1,
+  "boxes-s2-t": 1,
+  "warm-s1-h": 1,
+  "warm-s1-q": 1,
+  "warm-s1-t": 1
+ },
+ "only": [
+  "sill",
+  "boxes",
+  "warm"
+ ]
 }
