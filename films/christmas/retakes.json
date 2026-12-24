@@ -1,6 +1,6 @@
 {
  "run": 51536219868,
- "round": 5,
+ "round": 6,
  "stage": [
   "keys",
   "halves",
@@ -130,5 +130,6 @@
   "sill",
   "boxes",
   "warm"
- ]
+ ],
+ "stop": true
 }
