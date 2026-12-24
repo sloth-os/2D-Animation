@@ -1,1 +1,119 @@
-{"run":51536219868,"round":1,"stage":"keys"}
+{
+ "run": 51536219868,
+ "round": 2,
+ "stage": "keys",
+ "only": [
+  "sill",
+  "garland",
+  "ginger",
+  "admire",
+  "call",
+  "heave",
+  "warm",
+  "tug",
+  "folk",
+  "mother",
+  "tower"
+ ],
+ "sheets": {
+  "sill": {
+   "1": [
+    "ROISE has both paws on the sill and the nose nearly on the glass, seen from behind and from the side, up on tiptoe",
+    "ROISE wipes the frost from the glass with one sleeve in a big circle",
+    "ROISE turns the head to us over the shoulder, eyes huge with joy, mouth open, the body still turned to the left",
+    "ROISE, still from the chest up and as large as before, throws both arms up in the air with joy, eyes closed, laughing"
+   ]
+  },
+  "garland": {
+   "2": [
+    "the golden star garland is wound tightly round SAMMY six times from the chest down to the knees, so that both arms are caught under it; ROISE stands on the right and pulls the end tight with one foot against SAMMY",
+    "the golden star garland is wound tightly round SAMMY six times from the chest down to the knees, so that both arms are caught under it; SAMMY sways to the left on one foot like a tower, eyes wide, ROISE on the right looks up, worried",
+    "the golden star garland is wound tightly round SAMMY six times from the chest down to the knees, so that both arms are caught under it; SAMMY tips over backwards to the right, stiff as a log, ROISE holds the end and is lifted off the floor",
+    "the golden star garland is wound tightly round SAMMY six times from the chest down to the knees, so that both arms are caught under it; SAMMY lies on the back on the floor, ROISE sits on the big belly and puts one paper star on SAMMY's nose"
+   ]
+  },
+  "ginger": {
+   "1": [
+    "ROISE sets the last sweet on the ridge of the whole, perfect roof with two fingers, tongue between the teeth, SAMMY watches the house with longing",
+    "ROISE has turned away to the left and looks for something, SAMMY's paw is on the right half of the roof",
+    "the right half of the gingerbread roof is gone: a large ragged hole, one can look into the empty brown house; SAMMY holds the broken-off piece of roof in the mouth, eyes on ROISE's back",
+    "the right half of the gingerbread roof is gone: a large ragged hole, one can look into the empty brown house; ROISE has turned back and stares at the hole with an open mouth, SAMMY sits bolt upright, cheeks full, looks at the ceiling"
+   ],
+   "2": [
+    "the right half of the gingerbread roof is gone: a large ragged hole, one can look into the empty brown house; ROISE looks slowly from the hole up to SAMMY, eyes narrow",
+    "the right half of the gingerbread roof is gone: a large ragged hole, one can look into the empty brown house; SAMMY swallows with a big gulp and smiles, all innocence, with white icing on the nose",
+    "the right half of the gingerbread roof is gone: a large ragged hole, one can look into the empty brown house; ROISE has broken off the left half of the roof as well and stuffs it into the own mouth, now the house has no roof at all",
+    "the house has only its walls left, no roof at all; both chew with full round cheeks and look at each other, delighted"
+   ]
+  },
+  "admire": {
+   "1": [
+    "ROISE sits on the left, SAMMY sits on the right, close together, both seen from behind; both sit quite still and look up to the right",
+    "ROISE sits on the left, SAMMY sits on the right, close together, both seen from behind; ROISE lifts one arm and points to the upper right",
+    "ROISE sits on the left, SAMMY sits on the right, close together, both seen from behind; SAMMY bends the head down to the left towards ROISE, seen in profile, and smiles, ROISE looks up at SAMMY",
+    "ROISE sits on the left, SAMMY sits on the right, close together, both seen from behind; ROISE has leaned the head against SAMMY's arm"
+   ]
+  },
+  "call": {
+   "1": [
+    "ROISE shades the eyes with the other paw and looks to the right, SAMMY squints; ROISE holds the lantern with the glowing cyan glass up in the paw at the right edge, SAMMY looks worried, no smile",
+    "ROISE calls with a wide open mouth, the other paw beside it, SAMMY has one paw behind an ear and listens; ROISE holds the lantern with the glowing cyan glass up in the paw at the right edge, SAMMY looks worried, no smile",
+    "both hold their breath and listen, ROISE's ear stands straight up; ROISE holds the lantern with the glowing cyan glass up in the paw at the right edge, SAMMY looks worried, no smile",
+    "ROISE's eyes grow huge, the mouth open, ROISE leans forward to the right, SAMMY looks that way with an open mouth; ROISE holds the lantern with the glowing cyan glass up in the paw at the right edge, SAMMY looks worried, no smile"
+   ]
+  },
+  "heave": {
+   "1": [
+    "ROISE jumps and stretches one arm up, SAMMY's paw is just out of reach; nothing of the ground, the snow or the ledge is drawn, not even a line",
+    "the two paws have caught each other, ROISE dangles, feet kicking; nothing of the ground, the snow or the ledge is drawn, not even a line",
+    "SAMMY pulls, teeth clenched, ROISE is halfway up; nothing of the ground, the snow or the ledge is drawn, not even a line",
+    "ROISE has flown up and lands on SAMMY's back, both on top at the upper left; nothing of the ground, the snow or the ledge is drawn, not even a line"
+   ]
+  },
+  "warm": {
+   "1": [
+    "PIP shivers with closed eyes, SAMMY has both big arms round PIP and rests the chin between PIP's ears, eyes closed, ROISE watches, anxious; PIP sits inside SAMMY's waistcoat, only PIP's head, ears and blue mittens show; ROISE on the left holds the lantern with the glowing cyan glass; exactly one PIP",
+    "PIP opens the eyes and looks at the lantern, amazed; PIP sits inside SAMMY's waistcoat, only PIP's head, ears and blue mittens show; ROISE on the left holds the lantern with the glowing cyan glass; exactly one PIP",
+    "PIP holds up a golden star with eight points in one mitten, SAMMY and ROISE look at it; PIP sits inside SAMMY's waistcoat, only PIP's head, ears and blue mittens show; ROISE on the left holds the lantern with the glowing cyan glass; exactly one PIP",
+    "PIP hugs the golden star and looks up at SAMMY, mouth a little open, asking, SAMMY and ROISE smile at PIP; PIP sits inside SAMMY's waistcoat, only PIP's head, ears and blue mittens show; ROISE on the left holds the lantern with the glowing cyan glass; exactly one PIP"
+   ]
+  },
+  "tug": {
+   "1": [
+    "all three have their heads bent and their eyes closed against the wind; PIP is drawn only once, inside SAMMY's waistcoat",
+    "the thread has twitched: ROISE looks at the own paws, puzzled; PIP is drawn only once, inside SAMMY's waistcoat",
+    "the thread is pulled tight to the left edge, at chest height, and pulls ROISE's paws forward, ROISE looks up; PIP is drawn only once, inside SAMMY's waistcoat",
+    "ROISE, SAMMY and PIP look to the left with open mouths and shining wide eyes, as at a wonder; PIP is drawn only once, inside SAMMY's waistcoat"
+   ]
+  },
+  "folk": {
+   "1": [
+    "all stand still and look ahead, searching, candles held high; GOAT in front in the middle holds the end of a red thread in one hoof and a candle in the other; on the left the badger and one tall hare, on the right the hedgehog mother and at the far right VIXEN; five villagers in all, each clearly separate, nobody hidden",
+    "GOAT lifts the thread and nods, the others lean forward; GOAT in front in the middle holds the end of a red thread in one hoof and a candle in the other; on the left the badger and one tall hare, on the right the hedgehog mother and at the far right VIXEN; five villagers in all, each clearly separate, nobody hidden",
+    "the hare points ahead with joy, VIXEN presses both paws to the mouth; GOAT in front in the middle holds the end of a red thread in one hoof and a candle in the other; on the left the badger and one tall hare, on the right the hedgehog mother and at the far right VIXEN; five villagers in all, each clearly separate, nobody hidden",
+    "all cheer with open mouths, VIXEN stretches out both arms towards us; GOAT in front in the middle holds the end of a red thread in one hoof and a candle in the other; on the left the badger and one tall hare, on the right the hedgehog mother and at the far right VIXEN; five villagers in all, each clearly separate, nobody hidden"
+   ]
+  },
+  "mother": {
+   "1": [
+    "PIP runs from the left with open arms, ears flying, VIXEN runs from the right with open arms; the whole bodies are small in the picture and equally large in all four drawings",
+    "PIP leaps into the air towards VIXEN, who has dropped to her knees with open arms; the whole bodies are small in the picture and equally large in all four drawings",
+    "VIXEN on her knees has caught PIP and presses the cub to her, eyes closed; the whole bodies are small in the picture and equally large in all four drawings",
+    "VIXEN kneels and holds PIP, cheek to cheek, PIP's tail curls round her arm, both smile with closed eyes; the whole bodies are small in the picture and equally large in all four drawings"
+   ]
+  },
+  "tower": {
+   "1": [
+    "a straight living tower in the middle of the picture, seen whole from head to foot: SAMMY stands at the bottom on both feet, ROISE stands upright on SAMMY's shoulders, PIP stands upright on ROISE's head; the tower fills the height of the picture; exactly one of each; the tower leans a little to the left, all three look alarmed; PIP holds a golden star with eight points in both mittens",
+    "a straight living tower in the middle of the picture, seen whole from head to foot: SAMMY stands at the bottom on both feet, ROISE stands upright on SAMMY's shoulders, PIP stands upright on ROISE's head; the tower fills the height of the picture; exactly one of each; the tower leans a little to the right, arms stretched out for balance, PIP holds the golden star",
+    "a straight living tower in the middle of the picture, seen whole from head to foot: SAMMY stands at the bottom on both feet, ROISE stands upright on SAMMY's shoulders, PIP stands upright on ROISE's head; the tower fills the height of the picture; exactly one of each; the tower is straight and calm, all look up, PIP lifts the golden star to the forehead",
+    "a straight living tower in the middle of the picture, seen whole from head to foot: SAMMY stands at the bottom on both feet, ROISE stands upright on SAMMY's shoulders, PIP stands upright on ROISE's head; the tower fills the height of the picture; exactly one of each; the tower is straight, SAMMY and ROISE on tiptoe, PIP stretches both arms up as high as possible with the golden star at the very top of the picture"
+   ]
+  }
+ },
+ "views": {
+  "folk": "Seen from the front, full bodies, five villagers side by side in one row with a little space between them, all come towards us. Every flame is one flat drop of pure cyan (#00FFFF)",
+  "tower": "Seen from the front and a little from below, full bodies, small enough that all of it fits",
+  "sill": "Seen from inside the room, close, from the chest up. Only ROISE, large, in the middle of the picture, stands at a window on the left that is not drawn, turned to the left"
+ }
+}
