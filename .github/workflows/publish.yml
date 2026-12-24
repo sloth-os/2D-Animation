@@ -25,7 +25,7 @@ jobs:
         run: |
           npm start > out-server.log 2>&1 & for i in $(seq 30); do curl -fs http://localhost:5178/ > /dev/null && break; sleep 1; done
           node scripts/smoke.ts
-        env: { STUDIO_FILES: "${{ runner.temp }}/files" }
+        env: { STUDIO_FILES: "${{ runner.temp }}/files", SHOW_IN_LOG: "1" }
       - name: Open the asset folder with other programs
         run: |
           (sudo apt-get update && sudo apt-get install -yq litmus rclone davfs2) > /dev/null
