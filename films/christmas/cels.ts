@@ -29,7 +29,11 @@ export function drop({ d, w, h }: Rgba, least = 40) {
 /** Pale or dark lines that the model has left between two drawings become wall again. */
 function gutters({ d, w, h }: Rgba) {
   const wall = (i: number) => d[i * 4] - d[i * 4 + 1] > 90 && d[i * 4 + 2] - d[i * 4 + 1] > 70, edge = (at: (line: number, i: number) => number, length: number, most: number) => {
-    let deep = -1; for (let line = 0; line < most; line++) { let odd = 0; for (let i = 0; i < length; i++) if (!wall(at(line, i))) odd++; if (odd > length * 0.85) deep = line; }
+    let deep = -1; for (let line = 0; line < most; line++) {
+      let odd = 0; const tone: number[] = []; for (let i = 0; i < length; i++) { const p = at(line, i); if (!wall(p)) odd++; tone.push(d[p * 4] + d[p * 4 + 1] + d[p * 4 + 2]); }
+      // A left-over line has one tone from end to end. A figure that fills the whole edge has many, and stays.
+      const mid = [...tone].sort((a, b) => a - b)[length >> 1]; if (odd > length * 0.85 && tone.filter((v) => Math.abs(v - mid) < 130).length > length * 0.8) deep = line;
+    }
     // A line counts only when the wall begins again behind it.
     if (deep < 0 || deep > most - 3) return; for (let line = 0; line <= deep + 2; line++) for (let i = 0; i < length; i++) { const q = at(line, i) * 4, from = at(deep + 3, i) * 4; for (let k = 0; k < 4; k++) d[q + k] = d[from + k]; }
   }, m = Math.round(w / 40);
@@ -121,9 +125,9 @@ export function paint(a: Canvas, b: Canvas) {
 }
 
 /** Drawings that tell something else than the ones around them, by shot, main pose (from 1) and way: they are left out. */
-const LEFT_OUT = new Set(['mother 3.25', 'mother 3.5', 'boxes 5.25', 'boxes 7.25', 'warm 2.75', 'warm 3', 'warm 3.25', 'warm 3.5', 'warm 3.75', 'heave 3.25', 'heave 3.5', 'heave 3.75', 'ginger 6.5', 'ginger 6.75', 'dough 1.75', 'dough 2.5', 'farewell 1.5', 'farewell 1.75', 'farewell 2.5', 'farewell 2.75', 'farewell 3', 'farewell 3.5', 'haul 4.5', 'quick 1.75', 'quick 2', 'quick 2.25', 'quick 3.75', 'quick 4', 'quick 4.25']);
+const LEFT_OUT = new Set(['heave 3', 'out 1', 'out 1.25', 'out 1.5', 'out 2', 'warm 1.75', 'warm 2.25', 'tree 9.25', 'tree 9.5', 'mother 3.25', 'mother 3.5', 'boxes 5.25', 'boxes 7.25', 'warm 2.75', 'warm 3', 'warm 3.25', 'warm 3.5', 'warm 3.75', 'heave 3.25', 'heave 3.5', 'heave 3.75', 'ginger 6.5', 'ginger 6.75', 'dough 1.75', 'dough 2.5', 'farewell 1.5', 'farewell 1.75', 'farewell 2.5', 'farewell 2.75', 'farewell 3', 'farewell 3.5', 'haul 4.5', 'quick 1.75', 'quick 2', 'quick 2.25', 'quick 3.75', 'quick 4', 'quick 4.25']);
 /** Drawings between two poses that serve better as a pose of their own. */
-const SERVES: Record<string, number> = { 'warm 2.5': 3 };
+const SERVES: Record<string, number> = { 'heave 2.75': 3, 'warm 2.5': 3, 'out 1.75': 1, 'out 2.25': 2 };
 
 export async function cels(id: string, dir: string, material = join(here, 'material')): Promise<Cel[]> {
   const shot = SHOTS[id], n = shot.sheets.length, raw: { c: Canvas; pose: number; way: number; lamps: [number, number, number][] }[] = [];
