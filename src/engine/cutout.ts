@@ -25,10 +25,12 @@ export function cutOut(p: Pixels, color = backdrop(p), reach = 1): Crop {
     for (let i = 0; i < n; i++) if (!out[i]) solid[i] = 255;
   }
   let x0 = width, y0 = height, x1 = -1, y1 = -1; const main = color.indexOf(Math.max(...color)), others = [0, 1, 2].filter((k) => k !== main);
+  // A magenta, yellow or cyan wall throws two colours at once: both come down to the third by as much as they stand above it together.
+  const third = color.indexOf(Math.min(...color)), pair = [0, 1, 2].filter((k) => k !== third), double = vivid && Math.min(...pair.map((k) => color[k])) - color[third] > 90 && Math.abs(color[pair[0]] - color[pair[1]]) < 90;
   for (let i = 0; i < n; i++) {
     const q = i * 4, a = solid[i], x = i % width, y = (i / width) | 0;
     // Light from a green wall also falls on the edges: take it off where the drawing meets it.
-    if (vivid && a) { const most = Math.max(data[q + others[0]], data[q + others[1]]); let near = a < 255; if (!near) for (const j of [i - 2, i + 2, i - 2 * width, i + 2 * width]) if (j >= 0 && j < n && solid[j] < 200) { near = true; break; } if (near && data[q + main] > most) data[q + main] = most; }
+    if (vivid && a) { const most = Math.max(data[q + others[0]], data[q + others[1]]); let near = a < 255; if (!near) for (const j of [i - 2, i + 2, i - 2 * width, i + 2 * width]) if (j >= 0 && j < n && solid[j] < 200) { near = true; break; } if (near && double) { const spill = Math.min(data[q + pair[0]], data[q + pair[1]]) - data[q + third]; if (spill > 0) for (const k of pair) data[q + k] -= spill; } else if (near && data[q + main] > most) data[q + main] = most; }
     data[q + 3] = Math.min(data[q + 3], a); if (a > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   if (x1 < 0) return { x: 0, y: 0, width: 0, height: 0 };
