@@ -133,5 +133,428 @@
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.057,
   "asked": "Picture 1 shows the two characters and how large they are beside each other. Picture 2 is the model sheet of the big one, SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Picture 3 is the model sheet of the small one, ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Picture 4 is the sheet before this one: go on from its bottom right drawing, with the same view and the same sizes. Draw four drawings of one continuous scene, one after another, in a grid of two by two, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Seen from the front, full bodies. SAMMY stands in the middle, facing us, both arms round the thick trunk of a huge bushy dark-green fir tree that lies level and points at us; its tip and branches stick out past both sides of SAMMY. ROISE stands in front of it on the left, seen from the side, and pulls at its tip with both paws, towards the left. The camera and the size of the characters are the same in all four. In every drawing exactly one SAMMY and exactly one ROISE, whole and not touching the edge of their quarter. Top left: the tree flies to the left, tip first, ROISE hangs on to the tip with streaming coat, SAMMY hangs on to the trunk end behind, both feet in the air, mouth wide open, needles all around. Top right: the tree has come down on the floor, ROISE and SAMMY tumble over it, SAMMY upside down with the legs in the air, ROISE above SAMMY in mid-air, arms and legs spread. Bottom left: all lie in a heap: the tree flat at the bottom with the tip to the left, SAMMY flat on the belly on top of it, dizzy, glasses askew, ROISE sits on SAMMY's back with the hat over the eyes, needles rain down. Bottom right: the same heap, SAMMY laughs with closed eyes, ROISE has pushed the hat up and throws both arms up in triumph, laughing."
+ },
+ "pip": {
+  "file": "pip.webp",
+  "mime": "image/webp",
+  "hash": "f706413e11f8",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Character model sheet on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Picture 1 shows the two main characters of the film, only for the way of drawing. Draw a new character: PIP, a tiny fox cub no taller than ROISE's knee, all ears: enormous pointed ears, orange fur, cream muzzle and tail tip, dark amber eyes, wearing a short navy-blue hooded cape and blue mittens. Three times the same character: full body from the side, walking to the right, full body from the front with a hopeful smile, and one large close-up of the face from three-quarters"
+ },
+ "vixen": {
+  "file": "vixen.webp",
+  "mime": "image/webp",
+  "hash": "80195c7cd7d4",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Character model sheet on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Picture 1 shows PIP, her child. Draw only the mother: VIXEN, the mother of PIP, a slim, elegant fox who stands upright, orange fur, cream muzzle, a grey-blue wool shawl over a dark dress. Three times the same character: full body from the front, full body from the side running to the right with open arms, and one large close-up of the worried face from three-quarters"
+ },
+ "goat": {
+  "file": "goat.webp",
+  "mime": "image/webp",
+  "hash": "7ff7679bcfef",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Character model sheet on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Picture 1 shows the two main characters of the film, only for the way of drawing. Draw a new character: GOAT, a very old, thin, tall goat who stands upright, long white beard, curved horns, half-moon eyes that have seen everything, a long dark-brown loden coat with a high collar, a crooked walking stick. Three times the same character: full body from the front, full body from the side facing left with a lit candle in one hoof, and one large close-up of the kind face from three-quarters. The flame of the candle is one flat drop of pure cyan (#00FFFF)"
+ },
+ "folk": {
+  "file": "folk.webp",
+  "mime": "image/webp",
+  "hash": "451dcf362f23",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Character line-up on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Picture 1 shows the two main characters of the film, only for the way of drawing. Draw new characters, side by side on one ground line, all upright, full body, from the front: the VILLAGERS: a broad badger in a flat cap and a brown coat, two thin hares in striped jumpers, one tall and one short, and a round hedgehog mother with two tiny hedgehog children in knitted caps. Every grown-up holds a lit candle; every flame is one flat drop of pure cyan (#00FFFF)"
+ },
+ "village": {
+  "file": "village.webp",
+  "mime": "image/webp",
+  "hash": "d3da202dc657",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows a mountain valley with a village far below and the way of painting. Paint that small crooked village from close above in a clear dark-blue evening: thirty snow-covered crooked roofs round a small square with a church and one big dark fir tree without any lights; every window glows warm amber, garlands of small lights between the houses, light on the snow of the lanes"
+ },
+ "bench": {
+  "file": "bench.webp",
+  "mime": "image/webp",
+  "hash": "ccc4dea6e554",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the inside of the same crooked wooden cottage of a lantern maker, its fireplace, beams and way of painting. Paint it late in the evening, seen straight on: one long workbench stands across the lower third of the picture. A small oil lamp stands at its far left end, another at its far right end, and make two separate pools of warm light; the middle is dim, behind it dark shelves with sleeping unlit lanterns. Wool in baskets on the left, tools and coloured glass on the right"
+ },
+ "kitchen": {
+  "file": "kitchen.webp",
+  "mime": "image/webp",
+  "hash": "f008d1821455",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the inside of the same crooked wooden cottage of a lantern maker, its fireplace, beams and way of painting. Paint its small kitchen: seen straight on, a long heavy wooden table runs across the whole lower quarter of the picture, covered with flour, bowls, dough and cookie cutters, only its back half is free; behind it a warm oven with a red glow, copper pans, shelves with jars, strings of dried orange slices, a small dark-blue window"
+ },
+ "latch": {
+  "file": "latch.webp",
+  "mime": "image/webp",
+  "hash": "2a43b869389f",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the inside of the same crooked wooden cottage of a lantern maker, its fireplace, beams and way of painting. Paint a close-up of the outside of its wooden front door at night: rough dark planks with frost, on the left a large, round, old brass door ring, seen from the side, snow on the door frame, on the right dark-blue night out of focus. The middle is empty"
+ },
+ "yard": {
+  "file": "yard.webp",
+  "mime": "image/webp",
+  "hash": "8d479e70b6b3",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same crooked wooden cottage on its snowy hill and the way of painting. Paint its front, seen from the side at eye level in the blue dusk: the cottage with its open door and warm light on the left, a wide, empty, smooth snow yard in the lower half of the picture, on the right one lone, tall, magnificent fir under snow, behind it the dark valley. A path trodden in the snow leads to the door"
+ },
+ "hillside": {
+  "file": "hillside.webp",
+  "mime": "image/webp",
+  "hash": "a3703697ab35",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same snowy mountain at night in the storm and the way of painting. Paint an extremely wide view of one huge, smooth, empty white hill under a black-blue sky: at the far upper left the tiny cottage with one tiny amber window, the bare hill falls in one long, clean curve to the lower right. Very simple, very empty, lots of dark sky, a few bent black firs far away on the right edge"
+ },
+ "doorway": {
+  "file": "doorway.webp",
+  "mime": "image/webp",
+  "hash": "6eb40938913f",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the inside of the same crooked wooden cottage of a lantern maker, its fireplace, beams and way of painting. Paint its front door from inside, seen straight on from the middle of the room: the tall heavy door stands wide open in the middle of the picture and shows nothing but black-blue night with driving snow; snow blows over the threshold; both sides are dark wooden wall with a faint warm light from behind us on the floorboards"
+ },
+ "drift": {
+  "file": "drift.webp",
+  "mime": "image/webp",
+  "hash": "6866cd063d8a",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same snowy mountain at night in the storm and the way of painting. Paint a steep snow wall in the storm, seen from the side: a high overhanging edge of snow runs from the upper left down to a ledge on the right, deep blue shadows under it, wind-blown snow along the edge, black fir tops behind it in blue mist. The ledge at the top left is flat and empty"
+ },
+ "tall": {
+  "file": "tall.webp",
+  "mime": "image/webp",
+  "hash": "37b42669d392",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the inside of the same crooked wooden cottage of a lantern maker, its fireplace, beams and way of painting. Paint the same room from the other side: in the right third stands a huge bushy fresh fir tree, far too tall for the room, its tip bent over by the ceiling beams, undecorated, in a wooden tub; on the left the stone fireplace with a good fire; plenty of empty floorboards in front"
+ },
+ "sill": {
+  "file": "sill.webp",
+  "mime": "image/webp",
+  "hash": "11c63fbba15b",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the inside of the same crooked wooden cottage of a lantern maker, its fireplace, beams and way of painting. Paint another corner of it: one very large, low window with a deep wooden sill and a thin frame, seen straight on from inside, fills the middle of the picture. Through it the dusk-blue snowy valley with the tiny village and its few warm lights far below. A stool stands under the window. Warm lamplight on the wall to the left and right, frost flowers in the corners of the glass"
+ },
+ "sledge": {
+  "file": "sledge.webp",
+  "mime": "image/webp",
+  "hash": "c5287ea620ac",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same snowy mountain at night in the storm and the way of painting. Paint a hollow between big snowdrifts, seen from slightly above: on the right a small wooden sledge lies overturned, half buried, one runner in the air, and beside it in the snow a large golden tin star with eight points, dusted with snow. The left half is an empty, smooth, deep snowdrift"
+ },
+ "dark": {
+  "file": "dark.webp",
+  "mime": "image/webp",
+  "hash": "eac26a90373a",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same snowy mountain at night in the storm and the way of painting. Paint the same slope in almost complete darkness: near-black blue night, the ground only a hint lighter than the sky, no trees, no lights, only a faint cold edge of light along the crest of the slope that runs across the lower third of the picture"
+ },
+ "dawn": {
+  "file": "dawn.webp",
+  "mime": "image/webp",
+  "hash": "2053fe859b76",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same crooked wooden cottage on its snowy hill and the way of painting. Paint the first light of Christmas morning, seen from the hill with the cottage behind us: a wide valley under fresh snow in pink, peach and gold, long lilac shadows, mist in the valley, the small village with smoking chimneys far below, a huge clear glowing sky that takes the upper two thirds. In the lower part an empty, smooth, sunlit snow bank"
+ },
+ "step": {
+  "file": "step.webp",
+  "mime": "image/webp",
+  "hash": "97e105ca2b59",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same crooked wooden cottage on its snowy hill and the way of painting. Paint a close view of its front step late at night: the wide wooden doorstep under the snowy roof runs across the lower third of the picture, seen straight on, behind it the closed wooden door with a wreath and a small warm window on the right; a dying lantern hangs from a hook on the left. The step is empty"
+ },
+ "climb": {
+  "file": "climb.webp",
+  "mime": "image/webp",
+  "hash": "ecebc68e24fd",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same crooked wooden cottage on its snowy hill and the way of painting. Paint a wide night view from below: a huge white hill in deep blue night, the cottage small at the top left with an amber window. From the village at the lower right corner a long line of about sixty tiny villagers winds in big curves all the way up the hill, everyone with one small warm candle; their lights make the snow glow amber along the line. The storm has passed, calm air, first stars between the clouds"
+ },
+ "village_dark": {
+  "file": "village_dark.webp",
+  "mime": "image/webp",
+  "hash": "b299df4e680b",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows a village by night. Paint exactly the same picture with everything in the same place, but every window, lantern and light has gone out: only cold deep-blue moonless night, dark windows, blowing snow over the roofs"
+ },
+ "crowd": {
+  "file": "crowd.webp",
+  "mime": "image/webp",
+  "hash": "24f4a4b100ca",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same crooked wooden cottage on its snowy hill and the way of painting. Paint the yard in front of it at night, seen at eye level: calm air, big soft snowflakes, the cottage with open door and warm light at the far left, behind the empty yard a dense half-circle of villagers far back and out of focus, only as dark soft shapes, each with a small warm candle light; the snow glows golden. The foreground is empty snow"
+ },
+ "bigtree": {
+  "file": "bigtree.webp",
+  "mime": "image/webp",
+  "hash": "69a28c1266fe",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows a yard with one lone tall fir. Paint that fir at night, seen from below at a steep angle, now hung with a hundred small glowing lanterns in amber, its bare tip against a deep blue sky with the first stars; at the lower edge only snow that glows golden. The tip of the tree is in the upper middle of the picture, with empty sky round it"
+ },
+ "feast": {
+  "file": "feast.webp",
+  "mime": "image/webp",
+  "hash": "3e8bd254f7aa",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows a yard with a cottage and one lone tall fir. Paint the same yard from far away and slightly above, on a clear starry night: the fir is full of small amber lanterns and carries a big shining golden star on its tip, all the villagers, tiny, stand round it hand in hand in a big ring, long tables with candles, smoke from the chimney, their light pours over the hill like honey; far below lies the village with all its windows lit again"
+ },
+ "lit": {
+  "file": "lit.webp",
+  "mime": "image/webp",
+  "hash": "cb67eb3f0e61",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows a room. Paint exactly the same room from the same camera, with everything in the same place, but now the fir tree is decorated: many small burning candles, straw stars, red apples, glass baubles, paper chains; the room glows golden, small lights are mirrored everywhere. The very top of the tree is bare"
+ },
+ "n1": {
+  "file": "n1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "921c8f44a77c",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0048,
+  "asked": "High above the village, where the road gives up, two pandas kept a lantern shop."
+ },
+ "n2": {
+  "file": "n2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "ffa6b0380cc8",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00276,
+  "asked": "Sammy made the lanterns. Roise made the noise."
+ },
+ "n3": {
+  "file": "n3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "d4ec0fc28299",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00366,
+  "asked": "And on the night before Christmas, each of them had a secret."
+ },
+ "n4": {
+  "file": "n4.mp3",
+  "mime": "audio/mpeg",
+  "hash": "0d132247ab8c",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00474,
+  "asked": "Then the wind came down from the mountain. And one by one, the lights went out."
+ },
+ "r1": {
+  "file": "r1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "f25d91512171",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00246,
+  "asked": "Sammy, look! There is somebody out there!"
+ },
+ "s1": {
+  "file": "s1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "5ea73a53058b",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00294,
+  "asked": "It was for tomorrow. But I think you need it now."
+ },
+ "n5": {
+  "file": "n5.mp3",
+  "mime": "audio/mpeg",
+  "hash": "288e5eb12118",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00444,
+  "asked": "The snow took back every step they made. But it could not take the thread."
+ },
+ "r2": {
+  "file": "r2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "6e516730f5d7",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00078,
+  "asked": "Hello? Hello!"
+ },
+ "p1": {
+  "file": "p1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "fe577f1c009f",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00252,
+  "asked": "It is for the tree. Is it still Christmas?"
+ },
+ "n6": {
+  "file": "n6.mp3",
+  "mime": "audio/mpeg",
+  "hash": "5c8c055ad185",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00372,
+  "asked": "When there is no light left at all, you hold on to the thread."
+ },
+ "n7": {
+  "file": "n7.mp3",
+  "mime": "audio/mpeg",
+  "hash": "c1cd50d1ffd7",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00342,
+  "asked": "Somebody had found the other end. And everybody had come."
+ },
+ "n8": {
+  "file": "n8.mp3",
+  "mime": "audio/mpeg",
+  "hash": "51129718cc45",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0036,
+  "asked": "So there was nothing left to open that night. Nobody minded."
+ },
+ "r3": {
+  "file": "r3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "785d6de85139",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00138,
+  "asked": "Merry Christmas, Sammy."
+ },
+ "s2": {
+  "file": "s2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "e6079d0ce95b",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00138,
+  "asked": "Merry Christmas, Roise."
+ },
+ "gift-s2-h": {
+  "file": "gift-s2-h.webp",
+  "mime": "image/webp",
+  "hash": "d8793d64fbe5",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
+ },
+ "gift-s1-h": {
+  "file": "gift-s1-h.webp",
+  "mime": "image/webp",
+  "hash": "ed6867f59c9a",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
+ },
+ "gift-s3-h": {
+  "file": "gift-s3-h.webp",
+  "mime": "image/webp",
+  "hash": "ad731e1527a5",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
+ },
+ "gift-s1-q": {
+  "file": "gift-s1-q.webp",
+  "mime": "image/webp",
+  "hash": "6b56fca17607",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
+ },
+ "gift-s3-q": {
+  "file": "gift-s3-q.webp",
+  "mime": "image/webp",
+  "hash": "611a040044ef",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
+ },
+ "gift-s2-q": {
+  "file": "gift-s2-q.webp",
+  "mime": "image/webp",
+  "hash": "21cb0c235a80",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
+ },
+ "gift-s1-t": {
+  "file": "gift-s1-t.webp",
+  "mime": "image/webp",
+  "hash": "657724920782",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
+ },
+ "gift-s2-t": {
+  "file": "gift-s2-t.webp",
+  "mime": "image/webp",
+  "hash": "15288ff42b16",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
+ },
+ "gift-s3-t": {
+  "file": "gift-s3-t.webp",
+  "mime": "image/webp",
+  "hash": "8601d4776562",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.051,
+  "asked": "Picture 1 and picture 2 are two animation sheets of the same shot, each with four drawings in a grid of two by two, each exactly a quarter of the picture, with no lines, frames or numbers between them. Every quarter of picture 2 shows the same moment a little later than the same quarter of picture 1. Draw a new sheet of the same kind, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: every quarter holds the one drawing that comes exactly halfway in time between that quarter of picture 1 and that quarter of picture 2, as an inbetweener in an animation studio draws it. Every head, eye, ear, paw, foot, cloth and thing is halfway along its move, on a natural arc. What is the same in both stays exactly the same, in the same place, size and colour. One clear drawing in each quarter, never a double image, nobody twice"
  }
 }
