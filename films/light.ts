@@ -15,6 +15,7 @@ export interface Mood {
   /** Thrown back by snow or a floor. */ bounce?: Colour;
   /** A bright edge on the side of `from`. */ rim?: { from: [number, number]; color: Colour; power: number; width?: number };
   /** How dark the dents are, 0 to 1. */ dents?: number; /** How much of the brush shows, 0 to 1. */ brush?: number;
+  /** Red wool keeps this much of its own colour in the dark. */ red?: number;
 }
 export interface Relief { w: number; h: number; color: Uint8ClampedArray; nx: Float32Array; ny: Float32Array; nz: Float32Array; dent: Float32Array; edge: Float32Array; brush: Float32Array }
 
@@ -81,7 +82,8 @@ export function lit(r: Relief, m: Mood, at: [number, number] = [0, 0], scale = 1
     if (m.bounce) { const d = Math.max(0, ny * 0.8 + 0.1) * dent; for (let k = 0; k < 3; k++) sum[k] += m.bounce[k] * d; }
     // Bright paint gives way softly, so that white fur in full light still shows its shape.
     let edge = 0; if (rimFrom) edge = step(0.25, 0.8, nx * rimFrom[0] + ny * rimFrom[1]) * (1 - step(rimWide * 0.5, rimWide * 1.6, r.edge[i] + b * 3)) * m.rim!.power;
-    for (let k = 0; k < 3; k++) { const v = (color[q + k] / 255) * sum[k] + (edge ? edge * m.rim!.color[k] * (0.45 + color[q + k] / 460) : 0); o[q + k] = 255 * (v < 0.7 ? v : 0.7 + 0.3 * (1 - Math.exp(-(v - 0.7) / 0.3))); }
+    const red = m.red && color[q] - color[q + 1] > 85 && color[q + 2] >= color[q + 1] - 6 && color[q + 1] < 70 ? m.red : 0;
+    for (let k = 0; k < 3; k++) { const v = (color[q + k] / 255) * Math.max(sum[k], red) + (edge ? edge * m.rim!.color[k] * (0.45 + color[q + k] / 460) : 0); o[q + k] = 255 * (v < 0.7 ? v : 0.7 + 0.3 * (1 - Math.exp(-(v - 0.7) / 0.3))); }
     o[q + 3] = a;
   }
   x2.putImageData(I, 0, 0); return c;
