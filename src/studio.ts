@@ -6,6 +6,7 @@ import { filmLength, locate, spans } from './engine/film.ts';
 import { mouthFromAudio } from './engine/lipsync.ts';
 import { mixdown } from './engine/mix.ts';
 import { caption, renderFilm, renderScene, videosAt } from './engine/render.ts';
+import { sanitize } from './engine/sanitize.ts';
 import type { Asset, BrushTool, Project, Provenance, Scene } from './engine/types.ts';
 import { blobToDataUri, GatewayClient, type GatewayModel, type GatewayVoice, type Modality } from './gateway/client.ts';
 import { JobQueue, type Job } from './gateway/jobs.ts';
@@ -100,7 +101,7 @@ export class Studio implements GatewayHost {
     const saved = await db.get<Partial<Settings>>('settings', 'settings').catch(() => undefined);
     if (saved) this.settings = { ...this.settings, ...saved, brain: { ...this.settings.brain, ...saved.brain } };
     const last = await db.get<string>('settings', 'lastFilm').catch(() => undefined), film = last ? await db.get<FilmRecord>('films', last).catch(() => undefined) : undefined;
-    if (film) await this.open(film.project, false); else this.set({ sceneId: this.project.scenes[0].id, dialog: 'films' });
+    if (film) try { await this.open(film.project, false); } catch (error) { console.error(error); this.note(`"${film.name}" could not be opened. It is still kept here.`, 'error'); this.set({ sceneId: this.project.scenes[0].id, dialog: 'films' }); } else this.set({ sceneId: this.project.scenes[0].id, dialog: 'films' });
     await this.jobs.restore().catch(() => {});
     await this.findCompanion();
     void this.connectGateway(); void this.connectServers(); this.connectMcpClients();
@@ -135,7 +136,9 @@ export class Studio implements GatewayHost {
   }
   private async poster() { const s = this.project.scenes.findIndex((x) => x.layers.length); return s < 0 ? undefined : `data:image/jpeg;base64,${(await this.renderFrame(s, Math.floor(this.project.scenes[s].duration / 2), 320)).data}`; }
   films() { return db.all<FilmRecord>('films').then((all) => all.sort((a, b) => b.updatedAt - a.updatedAt)); }
-  async open(project: Project, save = true) {
+  async open(film: Project, save = true) {
+    // A film kept by an earlier version of the studio lacks what came later. It is filled in here, as for a film file.
+    const project = sanitize(film);
     if (this.team?.busy) this.team.stop();
     if (this.saveState !== 'saved') await this.saveNow();
     this.stop(); this.media.clear(); this.team = null;

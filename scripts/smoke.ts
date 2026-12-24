@@ -21,6 +21,14 @@ try {
   await page.getByRole('button', { name: 'Turn into vectors' }).click(); await page.getByRole('button', { name: 'Save as SVG' }).waitFor({ timeout: 60_000 });
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save as SVG' }).click()]); console.log('Saved', file.suggestedFilename());
   await page.reload(); await page.getByRole('button', { name: 'Material' }).or(page.getByRole('tab', { name: 'Material' })).first().waitFor();
+  // A film kept by an older version of the studio, which knew no camera shake, still opens.
+  await page.waitForTimeout(1500);
+  const kept = await page.evaluate(() => new Promise<number>((resolve, reject) => {
+    const open = indexedDB.open('2d-animation-studio'); open.onerror = () => reject(open.error);
+    open.onsuccess = () => { const tx = open.result.transaction('films', 'readwrite'), films = tx.objectStore('films'), all = films.getAll(); all.onsuccess = () => { for (const f of all.result) { for (const s of f.project.scenes) delete s.camera.shake; films.put(f); } }; tx.oncomplete = () => { open.result.close(); resolve(all.result.length); }; tx.onerror = () => reject(tx.error); };
+  }));
+  if (!kept) throw new Error('No film was kept.');
+  await page.goto('about:blank'); await page.goto(studio); await page.getByRole('tab', { name: 'Material' }).waitFor(); console.log('An older film opens.');
 } catch (error) { errors.push((error as Error).message); }
 await page.screenshot({ path: 'out/smoke.png' }); await browser.close();
 if (errors.length) { console.error(`The studio did not work in Chrome:\n${errors.join('\n')}`); process.exit(1); }
