@@ -1,38 +1,24 @@
 /**
- * A trial: one blow of the fight drawn as real animation, sixteen drawings where the film has three. They are bought
- * four to a picture, so each costs a quarter. It is put beside the shot as it is in the film.
- *   node films/pandas/poses.ts --make --budget 0.9    make the sheets (MM_GATEWAY_URL, MM_GATEWAY_KEY)
- *   node films/pandas/poses.ts --render out.mp4       the old shot, the new one, and the new one slowly    --cels DIR  the drawings alone
+ * The biggest blows of the fight drawn as real animation, up to sixteen drawings each where the film had two to four.
+ * They are bought four to a picture, so each costs a quarter. What happens in them is in blows.ts.
+ *   node films/pandas/poses.ts --make --budget 4.5    make the sheets (MM_GATEWAY_URL, MM_GATEWAY_KEY)    --shots a,b  only these blows
+ *   node films/pandas/poses.ts --cels DIR             the drawings cut and laid over each other, with an overview of each blow
+ *   node films/pandas/poses.ts --render out.mp4       the first blow: as it was, as it is, and slowly
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Canvas } from '@napi-rs/canvas';
-import { cut, settle } from '../cels.ts';
+import { createCanvas, type Canvas } from '@napi-rs/canvas';
 import { Director } from '../director.ts';
+import { BLOWS, sheetName } from './blows.ts';
+import { blowCels } from './cels.ts';
 import { Cut } from './cut.ts';
 import { sheets, STYLE } from './look.ts';
 
-/** Four sheets of four, read left to right, then the row below. */
-export const POSES: string[][] = [
-  ['KURO winds up: his whole body is twisted away, his iron fist pulled far back behind his shoulder, his weight on his back leg. BAO stands in front of him with raised guard',
-    'KURO steps in and his hips turn, his elbow is high, the fist only starts to come. BAO’s eyes widen, his knees begin to bend',
-    'KURO’s arm is halfway round, stretched long by its speed, the fist a big grey smear. BAO bends his knees deeper and his head goes down',
-    'KURO’s fist is huge and right before BAO’s face, a finger’s width away. BAO drops under it, his ears pressed flat, his scarf lifted'],
-  ['KURO’s fist sweeps through the spot where BAO’s head was a moment ago. BAO is folded low, one paw almost on the ground',
-    'BAO is at his very lowest, one paw flat on the wet stone, the other drawn back. KURO’s arm passes over him with a wide grey smear, BAO’s scarf is torn along by the wind',
-    'KURO’s arm has gone past and wraps across his own chest, his shoulders turn, his coat whirls round him, he leans too far. BAO, still low, turns his face up to him',
-    'KURO is twisted right round by his own blow, his side is open and unguarded, one foot leaves the ground. BAO coils like a spring, his palm drawn back at his hip'],
-  ['BAO pushes off with his back leg, the wet stone splashes under his paw, his body begins to stretch. KURO is still twisted',
-    'BAO shoots up and forward, his whole body one long stretched diagonal line with speed lines behind him. KURO’s eye goes down to him, too late',
-    'BAO’s open palm is a hand’s width from KURO’s open side, his arm straight, his scarf a straight line behind him',
-    'BAO’s palm lands in KURO’s side: the fur and the belly are pushed deep in, KURO’s body bends round the blow, his mouth opens'],
-  ['the force comes out on the other side: rain and water fly off KURO’s back in the shape of the blow, his coat is blown outwards, both feet leave the ground. BAO holds his arm straight',
-    'KURO is pushed back through the air, bent forwards, his arms and coat trailing in front of him. BAO stands in a deep lunge, palm out',
-    'KURO lands further back and slides, his feet plough two white tracks of water through the wet stone. BAO still in the lunge, the scarf falls slowly',
-    'KURO has stopped, crouched low, one fist on the ground, steam and spray round him, he looks up from under his brows. BAO stands tall again with raised guard'],
-];
 const WHERE = ['Top left', 'Top right', 'Bottom left', 'Bottom right'], SHEET = { width: 2144, height: 1206 };
+/** What stays put behind the figures, where it is not the courtyard with its mountains. */
+const YARD = 'the ground, the walls, the pillars and the clouds stay', GROVE = 'the bamboo stalks and the sky stay';
+const PLACE: Record<string, string> = { meet: YARD, flurry: YARD, spin: YARD, sweep: YARD, cheek: YARD, grab: YARD, struck: YARD, midair: GROVE, spear: GROVE, counter: 'the moon and the clouds stay' };
 
 /** The same moment three times: as it is in the film, with sixteen drawings, and those again at half speed with nothing over them. */
 async function compare(cels: Canvas[]) {
@@ -53,28 +39,34 @@ async function compare(cels: Canvas[]) {
 
 const here = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), has = (n: string) => args.includes(`--${n}`), value = (n: string) => (has(n) ? args[args.indexOf(`--${n}`) + 1] : undefined), url = process.env.MM_GATEWAY_URL;
 const d = await Director.open(value('film') ?? '/tmp/poses.2dfilm', value('material') ?? join(here, 'material'), { gateway: url ? { url, key: process.env.MM_GATEWAY_KEY ?? '' } : undefined, generate: has('make'), budget: Number(value('budget') ?? 0.9), pictures: value('pictures') ?? (has('make') ? undefined : 'any') });
-const notes = value('retakes') ?? join(here, 'retakes.json'), again: { takes?: Record<string, number>; sheets?: Record<string, string[]> } = existsSync(notes) ? JSON.parse(readFileSync(notes, 'utf8')) : {};
-d.takes = again.takes ?? {}; for (const [n, poses] of Object.entries(again.sheets ?? {})) POSES[Number(n) - 1] = poses;
+const notes = value('retakes') ?? join(here, 'retakes.json'), again: { takes?: Record<string, number>; sheets?: Record<string, Record<string, string[]>> } = existsSync(notes) ? JSON.parse(readFileSync(notes, 'utf8')) : {};
+d.takes = again.takes ?? {}; for (const [id, sheets] of Object.entries(again.sheets ?? {})) for (const [n, poses] of Object.entries(sheets)) BLOWS[id].sheets[Number(n) - 1] = poses;
 const tally = value('tally'); if (tally && existsSync(tally)) d.spent = Number(readFileSync(tally, 'utf8')) || 0;
 process.on('exit', () => { if (tally) writeFileSync(tally, String(d.spent)); });
 
 // What the sheets are drawn from is in the film already. It is only read, never made again here.
 const make = d.generate; d.generate = false;
-await d.do('update_film', { name: 'One blow, sixteen drawings', width: 1920, height: 1080, fps: 24, style: STYLE, captions: false }); await sheets(d); await d.set('hook-1', '', undefined, true); d.missing = [];
+await d.do('update_film', { name: 'Blows, four drawings to a picture', width: 1920, height: 1080, fps: 24, style: STYLE, captions: false }); await sheets(d); for (const b of Object.values(BLOWS)) await d.set(b.ref, '', undefined, true); d.missing = [];
 d.generate = make;
 await d.do('update_film', { ...SHEET, style: 'a key animation sheet from a hand-drawn 2D anime action film: four finished colour drawings in a grid of two by two, each exactly a quarter of the picture, edge to edge, with no gap, no frame and no numbers. Strong tapered black ink outlines, flat cel shading in two tones, painted background, dramatic rim light, limbs stretched and smeared by speed. Drawn, never 3D, never photographic. No lettering, no speech bubbles, no watermark' });
-for (const [i, poses] of POSES.entries()) {
-  const before = `blow-${i}`, refs = ['hook-1', 'bao', 'kuro', ...(i ? [before] : [])];
-  const made = await d.set(`blow-${i + 1}`, `Picture 1 shows the shot: the place, the camera, the light and the size of the figures. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda with the scarred, violet eye, the long charcoal coat and iron bracers.${i ? ' Picture 4 is the sheet before this one: go on from its bottom right drawing.' : ''} Draw four drawings of one continuous movement, a twelfth of a second apart, in a grid of two by two. All four have the very same camera, background and light as picture 1, and the ground, the mountains and the bamboo stay in the same place in each. Only the two pandas move. In every drawing exactly one BAO on the left and exactly one KURO on the right, each whole. ${poses.map((p, k) => `${WHERE[k]}: ${p}.`).join(' ')}`, refs, true);
-  if (!made && make) break;
-}
+const only = value('shots')?.split(','), ids = Object.keys(BLOWS).filter((id) => !only || only.includes(id)), jobs = [...ids];
+await Promise.all(Array.from({ length: make ? Number(process.env.AT_ONCE) || 6 : 1 }, async () => {
+  for (let id = jobs.shift(); id; id = jobs.shift()) for (const [i, poses] of BLOWS[id].sheets.entries()) {
+    const b = BLOWS[id], refs = [b.ref, 'bao', 'kuro', ...(i ? [sheetName(id, i)] : [])], gone = poses.some((p) => /(BAO is|both are) gone|out of the picture|upper edge/.test(p));
+    const who = b.where || gone ? `${b.where ?? 'BAO is always on the left and KURO always on the right'}. No drawing holds two BAOs or two KUROs${gone ? ', and one who is gone is not drawn' : ''}.` : 'In every drawing exactly one BAO on the left and exactly one KURO on the right, each whole.';
+    const made = await d.set(sheetName(id, i + 1), `Picture 1 shows the shot: the place, the camera, the light and the size of the figures. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda with the scarred, violet eye, the long charcoal coat and iron bracers.${i ? ' Picture 4 is the sheet before this one: go on from its bottom right drawing.' : ''} Draw four drawings of one continuous movement, a twelfth of a second apart, in a grid of two by two. All four have the very same camera, background and light as picture 1, and ${PLACE[id] ?? 'the ground, the mountains and the bamboo stay'} in the same place in each. Only the two pandas move. ${who} ${poses.map((p, k) => `${WHERE[k]}: ${p}.`).join(' ')}`, refs, true);
+    if (!made && make) break; // The next sheet goes on from this one.
+  }
+}));
 console.log(`Spent now: $${d.spent.toFixed(3)}.${d.missing.length ? ` Missing: ${d.missing.join(', ')}.` : ''}`);
 
-if (value('cels') || value('render')) {
-  const parts = []; for (let i = 0; i < POSES.length; i++) { const id = d.known(`blow-${i + 1}`); if (id) parts.push(...await cut(d.h.material.get(id)!)); }
-  const { cels, plate, drift } = settle(parts); console.log(`Moved to lie over the first drawing, in pixels: ${drift.join(', ')}.`);
-  if (value('cels')) { const dir = value('cels')!; mkdirSync(dir, { recursive: true }); for (const [i, c] of [...cels, plate].entries()) writeFileSync(join(dir, `${i < cels.length ? String(i + 1).padStart(2, '0') : 'background'}.jpg`), c.toBuffer('image/jpeg', 92)); }
-  if (value('render')) { await compare(cels); await d.h.render(value('render')!, Number(value('height') ?? 1080)); }
+if (value('cels')) for (const id of ids) {
+  const { cels, plate, drift } = await blowCels(d, id); if (!cels.length) continue;
+  const dir = value('cels')!, all = createCanvas(4 * 480, Math.ceil(cels.length / 4) * 270); mkdirSync(dir, { recursive: true }); console.log(`${id}: moved by ${drift.join(', ')} pixels.`);
+  for (const [i, c] of cels.entries()) all.getContext('2d').drawImage(c, (i % 4) * 480, Math.floor(i / 4) * 270, 477, 267);
+  writeFileSync(join(dir, `${id}.jpg`), all.toBuffer('image/jpeg', 88)); writeFileSync(join(dir, `${id}-background.jpg`), plate!.toBuffer('image/jpeg', 90));
+  if (has('each')) for (const [i, c] of cels.entries()) writeFileSync(join(dir, `${id}-${String(i + 1).padStart(2, '0')}.jpg`), c.toBuffer('image/jpeg', 92));
 }
+if (value('render')) { await compare((await blowCels(d, 'hook')).cels); await d.h.render(value('render')!, Number(value('height') ?? 1080)); }
 await d.h.flush(); d.h.close();
 if (d.failed.length) process.exitCode = 1;
