@@ -23,7 +23,7 @@ try {
 
   // The film is reviewed as it stands: every frame is measured, on this device.
   await page.getByRole('button', { name: 'Review' }).click(); await page.getByRole('button', { name: 'Check it' }).click(); await page.getByText('Checked for', { exact: false }).waitFor({ timeout: 90_000 });
-  console.log('Review:', await page.locator('.verdict b').innerText(), '|', (await page.locator('.findings li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).join(' | ')); await page.screenshot({ path: 'out/review.png' }); await page.getByRole('button', { name: 'Close' }).click();
+  console.log('Review:', await page.locator('.verdict b').innerText(), '|', (await page.locator('.findings li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).join(' | ')); await page.screenshot({ path: 'out/review.png' }); await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
   const served = await page.evaluate(() => fetch('/studio/info').then((r) => r.json()).then((i) => !!i.files?.on, () => false));
   if (served) {
     // The asset folder: material goes there, another program saves a new version, and the film takes it.
@@ -36,7 +36,7 @@ try {
     await page.getByRole('button', { name: 'Review this file' }).click(); await page.getByText('Checked for', { exact: false }).waitFor({ timeout: 90_000 }); console.log('Review of the file:', await page.locator('.verdict b').innerText(), '|', (await page.locator('.findings li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).join(' | ')); await page.screenshot({ path: 'out/deliverable.png' });
     await page.waitForTimeout(500); const kept = await page.evaluate(() => fetch('/dav/Deliverables/', { method: 'PROPFIND', headers: { depth: '1' } }).then((r) => r.text())); if (!/\.review\.html/.test(kept)) throw new Error('The review was not kept beside the file.');
     const report = await browser.newPage({ viewport: { width: 900, height: 900 } }); await report.goto(new URL(decodeURIComponent(/<D:href>([^<]+\.review\.html)/.exec(kept)![1]), studio).href); await report.getByText('What was found').or(report.getByText('Nothing found')).first().waitFor(); await report.screenshot({ path: 'out/report.png' }); await report.close();
-    await page.getByRole('button', { name: 'Close' }).click(); await page.getByRole('button', { name: 'Settings' }).click(); await page.getByText('/dav/', { exact: false }).first().waitFor(); await page.screenshot({ path: 'out/settings.png' }); await page.getByRole('button', { name: 'Close' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click(); await page.getByRole('button', { name: 'Settings', exact: true }).click(); await page.getByText('/dav/', { exact: false }).first().waitFor(); await page.screenshot({ path: 'out/settings.png' }); await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
   }
   await page.reload(); await page.getByRole('button', { name: 'Material' }).or(page.getByRole('tab', { name: 'Material' })).first().waitFor();
   // A film kept by an older version of the studio, which knew no camera shake, still opens.
