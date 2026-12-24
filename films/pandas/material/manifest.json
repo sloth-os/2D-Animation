@@ -2284,5 +2284,41 @@
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.051,
   "asked": "Picture 1 is the previous drawing of an animated shot. Picture 2 is the model sheet of KURO, the huge panda with the scarred, violet left eye, the long charcoal coat and iron bracers. Draw the next drawing of the same shot, an instant later, from the very same camera, with the same background, light and size of the figures. What has changed: this is the very same picture again, line for line: nothing has moved, no line of the head, the clothes or the background is different; only the mouth is closed now, a calm closed line. Exactly one panda."
+ },
+ "blow-1": {
+  "file": "blow-1.webp",
+  "mime": "image/webp",
+  "hash": "139ef0792755",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 shows the shot: the place, the camera, the light and the size of the figures. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda with the scarred, violet eye, the long charcoal coat and iron bracers. Draw four drawings of one continuous movement, a twelfth of a second apart, in a grid of two by two. All four have the very same camera, background and light as picture 1, and the ground, the mountains and the bamboo stay in the same place in each. Only the two pandas move. In every drawing exactly one BAO on the left and exactly one KURO on the right, each whole. Top left: KURO winds up: his whole body is twisted away, his iron fist pulled far back behind his shoulder, his weight on his back leg. BAO stands in front of him with raised guard. Top right: KURO steps in and his hips turn, his elbow is high, the fist only starts to come. BAO’s eyes widen, his knees begin to bend. Bottom left: KURO’s arm is halfway round, stretched long by its speed, the fist a big grey smear. BAO bends his knees deeper and his head goes down. Bottom right: KURO’s fist is huge and right before BAO’s face, a finger’s width away. BAO drops under it, his ears pressed flat, his scarf lifted."
+ },
+ "blow-2": {
+  "file": "blow-2.webp",
+  "mime": "image/webp",
+  "hash": "d1d0d1d87169",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.057,
+  "asked": "Picture 1 shows the shot: the place, the camera, the light and the size of the figures. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda with the scarred, violet eye, the long charcoal coat and iron bracers. Picture 4 is the sheet before this one: go on from its bottom right drawing. Draw four drawings of one continuous movement, a twelfth of a second apart, in a grid of two by two. All four have the very same camera, background and light as picture 1, and the ground, the mountains and the bamboo stay in the same place in each. Only the two pandas move. In every drawing exactly one BAO on the left and exactly one KURO on the right, each whole. Top left: KURO’s fist sweeps through the spot where BAO’s head was a moment ago. BAO is folded low, one paw almost on the ground. Top right: BAO is at his very lowest, one paw flat on the wet stone, the other drawn back. KURO’s arm passes over him with a wide grey smear, BAO’s scarf is torn along by the wind. Bottom left: KURO’s arm has gone past and wraps across his own chest, his shoulders turn, his coat whirls round him, he leans too far. BAO, still low, turns his face up to him. Bottom right: KURO is twisted right round by his own blow, his side is open and unguarded, one foot leaves the ground. BAO coils like a spring, his palm drawn back at his hip."
+ },
+ "blow-3": {
+  "file": "blow-3.webp",
+  "mime": "image/webp",
+  "hash": "0eb587853a8e",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.057,
+  "asked": "Picture 1 shows the shot: the place, the camera, the light and the size of the figures. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda with the scarred, violet eye, the long charcoal coat and iron bracers. Picture 4 is the sheet before this one: go on from its bottom right drawing. Draw four drawings of one continuous movement, a twelfth of a second apart, in a grid of two by two. All four have the very same camera, background and light as picture 1, and the ground, the mountains and the bamboo stay in the same place in each. Only the two pandas move. In every drawing exactly one BAO on the left and exactly one KURO on the right, each whole. Top left: BAO pushes off with his back leg, the wet stone splashes under his paw, his body begins to stretch. KURO is still twisted. Top right: BAO shoots up and forward, his whole body one long stretched diagonal line with speed lines behind him. KURO’s eye goes down to him, too late. Bottom left: BAO’s open palm is a hand’s width from KURO’s open side, his arm straight, his scarf a straight line behind him. Bottom right: BAO’s palm lands in KURO’s side: the fur and the belly are pushed deep in, KURO’s body bends round the blow, his mouth opens."
+ },
+ "blow-4": {
+  "file": "blow-4.webp",
+  "mime": "image/webp",
+  "hash": "f8c42759b4e8",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.057,
+  "asked": "Picture 1 shows the shot: the place, the camera, the light and the size of the figures. Picture 2 is the model sheet of BAO, the small white panda with the red scarf and the teal jacket. Picture 3 is the model sheet of KURO, the huge panda with the scarred, violet eye, the long charcoal coat and iron bracers. Picture 4 is the sheet before this one: go on from its bottom right drawing. Draw four drawings of one continuous movement, a twelfth of a second apart, in a grid of two by two. All four have the very same camera, background and light as picture 1, and the ground, the mountains and the bamboo stay in the same place in each. Only the two pandas move. In every drawing exactly one BAO on the left and exactly one KURO on the right, each whole. Top left: the force comes out on the other side: rain and water fly off KURO’s back in the shape of the blow, his coat is blown outwards, both feet leave the ground. BAO holds his arm straight. Top right: KURO is pushed back through the air, bent forwards, his arms and coat trailing in front of him. BAO stands in a deep lunge, palm out. Bottom left: KURO lands further back and slides, his feet plough two white tracks of water through the wet stone. BAO still in the lunge, the scarf falls slowly. Bottom right: KURO has stopped, crouched low, one fist on the ground, steam and spray round him, he looks up from under his brows. BAO stands tall again with raised guard."
  }
 }
