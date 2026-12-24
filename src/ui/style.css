@@ -159,3 +159,5 @@ dialog { border: 0; padding: 0; background: none; color: inherit; margin: auto; 
 .cue-edit { border: 1px solid var(--line); border-radius: 10px; padding: 9px; margin-bottom: 8px; display: grid; gap: 7px; } .more { margin-top: 8px; font-size: 12.5px; color: var(--muted); } .more summary { cursor: pointer; } .more ul { padding-left: 16px; display: grid; gap: 3px; } .more code { font-size: 11.5px; white-space: normal; } .more dt { font-weight: 650; color: var(--text); } .more dd { margin: 0 0 6px; }
 .bar .coming, .bar .going { position: absolute; top: 0; bottom: 0; pointer-events: none; } .bar .coming { left: 0; background: linear-gradient(to right, #0008, #0000); } .bar .going { right: 0; background: linear-gradient(to left, #0008, #0000); } .bar.chart, .bar.plot, .bar.diagram, .bar.number, .bar.icon { background: #2f6f8a; } .bar.code, .bar.formula, .bar.screen { background: #4f5aa3; }
 @media (max-width: 900px) { .samples { grid-template-columns: 1fr 1fr; } }
+
+.opening { display: grid; place-content: center; height: 100vh; margin: 0; padding: 24px; text-align: center; opacity: .8; }

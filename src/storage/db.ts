@@ -10,14 +10,14 @@ let opened: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   return opened ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, VERSION);
+    const request = indexedDB.open(NAME, VERSION), wait = setTimeout(() => { opened = null; reject(new Error('The browser’s storage does not answer.')); }, 5000);
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const name of ['films', 'blobs', 'jobs']) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' });
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings');
     };
-    request.onsuccess = () => { request.result.onversionchange = () => { request.result.close(); opened = null; }; resolve(request.result); };
-    request.onerror = () => { opened = null; reject(request.error); };
+    request.onsuccess = () => { clearTimeout(wait); request.result.onversionchange = () => { request.result.close(); opened = null; }; resolve(request.result); };
+    request.onerror = () => { clearTimeout(wait); opened = null; reject(request.error); };
   });
 }
 async function run<T>(name: StoreName, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
