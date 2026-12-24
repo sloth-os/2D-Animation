@@ -29,6 +29,7 @@ describe('what can be counted in the picture', () => {
   it('counts shots, and keeps still for a held picture', () => {
     const two = watch((x, y, f) => (f < 48 ? smooth(x, y, f) : [220, 60 + (x + f) % 60, 40])); expect(two.shots).toHaveLength(2); expect(two.shots[1]).toBeCloseTo(2, 1); expect(two.findings).toEqual([]);
     expect(kinds(watch((x, y) => smooth(x, y, 0), 6))).toEqual(['freeze:note']);
+    const lamp = watch((x, y, f) => { const k = f >= 40 && f < 43 ? 0.5 : 1, [r, g, b] = smooth(x, y, f); return [r * k, g * k, b * k]; }); expect(lamp.shots).toEqual([0]); expect(kinds(lamp)).toEqual(['glitch:note']);
   });
   it('warns of flashing, but not of digits that change', () => {
     const flash = watch((_x, _y, f) => (f > 30 && f < 80 && f % 6 < 3 ? [240, 240, 240] : [30, 30, 30])); expect(flash.findings.find((f) => f.kind === 'flashes')?.level).toBe('blocker');

@@ -5,7 +5,7 @@ import { clock, finding, type Finding, type Glimpse, type Source } from './types
 const BLOCK = 12;
 /** A moment where much changes without a cut: where to look for things that jump. */
 export interface Busy { at: number; change: number }
-interface Glitch { at: number; frames: number; share: number; brighter: boolean }
+interface Glitch { at: number; frames: number; share: number; /** 1 when all of it got lighter, -1 when all of it got darker. */ light: number }
 interface Run { from: number; to: number }
 
 /**
@@ -39,7 +39,7 @@ export class Watcher {
       let change = 0, moved = 0; for (let i = 0; i < n; i++) { const d = Math.abs(grey[i] - before.grey[i]); change += d; if (d > 6) moved++; }
       change /= n; let colours = 0; for (let i = 0; i < 64; i++) colours += Math.abs(histogram[i] - before.histogram[i]) / 2;
       if (change < 0.35 && moved < n * 0.0004) extend(this.still, at, step);
-      const usual = median(this.changes.slice(-12)), cut = change > 9 && change > usual * 3 && (colours > 0.3 || change > 30);
+      const usual = median(this.changes.slice(-12)), cut = change > 9 && change > usual * 3 && (colours > 0.3 || change > 30) && !sameShape(grey, before.grey);
       if (cut) { if (at - this.cuts.at(-1)! > 2.5 / this.fps || this.cuts.length === 1) this.cuts.push(at); } else if (change > usual * 2.2 && change > 2.5) this.busy.push({ at, change: change / (usual + 1) });
       this.changes.push(change);
     }
@@ -59,7 +59,7 @@ export class Watcher {
     }
     const share = bad / (this.across * this.down);
     // In a fast move or a cut the rest of the picture changes too, and that is no fault.
-    if (share >= 0.05 && going < bad * 0.5) this.glitches.push({ at: first.at, frames: k, share, brighter: brighter > bad * 0.8 });
+    if (share >= 0.05 && going < bad * 0.5) this.glitches.push({ at: first.at, frames: k, share, light: Math.abs(brighter) > bad * 0.8 ? Math.sign(brighter) : 0 });
   }
 
   done(): { findings: Finding[]; shots: number[]; busy: Busy[] } {
@@ -80,11 +80,11 @@ export class Watcher {
       else if (long > 1.5) out.push(finding({ level: 'issue', kind: 'black', at: r.from, until: r.to, source: 'measured', text: `The picture is black for ${long.toFixed(1)} seconds.`, fix: 'Check that nothing is missing here.' }));
     }
     // Many of them are a style, such as frames of ink in a fight. One or two are an accident.
-    const style = alone.filter((g) => g.share > 0.5).length > 2;
+    const style = alone.filter((g) => g.share > 0.5 && !g.light).length > 2;
     for (const g of alone) {
       if (this.black.some((r) => Math.abs(r.from - g.at) < 0.1)) continue;
       const whole = g.share > 0.5;
-      if (whole && g.brighter) out.push(finding({ level: 'note', kind: 'glitch', at: g.at, until: g.at + g.frames / this.fps, source: 'measured', text: `A flash of light fills the picture for ${frames(g.frames)}.`, fix: 'Fine if it is meant as an effect.' }));
+      if (whole && g.light) out.push(finding({ level: 'note', kind: 'glitch', at: g.at, until: g.at + g.frames / this.fps, source: 'measured', text: g.light > 0 ? `A flash of light fills the picture for ${frames(g.frames)}.` : `The whole picture goes dark for ${frames(g.frames)}, then is lit as before.`, fix: 'Fine if it is meant as an effect.' }));
       else out.push(finding({ level: whole && !style ? 'blocker' : 'issue', kind: 'glitch', at: g.at, until: g.at + g.frames / this.fps, source: 'measured', text: whole ? `A different picture shows for ${frames(g.frames)}, then the shot goes on as before.` : `Part of the picture jumps or vanishes for ${frames(g.frames)}, then comes back.`, fix: 'Step through these frames. A layer, drawing or clip probably starts late or ends early.' }));
     }
     for (const r of this.still) {
@@ -111,6 +111,8 @@ export function fold(all: Finding[]): Finding[] {
   return out;
 }
 function extend(runs: Run[], at: number, step: number, gap = step * 0.5) { const r = runs.at(-1); if (r && at - r.to < gap) r.to = at + step; else runs.push({ from: at, to: at + step }); }
+/** The same picture in another light: a lamp that goes out is no cut. */
+function sameShape(a: Uint8Array, b: Uint8Array): boolean { let x = 0, y = 0, xx = 0, yy = 0, xy = 0; const n = a.length; for (let i = 0; i < n; i++) { x += a[i]; y += b[i]; xx += a[i] * a[i]; yy += b[i] * b[i]; xy += a[i] * b[i]; } const down = Math.sqrt((xx - (x * x) / n) * (yy - (y * y) / n)); return down > 0 && (xy - (x * y) / n) / down > 0.92; }
 function median(a: number[]) { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; }
 
 /** Light as the eye takes it, 0 to 1 (WCAG relative luminance). */
