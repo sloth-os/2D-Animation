@@ -63,7 +63,7 @@ Vectors give back the crisp outline, and lose small things such as the lines of 
 | Send vectors to an image or video model instead of pictures | No | [Gemini](https://ai.google.dev/gemini-api/docs/image-understanding) lists PNG, JPEG, WebP, HEIC and HEIF. References are priced by the picture, output by the picture or the second. |
 | Send SVG as text to a language model | It costs far more | One drawing is about 3 million characters. As a picture it is a few tiles of 258 tokens. |
 | Buy a small picture and enlarge it as vectors for 4K | Yes, about half | Seedream 5.0 pro lists $0.045 up to 2.6 million pixels and $0.09 above. Plain enlarging saves the same and looks softer. |
-| Move a drawing instead of buying the next one | A little | Of 127 pairs of neighbouring drawings in the film, 16 differ in less than a tenth of the picture. That is about 6% of the bill, and it does not need vectors. |
+| Move a drawing instead of buying the next one | A little | Of 127 pairs of neighbouring drawings in the film, 16 differ in less than a tenth of the picture. That is about 6% of the bill, and it does not need vectors. In quiet shots it is far more: see [the standoff](#a-quiet-shot-out-of-one-drawing). |
 | Several small drawings in one paid picture | Yes, to about a quarter each | A sheet of 2×2 at 2150×1209 gives four of 1075×605 for one price. Vectors then help with crispness. Seedream keeps four poses consistent on one sheet: see [the trial](#one-blow-in-sixteen-drawings). |
 
 ## What makes a film faster
@@ -136,6 +136,29 @@ What we learned on the way:
 - **Say how big he is.** Four of the eight had a figure that grew or shrank from one drawing to the next, or left the picture. "The same size as before" and "half as big as" helped.
 - **One bad drawing does not cost a sheet.** With sixteen, one can be left out and its neighbour held longer.
 - **Do not cover the best drawing.** Ink frames over a blow hid the drawing of its force, so that one is held until they are gone.
+
+## A quiet shot out of one drawing
+
+![The same two moments, vectors on the left and pixels on the right](standoff.webp)
+
+In the eleven blows, 157 steps lead from one drawing to the next. The middle one changes 23% of the picture, and only 4 change less than a tenth. So a fight needs new drawings.
+
+A quiet shot does not. The standoff before the fight is 4.8 seconds and had three drawings. [standoff.ts](../films/pandas/standoff.ts) makes 39 out of the first one, eight a second: both breathe, the scarf and the coat move in the wind, Bao blinks and sinks into his stance when a gust comes, the bamboo leans and the puddles waver. [layers.py](../films/pandas/layers.py) cuts the drawing into parts along its ink, from rough outlines set by hand, and [rig.ts](../films/rig.ts) bends them in two ways with the same moves.
+
+| | Vectors | Pixels |
+| --- | --- | --- |
+| Bought pictures | none | none |
+| Ready to move | 21 s | under 1 s |
+| One drawing at 2400×1350 | 1.4 s | 1.4 s |
+| Edges when enlarged | sharp | a little soft |
+| Fine pencil lines, fur, paper grain | broken up or gone | kept |
+| Fits the painted background | flatter than it | yes |
+
+So the saving comes from moving a drawing. Vectors are not what makes it possible, and at full HD pixels look better here. Vectors are the choice for a flat cel look, or when the camera goes far in.
+
+**What it could mean for five minutes at six drawings a second.** About 170 of the film's 300 seconds are quiet or talking, 27 are the redrawn blows, and 110 are other action. If every quiet shot can be made this way, only the 110 seconds are left to buy: about 165 sheets, or $11 with the redraws of last time, and not $31. One shot has been tried, not all of them.
+
+The limits: each shot needs its outlines set and its moves written. Nothing can turn round, for there is no other side to show. What a part covered has to be made up, which shows as a smudge when a part moves further than about 10 pixels.
 
 Other steps, in the order we would take them:
 
