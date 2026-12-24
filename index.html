@@ -9,6 +9,13 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
+<script>
+// If the studio's own files do not load or run, say so: an empty page helps nobody.
+addEventListener('error', function (e) {
+  var app = document.getElementById('app'), from = e.target && (e.target.src || e.target.href); if (!app || app.querySelector('.app')) return;
+  app.textContent = 'The studio could not start. ' + (from ? 'This file did not load: ' + from.split('/').pop() : e.message || '') + ' Reload the page to try again.'; app.style.cssText = 'padding:24px;font:16px system-ui;color:#ddd';
+}, true);
+</script>
 </head>
 <body>
 <div id="app"><noscript>2D Animation Studio needs JavaScript.</noscript></div>
