@@ -1,8 +1,8 @@
 {
  "run": 51536219868,
- "round": 3,
+ "round": 4,
  "stage": [
-  "halves"
+  "quarters"
  ],
  "sheets": {
   "sill": {
@@ -104,5 +104,6 @@
   "folk": "Seen from the front, full bodies, five villagers side by side in one row with a little space between them, all come towards us. Every flame is one flat drop of pure cyan (#00FFFF)",
   "tower": "Seen from the front and a little from below, full bodies, small enough that all of it fits",
   "sill": "Seen from inside the room, close, from the chest up. Only ROISE, large, in the middle of the picture, stands at a window on the left that is not drawn, turned to the left"
- }
+ },
+ "takes": {}
 }
