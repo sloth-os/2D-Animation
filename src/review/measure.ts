@@ -216,7 +216,6 @@ export function checkFile(s: Pick<Source, 'width' | 'height' | 'fps' | 'seconds'
     if (f.quickStart === false) say('note', 'The file’s index is at the end, so a web page has to fetch all of it before it plays.', 'Export it again here, or save it as "fast start".');
   }
   if (f.pixels && !/^yuvj?420p$|^nv12$/.test(f.pixels)) say('issue', `The colours are stored as ${f.pixels}, which phones and browsers often cannot play.`, 'Export with ordinary 4:2:0 colours (yuv420p).');
-  const rate = (f.bytes * 8) / Math.max(0.1, s.seconds) / (s.width * s.height * s.fps); if (rate < 0.006) say('note', 'The file is squeezed very small, so fine lines may look smudged.', 'Export at a higher quality.');
   return out;
 }
 export const CHECKS = ['black frames', 'frames that jump or do not belong', 'still pictures', 'flashing', 'streaked edges', 'very short shots', 'loudness', 'crackling', 'silence', 'sound and picture length'];
