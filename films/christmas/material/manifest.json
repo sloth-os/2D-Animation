@@ -25,5 +25,95 @@
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.048,
   "asked": "Character model sheet on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Picture 1 shows both characters of the film. Draw only the big one: SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Three times the same character: full body from the side walking to the right, full body from the back, and one large close-up of the smiling face from three-quarters"
+ },
+ "porch": {
+  "file": "porch.webp",
+  "mime": "image/webp",
+  "hash": "b202a4100ea1",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.045,
+  "asked": "Under the snowy roof of a wooden cottage porch at night, seen close, at chest height. On the left the edge of an open door with a brass handle and a sliver of warm light. On the right the porch post, and behind it nothing but dark blue night with a blurred fir slope and falling snow. The middle is empty and dark, for two characters in close-up"
+ },
+ "pass": {
+  "file": "pass.webp",
+  "mime": "image/webp",
+  "hash": "bad2e782c8a9",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.045,
+  "asked": "A wide, long snow slope at night in a storm, seen from the side: a smooth, empty band of deep snow across the lower third, wind-carved drifts, behind it bent black firs that fade into blue mist, and the ghost of a mountain ridge. No moon, no lamp, only cold faint blue light from the snow"
+ },
+ "valley": {
+  "file": "valley.webp",
+  "mime": "image/webp",
+  "hash": "98ca180b2372",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.045,
+  "asked": "Wide view over a deep snow-covered mountain valley at blue hour. A tiny crooked village with a few lit windows lies far below in mist. In the right foreground, on a steep snowy hill, one tall crooked wooden cottage with a snow-laden roof, one large glowing amber window and a smoking chimney; its light lies on the snow. Tall leaning dark firs frame the left edge. Heavy clouds, layers of mist between the hills"
+ },
+ "room": {
+  "file": "room.webp",
+  "mime": "image/webp",
+  "hash": "81e3dc47c741",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.045,
+  "asked": "Inside the crooked wooden cottage of a lantern maker in the evening, seen straight on from the middle of the room. On the left a stone fireplace with a low fire. In the middle of the back wall a wide, open front door shows blue snowy night outside, with a little drifted snow on the sill. On the right a workbench under many unlit glass lanterns that hang from the beams. A worn round rug on wide floorboards with plenty of empty floor in front. Warm amber on the left, cold blue from the door"
+ },
+ "tree-s1": {
+  "file": "tree-s1.webp",
+  "mime": "image/webp",
+  "hash": "fad02e488cbd",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 shows the two characters and how large they are beside each other. Picture 2 is the model sheet of the big one, SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Picture 3 is the model sheet of the small one, ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Draw four drawings of one continuous scene, one after another, in a grid of two by two, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Seen from the front, full bodies. SAMMY stands in the middle, facing us, both arms round the thick trunk of a huge bushy dark-green fir tree that lies level and points at us; its tip and branches stick out past both sides of SAMMY. ROISE stands in front of it on the left, seen from the side, and pulls at its tip with both paws, towards the left. The camera and the size of the characters are the same in all four. In every drawing exactly one SAMMY and exactly one ROISE, whole and not touching the edge of their quarter. Top left: SAMMY looks out over the branches, squeezed and embarrassed, ROISE grips the tip and leans back a little. Top right: ROISE leans far back, heels dug in, eyes shut tight, SAMMY pushes with the belly, cheeks puffed. Bottom left: ROISE hangs nearly level from the tip, both feet off the ground, SAMMY pushes harder, glasses askew. Bottom right: both stop, exhausted, ROISE lies draped over the tip, SAMMY blows a twig away from the nose."
+ },
+ "gift-s1": {
+  "file": "gift-s1.webp",
+  "mime": "image/webp",
+  "hash": "2ca1d3b4277f",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 shows the two characters and how large they are beside each other. Picture 2 is the model sheet of the big one, SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Picture 3 is the model sheet of the small one, ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Draw four drawings of one continuous scene, one after another, in a grid of two by two, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Close shot from the waist up. ROISE on the left, seen in profile, faces right. SAMMY on the right, much larger, bends down and faces left. Between them, in SAMMY's big cupped paws, a small round glass lantern with a brass ring. The camera and the size of the characters are the same in all four. In every drawing exactly one SAMMY and exactly one ROISE, whole and not touching the edge of their quarter. Top left: ROISE stares ahead past SAMMY, small and stiff, ears low, afraid, SAMMY watches ROISE with a tender look, the paws still closed round the lantern. Top right: SAMMY holds out the closed paws, shy, ROISE turns the eyes to them. Bottom left: the paws open a little, the dark lantern shows, ROISE leans closer, curious. Bottom right: the paws are open, ROISE looks up at SAMMY's face with big wet eyes, SAMMY shrugs with a crooked smile."
+ },
+ "thread-s1": {
+  "file": "thread-s1.webp",
+  "mime": "image/webp",
+  "hash": "59ed06fa7ba5",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.054,
+  "asked": "Picture 1 shows the two characters and how large they are beside each other. Picture 2 is the model sheet of the big one, SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Picture 3 is the model sheet of the small one, ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Draw four drawings of one continuous scene, one after another, in a grid of two by two, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Seen exactly from the side, full bodies, both walk to the right against a strong wind, knee-deep steps. ROISE walks in front on the right, leaning into the wind, and holds a small round glass lantern forward on a short stick. SAMMY walks close behind on the left, one paw on ROISE's shoulder, the other holds a small ball of red wool behind the back. Coat, waistcoat and tuft blow to the left. A walk that can be repeated: the bodies keep the same place and size, only legs, arms and cloth change. The camera and the size of the characters are the same in all four. In every drawing exactly one SAMMY and exactly one ROISE, whole and not touching the edge of their quarter. Top left: ROISE and SAMMY put the right foot forward, legs furthest apart. Top right: both sink onto the right foot, bodies lowest, knees bent. Bottom left: the left feet pass the right ones, bodies upright. Bottom right: both rise on the right toes, the left knees up in front, bodies highest."
+ },
+ "tree-s2": {
+  "file": "tree-s2.webp",
+  "mime": "image/webp",
+  "hash": "4d23fa40e3b0",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.057,
+  "asked": "Picture 1 shows the two characters and how large they are beside each other. Picture 2 is the model sheet of the big one, SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Picture 3 is the model sheet of the small one, ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Picture 4 is the sheet before this one: go on from its bottom right drawing, with the same view and the same sizes. Draw four drawings of one continuous scene, one after another, in a grid of two by two, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Seen from the front, full bodies. SAMMY stands in the middle, facing us, both arms round the thick trunk of a huge bushy dark-green fir tree that lies level and points at us; its tip and branches stick out past both sides of SAMMY. ROISE stands in front of it on the left, seen from the side, and pulls at its tip with both paws, towards the left. The camera and the size of the characters are the same in all four. In every drawing exactly one SAMMY and exactly one ROISE, whole and not touching the edge of their quarter. Top left: ROISE has an idea, one finger up, eyes wide, SAMMY looks down, puzzled. Top right: ROISE has turned the back to the tip and holds it over one shoulder like a rope, crouching to run, SAMMY takes a huge breath. Bottom left: the tree shoots forward to the left with needles flying, ROISE is flung along holding the tip, SAMMY tips forward, arms wide, mouth open. Bottom right: all lie in a heap: the tree at the bottom, SAMMY flat on top of it, laughing, ROISE on top of SAMMY, hat over the eyes, arms up in triumph."
+ },
+ "thread-s2": {
+  "file": "thread-s2.webp",
+  "mime": "image/webp",
+  "hash": "bacab9be9cd4",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.057,
+  "asked": "Picture 1 shows the two characters and how large they are beside each other. Picture 2 is the model sheet of the big one, SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Picture 3 is the model sheet of the small one, ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Picture 4 is the sheet before this one: go on from its bottom right drawing, with the same view and the same sizes. Draw four drawings of one continuous scene, one after another, in a grid of two by two, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Seen exactly from the side, full bodies, both walk to the right against a strong wind, knee-deep steps. ROISE walks in front on the right, leaning into the wind, and holds a small round glass lantern forward on a short stick. SAMMY walks close behind on the left, one paw on ROISE's shoulder, the other holds a small ball of red wool behind the back. Coat, waistcoat and tuft blow to the left. A walk that can be repeated: the bodies keep the same place and size, only legs, arms and cloth change. The camera and the size of the characters are the same in all four. In every drawing exactly one SAMMY and exactly one ROISE, whole and not touching the edge of their quarter. Top left: ROISE and SAMMY put the left foot forward, legs furthest apart. Top right: both sink onto the left foot, bodies lowest, knees bent. Bottom left: the right feet pass the left ones, bodies upright. Bottom right: both rise on the left toes, the right knees up in front, bodies highest."
+ },
+ "gift-s2": {
+  "file": "gift-s2.webp",
+  "mime": "image/webp",
+  "hash": "9e46bdbb14e6",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.057,
+  "asked": "Picture 1 shows the two characters and how large they are beside each other. Picture 2 is the model sheet of the big one, SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Picture 3 is the model sheet of the small one, ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Picture 4 is the sheet before this one: go on from its bottom right drawing, with the same view and the same sizes. Draw four drawings of one continuous scene, one after another, in a grid of two by two, on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Close shot from the waist up. ROISE on the left, seen in profile, faces right. SAMMY on the right, much larger, bends down and faces left. Between them, in SAMMY's big cupped paws, a small round glass lantern with a brass ring. The camera and the size of the characters are the same in all four. In every drawing exactly one SAMMY and exactly one ROISE, whole and not touching the edge of their quarter. Top left: the lantern has a tiny flame now, ROISE looks down into it with the mouth a little open. Top right: ROISE takes the lantern in both paws and lifts it to the chest, SAMMY lets go. Bottom left: ROISE smiles slowly with closed eyes, the cheek against the lantern, SAMMY pushes the glasses up with one finger. Bottom right: ROISE has the forehead against SAMMY's belly in a hug, the lantern held out to one side, SAMMY hugs back with both arms, eyes closed."
  }
 }
