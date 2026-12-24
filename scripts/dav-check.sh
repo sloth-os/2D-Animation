@@ -16,6 +16,6 @@ rclone copy docs "S:Assets/Notes & ideas" -q && rclone check docs "S:Assets/Note
 if command -v mount.davfs > /dev/null; then
   mkdir "$work/disk"; root=$([ "$(id -u)" = 0 ] || echo sudo)
   printf 'studio\ncheck\n' | $root mount -t davfs -o "uid=$(id -u)" "$url/" "$work/disk" > /dev/null
-  cmp docs/DESIGN.md "$work/disk/Deliverables/docs/DESIGN.md"; echo "from a disk" > "$work/disk/Assets/disk.txt"; $root umount "$work/disk" > /dev/null
+  cmp docs/DESIGN.md "$work/disk/Deliverables/docs/DESIGN.md"; echo "from a disk" > "$work/disk/Assets/disk.txt"; echo "Names in the list: $(ls "$work/disk/Deliverables/docs" 2> /dev/null | wc -l)"; $root umount "$work/disk" > /dev/null
   [ "$(cat "$work/files/Assets/disk.txt")" = "from a disk" ] && echo "It mounts as a disk, and files read and write."
 fi

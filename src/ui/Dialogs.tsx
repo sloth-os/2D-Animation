@@ -97,7 +97,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       {b.brain !== 'relay' && <Text label={BRAINS[b.brain].needsKey ? 'API key' : 'API key, if it needs one'} type="password" value={b.key} onChange={(v) => brain({ key: v.trim() })} />}
       {models.length > 0 ? <Select label="Model" value={b.model} options={[{ id: '', name: 'Choose a model' }, ...models]} onChange={(v) => brain({ model: v })} /> : <Text label="Model" value={b.model} onChange={(v) => brain({ model: v.trim() })} />}
       <div class="row-buttons"><Button onClick={find}>Find models</Button></div>{why && <p class="hint">{why}</p>}
-      {(b.brain === 'local' || b.brain === 'relay') && <Check label="It can see pictures" hint="Then the crew looks at the frames it makes" value={b.images} onChange={(v) => brain({ images: v })} />}
+      {(b.brain === 'local' || b.brain === 'relay') && <Check label="It can see pictures" hint="Then the crew looks at the frames it makes, and so can a review" value={b.images} onChange={(v) => brain({ images: v })} />}
       <Check label="Remember keys on this device" hint="Otherwise they are forgotten when you close the page. Keys are kept unencrypted in this browser: leave this off on a shared computer." value={set.rememberKeys} onChange={(v) => void s.saveSettings({ rememberKeys: v })} />
     </section>
     <section><h3>Asset folder <small>WebDAV</small></h3><AssetFolder /></section>

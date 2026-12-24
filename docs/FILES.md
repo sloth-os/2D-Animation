@@ -46,7 +46,7 @@ With `node server/main.ts --film my.2dfilm`, the folder `Film` is that film's ma
 
 The server speaks WebDAV ([RFC 4918](https://www.rfc-editor.org/rfc/rfc4918)) classes 1 and 2 in about 500 lines, with no new package: `server/dav`. Class 2 means locks, without which Finder opens a folder to read only. Locks and the notes that programs leave on files last until the server stops. The little files that Finder and Explorer drop everywhere are taken in and kept in memory, never on the disk or in a list. A request for a whole tree at once is refused, as the standard allows.
 
-It passes all 104 checks of [litmus](https://github.com/notroj/litmus), the usual test suite for WebDAV servers. `rclone`, `cadaver` and a disk mounted with `davfs2` work on it. Each push to GitHub runs litmus, `rclone` and the disk again (`scripts/dav-check.sh`). Finder and Explorer themselves have not been tried: what they need comes from [the notes of sabre/dav](https://sabre.io/dav/clients/finder/), whose authors have.
+It passes every check of [litmus](https://github.com/notroj/litmus), the usual test suite for WebDAV servers: 104 of them in one version, 106 in another. `rclone`, `cadaver` and a disk mounted with `davfs2` work on it. Each push to GitHub runs litmus, `rclone` and the disk again (`scripts/dav-check.sh`). Finder and Explorer themselves have not been tried: what they need comes from [the notes of sabre/dav](https://sabre.io/dav/clients/finder/), whose authors have.
 
 ## Left out
 

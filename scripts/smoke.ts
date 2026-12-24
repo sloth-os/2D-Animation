@@ -48,7 +48,6 @@ try {
   if (!kept) throw new Error('No film was kept.');
   await page.goto('about:blank'); await page.goto(studio); await page.getByRole('tab', { name: 'Material' }).waitFor(); console.log('An older film opens.');
 } catch (error) { errors.push((error as Error).message, `What was open: ${(await page.locator('dialog[open]').allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ').slice(0, 900)}`); }
-await page.screenshot({ path: 'out/smoke.png' });
-if (process.env.SHOW_IN_LOG) for (const f of ['review', 'files', 'deliverable', 'report', 'settings', 'smoke']) { const { readFileSync, existsSync } = await import('node:fs'), { loadImage } = await import('@napi-rs/canvas'); if (!existsSync(`out/${f}.png`)) continue; const i = await loadImage(readFileSync(`out/${f}.png`)), k = createCanvas(i.width, i.height); k.getContext('2d').drawImage(i, 0, 0); const b = k.toBuffer('image/jpeg', 45).toString('base64'); for (let n = 0; n < b.length; n += 4000) console.log(`PIC ${f} ${b.slice(n, n + 4000)}`); } await browser.close();
+await page.screenshot({ path: 'out/smoke.png' }); await browser.close();
 if (errors.length) { console.error(`The studio did not work in Chrome:\n${errors.join('\n')}`); process.exit(1); }
 console.log('The studio works in Chrome.');
