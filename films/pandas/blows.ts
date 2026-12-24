@@ -3,7 +3,7 @@
  * A sheet is read left to right, then the row below. `ref` is the drawing of the film that shows the place and the camera.
  * What a drawing must say is where everybody is and which way he faces: a turning figure is what the model gets wrong.
  */
-export interface Blow { ref: string; key?: string; close?: boolean; where?: string; sheets: string[][] }
+export interface Blow { ref: string; key?: string; where?: string; sheets: string[][] }
 export const BLOWS: Record<string, Blow> = {
   hook: { ref: 'hook-1', key: 'blow', sheets: [
     ['KURO winds up: his whole body is twisted away, his iron fist pulled far back behind his shoulder, his weight on his back leg. BAO stands in front of him with raised guard',
@@ -41,7 +41,7 @@ export const BLOWS: Record<string, Blow> = {
       'KURO has crossed half the way, facing left, and begins to draw his iron fist back. BAO waits at the left with raised guard, knees bent',
       'KURO stands right before BAO, facing left, his fist pulled far back behind his own shoulder, his body wound up. BAO at the left bends his knees deeper and looks up at him'],
   ] },
-  flurry: { ref: 'flurry-1', close: true, sheets: [
+  flurry: { ref: 'flurry-1', sheets: [
     ['BAO’s one fist strikes KURO’s raised iron bracer with a spray of sparks, his other fist is drawn back beside his ear',
       'the first fist is coming back, the other one is halfway to KURO, stretched into a smear, KURO holds his bracers up',
       'BAO’s other fist strikes the iron bracer lower down, sparks, the first fist is drawn back at his hip now, his shoulders have turned the other way',
@@ -72,10 +72,10 @@ export const BLOWS: Record<string, Blow> = {
       'BAO’s heel lands on the crossed bracers: a big white flash with rays, sparks from the iron',
       'KURO’s arms are pressed hard against his own chest, his shoulders are bent back, his teeth clenched, a ring of wind bursts away from the kick',
       'both of KURO’s feet have left the ground, he is pushed away from BAO to the right and back, bracers still crossed. BAO’s leg is still stretched out'],
-    ['KURO flies further back into the picture and looks smaller, face and belly still towards us, coat round him like wings. BAO hangs in the air on the left with his leg out',
-      'KURO lands on his heels far back on the right, water sprays up on both sides. BAO begins to fall, his leg bends, his body turns upright',
-      'KURO slides on backwards, bent low, his bracers smoke. BAO lands on the left on one foot and one paw, his back to us again',
-      'KURO has stopped far back on the right, crouched, and looks up from under his brows. BAO on the left is low and ready, his back to us, his scarf settles'],
+    ['KURO flies away from BAO into the depth of the picture, face and belly towards us, half as big as BAO now, coat spread like wings. BAO on the left hangs in the air with his leg out',
+      'KURO, still half as big as BAO, far back on the right, lands on his heels, water sprays up on both sides. BAO begins to fall, his leg bends',
+      'KURO, still half as big as BAO and even further back on the right, slides away backwards, bent low, two white tracks of water before him, his bracers smoke. BAO lands on the left on one foot and one paw, his back to us',
+      'KURO, still half as big as BAO, has stopped far back on the right, crouched low, one fist on the ground, and looks up from under his brows. BAO on the left is low and ready, his back to us, his scarf settles'],
   ] },
   sweep: { ref: 'sweep-1', sheets: [
     ['BAO drops low on the left, one paw on the ground, one leg drawn in under him. KURO stands upright on the right, arms down, face and belly turned left towards him',
@@ -95,15 +95,15 @@ export const BLOWS: Record<string, Blow> = {
       'BAO pushes off to the right, his head lowered, his body one straight line, water flies up behind his feet. KURO rises and leans to the left, his head lowered too',
       'BAO and KURO rush at each other head first in the middle of the picture, BAO from the left, KURO from the right, their foreheads a hand’s width apart'],
   ] },
-  cheek: { ref: 'cheek-1', close: true, where: 'BAO is small on the left and KURO huge on the right, close to us, seen down to his chest, his face always towards the left', sheets: [
+  cheek: { ref: 'cheek-1', where: 'BAO is small on the left and KURO huge on the right, close to us, seen down to his chest, his face always towards the left', sheets: [
     ['BAO comes flying in from the upper left, his heel stretched out in front of him, still far from KURO. KURO looks straight to the left, unmoved, his mouth shut',
       'BAO is halfway, his body one long line behind his heel, his scarf straight behind him, wind lines. KURO has not moved',
       'BAO’s heel is a finger’s width from KURO’s cheek. KURO’s violet eye does not even turn to it',
       'the heel touches KURO’s cheek, the fur just begins to dent, small drops jump off'],
-    ['the foot sinks deep into KURO’s cheek, his mouth is pushed out of shape, a big white flash',
-      'KURO’s head is pushed over to the right by the foot, his tuft of hair flies, the collar of his coat is blown back, spit and rain fly off',
-      'the force comes out behind KURO’s head: a ring of rain is blown away to the right, his neck is thick with strain, his eye is squeezed shut',
-      'BAO pushes with his whole body behind his leg, his teeth bared. KURO’s head trembles but goes no further'],
+    ['a big white flash where BAO’s foot sinks deep into KURO’s cheek: the foot is half buried in the fur, KURO’s mouth and nose are squashed over to the right, his eye squeezed shut, his face badly out of shape',
+      'KURO’s whole head is bent far over to the right, his ear almost on his shoulder, the foot still buried in his cheek, his tuft of hair whips to the right, the collar of his coat is blown back, spit and rain fly off to the right',
+      'KURO’s head is still bent far to the right, his cheek pressed up over his closed eye, and the force comes out behind his head as a big ring of rain blown away to the right',
+      'BAO leans his whole body into the leg, his teeth bared. KURO’s head is bent only half as far now, the foot still deep in his cheek, his neck thick with strain, his teeth clenched'],
     ['KURO’s head stands still, the muscles of his neck are hard, steam rises from his cheek, the flash is gone',
       'KURO’s head begins to come back to the left against the foot, BAO’s knee is bent back by it',
       'KURO’s head is upright again, BAO’s foot still at his cheek, KURO’s eye is shut, his face calm',
@@ -132,24 +132,24 @@ export const BLOWS: Record<string, Blow> = {
       'BAO lies still in the hollow on the left, dust drifts. KURO stands upright on the right, looks down at him, and round his lowered fist a violet light begins to glow'],
   ] },
   struck: { ref: 'struck-1', sheets: [
-    ['KURO’s fist, burning violet, comes from the right, still an arm’s length from BAO. BAO on the left throws both forearms up crossed before his chest, both feet on the ground',
-      'the burning fist is a hand’s width from BAO’s crossed forearms, violet light falls on his face, his eyes are wide',
-      'the fist lands on the crossed forearms: a hard violet and white flash, rings of light',
-      'the crossed forearms are pressed into BAO’s chest, his body bends round the blow like the letter C, his feet leave the ground'],
-    ['BAO’s back is bent far out to the left, his arms and legs stretch forward to the right, violet cracks of light run over the bracer of KURO',
-      'violet light bursts out of the air behind BAO’s back to the left in the shape of a huge fist',
-      'KURO pushes on through, his shoulder far forward, his arm now completely straight, BAO begins to slide off the fist to the left',
-      'BAO has left the fist and flies to the left, back first, his arms, legs and scarf trail towards KURO on the right, violet smoke round him'],
+    ['KURO’s fist, burning violet, comes from the right, still an arm’s length from BAO. BAO on the left, facing right, throws both forearms up crossed before his chest, both feet on the ground',
+      'KURO’s burning fist is a hand’s width from BAO’s crossed forearms, violet light falls on BAO’s face, his eyes are wide',
+      'the fist lands on the crossed forearms: a hard violet and white flash, rings of light, BAO’s feet still on the ground',
+      'KURO’s arm is stretched out straight to the left and his burning fist presses BAO’s crossed forearms deep into BAO’s chest. BAO, still facing right, bends round the fist like the letter C, his feet have just left the ground'],
+    ['KURO’s arm is stretched out straight to the left, his fist in the middle of BAO’s chest. BAO, facing right, is folded round the fist, his back bent far out to the left, his arms and legs stretch forward past the fist to the right',
+      'the same moment, and now the force comes out behind BAO: at the left edge, to the left of BAO’s back, violet light bursts away to the left in the shape of a huge fist, violet rays fill the left side of the picture',
+      'KURO leans further forward, his arm still straight to the left. BAO, facing right, has slid off the fist and hangs in the air a hand’s width to the left of it, his arms and legs trail to the right, violet smoke round him',
+      'KURO’s arm is still stretched out straight to the left. BAO, facing right, flies backwards to the left, back first, two arm’s lengths away from the fist, his arms, legs and scarf trail to the right towards KURO, a violet trail behind the fist'],
     ['BAO flies on to the left, smaller, near the left edge, a violet trail joins him to KURO’s fist, the water on the ground is torn up under him',
       'BAO is half out of the picture at the left edge, only his legs, one arm and the end of his scarf can be seen, a wall of spray stands along his path',
       'BAO is gone. On the left there is only the violet trail and falling spray. KURO stands on the right with his arm stretched out straight, his coat blown back',
       'BAO is gone. The violet trail breaks up into smoke. KURO lowers his smoking fist a little and looks to the left after him with a cold eye'],
   ] },
   midair: { ref: 'midair-1', where: 'BAO is always on the left, facing right, and KURO always on the right, facing left. Both are high in the air among giant bamboo and never touch the ground', sheets: [
-    ['BAO has just kicked off from a giant stalk at the left edge, his legs still stretched behind him, KURO has just kicked off from a stalk at the right edge, which bends under him. The whole width of the picture lies between them',
-      'both fly towards each other, a third of the way done, forearms drawn back, leaves whirl behind them',
-      'both are close now, their bodies turn as they swing, each forearm comes round in a grey smear',
-      'the two forearms are a finger’s width apart in the middle of the picture, both faces show their teeth'],
+    ['BAO has just kicked off from the giant stalk at the left edge, his legs still stretched behind him. KURO has just kicked off from the stalk at the right edge. Nearly the whole width of the picture lies between them, both whole and both small, as in picture 1',
+      'both have flown a third of the way towards each other, forearms drawn back, leaves whirl behind them. Both are the same size as in the first drawing, both whole',
+      'both are two thirds of the way, their bodies turn as they swing, each forearm comes round in a grey smear. Both are the same size as in the first drawing, both whole from ears to feet',
+      'the two forearms are a finger’s width apart in the middle of the picture, both faces show their teeth. Both are the same size as in the first drawing, both whole from ears to feet'],
     ['forearm crashes against forearm: a big white star in the middle, their faces close behind it',
       'both bodies are carried on by the swing, their legs fly up in front of them, the forearms still locked',
       'a small ring of wind and torn leaves bursts away from the two',
@@ -164,20 +164,20 @@ export const BLOWS: Record<string, Blow> = {
       'BAO clings to a giant stalk at the left edge with one paw and both feet, KURO has dug his claws into a stalk at the right edge, which bends under his weight. They stare at each other'],
   ] },
   spear: { ref: 'spear-1', where: 'BAO always comes from the lower left. KURO is on the right, high up. Both are in the air among giant bamboo', sheets: [
-    ['KURO clings to a giant stalk at the upper right and looks away to the right. BAO is tiny at the lower left edge, shooting up towards him like an arrow, one fist in front',
-      'BAO is larger, a third of the way up, his body one straight slanting line behind his fist, torn leaves and green wind trail behind him. KURO’s ear has turned',
-      'BAO is two thirds of the way up, a cone of air round his fist. KURO turns his head to the left and down, his eye wide',
-      'BAO’s fist is a hand’s width from KURO’s belly, KURO raises one arm, too late'],
+    ['KURO, large, clings to the giant stalk at the upper right and looks away to the right. BAO, half as big as KURO, whole, is at the lower left edge, shooting up to the right with one fist in front',
+      'KURO still clings to the stalk at the upper right in the same place, only his ear has turned. BAO, the same size as before, is one step nearer to him, his body one straight slanting line, green wind behind him',
+      'KURO, still on the stalk at the upper right, has turned his head to the left and looks down at BAO, his violet eye wide. BAO, the same size as before, is halfway to him, a cone of green wind round his fist',
+      'KURO, still holding the stalk with one arm, has turned his white belly to the left and raises the other arm, too late. BAO, the same size as before, is right below him, his fist a hand’s width from that belly'],
     ['BAO’s fist sinks into KURO’s big white belly, a white star, the fur is pushed in in rings',
       'KURO folds over BAO, his mouth open, his eye wide, his claws tear loose from the stalk, BAO’s whole arm is in his belly',
       'the stalk breaks behind KURO into long splinters, BAO pushes on upwards, KURO is lifted off to the upper right',
       'both rush upwards together, BAO below, his fist in KURO’s belly, KURO bent over him, long upright speed lines, leaves are sucked up after them'],
-    ['both are at the upper edge of the picture, half out of it, a column of wind and leaves under them',
-      'only BAO’s legs and the end of KURO’s coat can still be seen at the upper edge, the leaves of the roof are torn open in a ring',
+    ['BAO and KURO are pressed tightly together as one shape and rush up through the top of the picture: BAO’s fist and arm are buried in KURO’s belly, KURO is folded over BAO’s back, KURO’s head and shoulders are already above the upper edge, long upright speed lines, a column of wind and leaves below them',
+      'only BAO’s legs and the torn end of KURO’s coat can still be seen, close together at the upper edge, the leaves of the roof are torn open in a ring round them',
       'both are gone. A round hole is torn in the roof of leaves at the top, moonlight falls through it in a slanting beam, torn leaves whirl upwards',
       'both are gone. The leaves sink down slowly through the beam of moonlight, the broken stalk swings'],
   ] },
-  counter: { ref: 'counter-1', close: true, where: 'BAO is always on the left, facing right, and KURO always on the right, facing left. Both float in the night sky before the full moon, over a sea of clouds', sheets: [
+  counter: { ref: 'counter-1', where: 'BAO is always on the left, facing right, and KURO always on the right, facing left. Both float in the night sky before the full moon, over a sea of clouds', sheets: [
     ['BAO and KURO face each other an arm’s length apart, each has drawn one fist back beside his ear, their eyes are locked, the full moon stands between their faces',
       'both fists start, both shoulders come forward, the scarf and the coat swing back',
       'the two arms pass each other crosswise in the middle, both fists are drawn as smears',

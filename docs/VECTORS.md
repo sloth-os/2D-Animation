@@ -91,7 +91,7 @@ So the gap is drawings and the choice of poses. It is not sharpness, and vectors
 | Four on a sheet, Seedream 5.5 | 450 | about $16 |
 | A video model at $0.10 a second, for comparison | none | about $30 a take |
 
-Retakes added about a seventh when each picture held one drawing. In the trial below, seven sheets were bought to keep four. At that rate the $23 becomes about $45.
+Retakes added about a seventh when each picture held one drawing. In the first trial below seven sheets were bought to keep four, and in the ten blows after it 46 to keep 38. At the second rate the $23 becomes about $31.
 
 ## One blow in sixteen drawings
 
@@ -117,6 +117,25 @@ What did not:
 - **Direction:** the model lost track of which way a turning or flying figure faces. One turned to the front too soon, one had the two fighters change sides, and one flew with his head the wrong way round. Those were the three sheets bought again. Saying where the face, the chest and the belly point fixed it.
 - **Even steps:** some neighbouring drawings are nearly the same, and others are half a turn apart, as the first two are. How long each one stays on screen hides part of that.
 - **Fine detail:** at a quarter of the picture each, lines are softer than in the film. It shows in close-ups, not in a wide shot like this one.
+
+## Ten more blows
+
+![Twelve drawings of the violet fist](blows.webp)
+
+Ten more blows of the film were drawn the same way, several at a time, and all eleven are now in it. `films/pandas/blows.ts` says what happens in each drawing, `timing.ts` how many film frames it stays up.
+
+| | Before | Now |
+| --- | --- | --- |
+| Drawings in these 27 seconds | 36 | 168, of which 4 are left out |
+| Drawings a second | about 1.3 | about 6 |
+| Paid for the ten new blows | | $2.58: 46 sheets, of which 38 were kept |
+
+What we learned on the way:
+
+- **Say where everybody is and which way he faces, in every drawing.** With that, eight sheets in 46 had to be bought again, not three in seven.
+- **Say how big he is.** Four of the eight had a figure that grew or shrank from one drawing to the next, or left the picture. "The same size as before" and "half as big as" helped.
+- **One bad drawing does not cost a sheet.** With sixteen, one can be left out and its neighbour held longer.
+- **Do not cover the best drawing.** Ink frames over a blow hid the drawing of its force, so that one is held until they are gone.
 
 Other steps, in the order we would take them:
 

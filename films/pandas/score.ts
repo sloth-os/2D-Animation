@@ -1,3 +1,5 @@
+import { when } from './timing.ts';
+
 /**
  * The film's own score, played by arithmetic: taiko, shamisen, koto, shakuhachi, strings, choir, guitars and a piano, laid
  * out on the cuts, so that a drum falls where a blow falls. One theme runs through it: small and warm in the grove, torn
@@ -151,17 +153,17 @@ export function score(at: (shot: string) => number, seconds: number): { left: Bu
   rise(at('fist'), at('bao_eyes'), 0.55, 50); for (const s of ['bao_eyes', 'kuro_eyes']) blow(at(s), 0.6, 33); wait(at('leaf') + 0.1, boom - 0.1, 0.5, [69]); rise(boom - 0.8, boom, 0.5, 57);
   // First exchange, until his foot stands in a face that does not move.
   blow(boom); drive(boom, at('hook'), 0.85); drive(at('hook'), at('heads'), 0.9, { theme: ['flute'] }); blow(at('heads'), 0.9); drive(at('heads') + 0.6, at('smash') + 0.8, 0.7, { thin: true, first: 5 }); blow(at('smash') + 0.8, 1, 33);
-  drive(at('smash') + 1.12, at('cheek') + 0.2, 1, { theme: ['strings', 'brass'], skip: 16, first: 4 }); blow(at('cheek') + 0.2, 1); wait(at('cheek') + 1, at('grab') + 0.5, 0.65, [51, 50, 45, 50]);
-  blow(at('grab') + 1.1, 1, 33); rise(at('draw_fist'), at('struck'), 0.95, 50); blow(at('struck'), 1, 38); drive(at('struck') + 0.7, at('skid') + 0.4, 1, { theme: ['brass', 'strings'], choir: true }); blow(at('skid') + 0.4, 0.6, 33);
+  drive(at('smash') + 1.12, at('cheek') + when('cheek', 5), 1, { theme: ['strings', 'brass'], skip: 16, first: 4 }); blow(at('cheek') + when('cheek', 5), 1); wait(at('cheek') + 1, at('grab') + 0.5, 0.65, [51, 50, 45, 50]);
+  blow(at('grab') + when('grab', 14), 1, 33); rise(at('draw_fist'), at('struck') + when('struck', 3), 0.95, 50); blow(at('struck') + when('struck', 3), 1, 38); drive(at('struck') + when('struck', 6), at('skid') + 0.4, 1, { theme: ['brass', 'strings'], choir: true }); blow(at('skid') + 0.4, 0.6, 33);
   wait(at('skid') + 1, at('bolt') - 0.1, 0.6, [57, 62, 63]); sing(at('skid') + 2.6, [[69, 0.5], [74, 1]], 0.45);
   // The chase, and the silence in it.
   drive(at('bolt'), at('storm'), 0.62, { thin: true, riff: true }); drive(at('storm'), at('stalk_k'), 0.85, { theme: ['flute'], skip: 16, first: 4 });
   wait(at('stalk_k') + 0.1, at('strike') - 0.1, 0.6, [50, 51, 74, 75]); blow(at('strike'), 1); drive(at('strike') + 0.36, at('climb_b'), 0.7, { thin: true });
-  drive(at('climb_b'), at('midair') + 0.7, 0.9, { theme: ['strings'], choir: false, up: 12 }); blow(at('midair') + 0.7, 1); drive(at('midair') + 1.35, at('bend'), 0.8, { thin: true, first: 5 });
+  drive(at('climb_b'), at('midair') + when('midair', 5), 0.9, { theme: ['strings'], choir: false, up: 12 }); blow(at('midair') + when('midair', 5), 1); drive(at('midair') + 1.35, at('bend'), 0.8, { thin: true, first: 5 });
   rise(at('bend'), at('loose') - 0.05, 0.9, 52); blow(at('loose'), 0.9); drive(at('loose') + 0.18, at('breach') + 0.6, 1, { theme: ['brass', 'strings'], choir: true, first: 4, skip: 16 }); blow(at('breach') + 0.6, 0.9);
   // Above the clouds nothing weighs anything.
   { const t = at('breach') + 1.4, end = at('dive'), beat = (end - t) / 8; pads('choir', t, end, beat * 4, 0.42, { hall: 0.8, bass: false }); theme('flute', t, end, beat, 0.55, { hall: 0.9 }); k.play('drone', 38, t, end - t, 0.35); for (const [i, m] of [74, 81, 86].entries()) k.play('bell', m, t + 0.4 + i * beat * 2.5, 3, 0.2, { pan: 0.5 - i * 0.5, hall: 0.9 }); }
-  drive(at('dive'), at('counter'), 0.95, { theme: ['strings'], up: 12, skip: 16, first: 4 }); blow(at('counter'), 1); k.play('choir', 74, at('counter') + 0.1, 1.6, 0.5, { hall: 0.8 }); k.play('choir', 69, at('counter') + 0.1, 1.6, 0.4, { hall: 0.8 }); rise(at('comet') - 0.4, at('crash') + 0.5, 1, 50); blow(at('crash') + 0.5, 1, 26);
+  drive(at('dive'), at('counter') + when('counter', 5), 0.95, { theme: ['strings'], up: 12, skip: 16, first: 4 }); blow(at('counter') + when('counter', 5), 1); k.play('choir', 74, at('counter') + 0.1, 1.6, 0.5, { hall: 0.8 }); k.play('choir', 69, at('counter') + 0.1, 1.6, 0.4, { hall: 0.8 }); rise(at('comet') - 0.4, at('crash') + 0.5, 1, 50); blow(at('crash') + 0.5, 1, 26);
   k.play('drone', 26, at('quiet') - 0.4, at('flames') - at('quiet'), 0.6, { hall: 0.5 }); wait(at('panting'), at('flames') - 0.1, 0.55, [50, 57, 51, 50, 45]);
   // The fire, and what he did in it.
   { const t = at('flames'), end = at('eye'), beat = (end - t) / 12; pads('strings', t, end, beat * 4, 0.28, { hall: 0.5 }); theme('piano', t, end, beat, 0.55, { hall: 0.55 }); theme('strings', t + beat * 4, end, beat, 0.36, { skip: 4, up: 12, hall: 0.6 }); }

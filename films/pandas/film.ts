@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { checkFilm } from '../../src/engine/check.ts';
 import { spans } from '../../src/engine/film.ts';
 import { Director } from '../director.ts';
+import { BLOWS, sheetName } from './blows.ts';
 import { edit } from './edit.ts';
 import { DRAWINGS, EXTRA, type Who } from './drawings.ts';
 import { sheets, STYLE } from './look.ts';
@@ -54,6 +55,9 @@ await Promise.all(Array.from({ length: d.generate ? Number(process.env.AT_ONCE) 
     }
   }
 }));
+// The sheets of the big blows are bought by poses.ts, and only read here.
+const make = d.generate; d.generate = false; for (const id of Object.keys(BLOWS)) for (const i of BLOWS[id].sheets.keys()) await d.set(sheetName(id, i + 1), '', undefined, true);
+d.missing = d.missing.filter((x) => !x.includes('changed') || !/-s\d |^blow-/.test(x)); d.generate = make;
 await edit(d);
 
 const p = d.h.store.project, all = spans(p), total = all.at(-1)!.end / 24, at = (name: string) => { const i = p.scenes.findIndex((s) => s.name === name); if (i < 0) throw new Error(`There is no shot "${name}".`); return all[i].start / 24; };

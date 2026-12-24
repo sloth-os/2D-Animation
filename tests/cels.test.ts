@@ -26,3 +26,10 @@ test('drawings from one sheet are laid over each other, over one background', as
   cels.forEach((c, k) => { for (let j = 0; j < 4; j++) expect(red(px(c), 70 + j * 100)).toBe(j === k); });
   for (let j = 0; j < 4; j++) expect(red(px(plate), 70 + j * 100)).toBe(false);
 }, 30000);
+
+test('a white rim round a drawing is cut off, and a drawing without one stays as it is', async () => {
+  const s = createCanvas(W * 2, H * 2), x = s.getContext('2d'); x.fillStyle = '#203050'; x.fillRect(0, 0, W * 2, H * 2); x.fillStyle = '#ffffff'; x.fillRect(W - 4, 0, 4, H); x.fillRect(0, H - 5, W, 5); x.fillRect(W + 40, 40, 200, 120);
+  const [rimmed, plain] = await cut(new Uint8Array(s.toBuffer('image/png'))), px = (c: typeof rimmed, i: number, j: number) => c.getContext('2d').getImageData(i, j, 1, 1).data[0];
+  expect([px(rimmed, W - 1, 100), px(rimmed, 100, H - 1), px(rimmed, 5, 5)].every((v) => v < 60)).toBe(true);
+  expect([px(plain, 100, 100), px(plain, W - 1, 100)]).toEqual([255, 0x20]);
+});

@@ -11,9 +11,17 @@ const grey = (c: Canvas, w: number, h: number): Grey => {
   const d = x.getImageData(0, 0, w, h).data, v = new Float32Array(w * h); for (let i = 0; i < v.length; i++) v[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]; return { v, w, h };
 };
 
+/** The drawings of a sheet, read left to right, then the row below. A white rim that the model has left round one is cut off. */
 export async function cut(sheet: Uint8Array, columns = 2, rows = 2): Promise<Canvas[]> {
-  const im = await loadImage(Buffer.from(sheet)), w = im.width / columns, h = im.height / rows;
-  return Array.from({ length: columns * rows }, (_, k) => { const c = createCanvas(Math.round(w), Math.round(h)); c.getContext('2d').drawImage(im, (k % columns) * w, Math.floor(k / columns) * h, w, h, 0, 0, c.width, c.height); return c; });
+  const im = await loadImage(Buffer.from(sheet)), w = Math.round(im.width / columns), h = Math.round(im.height / rows), most = Math.round(w / 45);
+  return Array.from({ length: columns * rows }, (_, k) => {
+    const c = createCanvas(w, h), x = c.getContext('2d'); x.drawImage(im, (k % columns) * (im.width / columns), Math.floor(k / columns) * (im.height / rows), im.width / columns, im.height / rows, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, white = (i: number) => Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 210;
+    // How many lines from an edge are white for most of their length.
+    const rim = (at: (line: number, i: number) => number, length: number) => { let n = 0; for (let line = 0; line < most; line++) { let hits = 0; for (let i = 0; i < length; i++) if (white(at(line, i))) hits++; if (hits > length * 0.8) n = line + 2; } return n; };
+    const l = rim((q, i) => i * w + q, h), r = rim((q, i) => i * w + w - 1 - q, h), t = rim((q, i) => q * w + i, w), b = rim((q, i) => (h - 1 - q) * w + i, w); if (!(l + r + t + b)) return c;
+    const clean = createCanvas(w, h), y = clean.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, l, t, w - l - r, h - t - b, 0, 0, w, h); return clean;
+  });
 }
 
 /** How `b` has to be moved, turned and stretched to lie over `a` (Lucas and Kanade), looking away from whatever does not fit: the figures. */

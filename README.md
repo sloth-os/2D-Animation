@@ -110,7 +110,7 @@ The script writes each scene in story order. Lines follow one another, and what 
 - **Blows:** speed lines, sparks, shock rings, debris, two frames of ink and one negative frame, under **Action and impact** in the editor.
 - **Time:** freezes and slow motion with `time_video` for clips, or a longer pose for drawings.
 - **Vectors:** `vectorize`, or **Turn into vectors** beside a picture in the editor, redraws a picture as shapes. It stays crisp in close-ups and 4K, and can be saved as SVG. It works offline and costs nothing. [What it does for cost, speed and quality](docs/VECTORS.md).
-- **More drawings for the money:** four poses on one paid picture, cut apart and laid over each other. [One blow drawn this way](docs/VECTORS.md#one-blow-in-sixteen-drawings) took 16 drawings for $0.40.
+- **More drawings for the money:** four poses on one paid picture, cut apart and laid over each other. [Eleven blows of the film](docs/VECTORS.md#ten-more-blows) are drawn this way, with about six drawings a second.
 - **Score:** [score.ts](films/pandas/score.ts) plays drums, strings, a flute, a choir and a piano by arithmetic, laid out on the cuts.
 
 ```bash
