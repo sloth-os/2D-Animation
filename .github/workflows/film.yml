@@ -6,7 +6,7 @@ on:
     inputs:
       film: { description: "Folder in films/", required: true, default: bremen }
       step: { description: "make the material, or only list the voices", type: choice, options: [make, voices], default: make }
-      script: { description: "The script in that folder", type: choice, options: [film, trial], default: film }
+      script: { description: "The script in that folder", type: choice, options: [film, trial, poses], default: film }
       budget: { description: "Stop after this many dollars", default: "1" }
       pictures: { description: "Who draws: any provider that is set up, or only the one under IMAGE_MODEL", type: choice, options: [any, IMAGE_MODEL], default: any }
       at_once: { description: "How many pictures are asked for at the same time. More is faster, if the provider allows it", default: "6" }
