@@ -78,6 +78,15 @@ export class Director {
     if (made) this.ids.set(key, made.id);
     return made?.id ?? null;
   }
+  /** A picture that was put together here, to be used as a reference. It is not kept in the folder. */
+  async lend(key: string, bytes: Uint8Array) { const a = await this.h.add(new Uint8Array(bytes), { name: key, kind: 'image', mime: 'image/webp', provenance: { origin: 'rendered' } }); this.ids.set(key, a.id); return a.id; }
+  /** Whether a piece lies in the folder, whatever it was asked with. */
+  has(key: string) { const m = this.manifest[key]; return !!m && existsSync(join(this.dir, m.file)); }
+  /** Takes a picture from the folder as it is, also when its words have changed since. */
+  async keep(key: string) {
+    const known = this.ids.get(key), m = this.manifest[key]; if (known) return known;
+    const a = await this.h.add(new Uint8Array(readFileSync(join(this.dir, m.file))), { name: key, kind: 'image', mime: m.mime, provenance: { origin: 'gateway', prompt: m.asked, model: m.model, costUsd: m.cost_usd } }); this.ids.set(key, a.id); return a.id;
+  }
   /** The asset of a picture made earlier by `set`, or nothing when it is missing. */
   known(key: string) { return this.ids.get(key) ?? null; }
   /** One drawing with a soft round spot of another laid over it, so that only a mouth changes and no line around it moves. */

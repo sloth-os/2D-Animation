@@ -33,7 +33,7 @@ const main = process.argv[1] === fileURLToPath(import.meta.url), args = process.
 if (main) {
   const here = dirname(fileURLToPath(import.meta.url)), url = process.env.MM_GATEWAY_URL, make = has('make');
   const d = await Director.open(value('film') ?? '/tmp/christmas-trial.2dfilm', value('material') ?? join(here, 'material'), { gateway: url ? { url, key: process.env.MM_GATEWAY_KEY ?? '' } : undefined, generate: make, budget: Number(value('budget') ?? 1.8), pictures: value('pictures') ?? (make ? undefined : 'any') });
-  const notes = value('retakes') ?? join(here, 'retakes.json'), again: { takes?: Record<string, number>; places?: Record<string, string>; sheets?: Record<string, Record<string, string[]>> } = existsSync(notes) ? JSON.parse(readFileSync(notes, 'utf8')) : {};
+  const notes = value('retakes') ?? join(here, 'trial-retakes.json'), again: { takes?: Record<string, number>; places?: Record<string, string>; sheets?: Record<string, Record<string, string[]>> } = existsSync(notes) ? JSON.parse(readFileSync(notes, 'utf8')) : {};
   d.takes = again.takes ?? {}; for (const [id, text] of Object.entries(again.places ?? {})) if (CAST[id]) CAST[id][0] = text; else PLACES[id] = text;
   for (const [id, all] of Object.entries(again.sheets ?? {})) for (const [n, poses] of Object.entries(all)) SHOTS[id].sheets[Number(n) - 1] = poses;
   const tally = value('tally'); if (tally && existsSync(tally)) d.spent = Number(readFileSync(tally, 'utf8')) || 0; process.on('exit', () => { if (tally) writeFileSync(tally, String(d.spent)); });
