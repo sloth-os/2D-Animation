@@ -122,17 +122,19 @@ The drawings are too many for the main branch, so they live on `material/pandas`
 
 ### Light on flat drawings: The Long Red Scarf
 
-![Four trial shots](docs/christmas.webp)
+![Pictures from the film](docs/christmas.webp)
 
-[The Long Red Scarf](films/christmas/STORY.md) is a Christmas film in the making, and four trial shots of it are done. Places are painted without anybody in them, actors are drawn in flat colours on a magenta wall, and [light.ts](films/light.ts) paints the light on them, frame by frame: air, lamp, bounce, rim, dents and brush. A lantern that moves lights both faces as it goes. Snow, mist, glow and wool come from [stage.ts](films/stage.ts), and [players.ts](films/players.ts) plays the music.
+[The Long Red Scarf](films/christmas/STORY.md) is a Christmas film of a little over five minutes in 44 parts, made without a video model. Places are painted without anybody in them, actors are drawn in flat colours on a magenta wall, and [light.ts](films/light.ts) paints the light on them, frame by frame: air, lamp, bounce, rim, dents and brush. A lantern that moves lights both faces as it goes. [cels.ts](films/christmas/cels.ts) cuts the drawings out, lays each one over its neighbours and keeps their colours the same. [reel.ts](films/christmas/reel.ts) is the cut list: place, act, beats, light and camera for each part. Snow, mist, glow and wool come from [stage.ts](films/stage.ts), and [players.ts](films/players.ts) plays seven old carols for [sound.ts](films/christmas/sound.ts).
 
 ```sh
 git fetch origin material/christmas && git restore --source FETCH_HEAD -- films/christmas/material
+node films/christmas/cels.ts --out /tmp/xcels
+node films/christmas/scenes.ts --list
 node films/christmas/scenes.ts --shot gift --out gift.mp4
-node films/christmas/scenes.ts --sound trial.wav
+node films/christmas/scenes.ts --sound film.wav
 ```
 
-The trial's 20 pictures, redraws included, cost $1.10 at list price.
+There are 172 main poses and three drawings on the way from each to the next, all made by an image model as sheets of four: about four new drawings a second while somebody moves. The camera, the light and the air move in all 24 frames. All pictures and voices together cost $12.05 at list price, trial and redraws included.
 
 ## Connect mm-gateway
 

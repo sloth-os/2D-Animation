@@ -43,13 +43,36 @@ function flames({ d, w, h }: Rgba): [number, number, number][] {
   const seen = new Uint8Array(w * h), near = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) {
     if (!hit[i] || seen[i]) continue; const all = [i]; seen[i] = 1; let x = 0, y = 0; for (let k = 0; k < all.length; k++) { const p = all[k]; x += p % w; y += (p / w) | 0; for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < w * h && hit[q] && !seen[q]) { seen[q] = 1; all.push(q); } }
-    if (all.length < 12) continue; out.push([x / all.length, y / all.length, Math.sqrt(all.length)]); for (const p of all) near[p] = 1;
+    if (all.length < 12) continue; const cx = x / all.length, cy = y / all.length, one = out.find((o) => Math.hypot(o[0] - cx, o[1] - cy) < 80), size = Math.sqrt(all.length); if (one) { const k = size / (size + one[2]); one[0] += (cx - one[0]) * k; one[1] += (cy - one[1]) * k; one[2] = Math.hypot(one[2], size); } else out.push([cx, cy, size]); for (const p of all) near[p] = 1;
+    // The whole glass of a lantern shines, also where it was drawn darker.
+    for (let k = 0; k < all.length; k++) { const p = all[k]; for (const q of [p - 1, p + 1, p - w, p + w]) { if (q < 0 || q >= w * h || near[q] || Math.hypot((q % w) - cx, ((q / w) | 0) - cy) > 75) continue; const a = q * 4, m = Math.min(d[a + 1], d[a + 2]); if (d[a + 3] && m - d[a] > 34 && m > 80) { near[q] = 1; all.push(q); } } }
   }
   // Only round a flame: a teal hat stays teal.
   for (let turn = 0; turn < 4; turn++) { const was = near.slice(); for (let i = w; i < w * (h - 1); i++) if (was[i - 1] || was[i + 1] || was[i - w] || was[i + w]) near[i] = 1; }
   for (let i = 0; i < w * h; i++) { if (!near[i]) continue; const q = i * 4, r = d[q], g = d[q + 1], b = d[q + 2], k = Math.min(1, Math.max(0, (Math.min(g, b) - r - 24) / 60)); if (k && Math.abs(g - b) < 80 && d[q + 3]) { d[q] = r + (255 - r) * k; d[q + 1] = g + (226 - g) * k; d[q + 2] = b + (150 - b) * k; } }
   return out.sort((a, b) => b[2] - a[2]);
 }
+
+/** Red wool is so near to a magenta wall that half of it goes with the wall. It has far less blue than the wall, and comes back. */
+function solid({ d, w, h }: Rgba, was: Uint8ClampedArray) {
+  // A brown line mixed with the wall looks a little like it too, so only what lies right beside real wool counts.
+  const sure = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) { const r = was[i * 4], g = was[i * 4 + 1], b = was[i * 4 + 2]; if (r > 112 && g < r * 0.36 && b < r * 0.44 && r - Math.max(g, b) > 74) sure[i] = 1; }
+  for (let y = 3; y < h - 3; y++) for (let x = 3; x < w - 3; x++) {
+    const p = y * w + x, i = p * 4, r = was[i], g = was[i + 1], b = was[i + 2]; if (r < 60 || g > r * 0.5 || d[i + 3] === 255) continue; const k = Math.min(1, Math.max(0, (0.6 - b / r) / 0.16)); if (k * 255 <= d[i + 3]) continue;
+    let near = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) near += sure[p + v * w + u]; if (near < 4) continue;
+    for (let c = 0; c < 3; c++) d[i + c] += (was[i + c] - d[i + c]) * k; d[i + 3] = k * 255;
+  }
+}
+/** Wool is one and the same red in every drawing. */
+function wool({ d }: Rgba) { for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (!d[i + 3] || r < 90 || g > r * 0.46 || b > r * 0.62 || b < g - 5) continue; const v = r * 0.3 + g * 0.59 + b * 0.11, k = v / 77; d[i] = Math.min(255, 186 * k); d[i + 1] = 30 * k; d[i + 2] = 32 * k; } }
+/** Flour that was drawn let the pink wall through. It goes, by shot, main pose and way, and the flour in the air is ours. */
+const DUST: Record<string, [number, number][]> = {
+  'dough 2': [[335, 160], [600, 160], [612, 250], [560, 288], [500, 345], [478, 380], [470, 420], [472, 482], [430, 490], [400, 545], [350, 500], [340, 430]],
+  'dough 2.25': [[340, 215], [600, 215], [598, 256], [530, 284], [470, 309], [440, 344], [425, 384], [408, 420], [403, 452], [430, 466], [430, 480], [400, 548], [352, 480], [345, 350]],
+  'dough 2.75': [[345, 215], [600, 215], [600, 270], [560, 288], [520, 338], [480, 373], [440, 393], [405, 412], [387, 448], [390, 480], [430, 484], [470, 508], [578, 514], [584, 545], [396, 547], [348, 490], [345, 400]],
+};
+/** A pale line along the lower edge, where a drawn table begins, goes. */
+function shelf({ d, w, h }: Rgba, table = h) { for (let y = Math.round(Math.min(h * 0.95, table)); y < h; y++) { let pale = y >= table ? w : 0; for (let x = 0; x < w; x += 4) { const i = (y * w + x) * 4; if (d[i + 3] > 200 && Math.min(d[i], d[i + 1], d[i + 2]) > 205) pale++; } if (pale > w / 4 * 0.86) for (let x = 0; x < w * (h - y); x++) d[(y * w + x) * 4 + 3] = 0; } }
 
 const grey = (c: Canvas, w: number, h: number) => { const s = createCanvas(w, h), x = s.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#7c5a8c'; x.fillRect(0, 0, w, h); x.drawImage(c, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, v = new Float32Array(w * h * 3); for (let i = 0; i < w * h; i++) for (let k = 0; k < 3; k++) v[i * 3 + k] = d[i * 4 + k]; return v; };
 /** How `b` has to be moved and stretched so that most of it lies over `a`: what moves is looked away from. Returns [size, dx, dy] in parts of the picture. */
@@ -97,13 +120,18 @@ export function paint(a: Canvas, b: Canvas) {
   } x.putImageData(I, 0, 0);
 }
 
+/** Drawings that tell something else than the ones around them, by shot, main pose (from 1) and way: they are left out. */
+const LEFT_OUT = new Set(['mother 3.25', 'mother 3.5', 'boxes 5.25', 'boxes 7.25', 'warm 2.75', 'warm 3', 'warm 3.25', 'warm 3.5', 'warm 3.75', 'heave 3.25', 'heave 3.5', 'heave 3.75', 'ginger 6.5', 'ginger 6.75', 'dough 1.75', 'dough 2.5', 'farewell 1.5', 'farewell 1.75', 'farewell 2.5', 'farewell 2.75', 'farewell 3', 'farewell 3.5', 'haul 4.5', 'quick 1.75', 'quick 2', 'quick 2.25', 'quick 3.75', 'quick 4', 'quick 4.25']);
+/** Drawings between two poses that serve better as a pose of their own. */
+const SERVES: Record<string, number> = { 'warm 2.5': 3 };
+
 export async function cels(id: string, dir: string, material = join(here, 'material')): Promise<Cel[]> {
   const shot = SHOTS[id], n = shot.sheets.length, raw: { c: Canvas; pose: number; way: number; lamps: [number, number, number][] }[] = [];
   for (const [i] of shot.sheets.entries()) for (const [ext, way] of [['', 0], ['-q', 0.25], ['-h', 0.5], ['-t', 0.75]] as const) {
     const file = join(material, `${sheetName(id, i + 1, ext)}.webp`); if (!existsSync(file)) continue; const im = await loadImage(file), w = Math.round(im.width / 2), h = Math.round(im.height / 2);
     for (let k = 0; k < 4; k++) {
       const pose = i * 4 + k; if (way && pose === n * 4 - 1 && !shot.loop) continue;
-      const c = createCanvas(w, h), x = c.getContext('2d'); x.drawImage(im, -(k % 2) * w, -Math.floor(k / 2) * h); const I = x.getImageData(0, 0, w, h), px = { d: I.data as Uint8ClampedArray, w, h }; gutters(px); cutOut(I as never, wallOf(px)); drop(px); const lamps = flames(px); x.putImageData(I, 0, 0); raw.push({ c, pose, way, lamps });
+      const c = createCanvas(w, h), x = c.getContext('2d'); x.drawImage(im, -(k % 2) * w, -Math.floor(k / 2) * h); const I = x.getImageData(0, 0, w, h), px = { d: I.data as Uint8ClampedArray, w, h }; gutters(px); const before = px.d.slice(); cutOut(I as never, wallOf(px)); solid(px, before); drop(px); if (id === 'ginger') shelf(px); if (id === 'dough') shelf(px, 545); const lamps = flames(px); x.putImageData(I, 0, 0); const dust = DUST[`${id} ${pose + 1 + way}`]; if (dust) { x.globalCompositeOperation = 'destination-out'; x.beginPath(); for (const [a, b] of dust) x.lineTo(a, b); x.fill(); x.globalCompositeOperation = 'source-over'; } raw.push({ c, pose, way, lamps });
     }
   }
   raw.sort((a, b) => a.pose + a.way - b.pose - b.way);
@@ -116,6 +144,9 @@ export async function cels(id: string, dir: string, material = join(here, 'mater
       if (far < 0.08) { c = moved(r.c, m); r.lamps = r.lamps.map(([x, y, s]) => [((x / c.width - 0.5 - m[1]) / m[0] + 0.5) * c.width, ((y / c.height - 0.5 - m[2]) / m[0] + 0.5) * c.height, s]); }
     }
     if (r.way) paint(keys[r.way > 0.5 ? (r.pose + 1) % keys.length : r.pose].c, c);
+    if (LEFT_OUT.has(`${id} ${r.pose + 1 + r.way}`)) continue;
+    { const x = c.getContext('2d'), I = x.getImageData(0, 0, c.width, c.height); wool({ d: I.data as Uint8ClampedArray, w: c.width, h: c.height }); x.putImageData(I, 0, 0); }
+    const as = SERVES[`${id} ${r.pose + 1 + r.way}`]; if (as) { r.pose = as - 1; r.way = 0; }
     const file = join(dir, `${id}-${String(i).padStart(2, '0')}.png`); writeFileSync(file, c.toBuffer('image/png')); out.push({ file, pose: r.pose, way: r.way, lamps: r.lamps.map((l) => l.map((v) => Math.round(v * 10) / 10) as [number, number, number]) });
   }
   writeFileSync(join(dir, `${id}.json`), JSON.stringify(out)); if (log.length) console.log(id, log.join(' ')); return out;

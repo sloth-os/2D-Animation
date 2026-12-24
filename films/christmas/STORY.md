@@ -27,7 +27,7 @@ The two live in a lantern maker's cottage high over a village. Colour tells the 
 ## How it is made
 
 1. **Places** are painted without anybody in them, one picture each, and stay still.
-2. **Actors** are drawn in flat colours on a plain wall, four drawings to a picture, with thin coloured lines and no shading.
+2. **Actors** are drawn in flat colours on a plain wall, four drawings to a sheet, with thin coloured lines and no shading. First the main poses, then the drawing halfway between two of them, then the quarters. A drawing that tells something else than its neighbours is left out.
 3. **Light** is painted by [light.ts](../light.ts), not by the model: air, lamp, bounce, rim, dents and brush, in every frame. A lantern that swings moves the light over both faces.
 4. **Air** is ours too: snow in depth, mist, glow, shafts, sparks and grain.
 5. **Between drawings** small things move by [rig.ts](../rig.ts): breath, cloth, wool.
