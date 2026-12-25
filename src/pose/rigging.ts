@@ -1,6 +1,7 @@
 import { backdrop, type Pixels } from '../engine/cutout.ts';
 import { uid } from '../engine/defaults.ts';
 import type { Rig } from '../engine/rig/bones.ts';
+import { findFace, settle } from '../engine/rig/face.ts';
 import { findRig } from '../engine/rig/find.ts';
 import type { Motion } from '../engine/rig/move.ts';
 import { pieces } from '../engine/rig/mask.ts';
@@ -33,8 +34,8 @@ export function onlyFigure(p: Pixels, dots: number[]): { x: number; y: number; w
   const x = Math.max(0, l - 4), y = Math.max(0, t - 4); return { x, y, width: Math.min(w, r + 5) - x, height: Math.min(h, b + 5) - y };
 }
 
-/** Finds the skeleton of the figure in a cut-out drawing. Eyes of drawn animals are found too seldom, so they are left for a person to mark. */
-export async function rigOf(r: Rigging, assetId: string, thing = false): Promise<Rig> { const p = await r.pixels(assetId); const rig = findRig(p, thing ? null : await (await r.model()).figure(p)); return { ...rig, eyes: [] }; }
+/** Finds the skeleton of the figure in a cut-out drawing. The face is looked for by itself, since the pose model knows only people. */
+export async function rigOf(r: Rigging, assetId: string, thing = false): Promise<Rig> { const p = await r.pixels(assetId); const rig = findRig(p, thing ? null : await (await r.model()).figure(p)), seen = findFace(p); if (!seen) return { ...rig, eyes: [] }; const all: Rig = { ...rig, face: seen.face, eyes: seen.eyes, mouth: seen.mouth }; settle(all); return all; }
 
 /** Copies a movement from a video, or a pose from a picture. */
 export async function motionFrom(r: Rigging, asset: { id: string; name: string; kind: string; seconds?: number }, o: { name?: string; from?: number; to?: number; loop?: boolean; signal?: AbortSignal; progress?: (share: number) => void }): Promise<Motion> {

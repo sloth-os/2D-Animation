@@ -9,6 +9,13 @@ export const isArm = (l: Limb) => l === 'leftArm' || l === 'rightArm';
 
 /** Something that hangs on the figure and follows late: a tail, an ear, the end of a scarf. */
 export interface Tail { base: Point; tip: Point; /** How loosely it hangs, 0 to 2. */ loose: number }
+/** Where the face of a drawn figure is, for turning its head and moving its features. */
+export interface Face {
+  /** The skull with its cheeks and hat, without ears: its middle, and half its width and height. */ at: Point; size: Point;
+  /** The tip of the nose. It stands out most, so it goes furthest when the head turns. */ nose: Point;
+}
+/** One stroke of the weight brush: along its points, places follow a bone more, or less, or more like the places round them. */
+export interface Dab { /** `chest`, `leftFore`… or `tail0`. */ bone: string; /** The part it is on, or every part. */ part?: string; way: 'more' | 'less' | 'even'; points: Point[]; /** From its middle to its rim. */ size: number; /** 0 to 1. */ strength: number }
 /** How a drawing is put together. All places are in pixels of the drawing, `size` wide and high. */
 export interface Rig {
   size: Point;
@@ -25,6 +32,10 @@ export interface Rig {
   eyes: { at: Point; size: number }[];
   /** Where words come out, and how wide, for speaking. */
   mouth: { at: Point; size: number } | null;
+  /** Known for a face that is seen from the front or in three-quarter view. Then the head can turn, and the face can act. */
+  face?: Face | null;
+  /** What the weight brush changed. */
+  dabs?: Dab[];
   /** How sure the pose model was, 0 to 1. */
   sure?: number;
 }

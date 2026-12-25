@@ -1,5 +1,6 @@
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
 import type { Rig } from './rig/bones.ts';
+import type { FaceKey } from './rig/look.ts';
 import type { Motion as Copied, PoseKey } from './rig/move.ts';
 
 export type Ease = 'linear' | 'hold' | 'in' | 'out' | 'inOut' | 'back' | 'bounce' | 'elastic' | 'expo' | 'spring';
@@ -148,6 +149,8 @@ export type Content =
       acts: { frame: number; act: string; strength: number; speed: number }[];
       /** Poses set by hand, on top of what it does. */
       poses: PoseKey[];
+      /** Where its head turns and what its face does, on top of what goes with the act. */
+      looks?: FaceKey[];
       /** How much it breathes, sways and blinks by itself, 0 to 2. */
       life: number;
       /** Film frames that each drawing stays: 2 is "on twos". */

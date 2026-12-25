@@ -1,5 +1,5 @@
 import type { Pixels } from '../cutout.ts';
-import { angle, dist, isArm, LIMB_JOINTS, LIMBS, mid, smooth, tall, toBone, type Joint, type Limb, type Point, type Rig } from './bones.ts';
+import { angle, dist, isArm, type Dab, type Face, LIMB_JOINTS, LIMBS, mid, smooth, tall, toBone, type Joint, type Limb, type Point, type Rig } from './bones.ts';
 import { closed, depth, distanceTo, shrink, spread, without, type Small, pieces } from './mask.ts';
 
 /** The bones a dot can follow. `tail0`, `tail1`… come after them. */
@@ -42,7 +42,8 @@ export function cutParts(p: Pixels, rig: Rig): Parts {
   // The body goes down to there, but not into dark fur or trousers that begin on the way.
   if (hem > 0.15) { const from = mid(on(legs[0].c, 0), on(legs[1].c, 0)), to = mid(on(legs[0].c, hem), on(legs[1].c, hem)), l = dist(from, to); let end = l * 0.92, was = dot(from); for (let t = 3; t < end; t += 3) { const j = dot(mid(from, to, t / l)); if (t > l * 0.45 && step(was, j) > 60) end = t - 4; was = j; } stroke(0, from, mid(from, to, end / l), core); }
   // The whole face is body, down to the chin.
-  if (rig.kind === 'figure') for (let t = 0.3; t < 0.95; t += 0.1) { const q = mid(chain[0][1], chain[0][2], t), r = (deep[dot(q)] || 0) * 0.62; if (r > core) stroke(0, q, q, r, true); }
+  if (rig.face) { const f = rig.face, c: Point = [f.at[0] * k, f.at[1] * k], r = Math.min(...f.size) * k * 0.8, d: Point = [(f.size[0] * k * 0.8 - r), (f.size[1] * k * 0.8 - r)]; stroke(0, [c[0] - d[0], c[1] - d[1]], [c[0] + d[0], c[1] + d[1]], r, true); }
+  else if (rig.kind === 'figure') for (let t = 0.3; t < 0.95; t += 0.1) { const q = mid(chain[0][1], chain[0][2], t), r = (deep[dot(q)] || 0) * 0.62; if (r > core) stroke(0, q, q, r, true); }
   limbs.forEach((l, i) => { const c = chain[i + 1], r = Math.max(1, thick[i + 1] * 0.4), from = isArm(l) ? 0.2 : Math.max(0.24, Math.min(0.85, hem + 0.06)); if (from < 0.5) stroke(i + 1, on(c, from), c[1], r); stroke(i + 1, on(c, Math.max(0.5, from)), c[2], r); });
   tails.forEach((t, i) => stroke(1 + limbs.length + i, mid(t.base, t.tip, 0.25), t.tip, Math.max(1, thick[1 + limbs.length + i] * 0.2)));
   for (let m = 1; m < names.length; m++) for (let i = 0; i < n; i++) if (s.inside[i]) { const x = i % w, y = (i / w) | 0, [a, b] = chain[m], l = dist(a, b) || 1, before = -((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l; over[m * n + i] = Math.max(0, away(x, y, chain[m]) / thick[m] - 1) + (m <= limbs.length ? Math.max(0, before / thick[m] + 0.2) * 2 : 0); }
@@ -109,9 +110,9 @@ function fill(s: Small, own: Uint8Array): Float32Array {
 }
 
 /** Which bones a place follows. Joints are soft: on both sides of one, a place follows both bones. */
-function weigh(rig: Rig, part: 'body' | Limb | number, x: number, y: number, thick: number, lower: number): [number, number][] {
+export function weigh(rig: Rig, part: 'body' | Limb | number, x: number, y: number, thick: number, lower: number): [number, number][] {
   const J = rig.joints, trunk = dist(J.hips, J.neck), spine = (): [number, number][] => {
-    const q = (a: Point, b: Point) => { const dx = b[0] - a[0], dy = b[1] - a[1]; return ((x - a[0]) * dx + (y - a[1]) * dy) / Math.hypot(dx, dy); }, up = q(J.hips, J.neck), head = q(J.neck, J.head), hl = dist(J.neck, J.head), turn = smooth(-hl * 0.16, hl * 0.2, head), chest = smooth(0, trunk * 0.75, up); return [[0, (1 - chest) * (1 - turn)], [1, chest * (1 - turn)], [2, turn]];
+    const q = (a: Point, b: Point) => { const dx = b[0] - a[0], dy = b[1] - a[1]; return ((x - a[0]) * dx + (y - a[1]) * dy) / Math.hypot(dx, dy); }, up = q(J.hips, J.neck), head = q(J.neck, J.head), hl = dist(J.neck, J.head), turn = smooth(-hl * 0.16, hl * 0.2, head), chest = smooth(0, trunk * 0.75, up), held = rig.face ? inHead(rig.face, x, y) : turn; if (rig.face) return [[0, (1 - chest) * (1 - held)], [1, chest * (1 - held)], [2, held]]; return [[0, (1 - chest) * (1 - turn)], [1, chest * (1 - turn)], [2, turn]];
   };
   if (part === 'body') return spine();
   if (typeof part === 'number') { const t = rig.tails[part], [, f] = toBone(x, y, t.base, t.tip), own = smooth(0, 0.7, f); return [...spine().map(([b, v]) => [b, v * (1 - own)] as [number, number]), [BONES.length + part, own]]; }
@@ -121,13 +122,43 @@ function weigh(rig: Rig, part: 'body' | Limb | number, x: number, y: number, thi
   const parent = arm ? spine() : ([[0, 1]] as [number, number][]); return [...parent.map(([q, v]) => [q, v * root] as [number, number]), [boneOf(part, 0), (1 - root) * (1 - low)], [boneOf(part, 1), (1 - root) * low * (1 - foot)], ...(arm ? [] : [[boneOf(part, 2), (1 - root) * low * foot] as [number, number]])];
 }
 
+/** How far a place goes with the head, 0 to 1: all that is in it or above it does, and the neck gives. */
+export function inHead(f: Face, x: number, y: number): number { const u = (x - f.at[0]) / f.size[0], v = (y - f.at[1]) / f.size[1], wide = 3 * smooth(0, 0.55, -v); return 1 - smooth(1.02 + wide, 1.38 + wide * 1.2, Math.hypot(u, v)); }
+
 function net(name: string, data: Uint8ClampedArray, width: number, [x0, y0, x1, y1]: number[], weigh: (x: number, y: number) => [number, number][], height: number): Part {
   const w = x1 - x0 + 3, h = y1 - y0 + 3, own = new Uint8ClampedArray(w * h * 4); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = (y * width + x) * 4, j = ((y - y0 + 1) * w + x - x0 + 1) * 4, a = data[i + 3] / 255; for (let c = 0; c < 3; c++) own[j + c] = data[i + c] * a; own[j + 3] = data[i + 3]; }
   const skin: Skin[] = [{ x: x0 - 1, y: y0 - 1, w, h, k: 1, data: own }]; while (skin.at(-1)!.w > 48 && skin.length < 5) skin.push(half(skin.at(-1)!));
-  const step = Math.max(4, height / 46), nx = Math.max(1, Math.ceil(w / step)), ny = Math.max(1, Math.ceil(h / step)), used = new Uint8Array(nx * ny); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (own[(y * w + x) * 4 + 3]) used[Math.min(ny - 1, Math.floor((y / h) * ny)) * nx + Math.min(nx - 1, Math.floor((x / w) * nx))] = 1;
-  const id = new Int32Array((nx + 1) * (ny + 1)).fill(-1), at: number[] = [], tri: number[] = [], bone: number[] = [], pull: number[] = [];
-  const knot = (u: number, v: number) => { const i = v * (nx + 1) + u; if (id[i] < 0) { id[i] = at.length / 2; const x = x0 - 1 + (u / nx) * w, y = y0 - 1 + (v / ny) * h, list = weigh(x, y).filter((q) => q[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = list.reduce((a, q) => a + q[1], 0) || 1; at.push(x, y); for (let q = 0; q < 4; q++) { bone.push(list[q]?.[0] ?? 0); pull.push((list[q]?.[1] ?? 0) / sum); } } return id[i]; };
-  for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) if (used[v * nx + u]) { const a = knot(u, v), b = knot(u + 1, v), c = knot(u + 1, v + 1), d = knot(u, v + 1); if ((u + v) & 1) tri.push(a, b, c, a, c, d); else tri.push(a, b, d, b, c, d); }
-  return { name, skin, at: Float32Array.from(at), tri: Uint16Array.from(tri), bone: Int8Array.from(bone), pull: Float32Array.from(pull) };
+  return { name, skin, ...grid(skin[0], Math.max(4, height / 46), weigh) };
 }
+/** A net over a picture, with a knot every `step` dots where there is something. */
+function grid({ x: x0, y: y0, w, h, data: own }: Skin, step: number, weigh: (x: number, y: number) => [number, number][]): Pick<Part, 'at' | 'tri' | 'bone' | 'pull'> {
+  const nx = Math.max(1, Math.ceil(w / step)), ny = Math.max(1, Math.ceil(h / step)), used = new Uint8Array(nx * ny); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (own[(y * w + x) * 4 + 3]) used[Math.min(ny - 1, Math.floor((y / h) * ny)) * nx + Math.min(nx - 1, Math.floor((x / w) * nx))] = 1;
+  const id = new Int32Array((nx + 1) * (ny + 1)).fill(-1), at: number[] = [], tri: number[] = [], bone: number[] = [], pull: number[] = [];
+  const knot = (u: number, v: number) => { const i = v * (nx + 1) + u; if (id[i] < 0) { id[i] = at.length / 2; const x = x0 + (u / nx) * w, y = y0 + (v / ny) * h, list = top4(weigh(x, y)); at.push(x, y); for (let q = 0; q < 4; q++) { bone.push(list[q]?.[0] ?? 0); pull.push(list[q]?.[1] ?? 0); } } return id[i]; };
+  for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) if (used[v * nx + u]) { const a = knot(u, v), b = knot(u + 1, v), c = knot(u + 1, v + 1), d = knot(u, v + 1); if ((u + v) & 1) tri.push(a, b, c, a, c, d); else tri.push(a, b, d, b, c, d); }
+  return { at: Float32Array.from(at), tri: Uint16Array.from(tri), bone: Int8Array.from(bone), pull: Float32Array.from(pull) };
+}
+/** The four bones that pull most, adding up to one. */
+function top4(list: [number, number][]): [number, number][] { const some = list.filter((q) => q[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = some.reduce((a, q) => a + q[1], 0) || 1; return some.map(([b, v]) => [b, v / sum]); }
+
+/** The number of a bone by its name, or -1. */
+export const boneNamed = (name: string) => { const i = (BONES as readonly string[]).indexOf(name), t = /^tail(\d+)$/.exec(name); return i >= 0 ? i : t ? BONES.length + Number(t[1]) : -1; };
+/** Fits the nets to a face, with knots close enough for its features. The pictures stay as they are. */
+export function refit(cut: Parts, rig: Rig): Parts {
+  const f = rig.face; if (!f) return cut; const fine = Math.max(4, Math.min(tall(rig) / 46, f.size[0] / 7));
+  return { ...cut, parts: cut.parts.map((p): Part => { const tail = /^tail(\d+)$/.exec(p.name); if (p.name !== 'body' && !tail) return p; const part = tail ? Number(tail[1]) : 'body', step = tail ? Math.max(4, Math.min(tall(rig) / 46, f.size[0] / 4)) : fine; return { ...p, ...grid(p.skin[0], step, (x, y) => weigh(rig, part, x, y, 0, 0)) }; }) };
+}
+/** The parts with what the weight brush changed. */
+export const brushed = (cut: Parts, dabs: Dab[]): Parts => (dabs.length ? { ...cut, parts: cut.parts.map((p) => brush(p, dabs)) } : cut);
+function brush(p: Part, dabs: Dab[]): Part {
+  const mine = dabs.filter((d) => !d.part || d.part === p.name); if (!mine.length) return p; const n = p.at.length / 2, all = Array.from({ length: n }, (_, i) => { const m = new Map<number, number>(); for (let q = i * 4; q < i * 4 + 4; q++) if (p.pull[q]) m.set(p.bone[q], (m.get(p.bone[q]) ?? 0) + p.pull[q]); return m; }); let near: Set<number>[] | null = null;
+  for (const d of mine) {
+    const b = boneNamed(d.bone); if (b < 0 && d.way !== 'even') continue; const how = new Float32Array(n); for (let i = 0; i < n; i++) { const x = p.at[i * 2], y = p.at[i * 2 + 1]; let far = 1e9; for (let q = 0; q < d.points.length; q++) far = Math.min(far, toBone(x, y, d.points[Math.max(0, q - 1)], d.points[q])[0]); how[i] = d.strength * (1 - smooth(d.size * 0.35, d.size, far)); }
+    if (d.way === 'even') { if (!near) { near = Array.from({ length: n }, () => new Set<number>()); for (let t = 0; t < p.tri.length; t += 3) for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) if (a !== c) near[p.tri[t + a]].add(p.tri[t + c]); } for (let turn = 0; turn < 4; turn++) { const was = all.map((m) => new Map(m)); for (let i = 0; i < n; i++) { if (!how[i] || !near[i].size) continue; const m = new Map<number, number>(); for (const [k, v] of was[i]) m.set(k, v * (1 - how[i])); for (const j of near[i]) for (const [k, v] of was[j]) m.set(k, (m.get(k) ?? 0) + (v * how[i]) / near[i].size); all[i] = m; } } continue; }
+    for (let i = 0; i < n; i++) { if (!how[i]) continue; const m = all[i], own = m.get(b) ?? 0, to = d.way === 'more' ? own + (1 - own) * how[i] : own * (1 - how[i]), rest = 1 - own; if (rest < 1e-4 && to < 1) { const parent = PARENT(b); m.set(parent, 1 - to); } else for (const [k, v] of m) if (k !== b) m.set(k, (v * (1 - to)) / rest); m.set(b, to); }
+  }
+  const bone = new Int8Array(n * 4), pull = new Float32Array(n * 4); all.forEach((m, i) => top4([...m]).forEach(([b, v], q) => { bone[i * 4 + q] = b; pull[i * 4 + q] = v; })); return { ...p, bone, pull };
+}
+/** What a bone hangs on: that takes over where the brush takes a bone away. */
+const PARENT = (b: number) => { const name = BONES[b] as string | undefined; if (!name) return 0; if (name === 'chest' || /Thigh$/.test(name)) return 0; if (name === 'hips') return 1; if (/Fore$|Shin$|Sole$/.test(name)) return b - 1; return 1; };
 function half(s: Skin): Skin { const w = (s.w + 1) >> 1, h = (s.h + 1) >> 1, data = new Uint8ClampedArray(w * h * 4), at = (x: number, y: number, c: number) => (x < s.w && y < s.h ? s.data[(y * s.w + x) * 4 + c] : 0); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) data[(y * w + x) * 4 + c] = (at(2 * x, 2 * y, c) + at(2 * x + 1, 2 * y, c) + at(2 * x, 2 * y + 1, c) + at(2 * x + 1, 2 * y + 1, c)) / 4; return { x: s.x, y: s.y, w, h, k: s.k / 2, data }; }

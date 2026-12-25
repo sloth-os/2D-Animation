@@ -8,6 +8,7 @@ import type { Pixels } from '../src/engine/cutout.ts';
 import { newAsset, newProject } from '../src/engine/defaults.ts';
 import { angle, dist, JOINTS, type Rig } from '../src/engine/rig/bones.ts';
 import { findRig } from '../src/engine/rig/find.ts';
+import { PLAIN } from '../src/engine/rig/look.ts';
 import { ACTS, solve, stanceOf, type Act } from '../src/engine/rig/move.ts';
 import { BONES } from '../src/engine/rig/parts.ts';
 import { jointOn, reachFor } from '../src/engine/rig/pose.ts';
@@ -33,7 +34,7 @@ const RIG: Rig = {
   joints: { head: [150, 41], neck: [150, 135], hips: [150, 262], leftShoulder: [188, 165], leftElbow: [208, 227], leftHand: [229, 288], rightShoulder: [112, 165], rightElbow: [92, 227], rightHand: [71, 288], leftHip: [168, 270], leftKnee: [175, 355], leftFoot: [182, 440], rightHip: [132, 270], rightKnee: [125, 355], rightFoot: [118, 440] },
 };
 const puppet = (over: Partial<Puppet> = {}): Puppet => ({ type: 'puppet', assetId: 'a', width: W, height: H, rig: RIG, acts: [{ frame: 0, act: 'still', strength: 1, speed: 1 }], poses: [], life: 0, hold: 1, ...over });
-const drawn = paint(person), key = {}, show = (c: Puppet, frame = 0) => { const out = createCanvas(W, H), x = out.getContext('2d'); x.translate(W / 2, H / 2); drawPuppet(x as never, c, partsOf(key, c.rig, () => drawn.pixels), bonesFor(c, frame, 24, []), { shut: 0, open: 0, round: 0 }, sheet); return x.getImageData(0, 0, W, H).data; };
+const drawn = paint(person), key = {}, show = (c: Puppet, frame = 0) => { const out = createCanvas(W, H), x = out.getContext('2d'); x.translate(W / 2, H / 2); drawPuppet(x as never, c, partsOf(key, c.rig, () => drawn.pixels), bonesFor(c, frame, 24, []), { look: PLAIN, open: 0, round: 0 }, sheet); return x.getImageData(0, 0, W, H).data; };
 const unlike = (a: ArrayLike<number>, b: ArrayLike<number>) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] * a[i + 3] - b[i] * b[i + 3]) + Math.abs(a[i + 1] * a[i + 3] - b[i + 1] * b[i + 3]) > 60 * 255) n++; return n / (a.length / 4); };
 
 it('looks like its drawing as long as it stands still, and the same each time', () => {

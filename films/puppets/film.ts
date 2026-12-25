@@ -41,12 +41,20 @@ const c = await scene('Copied', 8, 'Hut'), copied = await t('copy_motion', { ass
 await play(c, 'Vixen', 'Fox', { x: 760, y: 650, height: 700 }, [{ at: 0, act: 'Duck and punch' }, { at: copied.seconds, act: 'cheer' }], 1);
 await t('add_media', { scene: c, asset: 'Fight', x: 1590, y: 300, width: 580, name: 'Where it comes from' });
 await say(c, 'This move is copied from a shot of the panda fight', 0.6, 5.6);
+// The same two drawings, close up. Their heads turn, their eyes look, their faces change, and still nothing is drawn anew.
+const d = await scene('Quiet talk', 14, 'Hut');
+await t('animate', { scene: d, layer: 'camera', keys: [{ at: 0, zoom: 1.02 }, { at: 14, zoom: 1.12 }] });
+await play(d, 'Cast', 'Sammy', { x: 560, y: 1010, height: 1500 }, [{ at: 0, act: 'breathe' }], 1); await t('animate', { scene: d, layer: 'Sammy', keys: [{ at: 0, scale_x: -1 }] });
+await play(d, 'Cast', 'Roise', { x: 1400, y: 1090, height: 1180 }, [{ at: 0, act: 'breathe' }, { at: 9.4, act: 'laugh' }, { at: 11.6, act: 'breathe' }], 2);
+await t('act_face', { scene: d, layer: 'Sammy', cues: [{ at: 0, turn: 0 }, { at: 1.4, turn: 16, nod: 4, look_x: 0.6 }, { at: 3.6, mood: 'happy' }, { at: 5, turn: -26, nod: -5, look_x: -0.6, look_y: -0.4, mood: 'thoughtful', takes: 0.6 }, { at: 7, mood: 'plain', turn: 14, nod: 5, look_x: 0.5, look_y: 0.2 }, { at: 8.6, mood: 'sly' }, { at: 9.8, mood: 'happy', nod: -6 }, { at: 12, turn: 0, nod: 0, look_x: 0, look_y: 0 }] });
+await t('act_face', { scene: d, layer: 'Roise', cues: [{ at: 0, turn: 30, look_x: 0.8, look_y: -0.2, takes: 0 }, { at: 1.8, turn: -8, look_x: -0.6, look_y: -0.3 }, { at: 3, mood: 'surprised' }, { at: 4.2, mood: 'happy', nod: 6 }, { at: 5.6, turn: 6, mood: 'worried', nod: 0 }, { at: 7.4, turn: -12, mood: 'plain', look_x: -0.6 }, { at: 8.9, mood: 'surprised', nod: -6 }, { at: 9.5, mood: 'plain' }, { at: 11.7, mood: 'joyful', nod: -4 }, { at: 12.8, mood: 'happy', turn: 12, look_x: 0, look_y: 0, nod: 0 }] });
+await say(d, 'The head turns and the face acts, from the same drawing', 0.5, 5);
 await t('add_sound', { music: 'happy', at: 0 }).catch((e: Error) => console.log(e.message));
 
 // The sheets have done their work, and are not kept in the film.
 for (const sheet of ['Cast', 'Vixen']) { const id = h.store.project.assets.find((a) => a.name === sheet)!.id; h.store.update('Tidy up', (d) => { d.assets = d.assets.filter((a) => a.id !== id); }); h.material.delete(id); }
 console.log('issues', await t('check_film')); console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)} s`); await h.flush();
 if (process.argv.includes('--film')) console.log(project);
-else if (process.argv.includes('--frames')) for (const [i, at] of [[0, 1], [0, 3.2], [0, 5.2], [0, 7], [0, 8.4], [1, 1], [1, 3], [1, 5.4], [1, 7], [2, 0.6], [2, 1.8], [2, 2.6], [2, 3.4], [2, 4.2], [2, 5], [2, 7]] as const) { const { data } = await h.renderFrame(i, Math.round(at * 24), 960); writeFileSync(`${out}-${i}-${at}.jpg`, Buffer.from(data, 'base64')); }
+else if (process.argv.includes('--frames')) for (const [i, at] of [[0, 1], [0, 3.2], [0, 5.2], [0, 7], [0, 8.4], [1, 1], [1, 3], [1, 5.4], [1, 7], [2, 0.6], [2, 1.8], [2, 2.6], [2, 3.4], [2, 4.2], [2, 5], [2, 7], [3, 0.6], [3, 2.4], [3, 3.4], [3, 4.8], [3, 6], [3, 8], [3, 9.2], [3, 10.4], [3, 12.4], [3, 13.5]] as const) { const { data } = await h.renderFrame(i, Math.round(at * 24), 960); writeFileSync(`${out}-${i}-${at}.jpg`, Buffer.from(data, 'base64')); }
 else { const height = Number(process.argv[process.argv.indexOf('--height') + 1]) || 720, t1 = Date.now(); await h.render(out, height); console.log(`rendered in ${((Date.now() - t1) / 1000).toFixed(1)} s`); }
 h.close(); process.exit(0);

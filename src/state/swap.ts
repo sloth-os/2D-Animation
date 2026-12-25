@@ -9,6 +9,7 @@ export const isUsed = (p: Project, id: string) => JSON.stringify([p.scenes, p.au
 function scaleRig(r: Rig, w: number, h: number) {
   const kx = w / r.size[0], ky = h / r.size[1], to = (p: Point): Point => [p[0] * kx, p[1] * ky]; r.size = [w, h]; for (const j in r.joints) r.joints[j as keyof Rig['joints']] = to(r.joints[j as keyof Rig['joints']]);
   r.tails = r.tails.map((t) => ({ ...t, base: to(t.base), tip: to(t.tip) })); r.eyes = r.eyes.map((e) => ({ at: to(e.at), size: e.size * ky })); if (r.mouth) r.mouth = { at: to(r.mouth.at), size: r.mouth.size * kx };
+  if (r.face) r.face = { at: to(r.face.at), size: to(r.face.size), nose: to(r.face.nose) }; if (r.dabs) r.dabs = r.dabs.map((d) => ({ ...d, points: d.points.map(to), size: d.size * ky }));
 }
 /** Put a new version of some material wherever the old one was, in one step. What it is placed as keeps its width; a new shape changes the height. */
 export function swapAsset(d: Draft<Project>, old: Asset, fresh: Asset) {

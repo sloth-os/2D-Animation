@@ -5,9 +5,12 @@ import { uid, newAsset, newClip, newProject } from './engine/defaults.ts';
 import { filmLength, locate, spans } from './engine/film.ts';
 import { mouthFromAudio } from './engine/lipsync.ts';
 import { mixdown } from './engine/mix.ts';
-import { caption, renderFilm, renderScene, videosAt } from './engine/render.ts';
+import { caption, layerMatrix, renderFilm, renderScene, videosAt } from './engine/render.ts';
+import type { Dab } from './engine/rig/bones.ts';
+import { boneNamed } from './engine/rig/parts.ts';
+import { bonesFor, drawWeights, faceFor, heldFrame, partsOf, placed } from './engine/rig/puppet.ts';
 import { sanitize } from './engine/sanitize.ts';
-import type { Asset, BrushTool, Project, Provenance, Scene } from './engine/types.ts';
+import type { Asset, BrushTool, Layer, Project, Provenance, Scene } from './engine/types.ts';
 import { blobToDataUri, GatewayClient, type GatewayModel, type GatewayVoice, type Modality } from './gateway/client.ts';
 import { JobQueue, type Job } from './gateway/jobs.ts';
 import { placeResult, voiceLine } from './gateway/place.ts';
@@ -32,7 +35,7 @@ export type ToolName = 'select' | BrushTool | 'pan';
 export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
-  tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null;
+  tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null; /** The weight brush, while it is in hand. */ weights: { bone: string; way: Dab['way']; size: number; strength: number } | null;
   playing: false | 'scene' | 'film'; loop: boolean; left: 'library' | 'material' | 'sound' | 'generate'; right: 'inspect' | 'crew' | 'script';
   dialog: Dialog; toast: { text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } } | null;
 }
@@ -59,7 +62,7 @@ export class Studio implements GatewayHost {
   store = new Store();
   media = new Media();
   ui: Ui = {
-    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, playing: false, loop: true,
+    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, playing: false, loop: true,
     left: 'library', right: 'inspect', dialog: null, toast: null,
   };
   settings: Settings = structuredClone(DEFAULTS);
@@ -358,7 +361,7 @@ export class Studio implements GatewayHost {
   }
 
   // Editing -----------------------------------------------------------------------------------------------------
-  select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, fixing: null, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
+  select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, fixing: null, weights: null, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
   /** True while the playhead sits where a scene can be seen whole, and nobody has moved it. Then playing starts from the scene's beginning. */
   private resting = false;
   /** Look at a scene. One whose layers all arrive would be blank on its first frame, so it is shown in the middle. */
@@ -423,6 +426,12 @@ export class Studio implements GatewayHost {
     if (u.playing === 'film') renderFilm(ctx, p, this.filmFrame, this.media, { scale });
     else renderScene(ctx, p, index, u.frame, this.media, { scale, live, ignoreCamera: u.showCamera && !u.playing, ...(drawing && { onion: { layerId: this.layer!.id, before: 2, after: 1 } }) });
     if (u.playing !== 'film' && p.captions && !u.showCamera) caption(ctx, p, film, scale);
+    const l = this.layer; if (u.weights && !u.playing && l?.content.type === 'puppet') { const order = this.puppetParts(l); if (order) { const [w, h] = l.content.rig.size; ctx.save(); ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.transform(...layerMatrix(p, this.scene, l, u.frame, u.showCamera)); ctx.scale(l.content.width / w, l.content.height / h); ctx.translate(-w / 2, -h / 2); drawWeights(ctx, order, boneNamed(u.weights.bone)); ctx.restore(); } }
+  }
+  /** The parts of a puppet as they stand at this moment, in dots of its drawing. */
+  puppetParts(l: Layer) {
+    const c = l.content; if (c.type !== 'puppet') return null; const image = this.media.image(c.assetId); if (!image) return null; const [w, h] = c.rig.size, fps = this.project.fps, own = heldFrame(c, Math.max(0, this.ui.frame - l.start));
+    const parts = partsOf(image as object, c.rig, () => { const s = this.media.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }); return placed(c, parts, bonesFor(c, own, fps, this.project.motions ?? []), faceFor(c, own, fps, 0), [1, 0, 0, 1, 0, 0]);
   }
   async renderFrame(index: number, frame: number, width: number): Promise<ToolImage> {
     const p = this.project, scale = width / p.width;

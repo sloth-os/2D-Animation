@@ -9,7 +9,7 @@ import { drawIcon } from './motion/icon.ts';
 import { lookFor, mix, paint, themed } from './motion/theme.ts';
 import { FONTS } from './fonts.ts';
 import { drawProp, PROPS } from './props.ts';
-import { bonesFor, drawPuppet, heldFrame, partsOf } from './rig/puppet.ts';
+import { bonesFor, drawPuppet, faceFor, heldFrame, partsOf } from './rig/puppet.ts';
 import { celAt, drawStroke, strokesBounds } from './strokes.ts';
 import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
 
@@ -256,8 +256,8 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
     case 'puppet': {
       const image = res.image(c.assetId); if (!image) { missing(ctx, c, 'Picture is not on this device'); break; }
       const at = heldFrame(c, own), [w, h] = c.rig.size, parts = partsOf(image as object, c.rig, () => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); });
-      const blink = (seconds + (hash(layer.id) % 10) * 0.37) % 3.7, mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null;
-      drawPuppet(ctx, c, parts, bonesFor(c, at, project.fps, project.motions ?? []), { shut: c.life > 0 && blink < 0.17 ? 1 - Math.abs(blink - 0.085) / 0.085 : 0, open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, (a, b) => res.createCanvas(a, b));
+      const mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null;
+      drawPuppet(ctx, c, parts, bonesFor(c, at, project.fps, project.motions ?? []), { look: faceFor(c, at, project.fps, hash(layer.id) % 10), open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, (a, b) => res.createCanvas(a, b));
       break;
     }
     case 'video': {
