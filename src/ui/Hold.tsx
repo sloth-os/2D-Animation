@@ -16,7 +16,7 @@ export function HoldPanel({ layer }: { layer: Layer }) {
     <Select label="Held by" value={by?.id ?? ''} options={[{ id: '', name: 'Nobody' }, ...who.map((l) => ({ id: l.id, name: l.name }))]} onChange={(v) => (v || !by ? take(v) : putDown())} />
     {by && <><div class="chips pick">{CARRIES.map((w) => <button type="button" key={w} class={w === now!.way ? 'on' : ''} aria-pressed={w === now!.way} onClick={() => take(by.id, { way: w })}>{WAYS[w]}</button>)}</div>
       <div class="two"><Select label="Hand" value={now!.hand} options={{ left: 'Its left', right: 'Its right', both: 'Both' }} onChange={(v) => take(by.id, { hand: v })} /><Select label="In the hand it" value={layer.held!.turn} options={TURNS} onChange={(v) => change('Turn in the hand', (h) => { h.turn = v as Held['turn']; })} /></div>
-      <p class="hint">Drag it on the stage to hold it at another place.</p></>}
+      <p class="hint">Drag it on the stage to hold it at another place. A change takes a moment, so go on a few frames to see it.</p></>}
     {short.length > 0 && <p class="hint">{`${short[0].who} is ${short[0].by} pixels short of it at ${(short[0].frame / fps).toFixed(1)} s. Move one closer.`}</p>}
     {all.length > 0 && <div class="row-buttons"><Button onClick={() => { editLayer(layer.id, 'Out of all hands', (l) => { delete l.held; }); studio.note(`${nice(layer.name)} is in nobody’s hand any more.`); }}>Out of all hands</Button></div>}
   </section>;
