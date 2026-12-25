@@ -19,6 +19,8 @@ import { db, sweepBlobs, type FilmRecord, type StoredBlob } from './storage/db.t
 import { packFilm, unpackFilm } from './storage/package.ts';
 import { assetFile, kindOfName, TYPES, ending } from './storage/kinds.ts';
 import { Shelf, type ShelfFile } from './storage/shelf.ts';
+import { idIn, Keeper, shownName, type Newer } from './storage/keeper.ts';
+import { cleanAddress, locked, NO_STORE, placeFor, serverKey, tryStore, type RelayInfo, type StoreSettings } from './storage/remote.ts';
 import { swapAsset } from './state/swap.ts';
 import { Desk } from './review/desk.ts';
 import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
@@ -35,12 +37,14 @@ export interface Ui {
 }
 export interface Settings {
   gatewayUrl: string; gatewayKey: string; brain: BrainSettings; rememberKeys: boolean; askBeforeSpending: boolean; mcpServers: McpServerSettings[]; mcpOn: boolean;
+  /** Where the material of all films is kept. */
+  store: StoreSettings;
 }
-export interface Companion { version: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[]; /** The asset folder this server keeps, and how other programs reach it. */ files?: { on: boolean; why: string; address: string; password: boolean; write: boolean; film: boolean } }
+export interface Companion { version: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[]; /** The asset folder this server keeps, and how other programs reach it. */ files?: { on: boolean; why: string; address: string; password: boolean; write: boolean; film: boolean }; /** What it can do to reach somebody else's WebDAV server. */ webdav?: RelayInfo }
 export type GatewayState = { status: 'off' | 'checking' | 'on' | 'unreachable'; detail: string; models: GatewayModel[]; voices: GatewayVoice[] };
 
 const DEFAULTS: Settings = {
-  gatewayUrl: '', gatewayKey: '', brain: { brain: 'local', model: '', key: '', baseUrl: 'http://localhost:11434/v1', images: false }, rememberKeys: false, askBeforeSpending: true, mcpServers: [], mcpOn: true,
+  gatewayUrl: '', gatewayKey: '', brain: { brain: 'local', model: '', key: '', baseUrl: 'http://localhost:11434/v1', images: false }, rememberKeys: false, askBeforeSpending: true, mcpServers: [], mcpOn: true, store: NO_STORE,
 };
 
 /** The frame at which a scene looks like itself: its middle when its layers build up, else its first. */
@@ -62,11 +66,15 @@ export class Studio implements GatewayHost {
   calls: { at: number; name: string; ok: boolean }[] = [];
   mcpStatus = new Map<string, string>();
   team: Team | null = null;
-  /** The asset folder on the studio's server, when there is one. */
+  /** The folder that films share: on the person's WebDAV server if they chose one, or else on the studio's own server. */
   shelf: Shelf | null = null;
+  /** Saves all material on the person's WebDAV server, and catches up after an outage. */
+  keeper: Keeper | null = null;
+  /** Why their server is not in use though they chose it. */
+  storeWhy = '';
   desk = new Desk(this);
   /** Material whose file in the asset folder has changed since it was taken from there. */
-  newer: { asset: Asset; file: ShelfFile }[] = [];
+  newer: Newer[] = [];
   approvals: (Approval & { answer: (ok: boolean) => void })[] = [];
   saveState: 'saved' | 'saving' | 'failed' = 'saved';
   jobs: JobQueue;
@@ -79,6 +87,7 @@ export class Studio implements GatewayHost {
   private frameHost: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 
   constructor() {
+    this.media.absent = async (a) => (this.keeper ? this.keeper.fetch(a) : null);
     this.jobs = new JobQueue({
       client: () => this.client, film: () => this.store.project, save: (blob, meta, filmId) => this.keep(blob, meta, filmId),
       finished: (job, assets) => { placeResult(this.store, job, assets, this.media.sound); this.note(`"${job.title}" is ready.`); },
@@ -108,11 +117,13 @@ export class Studio implements GatewayHost {
   // Starting up -------------------------------------------------------------------------------------------------
   async start() {
     const saved = await db.get<Partial<Settings>>('settings', 'settings').catch(() => undefined);
-    if (saved) this.settings = { ...this.settings, ...saved, brain: { ...this.settings.brain, ...saved.brain } };
+    if (saved) this.settings = { ...this.settings, ...saved, brain: { ...this.settings.brain, ...saved.brain }, store: { ...NO_STORE, ...saved.store } };
     const last = await db.get<string>('settings', 'lastFilm').catch(() => undefined), film = last ? await db.get<FilmRecord>('films', last).catch(() => undefined) : undefined;
     if (film) try { await this.open(film.project, false); } catch (error) { console.error(error); this.note(`"${film.name}" could not be opened. It is still kept here.`, 'error'); this.set({ sceneId: this.project.scenes[0].id, dialog: 'films' }); } else this.set({ sceneId: this.project.scenes[0].id, dialog: 'films' });
     await this.jobs.restore().catch(() => {});
-    await this.findCompanion();
+    await this.findCompanion(); this.openStore();
+    const back = () => this.keeper?.poke(), seen = () => { if (document.visibilityState === 'visible') this.keeper?.glance(); };
+    window.addEventListener('online', back); document.addEventListener('visibilitychange', seen);
     void this.connectGateway(); void this.connectServers(); this.connectMcpClients();
     window.addEventListener('online', () => void this.connectGateway());
     window.addEventListener('pagehide', () => void this.saveNow());
@@ -120,14 +131,72 @@ export class Studio implements GatewayHost {
   private async findCompanion() {
     try {
       const r = await fetch('/studio/info', { signal: AbortSignal.timeout(4000) }), body = r.ok && /json/.test(r.headers.get('content-type') ?? '') ? await r.json() : null;
-      if (body?.studio === '2d-animation') { this.companion = body; this.shelf = body.files?.on ? new Shelf(body.files.address) : null; }
+      if (body?.studio === '2d-animation') { this.companion = body; }
     } catch { /* a static site, or offline */ }
     this.emit();
   }
   async saveSettings(patch: Partial<Settings>) {
     this.settings = { ...this.settings, ...patch }; this.emit();
-    const s = this.settings, clean: Settings = s.rememberKeys ? s : { ...s, gatewayKey: '', brain: { ...s.brain, key: '' }, mcpServers: s.mcpServers.map(({ token: _t, ...x }) => x) };
+    const s = this.settings, store = s.store.remember ? s.store : { ...s.store, secret: '' }, clean: Settings = s.rememberKeys ? { ...s, store } : { ...s, store, gatewayKey: '', brain: { ...s.brain, key: '' }, mcpServers: s.mcpServers.map(({ token: _t, ...x }) => x) };
     await db.set('settings', clean).catch(() => {});
+  }
+
+  // Where material is kept ------------------------------------------------------------------------------------------
+  private storePlace(store: StoreSettings) { return placeFor(store, this.companion?.webdav ?? null, location); }
+  /** Start using the chosen place. The browser's own storage always works and holds a copy. */
+  private openStore() {
+    this.keeper?.stop(); this.keeper = null; this.newer = []; this.storeWhy = ''; const store = this.settings.store, own = this.companion?.files;
+    this.shelf = own?.on ? new Shelf(own.address) : null;
+    if (store.where !== 'browser') {
+      this.shelf = null;
+      if (locked(store)) this.storeWhy = store.auth === 'token' ? 'Enter the access token again to go on saving there.' : 'Enter the password again to go on saving there.';
+      else try {
+        const shelf = new Shelf(this.storePlace(store)); this.shelf = shelf;
+        this.keeper = new Keeper({
+          shelf, server: serverKey(store, this.companion?.webdav ?? null),
+          notes: { all: () => db.all('sync'), put: (x) => db.put('sync', x), delete: (id) => db.delete('sync', id) },
+          blobs: { get: (id) => db.get<StoredBlob>('blobs', id).then((b) => b?.blob), put: (id, blob) => this.putBlob(id, blob), delete: (id) => db.delete('blobs', id), keys: () => db.keys('blobs').then((k) => k.map(String)) },
+          wanted: async () => [...this.project.assets, ...(await db.all<FilmRecord>('films')).filter((f) => f.id !== this.project.id).flatMap((f) => f.project.assets)],
+          changed: () => { const k = this.keeper; if (k) this.newer = k.newer.filter((n) => this.project.assets.some((a) => a.id === n.asset.id)); if (k?.state === 'saved') void this.refetch(); this.emit(); },
+          alone: navigator.locks ? (work) => navigator.locks.request('2d-animation-studio-sync', { ifAvailable: true }, async (lock) => { if (!lock) return false; await work(); return true; }) : undefined,
+        });
+        // What still has to go to the server must not be swept away by a browser that is short of room.
+        void navigator.storage?.persist?.().catch(() => {}); void this.keeper.sync(); void this.refetch();
+      } catch (e) { this.storeWhy = e instanceof Error ? e.message : 'Your server cannot be used.'; }
+    }
+    this.emit();
+  }
+  /** May files be put into the shared folder? */
+  get canFile() { return !!this.keeper || (!!this.shelf && !!this.companion?.files?.write); }
+  /** Try a place, and use it if it works. Throws a sentence that says what is wrong. */
+  async chooseStore(store: StoreSettings, progress?: (text: string) => void) {
+    if (store.where !== 'browser') {
+      if (locked(store)) throw new Error(store.auth === 'token' ? 'Enter the access token.' : 'Enter the password.');
+      const place = this.storePlace(store); progress?.('Trying the folder…'); await tryStore(new Shelf(place), !place.own && !place.base.startsWith('/'), this.companion?.webdav ?? null); if (store.where === 'webdav') store = { ...store, url: cleanAddress(store.url).href };
+    } else if (this.settings.store.where !== 'browser') {
+      if (this.keeper?.parcelCount) throw new Error('A finished video is still waiting to go to the server. Let it go there first.');
+      const have = new Set((await db.keys('blobs')).map(String)), away = [...this.project.assets, ...(await this.films()).flatMap((f) => f.project.assets)].some((a) => !have.has(a.id));
+      if (away) { if (!this.keeper) throw new Error('Some material is only on your server. Sign in there first, so that it can come back.'); const lost = await this.keeper.bringBack((n, all) => progress?.(`Bringing back ${n} of ${all} files…`)); if (lost.length) this.note(`Not on the server any more: ${lost.slice(0, 3).join(', ')}${lost.length > 3 ? '…' : ''}`, 'error'); }
+    }
+    await this.saveSettings({ store }); this.openStore();
+  }
+  /** Material of the open film that was missing here, once the server is back. */
+  private async refetch() { const again = this.project.assets.filter((a) => this.media.failed.has(a.id)); if (again.length) await Promise.all(again.map((a) => this.media.ensure(a))); }
+  private async putBlob(id: string, blob: Blob) {
+    try { await db.put('blobs', { id, blob } as StoredBlob); }
+    catch (e) {
+      // The browser is full. Copies that the server certainly has can go.
+      if (!this.keeper || !(await this.keeper.makeRoom(blob.size * 2, new Set(this.project.assets.map((a) => a.id))).catch(() => 0))) throw e; await db.put('blobs', { id, blob } as StoredBlob);
+    }
+  }
+  /** Material from the browser, or from the server when it is only there. */
+  async material(a: Asset): Promise<Blob | null> { return (await db.get<StoredBlob>('blobs', a.id))?.blob ?? await this.keeper?.fetch(a) ?? null; }
+  /** File a finished video or a review. It waits in the browser while the server is away. */
+  async deliver(path: string, blob: Blob): Promise<{ path: string; waiting: boolean }> {
+    if (!this.shelf) throw new Error(this.storeWhy || 'There is no folder for this.'); if (!this.keeper) return { ...(await this.shelf.put(path, blob, true)), waiting: false };
+    // While the server is away nobody can tell which names are taken, so the time makes the name new.
+    const taken = await this.shelf.about(path).catch(() => undefined), t = new Date(), two = (n: number) => String(n).padStart(2, '0');
+    return this.keeper.post(taken === null ? path : path.replace(/(\.[^./]+)?$/, ` ${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())} ${two(t.getHours())}.${two(t.getMinutes())}.${two(t.getSeconds())}$1`), blob);
   }
 
   // Films -------------------------------------------------------------------------------------------------------
@@ -167,28 +236,28 @@ export class Studio implements GatewayHost {
   }
   async pack(): Promise<Blob> {
     const material = new Map<string, Uint8Array>();
-    for (const a of this.project.assets) { const s = await db.get<StoredBlob>('blobs', a.id); if (s) material.set(a.id, new Uint8Array(await s.blob.arrayBuffer())); }
+    for (const a of this.project.assets) { const blob = await this.material(a).catch(() => null); if (blob) material.set(a.id, new Uint8Array(await blob.arrayBuffer())); }
     return new Blob([packFilm(this.project, material) as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
   }
   /** `copy` opens it as a film of its own, so that an earlier copy keeps its changes. */
   async openFile(file: Blob, copy = false) {
     const { project, material, missing } = unpackFilm(new Uint8Array(await file.arrayBuffer()));
-    for (const a of project.assets) { const bytes = material.get(a.id); if (bytes) await db.put('blobs', { id: a.id, blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime }) } as StoredBlob); }
-    await this.open(copy ? { ...project, id: uid('prj') } : project);
+    for (const a of project.assets) { const bytes = material.get(a.id); if (bytes) await this.putBlob(a.id, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime })); }
+    await this.open(copy ? { ...project, id: uid('prj') } : project); this.keeper?.poke();
     if (missing.length) this.note(`This file does not hold: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}`, 'error');
   }
 
   // Material ----------------------------------------------------------------------------------------------------
-  private async keep(blob: Blob, meta: { name: string; kind: Asset['kind']; provenance: Provenance }, filmId = this.project.id): Promise<Asset> {
+  private async keep(blob: Blob, meta: { name: string; kind: Asset['kind']; provenance: Provenance }, filmId = this.project.id, file?: ShelfFile): Promise<Asset> {
     const asset = newAsset({ ...meta, mime: blob.type, size: blob.size, ...(await measure(blob, meta.kind)) });
-    await db.put('blobs', { id: asset.id, blob } as StoredBlob);
+    await this.putBlob(asset.id, blob); if (file) await this.keeper?.adopt(asset.id, file);
     if (filmId === this.project.id) { await this.media.ensure(asset); this.store.update(`Add ${asset.name}`, (d) => { d.assets.push(asset); }); }
     else {
       // The person moved on to another film while this was being made: file it with the film that asked.
       const record = await db.get<FilmRecord>('films', filmId);
       if (record) await db.put('films', { ...record, project: { ...record.project, assets: [...record.project.assets, asset] } } as FilmRecord);
     }
-    return asset;
+    this.keeper?.poke(); return asset;
   }
   async importFiles(files: Iterable<File>, place = true) {
     for (const file of files) {
@@ -204,8 +273,8 @@ export class Studio implements GatewayHost {
   /** Take a file from the asset folder into the film. It remembers where it came from, so a new version there can take its place. */
   async takeFile(file: ShelfFile) {
     const kind = kindOfName(file.name); if (!kind) { this.note(`"${file.name}" is not a picture, sound or video.`, 'error'); return; }
-    const had = this.project.assets.find((a) => a.provenance.file?.path === file.path && a.provenance.file.etag === file.etag); if (had) { this.placeAsset(had); return; }
-    const { blob, etag } = await this.shelf!.get(file.path); this.placeAsset(await this.keep(new Blob([blob], { type: TYPES[ending(file.name)] }), { name: file.name.replace(/\.[^.]+$/, ''), kind, provenance: { origin: 'imported', file: { path: file.path, etag: etag || file.etag } } }));
+    const id = this.keeper && idIn(file.name), had = this.project.assets.find((a) => a.id === id || (a.provenance.file?.path === file.path && a.provenance.file.etag === file.etag)); if (had) { this.placeAsset(had); return; }
+    const { blob } = await this.shelf!.get(file.path, file.size); this.placeAsset(await this.keep(new Blob([blob], { type: TYPES[ending(file.name)] }), { name: shownName(file.name).replace(/\.[^.]+$/, ''), kind, provenance: { origin: 'imported', file: { path: file.path, etag: file.etag } } }, this.project.id, file));
   }
   /** Put some material into the asset folder, for other films and other programs. */
   async giveFile(asset: Asset) {
@@ -216,6 +285,7 @@ export class Studio implements GatewayHost {
   }
   /** Which files of the asset folder that this film uses have changed there? */
   async lookForNewer() {
+    if (this.keeper) { await this.keeper.sync(); return; }
     const from = this.shelf ? this.project.assets.filter((a) => a.provenance.file) : [], found: typeof this.newer = [];
     for (const asset of from) { const file = await this.shelf!.about(asset.provenance.file!.path).catch(() => null); if (file && !file.folder && file.etag !== asset.provenance.file!.etag) found.push({ asset, file }); }
     this.newer = found; this.emit();
@@ -224,8 +294,8 @@ export class Studio implements GatewayHost {
   async takeNewer() {
     const swaps: { old: Asset; fresh: Asset }[] = [];
     for (const { asset, file } of this.newer) try {
-      const { blob, etag } = await this.shelf!.get(file.path), kind = kindOfName(file.name); if (kind !== asset.kind) continue; const typed = new Blob([blob], { type: TYPES[ending(file.name)] });
-      const fresh = newAsset({ name: asset.name, kind, mime: typed.type, size: typed.size, provenance: { ...asset.provenance, file: { path: file.path, etag: etag || file.etag } }, ...(await measure(typed, kind)) }); await db.put('blobs', { id: fresh.id, blob: typed } as StoredBlob); await this.media.ensure(fresh); swaps.push({ old: asset, fresh });
+      const { blob } = await this.shelf!.get(file.path, file.size), kind = kindOfName(file.name); if (kind !== asset.kind) continue; const typed = new Blob([blob], { type: TYPES[ending(file.name)] });
+      const fresh = newAsset({ name: asset.name, kind, mime: typed.type, size: typed.size, provenance: { ...asset.provenance, file: { path: file.path, etag: file.etag } }, ...(await measure(typed, kind)) }); await this.putBlob(fresh.id, typed); await this.keeper?.adopt(fresh.id, file); await this.media.ensure(fresh); swaps.push({ old: asset, fresh });
     } catch (e) { this.note(`"${file.name}" could not be updated${e instanceof Error ? `: ${e.message}` : '.'}`, 'error'); }
     if (swaps.length) { this.store.update('Update from the asset folder', (d) => { for (const { old, fresh } of swaps) swapAsset(d, old, fresh); }); this.note(swaps.length === 1 ? `"${swaps[0].fresh.name}" is up to date everywhere.` : `${swaps.length} files are up to date everywhere.`, 'info', { label: 'Undo', run: () => this.store.undo() }); }
     await this.lookForNewer();
@@ -269,8 +339,8 @@ export class Studio implements GatewayHost {
     } finally { worker.terminate(); }
   };
   async assetUri(id: string) {
-    const stored = await db.get<StoredBlob>('blobs', id);
-    if (!stored) throw new Error(`There is no material "${id}" on this device.`);
+    const asset = this.project.assets.find((a) => a.id === id), blob = asset ? await this.material(asset) : (await db.get<StoredBlob>('blobs', id))?.blob;
+    if (!blob) throw new Error(`There is no material "${id}" on this device.`); const stored = { blob };
     // Picture and video models read pixels only.
     const img = stored.blob.type === 'image/svg+xml' && this.media.image(id);
     if (img) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d')!.drawImage(img, 0, 0); return c.toDataURL('image/png'); }

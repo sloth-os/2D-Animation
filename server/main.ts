@@ -21,7 +21,8 @@ const HELP = `2D Animation Studio
                                               --look the model in LLM_BASE_URL looks at pictures from it
 
 Environment: HOST, PORT, STUDIO_ALLOWED_HOSTS, MM_GATEWAY_URL, MM_GATEWAY_KEY, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, STUDIO_MCP_SERVERS,
-             STUDIO_FILES, STUDIO_DAV (on, read, off), STUDIO_DAV_USER, STUDIO_DAV_PASSWORD`;
+             STUDIO_FILES, STUDIO_DAV (on, read, off), STUDIO_DAV_USER, STUDIO_DAV_PASSWORD,
+             STUDIO_WEBDAV_URL, STUDIO_WEBDAV_USER, STUDIO_WEBDAV_PASSWORD, STUDIO_WEBDAV_TOKEN, STUDIO_WEBDAV_HOSTS`;
 
 async function main() {
   const args = process.argv.slice(2), config = readConfig(), at = args.indexOf('--film'), film = at >= 0 ? args[at + 1] : undefined;

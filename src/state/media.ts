@@ -17,6 +17,8 @@ export class Media implements Resources {
   private pool: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }[] = [];
   private used = 0;
   failed = new Map<string, string>();
+  /** Brings material that is not in this browser from where else it is kept. */
+  absent: ((asset: Asset) => Promise<Blob | null>) | null = null;
 
   subscribe(fn: () => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private changed() { for (const fn of [...this.listeners]) fn(); }
@@ -73,9 +75,9 @@ export class Media implements Resources {
     if (!work) {
       work = (async () => {
         try {
-          const stored = await db.get<StoredBlob>('blobs', asset.id);
-          if (!stored) throw new Error('not on this device');
-          await this.decode(asset, stored.blob); this.failed.delete(asset.id);
+          const blob = (await db.get<StoredBlob>('blobs', asset.id))?.blob ?? await this.absent?.(asset);
+          if (!blob) throw new Error('not on this device');
+          await this.decode(asset, blob); this.failed.delete(asset.id);
         } catch (error) { this.failed.set(asset.id, error instanceof Error ? error.message : String(error)); }
         this.loading.delete(asset.id); this.changed();
       })();

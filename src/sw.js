@@ -1,6 +1,6 @@
 /* Keeps the whole app on the device. The build fills in the version and the list of files. */
 const VERSION = '__VERSION__', CACHE = `studio-${VERSION}`, FILES = __FILES__;
-const SERVER = /^\/(mcp|studio|bridge|gateway|llm|mcp-out|dav)(\/|$)/;
+const SERVER = /^\/(mcp|studio|bridge|gateway|llm|mcp-out|dav|dav-out)(\/|$)/;
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('studio-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

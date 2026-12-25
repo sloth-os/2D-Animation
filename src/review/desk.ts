@@ -42,7 +42,7 @@ export class Desk {
   private async keep() {
     if (!this.review) return; if (this.subject.kind === 'film') { await db.set(`review:${this.s.project.id}`, this.review).catch(() => {}); return; }
     // Beside a deliverable, the review is a file too, so that whoever gets the folder gets both.
-    if (this.subject.path && this.s.shelf) { const { reviewPage } = await import('./review.ts'), name = this.subject.path.replace(/\.[^.]+$/, ''); await this.s.shelf.put(`${name}.review.html`, new Blob([reviewPage(this.review)], { type: 'text/html' })).catch((e) => { this.error = `The review could not be saved beside the file: ${e.message}`; }); await this.s.shelf.put(`${name}.review.json`, new Blob([JSON.stringify(this.review)], { type: 'application/json' })).catch(() => {}); }
+    if (this.subject.path && this.s.shelf) { const { reviewPage } = await import('./review.ts'), name = this.subject.path.replace(/\.[^.]+$/, ''); const put = (path: string, blob: Blob): Promise<unknown> => (this.s.keeper ? this.s.keeper.post(path, blob) : this.s.shelf!.put(path, blob)); await put(`${name}.review.html`, new Blob([reviewPage(this.review)], { type: 'text/html' })).catch((e) => { this.error = `The review could not be saved beside the file: ${e.message}`; }); await put(`${name}.review.json`, new Blob([JSON.stringify(this.review)], { type: 'application/json' })).catch(() => {}); }
   }
   async page() { const { reviewPage } = await import('./review.ts'); return new Blob([reviewPage(this.review!)], { type: 'text/html' }); }
   /** The open findings in words, for the crew to work on. */

@@ -14,6 +14,8 @@ services:
       LLM_MODEL: ${LLM_MODEL:-}
       # Set a password to open the asset folder at http://localhost:5178/dav/ in Finder, Explorer and other programs.
       STUDIO_DAV_PASSWORD: ${STUDIO_DAV_PASSWORD:-}
+      # WebDAV servers, such as your Nextcloud, that Settings may name for saving material: cloud.example.com
+      STUDIO_WEBDAV_HOSTS: ${STUDIO_WEBDAV_HOSTS:-}
     volumes: ["studio-files:/films/studio"]
     depends_on: [mm-gateway]
   mm-gateway:

@@ -5,23 +5,28 @@ export interface FilmRecord { id: string; name: string; updatedAt: number; secon
 export interface StoredBlob { id: string; blob: Blob }
 
 const NAME = '2d-animation-studio', VERSION = 1;
-export type StoreName = 'films' | 'blobs' | 'jobs' | 'settings';
-let opened: Promise<IDBDatabase> | null = null;
+/** What is saved on a server is written down in a database of its own, so that a tab with an older studio keeps working. */
+const SYNC = `${NAME}-sync`;
+export type StoreName = 'films' | 'blobs' | 'jobs' | 'settings' | 'sync';
+const databases = new Map<string, Promise<IDBDatabase>>();
 
-function open(): Promise<IDBDatabase> {
-  return opened ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, VERSION), wait = setTimeout(() => { opened = null; reject(new Error('The browser’s storage does not answer.')); }, 5000);
+function open(name: string): Promise<IDBDatabase> {
+  let opened = databases.get(name); if (opened) return opened;
+  opened = new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, VERSION), wait = setTimeout(() => { databases.delete(name); reject(new Error('The browser’s storage does not answer.')); }, 5000);
     request.onupgradeneeded = () => {
       const db = request.result;
+      if (name === SYNC) { db.createObjectStore('sync', { keyPath: 'id' }); return; }
       for (const name of ['films', 'blobs', 'jobs']) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' });
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings');
     };
-    request.onsuccess = () => { clearTimeout(wait); request.result.onversionchange = () => { request.result.close(); opened = null; }; resolve(request.result); };
-    request.onerror = () => { clearTimeout(wait); opened = null; reject(request.error); };
+    request.onsuccess = () => { clearTimeout(wait); request.result.onversionchange = () => { request.result.close(); databases.delete(name); }; resolve(request.result); };
+    request.onerror = () => { clearTimeout(wait); databases.delete(name); reject(request.error); };
   });
+  databases.set(name, opened); return opened;
 }
 async function run<T>(name: StoreName, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
-  const db = await open();
+  const db = await open(name === 'sync' ? SYNC : NAME);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(name, mode), request = fn(tx.objectStore(name));
     // A write is safe only once its transaction completes.

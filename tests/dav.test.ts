@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.ts';
 import { readConfig } from '../server/config.ts';
 import { davState } from '../server/dav/dav.ts';
-import { BadXml, parseXml } from '../server/dav/xml.ts';
+import { BadXml, parseXml } from '../src/storage/xml.ts';
 import { Headless } from '../server/headless.ts';
 import { runTool, allTools } from '../src/tools/registry.ts';
 

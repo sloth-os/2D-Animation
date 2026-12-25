@@ -85,6 +85,8 @@ A request becomes a job in IndexedDB before it is sent, with its own idempotency
 
 **The film owns its material, and the folder is a place to work.** A film keeps its own copy of every file, so it opens anywhere. It remembers the path and version in the asset folder, and offers the new version when that changes. Nothing changes in a film by itself. See [the asset folder](FILES.md).
 
+**The server is a second home, and the browser the first.** With a WebDAV server chosen, material is written to the browser at once and to the server later. There is no queue on disk: `src/storage/keeper.ts` lists the server's folders, compares them with the films, and sends what is missing. So a closed tab, a restored server or a lost answer all end the same way. Notes about what was seen on the server only save work, and may be lost. See [files](FILES.md#your-own-webdav-server).
+
 **WebDAV by hand.** The part of the standard that file managers use is small, and what matters is how they misuse it: temporary files, renames and deletes in the middle of a save. A package would have hidden that and brought its own storage.
 
 ## Safety
@@ -92,6 +94,7 @@ A request becomes a job in IndexedDB before it is sent, with its own idempotency
 - The server listens on this computer only. It refuses other hosts and other origins, so no website can reach it through the browser.
 - The relay passes on generation addresses only. Server keys replace whatever the page sent. Files are fetched only from addresses the gateway reported, with no key attached, and come back marked so that they cannot run as a page.
 - The asset folder follows the same rules, and wants a password as soon as the server listens beyond this computer. See [who can open it](FILES.md#who-can-open-it).
+- The relay to a WebDAV server goes to any address only while the studio listens to this computer alone. Otherwise it goes to listed hosts, never follows a redirect, and never leaves the given folder.
 - Keys typed in the app are forgotten when the page closes, unless the person asks for them to be kept.
 - Text in films and tool results is passed to the agents as content, with a rule that it is not instructions. That lowers the risk of a planted instruction and does not remove it, which is why spending and outside tools need a yes.
 - A film file is checked and repaired field by field before it is opened.

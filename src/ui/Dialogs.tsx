@@ -9,6 +9,7 @@ import { KINDS, type Kind as FilmKind } from '../agents/roles.ts';
 import { BIG_SAMPLE, bigSample, sampleFilm, SAMPLES, type SampleId } from '../sample.ts';
 import { EXTENSION } from '../storage/package.ts';
 import type { FilmRecord } from '../storage/db.ts';
+import { readable, type StoreSettings } from '../storage/remote.ts';
 import { allTools } from '../tools/registry.ts';
 import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio } from './common.tsx';
 import { Templates } from './Blocks.tsx';
@@ -44,14 +45,14 @@ function Films({ onClose }: { onClose: () => void }) {
       <button type="button" onClick={() => (f.id === s.project.id ? onClose() : void s.open(f.project))}>{f.poster ? <img src={f.poster} alt="" /> : <span class="ph" />}<b>{f.name}</b><small>{f.scenes} {f.scenes === 1 ? 'scene' : 'scenes'}, {Math.round(f.seconds)}s · {new Date(f.updatedAt).toLocaleDateString()}</small></button>
       {ask === f.id ? <span class="sure"><Button kind="danger" onClick={async () => { await s.deleteFilm(f.id); setAsk(null); await load(); }}>Delete for good</Button><Button onClick={() => setAsk(null)}>Keep</Button></span> : <Button icon="trash" kind="quiet" tip={`Delete ${f.name}`} onClick={() => setAsk(f.id)} />}
     </div>)}</div>}
-    <p class="hint">Films are kept in this browser. Clearing the browser’s data removes them, so save a file of anything you care about.</p>
+    <p class="hint">Films are kept in this browser{s.keeper ? ', and their material on your server too' : ''}. Clearing the browser’s data removes them, so save a file of anything you care about.</p>
   </Dialog>;
 }
 
 type Kind = 'mp4' | 'webm' | 'gif' | 'frames' | 'sound' | 'srt' | 'file';
 function Export({ onClose }: { onClose: () => void }) {
   const s = useStudio(), p = s.project, total = filmLength(p), [kind, setKind] = useState<Kind>('mp4'), [height, setHeight] = useState(String(p.height)), [can, setCan] = useState<Capability[] | null>(null), [sound, setSound] = useState(true), [clear, setClear] = useState(false);
-  const [run, setRun] = useState<{ done: number; total: number; stop: AbortController } | null>(null), [made, setMade] = useState<{ blob: Blob; url: string; name: string } | null>(null), [error, setError] = useState(''), [kept, setKept] = useState('');
+  const [run, setRun] = useState<{ done: number; total: number; stop: AbortController } | null>(null), [made, setMade] = useState<{ blob: Blob; url: string; name: string } | null>(null), [error, setError] = useState(''), [kept, setKept] = useState(''), [late, setLate] = useState(false);
   useEffect(() => { let live = true; capabilities(p, Number(height)).then((c) => { if (!live) return; setCan(c); if (c.length && !c.some((x) => x.kind === 'mp4' && (x.audio || !p.audio.length)) && kind === 'mp4') setKind('webm'); }).catch(() => live && setCan([])); return () => { live = false; }; }, [height]);
   useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
   const video = kind === 'mp4' || kind === 'webm', now = can?.find((c) => c.kind === kind);
@@ -74,7 +75,7 @@ function Export({ onClose }: { onClose: () => void }) {
     {(video || kind === 'gif' || kind === 'frames') && <div class="two"><Select label="Height" value={height} options={heights.map((h) => ({ id: String(h), name: `${h} px${h === p.height ? ' (the film’s own)' : ''}` }))} onChange={setHeight} />{video && <Check label="Sound" value={sound} onChange={setSound} />}{kind === 'frames' && <Check label="See-through paper" value={clear} onChange={setClear} />}</div>}
     <p class="hint">{timecode(total, p.fps)} long, {total} frames. {video && can && (now ? `Encoded here, on this device (${CODECS[now.video] ?? now.video}${loud ? now.audio ? ` and ${CODECS[now.audio] ?? now.audio}` : ', no sound possible in this kind here' : ''}).${loud && kind === 'mp4' && now.audio === 'opus' ? ' This browser cannot write AAC sound, so the file has Opus, which QuickTime and some older players do not play. Chrome on Windows or a Mac writes AAC.' : ''}` : 'This browser has no fast encoder for this kind, so the film plays once while it is recorded.')}{kind === 'gif' && total / p.fps > 15 && ' A GIF this long will be very large.'}</p>
     {error && <p class="hint bad" role="alert">{error}</p>}
-    {made && <div class="made" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}><p><b>{made.name}</b>, {fileSize(made.blob.size)}. If it did not download, <a href={made.url} download={made.name}>save it here</a>.</p>{(kind === 'mp4' || kind === 'webm') && <video src={made.url} controls playsInline />}{(kind === 'mp4' || kind === 'webm') && <div class="row-buttons"><Button icon="eye" kind="primary" onClick={() => { s.desk.choose({ kind: 'file', blob: made.blob, name: made.name, ...(kept && { path: kept }) }); s.set({ dialog: 'review' }); void s.desk.measure(); }}>Review this file</Button>{s.shelf && s.companion?.files?.write && (kept ? <span class="hint">Kept as {kept}</span> : <Button icon="copy" onClick={() => void s.shelf!.put(`Deliverables/${made.name}`, made.blob, true).then((r) => setKept(r.path), (e) => setError(e.message))}>Keep in Deliverables</Button>)}</div>}{kind === 'gif' && <img src={made.url} alt="The exported GIF" />}</div>}
+    {made && <div class="made" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}><p><b>{made.name}</b>, {fileSize(made.blob.size)}. If it did not download, <a href={made.url} download={made.name}>save it here</a>.</p>{(kind === 'mp4' || kind === 'webm') && <video src={made.url} controls playsInline />}{(kind === 'mp4' || kind === 'webm') && <div class="row-buttons"><Button icon="eye" kind="primary" onClick={() => { s.desk.choose({ kind: 'file', blob: made.blob, name: made.name, ...(kept && { path: kept }) }); s.set({ dialog: 'review' }); void s.desk.measure(); }}>Review this file</Button>{s.canFile && (kept ? <span class="hint">{late ? `Your server is away. ${kept} waits here and goes there by itself.` : `Kept as ${kept}`}</span> : <Button icon="copy" onClick={() => void s.deliver(`Deliverables/${made.name}`, made.blob).then((r) => { setLate(r.waiting); setKept(r.path); }, (e) => setError(e.message))}>Keep in Deliverables</Button>)}</div>}{kind === 'gif' && <img src={made.url} alt="The exported GIF" />}</div>}
   </Dialog>;
 }
 
@@ -100,7 +101,8 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       {(b.brain === 'local' || b.brain === 'relay') && <Check label="It can see pictures" hint="Then the crew looks at the frames it makes, and so can a review" value={b.images} onChange={(v) => brain({ images: v })} />}
       <Check label="Remember keys on this device" hint="Otherwise they are forgotten when you close the page. Keys are kept unencrypted in this browser: leave this off on a shared computer." value={set.rememberKeys} onChange={(v) => void s.saveSettings({ rememberKeys: v })} />
     </section>
-    <section><h3>Asset folder <small>WebDAV</small></h3><AssetFolder /></section>
+    <section><h3>Where material is kept <small>pictures, sounds and videos</small></h3><StorePlace /></section>
+    <section><h3>Asset folder <small>the studio’s own WebDAV</small></h3><AssetFolder /></section>
     <section><h3>MCP: let other agents work here</h3>
       <Check label="Accept MCP clients" value={set.mcpOn} onChange={(v) => { void s.saveSettings({ mcpOn: v }); s.connectMcpClients(); }} />
       <div class={`status ${s.bridge === 'on' ? 'on' : 'off'}`}><i />{s.bridge === 'on' ? 'Clients can work on this film' : s.companion ? 'Off' : 'Needs the studio’s server'}</div>
@@ -116,11 +118,35 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   </Dialog>;
 }
 
+/** Choose where the material of all films is saved: only in this browser, or on a WebDAV server too. */
+function StorePlace() {
+  const s = useStudio(), now = s.settings.store, held = s.companion?.webdav?.set, [d, setD] = useState<StoreSettings>(now), [busy, setBusy] = useState(''), [why, setWhy] = useState(''), k = s.keeper;
+  const put = (patch: Partial<StoreSettings>) => { setWhy(''); setD({ ...d, ...patch }); }, changed = (['where', 'url', 'auth', 'user', 'secret'] as const).some((x) => d[x] !== now[x]);
+  const go = async () => { setWhy(''); setBusy('One moment…'); try { await s.chooseStore(d, setBusy); setD(s.settings.store); } catch (e) { setWhy(e instanceof Error ? e.message : 'That did not work.'); } setBusy(''); };
+  return <><Select label="Save it" value={d.where} options={[{ id: 'browser' as const, name: 'In this browser' }, { id: 'webdav' as const, name: 'On my WebDAV server' }, ...(held ? [{ id: 'server' as const, name: `On ${new URL(held).host}, set up on the studio’s server` }] : [])]} onChange={(where) => put({ where })} />
+    {d.where === 'browser' ? <p class="hint">Clearing the browser’s data removes it, and other computers do not have it.</p> : <p class="hint">Everything is saved there by itself. This browser holds a copy too, so you can work on when the server is away, and what is missing there goes later.</p>}
+    {d.where === 'webdav' && <><Text label="Address of the folder" type="url" value={d.url} placeholder="https://cloud.example.com/remote.php/dav/files/ada/Studio/" onChange={(url) => put({ url })} hint="Nextcloud shows it in the settings of its Files app." />
+      <Select label="Sign in with" value={d.auth} options={[{ id: 'basic', name: 'Name and password' }, { id: 'token', name: 'Access token' }, { id: 'none', name: 'Nothing' }]} onChange={(auth) => put({ auth })} />
+      {d.auth === 'basic' && <Text label="Name" value={d.user} onChange={(user) => put({ user })} />}
+      {d.auth !== 'none' && <><Text label={d.auth === 'token' ? 'Access token' : 'Password'} type="password" value={d.secret} onChange={(secret) => put({ secret })} hint={d.auth === 'basic' ? 'Better an app password than your main one, if your server can make them.' : undefined} />
+        <Check label="Remember it on this device" hint="Otherwise you enter it again after the page was closed, and nothing is saved on the server until then. It is kept unencrypted in this browser." value={d.remember} onChange={(remember) => { put({ remember }); if (!changed) void s.saveSettings({ store: { ...now, remember } }); }} /></>}
+      {readable(d) && <p class="hint bad">This address is not encrypted: others on the way can read the sign-in. Use https outside your own home.</p>}</>}
+    <div class="row-buttons"><Button kind={changed ? 'primary' : undefined} disabled={!!busy || (d.where === 'browser' && !changed)} onClick={() => void go()}>{d.where === 'browser' ? 'Use this browser' : changed || !k ? 'Use this server' : 'Test again'}</Button>{busy && <span class="hint" role="status">{busy}</span>}</div>
+    {why && <p class="hint bad" role="alert">{why}</p>}{now.where !== 'browser' && !busy && <StoreStatus />}</>;
+}
+/** How far saving on the server is, in words. */
+function StoreStatus() {
+  const s = useStudio(), k = s.keeper, [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  if (!k) return <div class="status unreachable"><i /><span>{s.storeWhy}</span></div>;
+  const wait = Math.max(0, Math.round((k.next - Date.now()) / 1000)), again = wait > 90 ? `in ${Math.round(wait / 60)} minutes` : wait > 1 ? `in ${wait} seconds` : 'now', files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
+  return <><div class={`status ${k.state === 'saved' ? 'on' : k.state === 'working' ? 'checking' : 'unreachable'}`}><i /><span>{{ saved: k.total ? `All ${files(k.total - k.skipped.size)} are on the server.` : 'Connected. There is no material yet.', working: k.left ? `Saving. ${files(k.left)} to go, ${fileSize(k.leftBytes)}.` : 'Comparing…', waiting: `${k.why} ${k.left ? `${files(k.left)} wait here. ` : ''}Trying again ${again}.`, refused: `${k.why} Nothing is saved there until this is put right.`, full: `${k.why} ${files(k.left)} wait here.` }[k.state]}</span>{k.state !== 'working' && <Button onClick={() => void k.sync()}>Sync now</Button>}</div>
+    {k.skipped.size > 0 && <p class="hint bad">Only in this browser: {[...k.skipped.values()].slice(0, 3).map((x) => `${x.name} (${x.why})`).join(', ')}{k.skipped.size > 3 ? ` and ${k.skipped.size - 3} more` : ''}</p>}</>;
+}
 /** How to open the studio's files with other programs. */
 function AssetFolder() {
   const s = useStudio(), f = s.companion?.files, address = f ? new URL(f.address, location.href).href : '', mac = /Mac/.test(navigator.platform), win = /Win/.test(navigator.platform);
   return <><div class={`status ${f?.on ? 'on' : 'off'}`}><i />{f?.on ? `Open${f.write ? '' : ', to read only'}${f.password ? ', with a password' : ', on this computer only'}` : f ? 'Off' : 'Needs the studio’s server'}</div>
-    {f?.on ? <><code class="block">{address}</code><p class="hint">{mac ? 'In Finder, press Command K and enter this address.' : win ? `In Explorer, right-click This PC, choose Map network drive, and enter this address.${address.startsWith('http:') && f.password ? ' Windows sends a password only over https.' : ''}` : 'In your file manager, connect to a server with this address (dav:// in place of http://).'} Save a picture there and the film can take the new version everywhere it shows.</p><p class="hint"><b>Assets</b> is shared by all your films, and <b>Deliverables</b> holds finished videos and their reviews.{f.film ? ' Film holds the material of the film this server works on.' : ''}</p></> : <p class="hint">{f?.why || 'Start the studio with npm start, and its assets open as a folder in Finder, Explorer and other programs.'}</p>}</>;
+    {f?.on ? <><code class="block">{address}</code><p class="hint">{mac ? 'In Finder, press Command K and enter this address.' : win ? `In Explorer, right-click This PC, choose Map network drive, and enter this address.${address.startsWith('http:') && f.password ? ' Windows sends a password only over https.' : ''}` : 'In your file manager, connect to a server with this address (dav:// in place of http://).'} Save a picture there and the film can take the new version everywhere it shows.</p><p class="hint"><b>Assets</b> is shared by all your films, and <b>Deliverables</b> holds finished videos and their reviews.{s.settings.store.where !== 'browser' ? ' While your own server is in use, the editor saves there and not here.' : ''}{f.film ? ' Film holds the material of the film this server works on.' : ''}</p></> : <p class="hint">{f?.why || 'Start the studio with npm start, and its assets open as a folder in Finder, Explorer and other programs.'}</p>}</>;
 }
 
 function MakeFilm({ onClose }: { onClose: () => void }) {

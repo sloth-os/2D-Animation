@@ -35,6 +35,7 @@ export function App() {
       <span class={`save ${s.saveState}`} role="status">{{ saved: 'Saved here', saving: 'Saving…', failed: 'Not saved: this browser’s storage is full or blocked' }[s.saveState]}</span>
       <span class="grow" />
       {!online && <span class="pill" title="Everything but generation and online models works">Offline</span>}
+      {s.settings.store.where !== 'browser' && <StorePill />}
       <button type="button" class={`pill dot ${s.gatewayState.status}`} title="mm-gateway" onClick={() => s.set({ dialog: 'settings' })}><i />Gateway</button>
       {s.bridge !== 'off' && <button type="button" class="pill dot on" title="MCP clients can work on this film" onClick={() => s.set({ dialog: 'settings' })}><i />MCP</button>}
       <Button icon="undo" tip={`Undo${s.store.past.length ? `: ${s.store.past.at(-1)!.label}` : ''} (Ctrl+Z)`} disabled={!s.store.past.length || s.store.grouping} onClick={() => s.store.undo()} /><Button icon="redo" tip="Redo (Ctrl+Shift+Z)" disabled={!s.store.future.length || s.store.grouping} onClick={() => s.store.redo()} />
@@ -60,6 +61,13 @@ export function App() {
     <Dialogs />
     {ui.toast && <div class={`toast ${ui.toast.kind}`} role={ui.toast.kind === 'error' ? 'alert' : 'status'}>{ui.toast.text}{ui.toast.action && <button type="button" onClick={() => { ui.toast!.action!.run(); s.set({ toast: null }); }}>{ui.toast.action.label}</button>}<Button icon="close" kind="quiet" tip="Close" onClick={() => s.set({ toast: null })} /></div>}
   </div>;
+}
+
+/** Is the material safe on the person's server? */
+function StorePill() {
+  const s = useStudio(), k = s.keeper, n = k?.left ?? 0, state = !k ? 'unreachable' : k.state === 'saved' ? 'on' : k.state === 'working' ? 'checking' : 'unreachable';
+  const text = !k ? 'Sign in to server' : k.state === 'saved' ? 'On server' : k.state === 'working' ? (n ? `Saving ${n}` : 'On server') : k.state === 'refused' ? 'Server says no' : k.state === 'full' ? 'Server is full' : n ? `${n} waiting` : 'Server away';
+  return <button type="button" class={`pill dot ${state}`} title={!k ? s.storeWhy : k.state === 'saved' ? 'All material is on your WebDAV server' : k.state === 'working' ? 'Saving material on your WebDAV server' : `${k.why} Your work is safe in this browser, and goes to the server later.`} onClick={() => s.set({ dialog: 'settings' })}><i />{text}</button>;
 }
 
 function useOnline() {

@@ -45,6 +45,7 @@ For development, `npm run dev` serves the app and the server together with live 
 | AI crew | With a model on your own computer | Ollama, LM Studio or similar, or a hosted model with your key |
 | Review of a finished film: every measured check | Yes | A model that sees pictures, for the part that looks |
 | Asset folder for other programs (WebDAV) | Yes | The companion server |
+| Material saved on your own WebDAV server | Waits, and catches up | A WebDAV folder, and mostly the companion server |
 | MCP clients | Yes, on your own computer | The companion server |
 | Generated pictures, video, music and voices | No | A running mm-gateway with a provider set up in it |
 
@@ -152,6 +153,10 @@ It does not watch the film in motion, so watch it once yourself. [What it checks
 
 The studio's server keeps an asset folder and opens it over WebDAV, at `http://localhost:5178/dav/`, in Finder, Explorer and other programs. Save a new version of a picture there and the film takes it wherever it shows. Finished videos and their reviews go in the same place, under `Deliverables`. It opens on this computer only, unless you set a password. [How to open it, and who can](docs/FILES.md).
 
+## Save material on your own server
+
+Material is kept in the browser unless you give the studio a WebDAV folder, such as one on Nextcloud, under **Settings**, **Where material is kept**. Then everything is saved there by itself. When the network is away you work on, and what is missing there goes later, also after you closed the page. [How it works, and what your server needs](docs/FILES.md#your-own-webdav-server).
+
 ## Connect mm-gateway
 
 The studio talks to mm-gateway through its own TypeScript SDK, [mm-gateway-ts](https://github.com/sloth-os/mm-gateway-ts), fixed to one version in `package.json`.
@@ -223,16 +228,19 @@ You can also give the crew tools from other MCP servers, in Settings or with `ST
 | `STUDIO_MCP_SERVERS` | `{"name": {"url": "...", "headers": {}}}` |
 | `STUDIO_FILES` | Where the asset folder is. `2D Animation Studio` in your home folder unless you say otherwise |
 | `STUDIO_DAV_PASSWORD`, `STUDIO_DAV_USER` | The password and name for the asset folder. Needed when other computers can reach the server. The name is `studio` unless you say otherwise |
+| `STUDIO_WEBDAV_HOSTS` | WebDAV servers the editor may reach through this one, with commas, when others can open the studio. On your own computer every server is allowed |
+| `STUDIO_WEBDAV_URL`, `STUDIO_WEBDAV_USER`, `STUDIO_WEBDAV_PASSWORD`, `STUDIO_WEBDAV_TOKEN` | A WebDAV folder for material whose sign-in only the server knows |
 | `STUDIO_DAV` | `read` to let other programs only read the asset folder, `off` to close it |
 
 Apart from the asset folder's password, the server has no accounts of its own. If you set `HOST` to listen beyond this computer, put it behind something that signs people in.
 
 ## What has been tested
 
-- 120 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save.
+- 135 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: five of the seven samples (the story, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
-- The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it.
+- The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.
+- Saving material on a real Nextcloud, on each push, with a line cut in the middle. Apache, WsgiDAV and rclone were tried by hand.
 - Each Docker image, on a real amd64 or arm64 machine before it is published: the page, MCP, and a film rendered to MP4 and reviewed, and the asset folder with its password.
 - The published image with a real mm-gateway and real providers, on each push to `main`: an MCP client has a picture, a voice line, music and a video shot made for a film open in Chrome, and the film is exported to MP4. The film is kept with the run, as `end-to-end-film`.
 - A whole film with real providers: The Town Musicians of Bremen. MiniMax spoke its 56 lines, Gemini painted its 12 sets and Lyria made its two tunes, for $0.85. A script directed it through the studio's tools, not a language model.

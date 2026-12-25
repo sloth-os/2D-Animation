@@ -7,7 +7,7 @@ import type { Config } from '../config.ts';
 import type { Headless } from '../headless.ts';
 import { Locks, parent, readIf, type Lock } from './locks.ts';
 import { DiskShelf, FilmShelf, isJunk, MemoryShelf, Refused, STARTED, type Entry, type Shelf } from './shelves.ts';
-import { BadXml, esc, parseXml, type Node } from './xml.ts';
+import { BadXml, esc, parseXml, type Node } from '../../src/storage/xml.ts';
 
 const PREFIX = '/dav', D = 'DAV:', ALLOW = 'OPTIONS, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK, UNLOCK';
 const LIVE = ['resourcetype', 'displayname', 'getcontentlength', 'getcontenttype', 'getlastmodified', 'creationdate', 'getetag', 'supportedlock', 'lockdiscovery'], ASKED = ['quota-available-bytes', 'quota-used-bytes'];

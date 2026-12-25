@@ -9,6 +9,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { allTools } from '../src/tools/registry.ts';
 import { Bridge } from './bridge.ts';
 import type { Config } from './config.ts';
+import { davOut, relayDav } from './dav-out.ts';
 import { Dav, davState } from './dav/dav.ts';
 import type { Headless } from './headless.ts';
 import { mcpServer, type CallTool } from './mcp.ts';
@@ -33,14 +34,14 @@ export function createApp(o: AppOptions) {
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const url = new URL(req.url ?? '/', 'http://studio'), path = url.pathname;
-    const api = /^\/(mcp|studio|bridge|gateway|llm|mcp-out|dav)(\/|$)/.test(path);
+    const api = /^\/(mcp|studio|bridge|gateway|llm|mcp-out|dav|dav-out)(\/|$)/.test(path);
     if (!trusted(req, config)) { send(res, 403, { error: 'This address is not allowed to use the studio server.' }); return true; }
     // Windows asks the top of the server first whether it speaks WebDAV at all.
     if (/^\/dav(\/|$)/.test(path) || (path === '/' && ['OPTIONS', 'PROPFIND'].includes(req.method ?? ''))) { if (path === '/') req.url = '/dav/'; await dav.handle(req, res); return true; }
     if (!api) return o.dist ? serve(o.dist, path, req, res) : false;
 
     if (path === '/mcp') { await mcp(req, res); return true; }
-    if (path === '/studio/info') { send(res, 200, { studio: '2d-animation', version: '0.1.0', gateway: !!config.gatewayUrl, llm: config.llmUrl ? { model: config.llmModel } : null, mcp: '/mcp', mcpServers: Object.keys(config.mcpServers), files: { ...davState(config), address: '/dav/', password: !!config.davPassword, write: config.davWrite, film: !!o.film } }); return true; }
+    if (path === '/studio/info') { send(res, 200, { studio: '2d-animation', version: '0.1.0', gateway: !!config.gatewayUrl, llm: config.llmUrl ? { model: config.llmModel } : null, mcp: '/mcp', mcpServers: Object.keys(config.mcpServers), files: { ...davState(config), address: '/dav/', password: !!config.davPassword, write: config.davWrite, film: !!o.film }, webdav: davOut(config) }); return true; }
     if (path === '/bridge/events') { bridge.open(url.searchParams.get('tab') ?? 'tab', req, res); return true; }
     if (path === '/bridge/focus' || path === '/bridge/result') {
       if (req.method !== 'POST' || !json(req)) { send(res, 415, { error: 'Send JSON.' }); return true; }
@@ -49,6 +50,7 @@ export function createApp(o: AppOptions) {
       else bridge.result(String(body.tab), String(body.id), { text: String(body.text ?? ''), isError: !!body.isError, images: Array.isArray(body.images) ? body.images : undefined });
       res.writeHead(204).end(); return true;
     }
+    if (path === '/dav-out' || path.startsWith('/dav-out/')) { relayDav(req, res, (req.url ?? '').split('?')[0].slice('/dav-out'.length), config); return true; }
     if (path === '/studio/media') {
       const target = url.searchParams.get('url') ?? '';
       if (!media.has(target)) { send(res, 403, { error: 'Only files that mm-gateway made can be fetched here.' }); return true; }
