@@ -99,7 +99,9 @@ export class Keeper {
   private async round() {
     await this.load(); this.state = 'working'; this.why = ''; this.host.changed();
     const seen = new Set<string>(), wanted = (await this.host.wanted()).filter((a) => !seen.has(a.id) && seen.add(a.id)), have = new Set(await this.host.blobs.keys());
-    const files = await this.look(wanted), byId = this.ids(files), queue: Asset[] = [], newer: Newer[] = []; this.total = wanted.length; this.files = files;
+    // Known before the server answers, so that an outage shows how much is waiting.
+    this.total = wanted.length; this.queue = wanted.filter((a) => have.has(a.id) && !this.saved.has(a.id) && !this.skipped.has(a.id)); this.count(); this.host.changed();
+    const files = await this.look(wanted), byId = this.ids(files), queue: Asset[] = [], newer: Newer[] = []; this.files = files;
     for (const a of wanted) {
       const file = this.find(a, files, byId), s = this.saved.get(a.id);
       if (!file) { if (s) { await this.host.notes.delete(a.id); this.saved.delete(a.id); } if (have.has(a.id)) queue.push(a); continue; }

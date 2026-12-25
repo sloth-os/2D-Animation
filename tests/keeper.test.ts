@@ -75,7 +75,7 @@ describe('keeping material on the server', () => {
   });
   it('waits out an outage, and catches up by itself', async () => {
     await fresh(); const b = browser(straight(), [asset('a', '1')]); trouble = () => 'cut'; await b.keeper.sync(); expect(b.keeper.state).toBe('waiting'); expect(b.keeper.why).toMatch(/does not answer/); expect(b.keeper.next).toBeGreaterThan(Date.now() - 50);
-    b.add(asset('b', '2')); b.add(asset('c', '3')); trouble = () => 503; await b.keeper.sync(); expect(b.keeper.state).toBe('waiting'); trouble = null; await until(() => b.keeper.state === 'saved'); expect(await there()).toHaveLength(3); expect(b.keeper.left).toBe(0);
+    b.add(asset('b', '2')); b.add(asset('c', '3')); trouble = () => 503; await b.keeper.sync(); expect(b.keeper.state).toBe('waiting'); expect(b.keeper.left).toBe(3); expect(b.keeper.isWaiting(b.wanted[2].id)).toBe(true); trouble = null; await until(() => b.keeper.state === 'saved'); expect(await there()).toHaveLength(3); expect(b.keeper.left).toBe(0);
   });
   it('goes on after the line breaks in the middle, and leaves no halves', async () => {
     await fresh(); const items = Array.from({ length: 8 }, (_, i) => asset(`p${i}`, new Uint8Array(200_000).fill(i))), b = browser(straight(), items); let puts = 0; trouble = (m) => (m === 'PUT' && ++puts === 4 ? 'cut' : null); await b.keeper.sync(); expect(b.keeper.state).toBe('waiting'); const some = (await there()).filter((f) => !f.startsWith('.')); expect(some.length).toBeLessThan(8);
