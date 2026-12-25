@@ -1,0 +1,38 @@
+{
+ "cast": {
+  "file": "cast.webp",
+  "mime": "image/webp",
+  "hash": "14786c434fe7",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.045,
+  "asked": "Character line-up on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. On the left SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. On the right ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Both stand upright, full body, seen three-quarters from the front, side by side with a gap between them, on the same ground line, so that their sizes can be compared: ROISE reaches up to SAMMY's belly. Exactly two characters"
+ },
+ "sammy": {
+  "file": "sammy.webp",
+  "mime": "image/webp",
+  "hash": "e8c9724816aa",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Character model sheet on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Picture 1 shows both characters of the film. Draw only the big one: SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Three times the same character: full body from the side walking to the right, full body from the back, and one large close-up of the smiling face from three-quarters"
+ },
+ "roise": {
+  "file": "roise.webp",
+  "mime": "image/webp",
+  "hash": "ecae304ef26a",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Character model sheet on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Picture 1 shows both characters of the film. Draw only the small one: ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Three times the same character: full body from the side running to the right, full body from the back, and one large close-up of the delighted face from three-quarters"
+ },
+ "step": {
+  "file": "step.webp",
+  "mime": "image/webp",
+  "hash": "97e105ca2b59",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same crooked wooden cottage on its snowy hill and the way of painting. Paint a close view of its front step late at night: the wide wooden doorstep under the snowy roof runs across the lower third of the picture, seen straight on, behind it the closed wooden door with a wreath and a small warm window on the right; a dying lantern hangs from a hook on the left. The step is empty"
+ }
+}
