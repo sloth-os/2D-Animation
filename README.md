@@ -128,7 +128,7 @@ The drawings are too many for the main branch, so they live on `material/pandas`
 
 ![Three figures, one drawing each](docs/puppets.webp)
 
-Place a drawing of a whole figure and press **Bring to life**. The studio finds its joints, cuts it along its lines, and lets it wave, talk, walk, dance or do any of 25 acts. Drag a hand to pose it, or copy a movement from a video. It all runs on your device and costs nothing, so an image model is asked once for a figure, not once for each gesture. Agents have `rig_picture`, `direct_puppet`, `pose_puppet`, `adjust_rig` and `copy_motion`.
+Place a drawing of a whole figure and press **Bring to life**. The studio finds its joints, cuts it along its lines, and lets it wave, talk, walk, dance or do any of 25 acts. Drag a hand to pose it, or copy a movement from a video. It all runs on your device and costs nothing, so an image model is asked once for a figure, not once for each gesture. Open **Three still drawings** under **Films** to take one apart. Agents have `rig_picture`, `direct_puppet`, `pose_puppet`, `adjust_rig` and `copy_motion`.
 
 ```bash
 node films/puppets/film.ts puppets.mp4

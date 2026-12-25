@@ -15,13 +15,16 @@ export type SampleId = keyof typeof SAMPLES;
 /** A fresh copy of a sample, so that taking it apart never touches another copy. */
 export async function sampleFilm(id: SampleId = 'story'): Promise<Project> { return { ...sanitize((await SAMPLES[id].load()).default), id: uid('prj') }; }
 
-/** A whole film with its recorded voices and painted sets. It is large, so it is not kept for offline use until it is opened once. */
-export const BIG_SAMPLE = { file: './films/bremen.2dfilm', name: 'The Town Musicians of Bremen', about: 'A whole tale with generated voices, music and sets. Fetched from the web' };
-export async function bigSample(tell: (note: string) => void): Promise<File> {
+/** Whole films with their pictures and recorded voices. They are large, so each is not kept for offline use until it is opened once. */
+export const BIG_SAMPLES = [
+  { file: 'bremen.2dfilm', name: 'The Town Musicians of Bremen', about: 'A whole tale with generated voices, music and sets. Fetched from the web', icon: 'crew' },
+  { file: 'puppets.2dfilm', name: 'Three still drawings', about: 'One drawing a figure, brought to life with a skeleton. Fetched from the web', icon: 'image' },
+] as const;
+export async function bigSample(name: string, tell: (note: string) => void): Promise<File> {
   tell('Fetching the film…');
-  const r = await fetch(BIG_SAMPLE.file).catch(() => null);
+  const r = await fetch(`./films/${name}`).catch(() => null);
   // A large download can also break off half way.
   const film = r?.ok ? await r.blob().catch(() => null) : null;
   if (!film) throw new Error('This film is fetched from the web, and it could not be reached just now. Try again in a moment.');
-  return new File([film], 'bremen.2dfilm');
+  return new File([film], name);
 }

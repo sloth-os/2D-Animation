@@ -6,7 +6,7 @@ import { download, exportFrames, exportGif, exportSound, fileName, subtitles } f
 import { capabilities, exportVideo, type Capability } from '../export/video.ts';
 import type { McpServerSettings } from '../mcp/client.ts';
 import { KINDS, type Kind as FilmKind } from '../agents/roles.ts';
-import { BIG_SAMPLE, bigSample, sampleFilm, SAMPLES, type SampleId } from '../sample.ts';
+import { BIG_SAMPLES, bigSample, sampleFilm, SAMPLES, type SampleId } from '../sample.ts';
 import { EXTENSION } from '../storage/package.ts';
 import type { FilmRecord } from '../storage/db.ts';
 import { readable, type StoreSettings } from '../storage/remote.ts';
@@ -39,7 +39,7 @@ function Films({ onClose }: { onClose: () => void }) {
     </div>
     <h3>Samples to take apart</h3>
     <div class="samples">{(Object.keys(SAMPLES) as SampleId[]).map((id) => <button type="button" key={id} onClick={() => void sampleFilm(id).then((f) => s.open(f)).catch(() => s.note('The sample could not be read. Load the page again.', 'error'))}><Icon name={SAMPLES[id].icon} size={18} /><b>{SAMPLES[id].name}</b><span>{SAMPLES[id].about}</span></button>)}
-      <button type="button" onClick={() => void bigSample((note) => s.note(note)).then((f) => s.openFile(f, true)).catch((e) => s.note(e instanceof Error ? e.message : 'The film could not be fetched.', 'error'))}><Icon name="crew" size={18} /><b>{BIG_SAMPLE.name}</b><span>{BIG_SAMPLE.about}</span></button></div>
+      {BIG_SAMPLES.map((b) => <button type="button" key={b.file} onClick={() => void bigSample(b.file, (note) => s.note(note)).then((f) => s.openFile(f, true)).catch((e) => s.note(e instanceof Error ? e.message : 'The film could not be fetched.', 'error'))}><Icon name={b.icon} size={18} /><b>{b.name}</b><span>{b.about}</span></button>)}</div>
     <h3>On this device</h3>
     {films === null ? <p class="hint">Reading…</p> : films.length === 0 ? <p class="blank">No films yet.</p> : <div class="films">{films.map((f) => <div class={`film ${f.id === s.project.id ? 'on' : ''}`} key={f.id}>
       <button type="button" onClick={() => (f.id === s.project.id ? onClose() : void s.open(f.project))}>{f.poster ? <img src={f.poster} alt="" /> : <span class="ph" />}<b>{f.name}</b><small>{f.scenes} {f.scenes === 1 ? 'scene' : 'scenes'}, {Math.round(f.seconds)}s · {new Date(f.updatedAt).toLocaleDateString()}</small></button>

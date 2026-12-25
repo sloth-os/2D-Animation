@@ -1,7 +1,7 @@
 /**
  * A short film with three drawn figures and not one new drawing: each stands still in a sheet that the Christmas film bought, and
  * a skeleton moves it. One movement is copied from a shot of the panda fight.
- *   node films/puppets/film.ts OUT.mp4 [--height 720]
+ *   node films/puppets/film.ts OUT.mp4 [--height 720]      --film writes OUT.2dfilm only
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,7 +20,9 @@ await Promise.all([bring('Cast', 'puppets/material/cast.webp'), bring('Vixen', '
 const scene = async (name: string, seconds: number, asset: string, first = false) => { const id = first ? h.store.project.scenes[0].id : (await t('add_scene', { name, seconds, transition: 'fade', transition_seconds: 0.4 })).id; if (first) await t('update_scene', { scene: id, name, seconds }); await t('add_media', { scene: id, asset, fill_picture: true, name: 'Set' }); return id; };
 const say = (scene: string, text: string, at = 0.4, end = 3.4) => t('add_text', { scene, text, x: 960, y: 84, size: 44, color: '#ffffff', start: at, end, name: 'Words', shadow: 0.8 });
 type Cue = Record<string, unknown>;
-const play = async (scene: string, asset: string, name: string, place: Cue, cues: Cue[], figure?: number) => { const r = await t('rig_picture', { scene, asset, name, ...(figure && { figure }), ...place }); await t('direct_puppet', { scene, layer: name, hold: 2, cues }); return r; };
+// A figure is cut out of its sheet once, and then used again.
+const cut = new Map<string, string>();
+const play = async (scene: string, sheet: string, name: string, place: Cue, cues: Cue[], figure?: number) => { const had = cut.get(sheet + figure), r = await t('rig_picture', { scene, asset: had ?? sheet, name, ...(figure && !had && { figure }), ...place }), made = h.store.project.scenes.find((s) => s.id === scene)!.layers.at(-1)!.content; if (made.type === 'puppet') cut.set(sheet + figure, made.assetId); await t('direct_puppet', { scene, layer: name, hold: 2, cues }); return r; };
 
 const a = await scene('Morning', 9, 'Valley at dawn', true);
 await t('animate', { scene: a, layer: 'camera', keys: [{ at: 0, zoom: 1 }, { at: 9, zoom: 1.1 }] });
@@ -41,7 +43,10 @@ await t('add_media', { scene: c, asset: 'Fight', x: 1590, y: 300, width: 580, na
 await say(c, 'This move is copied from a shot of the panda fight', 0.6, 5.6);
 await t('add_sound', { music: 'happy', at: 0 }).catch((e: Error) => console.log(e.message));
 
+// The sheets have done their work, and are not kept in the film.
+for (const sheet of ['Cast', 'Vixen']) { const id = h.store.project.assets.find((a) => a.name === sheet)!.id; h.store.update('Tidy up', (d) => { d.assets = d.assets.filter((a) => a.id !== id); }); h.material.delete(id); }
 console.log('issues', await t('check_film')); console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)} s`); await h.flush();
-if (process.argv.includes('--frames')) for (const [i, at] of [[0, 1], [0, 3.2], [0, 5.2], [0, 7], [0, 8.4], [1, 1], [1, 3], [1, 5.4], [1, 7], [2, 0.6], [2, 1.8], [2, 2.6], [2, 3.4], [2, 4.2], [2, 5], [2, 7]] as const) { const { data } = await h.renderFrame(i, Math.round(at * 24), 960); writeFileSync(`${out}-${i}-${at}.jpg`, Buffer.from(data, 'base64')); }
+if (process.argv.includes('--film')) console.log(project);
+else if (process.argv.includes('--frames')) for (const [i, at] of [[0, 1], [0, 3.2], [0, 5.2], [0, 7], [0, 8.4], [1, 1], [1, 3], [1, 5.4], [1, 7], [2, 0.6], [2, 1.8], [2, 2.6], [2, 3.4], [2, 4.2], [2, 5], [2, 7]] as const) { const { data } = await h.renderFrame(i, Math.round(at * 24), 960); writeFileSync(`${out}-${i}-${at}.jpg`, Buffer.from(data, 'base64')); }
 else { const height = Number(process.argv[process.argv.indexOf('--height') + 1]) || 720, t1 = Date.now(); await h.render(out, height); console.log(`rendered in ${((Date.now() - t1) / 1000).toFixed(1)} s`); }
 h.close(); process.exit(0);
