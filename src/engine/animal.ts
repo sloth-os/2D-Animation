@@ -36,8 +36,8 @@ export function animalBounds(look: Look) {
 }
 
 /** Feet are measured from under their joints; `air` lifts them, and `hang` lets a foot hang from its joint instead of standing. */
-interface Stand { lift: number; pitch: number; drop: number; head: P; tilt: number; tail: number; squash: number; feet: [P, P, P, P]; hang: number; sleep: number; wing: number; fold: number; rear: number }
-const still = (): Stand => ({ lift: 0, pitch: 0, drop: 0, head: [0, 0], tilt: 0, tail: 0, squash: 0, feet: [[0, 0], [0, 0], [0, 0], [0, 0]], hang: 0, sleep: 0, wing: 0, fold: 0, rear: 0 });
+export interface Stand { /** How far the neck stretches from where it is, and how far the front goes down for that. */ nod: P; stoop: number; lift: number; pitch: number; drop: number; head: P; tilt: number; tail: number; squash: number; feet: [P, P, P, P]; hang: number; sleep: number; wing: number; fold: number; rear: number }
+const still = (): Stand => ({ nod: [0, 0], stoop: 0, lift: 0, pitch: 0, drop: 0, head: [0, 0], tilt: 0, tail: 0, squash: 0, feet: [[0, 0], [0, 0], [0, 0], [0, 0]], hang: 0, sleep: 0, wing: 0, fold: 0, rear: 0 });
 
 /** Feet: far hind, far front, near hind, near front. Lengths are parts of a leg. */
 export function standOf(action: Action, t: number): Stand {
@@ -86,17 +86,32 @@ function reach(a: P, b: P, bone: number, bend: number): { knee: P; end: P } {
   return { knee: [a[0] + dx / 2 + (dy / far) * h * bend, a[1] + dy / 2 - (dx / far) * h * bend], end };
 }
 
-export type DrawHead = (ctx: Ctx, look: Look, face: Face) => void;
-export function drawAnimal(ctx: Ctx, look: Look, stand: Stand, face: Face, drawHead: DrawHead, seconds: number) {
-  const k = SIZE[look.build]; ctx.scale(k, k);
-  if (look.species === 'rooster') rooster(ctx, look, stand, face); else fours(ctx, look, stand, face, drawHead, seconds);
+/** Hips, shoulders and the top of the neck. Pitch turns the body about the hips, and sitting lowers them. */
+function bodyOf(f: Frame, p: Stand) {
+  const { len, leg, r } = f, low = lerp(1, 0.2, p.sleep), stand = leg * (1 - p.drop * 0.5) * low, span = len - r * 1.1, pitch = (p.pitch + p.stoop * 0.34) * (1 - p.sleep), hip: P = [-len / 2 + r * 0.55, -stand * lerp(1, 0.34, p.fold) - r * 0.55 - p.lift - p.rear * Math.sin(p.pitch) * span], shoulder: P = [hip[0] + Math.cos(pitch) * span, hip[1] + Math.sin(pitch) * span];
+  const nape: P = [shoulder[0] + f.neck[0] * 0.98 + p.head[0] + p.nod[0] + p.sleep * r * 0.7, shoulder[1] + f.neck[1] + p.head[1] + p.nod[1] + p.sleep * (-f.neck[1] - r * 0.35)], neck = Math.hypot(...f.neck), tilt = p.tilt + p.sleep * 0.12 + clamp(p.nod[1] / neck / 1.6, -0.3, 1) * 0.55; return { hip, shoulder, span, pitch, nape, neck, tilt };
+}
+/** The hips of the rooster, how far it leans, and its head from there. */
+function roosterOf(p: Stand) { const leg = 40 * lerp(1, 0.35, Math.max(p.fold, p.sleep)) * (1 - p.drop * 0.5), up = p.wing > 0.6; return { leg, hipY: -leg - 22 - p.lift, lean: p.pitch * 0.55 + p.stoop * 0.95, hx: 37 + p.head[0] * 0.6 - p.sleep * 14 + p.nod[0], hy: -84 + p.head[1] * 0.8 + p.sleep * 34 - (up ? 5 : 0) + p.nod[1], tilt: p.tilt + p.sleep * 0.5 - (up ? 0.3 : 0) + clamp(p.nod[1] / 60, -0.3, 1) * 0.4 }; }
+/** The mouth or the beak of an animal, which holds things for it: where it is, and how far it gets when the neck stretches. */
+export function muzzle(look: Look, p: Stand): { out: [number, number, number, number, number, number]; mouth: P; neck: P; to: (goal: P) => { nod: P; mouth: P } } {
+  const k = SIZE[look.build], f = FRAME[look.species], bird = look.species === 'rooster' || !f, at = (nod: P): P => { const q = { ...p, nod }; let a: number, s: number, x: number, y: number, m: P; if (bird) { const r = roosterOf(q); [a, s, x, y, m] = [r.tilt, 1, r.hx, r.hy, [33, 5]]; } else { const b = bodyOf(f, q); [a, s, x, y, m] = [b.tilt, f.head, b.nape[0] + 4, b.nape[1] + 34 * f.head, look.species === 'donkey' ? [50, -16] : [35, -27]]; } return [x + (Math.cos(a) * m[0] - Math.sin(a) * m[1]) * s, y + (Math.sin(a) * m[0] + Math.cos(a) * m[1]) * s]; };
+  const b = bird ? null : bodyOf(f, { ...p, nod: [0, 0] }), r = roosterOf({ ...p, nod: [0, 0] }), base: P = b ? b.shoulder : [20, -30], top: P = b ? b.nape : [r.hx, r.hy], most = b ? b.neck * 1.5 : 92, mouth = at([0, 0]);
+  return { mouth, neck: base, out: bird ? [k * Math.cos(r.lean), k * Math.sin(r.lean), -k * Math.sin(r.lean) * (1 + p.squash), k * Math.cos(r.lean) * (1 + p.squash), 0, k * r.hipY] : [k, 0, 0, k, 0, 0], to: (goal) => {
+    let nod: P = [0, 0], now = mouth; for (let i = 0; i < 8; i++) { const x = top[0] + nod[0] + goal[0] - now[0] - base[0], y = top[1] + nod[1] + goal[1] - now[1] - base[1], d = Math.min(1, most / (Math.hypot(x, y) || 1)); nod = [base[0] + x * d - top[0], base[1] + y * d - top[1]]; now = at(nod); } return { nod, mouth: now };
+  } };
 }
 
-function fours(ctx: Ctx, look: Look, p: Stand, face: Face, drawHead: DrawHead, seconds: number) {
+/** Draws the head. What it holds in its mouth comes first, so that the muzzle is over it. */
+export type DrawHead = (ctx: Ctx, look: Look, face: Face) => void;
+export function drawAnimal(ctx: Ctx, look: Look, stand: Stand, face: Face, drawHead: DrawHead, seconds: number, held: () => void = () => {}) {
+  const k = SIZE[look.build]; ctx.scale(k, k);
+  if (look.species === 'rooster') rooster(ctx, look, stand, face, held); else fours(ctx, look, stand, face, drawHead, seconds, held);
+}
+
+function fours(ctx: Ctx, look: Look, p: Stand, face: Face, drawHead: DrawHead, seconds: number, held: () => void) {
   const f = FRAME[look.species]!, { len, leg, r } = f, donkey = look.species === 'donkey', cat = look.species === 'cat', fur = look.skin, paw = donkey ? look.shoes : shade(fur, 0.35);
-  const low = lerp(1, 0.2, p.sleep), stand = leg * (1 - p.drop * 0.5) * low, hipLow = lerp(1, 0.34, p.fold);
-  // The hips and the shoulders. Pitch turns the body about the hips, and sitting lowers them.
-  const hip: P = [-len / 2 + r * 0.55, -stand * hipLow - r * 0.55 - p.lift - p.rear * Math.sin(p.pitch) * (len - r * 1.1)], span = len - r * 1.1, pitch = p.pitch * (1 - p.sleep), shoulder: P = [hip[0] + Math.cos(pitch) * span, hip[1] + Math.sin(pitch) * span];
+  const { hip, shoulder, span, pitch, nape, tilt } = bodyOf(f, p);
   const body = (path: () => void, fill: string) => { path(); ctx.fillStyle = fill; ctx.fill(); };
   const drawLeg = (i: number) => {
     const far = i < 2, hind = i % 2 === 0, joint = hind ? hip : shoulder, [ox, oy] = p.feet[i], jx = joint[0] + (far ? 7 : -7) * (hind ? 1 : -1) * 0.8 + (far ? 6 : 0), jy = joint[1] + r * 0.18, tint = far ? -0.2 : 0;
@@ -130,8 +145,6 @@ function fours(ctx: Ctx, look: Look, p: Stand, face: Face, drawHead: DrawHead, s
   drawLeg(0); drawLeg(1);
 
   const squash = 1 + p.squash, top = r * squash;
-  const nape: P = [shoulder[0] + f.neck[0] * 0.98 + p.head[0], shoulder[1] + f.neck[1] + p.head[1] + p.sleep * (-f.neck[1] - r * 0.35)];
-  if (p.sleep) nape[0] += p.sleep * r * 0.7;
   const trunk = () => {
     ctx.beginPath(); ctx.save(); ctx.translate(hip[0], hip[1]); ctx.rotate(pitch);
     ctx.moveTo(0, -top); ctx.bezierCurveTo(span * 0.35, -top * 0.86, span * 0.65, -top * 0.86, span, -top); ctx.bezierCurveTo(span + r * 0.95, -top, span + r * 0.95, r * 0.78, span * 0.97, r * 0.84);
@@ -157,23 +170,23 @@ function fours(ctx: Ctx, look: Look, p: Stand, face: Face, drawHead: DrawHead, s
   }
   drawLeg(2); drawLeg(3);
   if (look.accessory === 'scarf') { ctx.beginPath(); ctx.ellipse(lerp(shoulder[0], nape[0], 0.55), lerp(shoulder[1], nape[1], 0.55), wide * 1.15, wide * 0.42, Math.atan2(uy, ux), 0, TAU); ctx.fillStyle = look.accessoryColor; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = W; ctx.stroke(); }
-  ctx.save(); ctx.translate(nape[0] + 4, nape[1] + 34 * f.head); ctx.rotate(p.tilt + p.sleep * 0.12); ctx.scale(f.head, f.head); drawHead(ctx, look, face); ctx.restore();
+  held();
+  ctx.save(); ctx.translate(nape[0] + 4, nape[1] + 34 * f.head); ctx.rotate(tilt); ctx.scale(f.head, f.head); drawHead(ctx, look, face); ctx.restore();
 }
 
-function rooster(ctx: Ctx, look: Look, p: Stand, face: Face) {
-  const leg = 40 * lerp(1, 0.35, Math.max(p.fold, p.sleep)) * (1 - p.drop * 0.5), out = () => { ctx.strokeStyle = LINE; ctx.lineWidth = W; ctx.stroke(); }, hipY = -leg - 22 - p.lift, gold = look.hair, legs = look.shoes;
+function rooster(ctx: Ctx, look: Look, p: Stand, face: Face, held: () => void) {
+  const { hipY, lean, hx, hy, tilt } = roosterOf(p), out = () => { ctx.strokeStyle = LINE; ctx.lineWidth = W; ctx.stroke(); }, gold = look.hair, legs = look.shoes;
   const foot = (i: number, x: number) => {
     const [ox, oy] = p.feet[i], far = i === 0, end: P = [x + ox * 40, -oy * 34 - 3 - p.lift * (p.hang ? 0.9 : 0.4)], { knee } = reach([x - 2, hipY + 12], end, 27, 1), path = () => { ctx.beginPath(); ctx.moveTo(x - 2, hipY + 12); ctx.lineTo(knee[0], knee[1]); ctx.lineTo(end[0], end[1]); for (const a of [15, 7, -11]) { ctx.moveTo(end[0], end[1] - 3); ctx.lineTo(end[0] + a, end[1] + 2); } };
     path(); ctx.strokeStyle = LINE; ctx.lineWidth = 10; ctx.stroke(); path(); ctx.strokeStyle = shade(legs, far ? -0.2 : 0); ctx.lineWidth = 5; ctx.stroke();
   };
   foot(0, 6); foot(2, -6);
-  ctx.save(); ctx.translate(0, hipY); ctx.rotate(p.pitch * 0.55); ctx.scale(1, 1 + p.squash);
+  ctx.save(); ctx.translate(0, hipY); ctx.rotate(lean); ctx.scale(1, 1 + p.squash);
   // Tail feathers, back to front.
   for (let i = 0; i < 6; i++) {
     const a = -0.62 - i * 0.24 - p.tail * 0.08, l = 66 - Math.abs(i - 2) * 6, x = -28, y = -16, tx = x - Math.cos(a) * l, ty = y + Math.sin(a) * l;
     const path = () => { ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - Math.cos(a) * l * 0.5 + 4, y + Math.sin(a) * l * 0.95 - 8, tx - 12, ty + 14 + i * 2); }; path(); ctx.strokeStyle = LINE; ctx.lineWidth = 19; ctx.stroke(); path(); ctx.strokeStyle = [look.top, look.bottom, shade(look.top, 0.22)][i % 3]; ctx.lineWidth = 12.5; ctx.stroke();
   }
-  const nod = p.sleep, hx = 37 + p.head[0] * 0.6 - nod * 14, hy = -84 + p.head[1] * 0.8 + nod * 34 - (p.wing > 0.6 ? 5 : 0);
   const trunk = () => { ctx.beginPath(); ctx.moveTo(-34, -20); ctx.bezierCurveTo(-26, 20, 16, 34, 36, 2); ctx.bezierCurveTo(46, -16, hx + 20, hy + 34, hx + 15, hy + 4); ctx.lineTo(hx - 17, hy + 2); ctx.bezierCurveTo(hx - 22, hy + 38, -8, -26, -34, -20); ctx.closePath(); };
   trunk(); ctx.lineWidth = W * 2; ctx.strokeStyle = LINE; ctx.stroke(); ctx.fillStyle = look.skin; ctx.fill();
   // The golden collar.
@@ -182,7 +195,8 @@ function rooster(ctx: Ctx, look: Look, p: Stand, face: Face) {
   ctx.save(); ctx.translate(2, -22); ctx.rotate(p.wing * 1.5); ctx.beginPath(); ctx.moveTo(8, -12); ctx.bezierCurveTo(-8, -22, -42, -10, -56, 12); ctx.quadraticCurveTo(-44, 10, -42, 17); ctx.quadraticCurveTo(-32, 13, -28, 21); ctx.quadraticCurveTo(-18, 15, -12, 20); ctx.bezierCurveTo(6, 18, 18, 4, 8, -12); ctx.closePath(); ctx.fillStyle = look.top; ctx.fill(); out();
   ctx.beginPath(); ctx.moveTo(-2, -4); ctx.quadraticCurveTo(-20, -4, -34, 6); ctx.strokeStyle = shade(look.top, 0.35); ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
 
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(p.tilt + nod * 0.5 - (p.wing > 0.6 ? 0.3 : 0));
+  held();
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt);
   const red = look.accessoryColor; // comb and wattle
   ctx.beginPath(); ctx.moveTo(-17, -10); ctx.bezierCurveTo(-28, -32, -12, -38, -9, -25); ctx.bezierCurveTo(-8, -46, 8, -46, 7, -26); ctx.bezierCurveTo(12, -40, 25, -32, 15, -10); ctx.closePath(); ctx.fillStyle = red; ctx.fill(); out();
   const gape = clamp(face.mouthOpen, 0, 1) * 0.55;

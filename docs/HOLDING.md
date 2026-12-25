@@ -7,9 +7,12 @@ A figure takes a mug from a table, carries it across the room and hands it to so
 ## In short
 
 - **Any layer can be held:** a drawn object, a picture, a drawing, a shape, even another figure.
-- **Any figure with a skeleton can hold it:** a [character set](SETS.md), or a [single drawing that was brought to life](RIGGING.md). The ready-made characters of the library cannot yet.
-- **It costs nothing.** [The test film](../films/cast/hands.ts) shows a lantern, a mug and a present in three scenes, 35 seconds long, and bought no drawing.
-- **It has to be within reach.** Arms give a little, but a figure does not bend down or step closer by itself. The studio says how many pixels are missing.
+- **Everybody can hold it:** the ready-made characters of the library, a [character set](SETS.md), or a [single drawing that was brought to life](RIGGING.md). They also pass things to each other.
+- **Ready-made people bend down** for what lies on the ground. **Ready-made animals** on four legs, and the rooster, take things in the mouth and lower their heads for them.
+- **It costs nothing.** [One film](../films/cast/hands.ts) shows Sammy and Roise with a lantern, a mug and a present, and [another](../scripts/make-hold.ts) shows the ready-made characters. Neither bought a drawing.
+- **It has to be within reach.** Arms give a little, but nobody steps closer by itself, and figures with a skeleton do not bend down. The studio says how many pixels are missing.
+
+![A dog brings a candy cane, a mug is handed on, and a boy lifts a present out of the snow](holding-cast.webp)
 
 ## Use it
 
@@ -30,7 +33,7 @@ For tools and scripts, each cue says who has it from that moment on:
 | `high` | Raised |
 | `mouth` | At the mouth, with its rim leaning to it |
 
-`hand` is `left`, `right` or `both`. Without it, the free hand that is nearest to us is taken. `turns` says what the object does in the hand: `level` like a cup, `swing` like a lantern, or `hand` like a stick. The lantern, the mug, the candy cane, the present, the balloon and other objects of the library know this already.
+`hand` is `left`, `right` or `both`. An animal that uses its mouth has no choice. Without it, the free hand that is nearest to us is taken. `turns` says what the object does in the hand: `level` like a cup, `swing` like a lantern, or `hand` like a stick. The lantern, the mug, the candy cane, the present, the balloon and other objects of the library know this already.
 
 ## How it works
 
@@ -40,12 +43,14 @@ Read [hold.ts](../src/engine/hold.ts).
 - **A hold is a list of moments.** The hand starts on its way before each of them and settles after it, for `takes` seconds.
 - **The arm is worked out backwards**, from where the hand has to be to the elbow. The elbow hangs, as elbows do.
 - **Two hands meet halfway** between the shoulders, nearer to the one with the shorter arm.
+- **A ready-made character bends as little as will do.** Its knees and back share the way down, and it stands up again with the object. An animal stretches its neck.
 - **The object is drawn between the parts of the figure:** before the body and behind the fingers, and behind the body when the figure turns away.
 - **The other arm goes on acting.** Who carries a mug on the right waves with the left.
 
 ## Where it falls short
 
-- **No bending down.** What lies on the ground is out of reach of a standing figure. Put it on a table, or let it start in the hand.
+- **Figures with a skeleton do not bend down.** What lies on the ground is out of their reach. Put it on a table, or let it start in the hand. Ready-made characters do bend.
+- **Ready-made characters are seen from one side.** What the far hand holds low is hidden by the body, so the near hand is taken unless you say otherwise.
 - **The fingers do not close round it.** A set shows a fist or a flat hand before it, and a single drawing its own hand.
 - **Raised with both hands**, a large thing covers the face of a figure with short arms, such as Roise.
 - **On a single drawing**, a raised arm tears at the edges, as it does without anything in it.

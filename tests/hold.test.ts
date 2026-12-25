@@ -2,7 +2,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { beforeAll, beforeEach, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Headless } from '../server/headless.ts';
 import { checkFilm } from '../src/engine/check.ts';
 import { figureAt, heldAt, holderOf, isBusy } from '../src/engine/hold.ts';
@@ -47,7 +47,7 @@ it('stays level or turns with the hand, and swings while it is carried', async (
 });
 it('says what is out of reach, and refuses what cannot hold', async () => {
   const r = await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 1, by: 'Ann', hand: 'left' }, { at: 3, by: 'nobody', to_x: 1150, to_y: 100 }] }); expect(r.warnings).toHaveLength(1); expect(r.warnings[0]).toMatch(/3s.*Ann.*short/); expect(checkFilm(h.store.project).some((i) => /short of "Box"/.test(i.text))).toBe(true);
-  expect((await run('hold_object', { scene: 1, layer: 'Ann', cues: [{ at: 0, by: 'Box' }] })).text).toMatch(/no puppet/); expect((await run('hold_object', { scene: 1, layer: 'Ann', cues: [{ at: 0, by: 'Ann' }] })).text).toMatch(/itself/); expect((await run('hold_object', { scene: 1, layer: 'Box', grip: 'ear', cues: [{ at: 0, by: 'Ann' }] })).text).toMatch(/no place/); expect((await run('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', fingers: 'claw' }] })).text).toMatch(/no hand/);
+  expect((await run('hold_object', { scene: 1, layer: 'Ann', cues: [{ at: 0, by: 'Box' }] })).text).toMatch(/no figure/); expect((await run('hold_object', { scene: 1, layer: 'Ann', cues: [{ at: 0, by: 'Ann' }] })).text).toMatch(/itself/); expect((await run('hold_object', { scene: 1, layer: 'Box', grip: 'ear', cues: [{ at: 0, by: 'Ann' }] })).text).toMatch(/no place/); expect((await run('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', fingers: 'claw' }] })).text).toMatch(/no hand/);
   // An arm that is part of the body holds nothing, and the other one is picked by itself.
   await t('adjust_rig', { scene: 1, layer: 'Bob', not_moved: ['right_arm'] }); expect((await run('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Bob', hand: 'right' }] })).text).toMatch(/does not move/); expect((await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Bob' }] })).holds[0].hand).toBe('left'); await t('adjust_rig', { scene: 1, layer: 'Bob', not_moved: [] });
   // Two figures cannot carry each other.
@@ -60,4 +60,39 @@ it('is saved, copied with its scene, and keeps its time at another frame rate', 
   const bad = sanitize({ ...JSON.parse(JSON.stringify(h.store.project)), scenes: [{ layers: [{ content: { type: 'shape' }, held: { grip: ['x'], turn: 'spin', keys: [{ frame: -4, by: 7, hand: 'foot', way: 'up' }] } }] }] }).scenes[0].layers[0].held!; expect(bad).toEqual({ grip: [0.5, 0.5], turn: 'level', keys: [{ frame: 0, over: 0, by: null, hand: 'right', way: 'front' }] });
   // Without its figure nobody holds it, and it lies where it lay.
   await t('delete_layer', { scene: 1, layer: 'Ann' }); expect(middle('Box', 50)).toEqual([560, 480]); expect(checkFilm(h.store.project).some((i) => /Nobody holds "Box"/.test(i.text))).toBe(true); h.store.undo();
+});
+
+describe('the characters of the library', () => {
+  const S = 1, now = () => h.store.project.scenes[0], mug = (f: number) => heldAt(h.store.project, now(), layer('Cup'), f), rest = () => { h.store.update('Put all back', (d) => { const l = d.scenes[0].layers.find((x) => x.name === 'Cup')!; delete l.held; l.transform.x = { value: 330, keys: [] }; l.transform.y = { value: 745, keys: [] }; }); };
+  beforeAll(async () => {
+    for (const [name, look, place] of [['Mina', { species: 'person' }, { x: 240 }], ['Tom', { species: 'person', build: 'child' }, { x: 430, facing: 'left' }], ['Rex', { species: 'dog', stance: 'fours' }, { x: 900 }], ['Roo', { species: 'rooster' }, { x: 1050, facing: 'left' }]] as const) { await t('add_character', { name, ...look }); await t('place_character', { scene: S, character: name, y: 770, ...place }); }
+    await t('add_prop', { scene: S, kind: 'mug', name: 'Cup', x: 330, y: 745, scale: 0.5 });
+  });
+  beforeEach(rest);
+  it('takes a cup from the ground, hands it on and puts it down, without a jump', async () => {
+    const r = await t('hold_object', { scene: S, layer: 'Cup', cues: [{ at: 1, by: 'Mina', takes: 0.7 }, { at: 3, by: 'Tom', takes: 0.6 }, { at: 5, by: 'nobody', to_x: 370, takes: 0.7 }] }); expect(r.warnings).toBeUndefined();
+    const at = (f: number) => middle('Cup', f); expect(at(0)).toEqual([330, 745]); expect(at(140)).toEqual([370, 745]); let most = 0; for (let f = 1; f < 144; f++) most = Math.max(most, far(at(f), at(f - 1))); expect(most).toBeLessThan(45); expect(at(60)[1]).toBeLessThan(620);
+    // She bends down for it, and stands upright again when she has it. The hand is where the cup is.
+    const mina = (f: number) => figureAt(h.store.project, now(), layer('Mina'), f); expect(mina(24).stoop).toBeGreaterThan(0.4); expect(mina(50).stoop).toBe(0); expect([24, 50].map((f) => mug(f)!.miss < 3)).toEqual([true, true]); expect(mug(90)!.by.name).toBe('Tom'); expect(mug(90)!.miss).toBeLessThan(3);
+    expect([2, 20, 50, 100].map((f) => isBusy(now(), layer('Mina'), f))).toEqual([false, true, true, false]);
+  });
+  it('uses the hand it is told to, and shows it: the near one before the body, the far one behind it', async () => {
+    for (const [hand, name, limb] of [['right', 'Mina', 'rightArm'], ['left', 'Mina', 'leftArm'], ['right', 'Tom', 'leftArm'], ['left', 'Tom', 'rightArm']] as const) { await t('hold_object', { scene: S, layer: 'Cup', cues: [{ at: 0, by: name, hand, way: 'low' }] }); expect(figureAt(h.store.project, now(), layer(name), 30).holds).toMatchObject([{ limb }]); }
+    const red = async () => { const { data } = await h.renderFrame(0, 30, 1200), im = await loadImage(Buffer.from(data, 'base64')), c = createCanvas(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); const [cx, cy] = middle('Cup', 30).map(Math.round), d = x.getImageData(cx - 30, cy - 30, 60, 60).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 170 && d[i + 1] < 100 && d[i + 2] < 90) n++; return n; };
+    await t('hold_object', { scene: S, layer: 'Cup', cues: [{ at: 0, by: 'Mina', hand: 'right', way: 'low' }] }); const near = await red(); await t('hold_object', { scene: S, layer: 'Cup', cues: [{ at: 0, by: 'Mina', hand: 'left', way: 'low' }] }); expect(near).toBeGreaterThan(400); expect(await red()).toBeLessThan(near * 0.7);
+  });
+  it('an animal takes it in its mouth and lowers its head for it', async () => {
+    for (const name of ['Rex', 'Roo']) {
+      const x = name === 'Rex' ? 985 : 975; await t('update_layer', { scene: S, layer: 'Cup', x }); const r = await t('hold_object', { scene: S, layer: 'Cup', cues: [{ at: 1, by: name, hand: 'both', takes: 0.7 }] }); expect(r.warnings).toBeUndefined(); expect(r.holds[0].hand).toBe('mouth'); expect(layer('Cup').held!.keys[0].hand).toBe('right');
+      const b = (f: number) => figureAt(h.store.project, now(), layer(name), f); expect(b(24).nod![1]).toBeGreaterThan(20); expect(Math.abs(b(60).nod![1])).toBeLessThan(1); expect(mug(24)!.miss).toBeLessThan(3); expect(middle('Cup', 60)[1]).toBeLessThan(720); expect((await h.renderFrame(0, 24, 300)).data.length).toBeGreaterThan(1000); rest();
+    }
+  });
+  it('passes things to figures with a skeleton and takes them back', async () => {
+    await t('hold_object', { scene: S, layer: 'Cup', cues: [{ at: 0, by: 'Ann', hand: 'left' }, { at: 2, by: 'Tom' }, { at: 4, by: 'Ann', hand: 'left' }] }); expect([30, 70, 120].map((f) => holderOf(now(), layer('Cup'), f)?.name)).toEqual(['Ann', 'Tom', 'Ann']); let most = 0; for (let f = 1; f < 144; f++) most = Math.max(most, far(middle('Cup', f), middle('Cup', f - 1))); expect(most).toBeLessThan(70);
+  });
+  it('refuses hands of a set, and is held when nobody is cast any more', async () => {
+    expect((await run('hold_object', { scene: S, layer: 'Cup', cues: [{ at: 0, by: 'Mina', fingers: 'fist' }] })).text).toMatch(/one hand for everything/);
+    // A film whose cast was emptied by hand still draws.
+    await t('hold_object', { scene: S, layer: 'Cup', cues: [{ at: 0, by: 'Mina' }] }); const p = structuredClone(h.store.project); p.characters = []; expect(Number.isFinite(layerMatrix(p, p.scenes[0], p.scenes[0].layers.find((l) => l.name === 'Cup')!, 30)[4])).toBe(true); expect(checkFilm(h.store.project).some((i) => /Nobody holds/.test(i.text))).toBe(false);
+  });
 });

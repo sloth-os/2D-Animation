@@ -2,7 +2,7 @@
 
 Make 2D films in a web browser: animated stories, motion graphics, data stories, science and tech explainers, product promos and app demos. Draw, stage puppets, build charts and diagrams, add voices and music, and export an MP4. It works offline. AI agents can work on the film with you, from inside the app or over MCP, and [mm-gateway](https://github.com/sloth-os/mm-gateway) can make pictures, video, music and voices for it.
 
-**Try it:** <https://sloth-os.github.io/2D-Animation/>. Open one of the six samples, press **Film** to watch it, then take it apart.
+**Try it:** <https://sloth-os.github.io/2D-Animation/>. Open one of the samples, press **Film** to watch it, then take it apart.
 
 ## Run it
 
@@ -153,7 +153,7 @@ node films/cast/both.ts --render both.mp4
 
 ![A lantern, a mug and a present, in the hands of Sammy and Roise](docs/holding.webp)
 
-Any object can go into the hand of a figure with a skeleton. `hold_object`, or **In a hand** in the editor, says who has it and from when. The arm reaches for it, carries it, brings it to the mouth, passes it on and puts it down, without a new drawing. Open **Hold this** under **Films** to take it apart.
+Any object can go into the hand of a ready-made character, or of a figure with a skeleton. `hold_object`, or **In a hand** in the editor, says who has it and from when. The arm reaches for it, carries it, brings it to the mouth, passes it on and puts it down, without a new drawing. The ready-made characters bend down for what lies on the ground, and dogs, donkeys and roosters take it in the mouth. Open **Pass it on** or **Hold this** under **Films** to take it apart.
 
 ```bash
 node films/cast/hands.ts --render hands.mp4
@@ -274,8 +274,8 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 172 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
-- The public site in Chromium: five of the seven samples (the story, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
+- 177 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.
 - Saving material on a real Nextcloud, on each push, with a line cut in the middle. Apache, WsgiDAV and rclone were tried by hand.

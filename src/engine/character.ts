@@ -1,5 +1,5 @@
 import { clamp, lerp, shade, TAU } from './anim.ts';
-import { animalBounds, drawAnimal, isAnimal, mixStand, standOf } from './animal.ts';
+import { animalBounds, drawAnimal, isAnimal, mixStand, muzzle, standOf, type Stand } from './animal.ts';
 import type { Action, Build, Ctx, Expression, Look } from './types.ts';
 
 /**
@@ -120,7 +120,18 @@ export function step<T extends { frame: number }>(list: T[], frame: number, blen
   return { now, before, k: i > 0 ? clamp((frame - now.frame) / Math.max(1, blendFrames), 0, 1) : 1 };
 }
 
+type P = [number, number];
+type M = [number, number, number, number, number, number];
+/** What a puppet has in its hands, or in its mouth, and how it is bent for that. See hold.ts. */
+export interface Busy {
+  /** Elbow and hand of an arm that is not free to act, measured on the trunk. */
+  arms: Partial<Record<'near' | 'far', [P, P]>>;
+  /** How far it bends down, 0 to 1. */ stoop: number; /** How far an animal stretches its neck. */ nod: P;
+  /** What it holds: behind the fingers of an arm, before the body with both, or in a mouth. */
+  holds: { arm: 'near' | 'far' | null; /** The far arm comes round to the front with it. */ before: boolean; /** Both arms lift it over the head, and are behind it. */ over: boolean; draw: () => void }[];
+}
 export interface Performance {
+  busy?: Busy | null;
   look: Look; facing: 'left' | 'right'; frame: number; fps: number;
   actions: { frame: number; action: Action }[];
   expressions: { frame: number; expression: Expression }[];
@@ -130,14 +141,34 @@ export interface Performance {
   seed: number;
 }
 
+/** The act of a puppet at a frame: blended from the one before it, and bent down as far as `stoop` says. */
+function acting(perf: Pick<Performance, 'look' | 'actions' | 'fps' | 'frame'>, stoop = 0, nod: P = [0, 0]) {
+  const { fps, frame } = perf, a = step(perf.actions.length ? perf.actions : [{ frame: 0, action: 'idle' as Action }], frame, fps * 0.2), seconds = (from: number) => Math.max(0, frame - from) / fps;
+  let pose = poseOf(a.now.action, seconds(a.now.frame)); if (a.k < 1) pose = mix(poseOf(a.before.action, seconds(a.before.frame)), pose, a.k);
+  let stand: Stand | null = null; if (isAnimal(perf.look)) { stand = standOf(a.now.action, seconds(a.now.frame)); if (a.k < 1) stand = mixStand(standOf(a.before.action, seconds(a.before.frame)), stand, a.k); stand.nod = nod; stand.stoop = stoop; }
+  if (stoop > 0) {
+    // Knees and back share the way down. Who sits or lies has only the back for it.
+    const up = clamp(1 - Math.abs(pose.legNear[1] + pose.legFar[1]) / 2.4, 0, 1) * (1 - pose.lying), k = stoop * up; pose.legNear = mix(pose.legNear, [1.2, -2.1], k); pose.legFar = mix(pose.legFar, [0.95, -1.9], k); pose.lean = lerp(pose.lean, Math.max(pose.lean, 1.1), stoop * (1 - pose.lying)); pose.lift *= 1 - stoop;
+  }
+  return { a, pose, stand };
+}
+const times = (a: M, b: M): M => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]], turned = (r: number): M => [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0];
+/** The feet decide how high the hips are: the lower one always stands on the ground, and `lift` is what takes the puppet off it. */
+function groundOf(p: Pose, b: (typeof BUILD)[Build]) { const thigh = LEG * b.leg, shin = SHIN * b.leg, low = (l: [number, number]) => Math.cos(l[0]) * thigh + Math.cos(l[0] + l[1]) * shin; return Math.max(low(p.legNear), low(p.legFar)) + 9; }
+/** The parts of a puppet that hold things, on its trunk, and the way from there to its anchor. An animal has only its mouth. */
+export interface Actor { out: M; mouth: P; /** How high the top of its head is, with its hat. */ crown: number; arms: Record<'near' | 'far', [P, P, P]> | null; /** For an animal: where its neck starts, and where its mouth comes to when the neck stretches. */ neck: P; to: (goal: P) => { nod: P; mouth: P } }
+export function actorAt(perf: Pick<Performance, 'look' | 'facing' | 'actions' | 'fps' | 'frame'>, stoop = 0): Actor {
+  const { pose: p, stand } = acting(perf, stoop), side: M = perf.facing === 'left' ? [-1, 0, 0, 1, 0, 0] : [1, 0, 0, 1, 0, 0]; if (stand) { const m = muzzle(perf.look, stand); return { ...m, out: times(side, m.out), arms: null, crown: m.mouth[1] }; }
+  const b = BUILD[perf.look.build], w = b.wide, ground = groundOf(p, b), donkey = perf.look.species === 'donkey', tilt = p.headTilt - p.lean * 0.6;
+  let m: M = times(side, [b.scale, 0, 0, b.scale, 0, 0]); if (p.lying > 0.01) m = times(times(m, turned((-Math.PI / 2) * p.lying)), [1, 0, 0, 1, -46 * w * p.lying, ground * 0.9 * p.lying]); m = times(times(times(m, [1, 0, 0, 1, 0, -ground - p.lift]), turned(p.lean)), [1 + p.squash * 0.6, 0, 0, 1 - p.squash, 0, 0]);
+  const arm = (x: number, [a, c]: [number, number]): [P, P, P] => { const y = -TORSO + 16, e: P = [x + Math.sin(a) * ARM, y + Math.cos(a) * ARM]; return [[x, y], e, [e[0] + Math.sin(a + c) * FOREARM, e[1] + Math.cos(a + c) * FOREARM]]; }, [mx, my] = donkey ? [30, -14] : [17, -26];
+  const mouth: P = [3 + (Math.cos(tilt) * mx - Math.sin(tilt) * my) * b.head, -TORSO + 2 + (Math.sin(tilt) * mx + Math.cos(tilt) * my) * b.head]; return { out: m, mouth, crown: -TORSO + 2 - (HEAD * 2 + (perf.look.accessory === 'hat' || perf.look.accessory === 'crown' ? 34 : 8)) * b.head, arms: { near: arm(25 * w, p.armNear), far: arm(-27 * w, p.armFar) }, neck: [0, -TORSO], to: () => ({ nod: [0, 0], mouth }) };
+}
+
 export function drawCharacter(ctx: Ctx, perf: Performance) {
-  const { fps, frame } = perf;
-  const actions = perf.actions.length ? perf.actions : [{ frame: 0, action: 'idle' as Action }];
+  const { fps, frame, busy } = perf;
   const expressions = perf.expressions.length ? perf.expressions : [{ frame: 0, expression: 'neutral' as Expression }];
-  const a = step(actions, frame, fps * 0.2), e = step(expressions, frame, fps * 0.15);
-  const seconds = (from: number) => Math.max(0, frame - from) / fps;
-  let pose = poseOf(a.now.action, seconds(a.now.frame));
-  if (a.k < 1) pose = mix(poseOf(a.before.action, seconds(a.before.frame)), pose, a.k);
+  const { a, pose, stand } = acting(perf, busy?.stoop, busy?.nod), e = step(expressions, frame, fps * 0.15);
   let face = faceOf(e.now.expression);
   if (e.k < 1) face = mix(faceOf(e.before.expression), face, e.k);
   if (a.now.action === 'sleep') { face.eyeOpen = 0; face.heart = 0; }
@@ -149,35 +180,27 @@ export function drawCharacter(ctx: Ctx, perf: Performance) {
   if (perf.facing === 'left') ctx.scale(-1, 1);
   const b = BUILD[perf.look.build];
   ctx.lineJoin = ctx.lineCap = 'round';
-  if (isAnimal(perf.look)) {
-    let stand = standOf(a.now.action, seconds(a.now.frame));
-    if (a.k < 1) stand = mixStand(standOf(a.before.action, seconds(a.before.frame)), stand, a.k);
-    drawAnimal(ctx, perf.look, stand, face, (c, look, f) => head(c, look, f, ellipse(c)), frame / fps + perf.seed);
+  if (stand) {
+    drawAnimal(ctx, perf.look, stand, face, (c, look, f) => head(c, look, f, ellipse(c)), frame / fps + perf.seed, () => busy?.holds.forEach((h) => h.draw()));
     ctx.restore(); return;
   }
   ctx.scale(b.scale, b.scale);
-  drawBody(ctx, perf.look, pose, face, b);
+  drawBody(ctx, perf.look, pose, face, b, busy);
   ctx.restore();
 }
 
-function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build]) {
+function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build], busy?: Busy | null) {
   const animal = look.species !== 'person', robot = look.species === 'robot';
   const thigh = LEG * b.leg, shin = SHIN * b.leg, w = b.wide;
-  const knee = (leg: [number, number]) => [Math.sin(leg[0]) * thigh, Math.cos(leg[0]) * thigh];
-  const foot = (leg: [number, number]) => {
-    const [x, y] = knee(leg), angle = leg[0] + leg[1];
-    return [x + Math.sin(angle) * shin, y + Math.cos(angle) * shin, angle];
-  };
-  // The lower foot always stands on the ground; `lift` is what takes the puppet off it.
-  const ground = Math.max(foot(p.legNear)[1], foot(p.legFar)[1]) + 9;
+  const ground = groundOf(p, b);
   const hipY = -ground - p.lift;
 
   if (p.lying > 0.01) { ctx.rotate(-Math.PI / 2 * p.lying); ctx.translate(-46 * w * p.lying, ground * 0.9 * p.lying); }
   ctx.translate(0, hipY);
 
-  const limb = (x0: number, y0: number, a1: number, a2: number, l1: number, l2: number, width: number, upper: string, lower: string) => {
-    const x1 = x0 + Math.sin(a1) * l1, y1 = y0 + Math.cos(a1) * l1;
-    const x2 = x1 + Math.sin(a1 + a2) * l2, y2 = y1 + Math.cos(a1 + a2) * l2;
+  const limb = (x0: number, y0: number, a1: number, a2: number, l1: number, l2: number, width: number, upper: string, lower: string, set?: [P, P]) => {
+    const x1 = set ? set[0][0] : x0 + Math.sin(a1) * l1, y1 = set ? set[0][1] : y0 + Math.cos(a1) * l1;
+    const x2 = set ? set[1][0] : x1 + Math.sin(a1 + a2) * l2, y2 = set ? set[1][1] : y1 + Math.cos(a1 + a2) * l2;
     const path = () => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); };
     path(); ctx.strokeStyle = LINE; ctx.lineWidth = width + 7; ctx.stroke();
     path(); ctx.strokeStyle = lower; ctx.lineWidth = width; ctx.stroke();
@@ -199,9 +222,10 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
   const arm = (pose: [number, number], far: boolean) => {
     const tint = far ? -0.18 : 0;
     const [x, y] = limb(far ? -27 * w : 25 * w, shoulderY, pose[0], pose[1], ARM, FOREARM, 20,
-      shade(look.top, tint), shade(look.skin, tint));
+      shade(look.top, tint), shade(look.skin, tint), busy?.arms[far ? 'far' : 'near']);
     blob(x, y, 12, 12, shade(look.skin, tint));
   };
+  const held = (arm: 'near' | 'far' | null, before = false) => busy?.holds.forEach((h) => { if (h.arm === arm && h.before === before) h.draw(); });
 
   leg(p.legFar, true);
   leg(p.legNear, false);
@@ -217,7 +241,7 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.lineTo(10, 40); ctx.lineTo(20 * w, shoulderY - 8); ctx.closePath();
     ctx.fillStyle = look.accessoryColor; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
   }
-  arm(p.armFar, true);
+  held('far'); arm(p.armFar, true);
   if (look.accessory === 'backpack') {
     ctx.beginPath(); ctx.roundRect(-62 * w, shoulderY, 46, 78, 16); ctx.fillStyle = look.accessoryColor; ctx.fill();
     ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
@@ -238,6 +262,7 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.strokeStyle = shade(look.top, -0.35); ctx.lineWidth = 4; ctx.stroke();
   }
 
+  const over = !!busy?.holds.some((h) => h.over); if (over) { held(null); arm(p.armNear, false); }
   ctx.save();
   ctx.translate(3, -TORSO + 2);
   ctx.rotate(p.headTilt - p.lean * 0.6);
@@ -249,7 +274,9 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
     ctx.beginPath(); ctx.roundRect(-30, -TORSO + 6, 19, 52, 8); ctx.fill(); ctx.stroke();
   }
-  arm(p.armNear, false);
+  // What the far hand has before the body comes round to the front, with the hand that holds it.
+  if (busy?.holds.some((h) => h.arm === 'far' && h.before)) { held('far', true); const at = busy.arms.far?.[1]; if (at) blob(at[0], at[1], 12, 12, shade(look.skin, -0.18)); }
+  if (!over) { held(null); held('near'); arm(p.armNear, false); }
   ctx.restore();
 }
 

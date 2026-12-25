@@ -15,7 +15,7 @@
     "test": "vitest run",
     "check": "tsc -p . && vitest run && vite build && node scripts/check-dist.ts",
     "sample": "node scripts/make-sample.ts",
-    "samples": "node scripts/make-samples.ts",
+    "samples": "node scripts/make-samples.ts && node scripts/make-hold.ts",
     "icons": "node scripts/make-icons.ts"
   },
   "dependencies": {

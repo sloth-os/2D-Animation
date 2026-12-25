@@ -11,7 +11,7 @@ import { FONTS } from './fonts.ts';
 import { drawProp, PROPS } from './props.ts';
 import { bendAt, drawBend } from './between/bend.ts';
 import type { Point, Rig } from './rig/bones.ts';
-import { figureAt, heldAt, holderOf, isBusy } from './hold.ts';
+import { busyWith, figureAt, heldAt, holderOf, isBusy } from './hold.ts';
 import { bonesFor, drawPuppet, faceFor, heldFrame, partsOf, type Hold } from './rig/puppet.ts';
 import { boxAt, dress, drawSet } from './rig/set.ts';
 import { celAt, drawStroke, strokesBounds } from './strokes.ts';
@@ -241,6 +241,10 @@ function onion(ctx: Ctx, layer: Layer, m: Matrix, frame: number, { before, after
   ctx.globalAlpha = 1;
 }
 
+/** Draws what a figure holds, between the parts of the figure. Whatever the figure goes through as a whole, what it holds goes through with it. */
+function inHand(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions) {
+  const scene = project.scenes[index], k = options.scale ?? 1, now = ctx.getTransform?.(); return (item: Layer) => { const whole = multiply(multiply([now.a, now.b, now.c, now.d, now.e, now.f], invert(layerMatrix(project, scene, layer, frame, options.ignoreCamera))), layerMatrix(project, scene, item, frame, options.ignoreCamera)); paintLayer(ctx, project, index, item, frame, res, options, { matrix: multiply([1 / k, 0, 0, 1 / k, 0, 0], whole), inHand: true }); };
+}
 function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Layer, frame: number, res: Resources, p: Pose, options: RenderOptions) {
   const c = themed(layer.content, project.theme), own = frame - layer.start, seconds = own / project.fps;
   switch (c.type) {
@@ -261,10 +265,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       break;
     }
     case 'puppet': {
-      const scene = project.scenes[sceneIndex], figure = isBusy(scene, layer, frame) ? figureAt(project, scene, layer, frame) : null, k = options.scale ?? 1, now = ctx.getTransform(), holds: Hold[] = (figure?.holds ?? []).map(({ item, limb, front, side }) => ({ limb, front, ...(side && { side }), draw: () => {
-        // Whatever the figure goes through as a whole, what it holds goes through with it.
-        const whole = multiply(multiply([now.a, now.b, now.c, now.d, now.e, now.f], invert(layerMatrix(project, scene, layer, frame, options.ignoreCamera))), layerMatrix(project, scene, item, frame, options.ignoreCamera)); paintLayer(ctx, project, sceneIndex, item, frame, res, options, { matrix: multiply([1 / k, 0, 0, 1 / k, 0, 0], whole), inHand: true });
-      } }));
+      const scene = project.scenes[sceneIndex], figure = isBusy(scene, layer, frame) ? figureAt(project, scene, layer, frame) : null, put = inHand(ctx, project, sceneIndex, layer, frame, res, options), holds: Hold[] = (figure?.holds ?? []).map(({ item, limb, front, side }) => ({ limb, front, ...(side && { side }), draw: () => put(item) }));
       const set = c.set ? project.sets?.find((q) => q.id === c.set) : undefined; if (set) {
         const at = heldFrame(c, own), mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null, d = figure?.d ?? dress(c, set, at, project.fps, project.motions ?? [], hash(layer.id) % 10);
         const dots = (id: string, [w, h]: Point) => { const image = res.image(id); if (!image) return null; const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }, parts = (id: string, rig: Rig) => { const image = res.image(id); return image && partsOf(image as object, rig, () => dots(id, rig.size)!); };
@@ -286,7 +287,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       if (!character) break;
       drawCharacter(ctx, {
         look: character.look, facing: c.facing, frame, fps: project.fps, actions: c.actions, expressions: c.expressions,
-        mouth: mouthAt(project, sceneIndex, character.id, frame), seed: hash(character.id) % 10,
+        mouth: mouthAt(project, sceneIndex, character.id, frame), seed: hash(character.id) % 10, busy: busyWith(project, project.scenes[sceneIndex], layer, frame, inHand(ctx, project, sceneIndex, layer, frame, res, options)),
       });
       break;
     }

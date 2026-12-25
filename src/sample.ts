@@ -5,6 +5,7 @@ import type { Project } from './engine/types.ts';
 /** The sample films. Each is fetched when it is opened, and works offline once the page has loaded. */
 export const SAMPLES = {
   story: { name: 'The Last Lamp', about: 'A story with characters', icon: 'crew', load: () => import('../examples/the-last-lamp.json') },
+  hold: { name: 'Pass it on', about: 'Ready-made characters that hold things', icon: 'crew', load: () => import('../examples/pass-it-on.json') },
   motion: { name: 'Everything moves', about: 'Motion graphics', icon: 'spark', load: () => import('../examples/motion.json') },
   data: { name: 'A fuller planet', about: 'A data story with real numbers', icon: 'chart', load: () => import('../examples/data.json') },
   explainer: { name: 'Why a cache is fast', about: 'A tech explainer: diagram, code, formula', icon: 'formula', load: () => import('../examples/explainer.json') },
