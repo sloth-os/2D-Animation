@@ -4,11 +4,14 @@ One bent drawing plays a quiet scene, but it always shows the same side, the sam
 
 ![Sammy from one set, in three scenes](sets.webp)
 
+![Sammy and Roise together, from their two sets](sets-both.webp)
+
 ## In short
 
-- **Drawn once, for $0.41.** Sammy's set is six sheets that are in use and two that were drawn on the way: five views of the body, a seated one, 16 heads, 8 hands, 3 arms and 3 legs. The sheets in use cost $0.31.
+- **Drawn once, for $0.41.** Sammy's set is six sheets that are in use and two that were drawn on the way: five views of the body, a seated one, 16 heads, 8 hands, 3 arms and 3 legs. The sheets in use cost $0.31. Roise's cost $0.47: seven sheets for $0.37, and two more tries at the back of the coat.
 - **Then every scene is free.** [The test film](../films/cast/play.ts) has three scenes, 31 seconds, and bought no drawing. Bought pose by pose, as in our Christmas film, one part costs about $0.21, so a set has paid for itself after two of them.
 - **The studio picks the pieces.** Say "turn away", "wave" or "laugh", and it takes the nearest view, mirrored where that is nearer, and the head and hand that go with the act.
+- **Two sets play together.** In [the film with both](../films/cast/both.ts), Roise runs up to Sammy, they look at the tree and sit by the fire. It is 28 seconds long, and no drawing was bought for it.
 - **It does not replace** a hug, a fall, a fight, a figure that holds on to another, or a close-up larger than the drawing.
 
 ## What works, and what does not
@@ -46,13 +49,21 @@ Then one call cuts them apart and fits them, in about 20 seconds and for nothing
 
 Its answer says what to look at, such as an arm that could not be told apart from the body. Giving the joints puts that right.
 
-In the editor, a finished set lies in the library under **Character sets**. Place it, and pick on the right which way it faces, its pose, head and hands, **from the playhead on**. Making a set is work for a tool or a script: [Sammy's](../films/cast/play.ts) is one to copy.
+In the editor, a finished set lies in the library under **Character sets**. Place it, and pick on the right which way it faces, its pose, head and hands, **from the playhead on**. Making a set is work for a tool or a script: [Sammy's and Roise's](../films/cast/sets.ts) are there to copy.
+
+## What Roise's set taught
+
+- **Three bodies on a sheet, not five.** Roise's are about 950 dots tall, twice as sharp as Sammy's.
+- **Refer to the right sheet only.** Shown the whole figure, the model drew the whole figure again. Shown only the bodies without limbs, it kept to them.
+- **From behind is the hardest view.** The first coat was too short, and the third try had sleeves. The second one is in use. It is drawn smaller, and the studio sizes it by the other bodies.
+- **Give the joints for thick clothes.** A coat hides the shoulders, and the studio had looked for them on the face.
+- **Hands have a `size`.** Roise's are set to 1.3, to suit the wide sleeves.
 
 ## How it works
 
 Read [set.ts](../src/engine/rig/set.ts) for the playing and [setting.ts](../src/pose/setting.ts) for the making.
 
-- **Sizes** come from the plain head: every sheet is scaled until its heads are as large as those of the first view.
+- **Sizes** come from the plain head: every sheet is scaled until its heads are as large as those of the first view, each side by itself. A sheet that shows only backs goes by the height of the other bodies.
 - **One skeleton** is laid over all views, so an act moves each of them in the same way.
 - **A head** hangs on the neck and a hand on the wrist. Each follows its bone, and the drawn one below it is rubbed out.
 - **A turn** goes the shortest way through the views. The head may turn further than the body.
@@ -66,15 +77,15 @@ We read the list of poses of the Christmas film again. It has 43 parts of four s
 | --- | --- | --- | --- |
 | One bent drawing could play them | 7 | 28 | $1.45 |
 | A set can play these too: at the window, two at the workbench, looking out, on the threshold, proud of the tree, the empty boxes, calling in the storm | 8 | 32 | $1.66 |
-| Two sets instead, at what Sammy's cost | | 16 | $0.82 |
-| **Saved** | **15** | **44** | **$2.29, or a quarter** |
+| The two sets instead, at what they cost | | 17 | $0.88 |
+| **Saved** | **15** | **43** | **$2.23, or a quarter** |
 
 This is a judgement from the list. We did not redo those parts. A second film with the same two pandas would save the whole $3.11, because the sets are there already.
 
 ## Where it falls short
 
-- The walk is a small shuffle. A round figure hides most of its legs, and longer steps want their own drawings.
+- The walk is a small shuffle. A round figure hides most of its legs, and longer steps want their own drawings. Roise's long coat hides the legs almost whole, so a run shows in the arms and the bounce.
 - From behind there is no other head, so it cannot look over its shoulder.
 - Seen from the side the head is always calm, joyful, surprised or sad: only those four were drawn.
 - Objects are not held yet. A cup has to be a layer of its own that follows the hand.
-- The figure is as sharp as its sheets. With five bodies on one sheet, each is only about 480 dots tall, so on a 1080p film it is a little soft when it fills the picture. The heads are twice as sharp. Two bodies on a sheet would help, for about $0.10 more.
+- The figure is as sharp as its sheets. With five bodies on one sheet, each of Sammy's is only about 480 dots tall, so on a 1080p film it is a little soft when it fills the picture. Roise's are twice as sharp, but for the back. New bodies for Sammy would cost about $0.10.

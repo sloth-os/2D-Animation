@@ -33,7 +33,7 @@ export async function roise(d: Director) {
   return d.do('make_set', {
     name: 'Roise',
     views: [{ asset: 'r_views', figure: 1, seen: 'front', joints: { head: [208, 8], neck: [208, 250], hips: [210, 430], left_shoulder: [287, 268], left_elbow: [335, 345], left_hand: [373, 426], right_shoulder: [126, 268], right_elbow: [76, 345], right_hand: [42, 426], left_hip: [263, 478], left_knee: [263, 520], left_foot: [263, 565], right_hip: [158, 478], right_knee: [158, 520], right_foot: [158, 565] } },
-      loose('r_bodies', 1, 'front'), loose('r_bodies', 2, 'quarter'), loose('r_bodies', 3, 'side'), loose('r_rear', 1, 'quarter_back'), loose('r_rear', 2, 'back'),
+      loose('r_bodies', 1, 'front'), loose('r_bodies', 2, 'quarter'), loose('r_bodies', 3, 'side'), loose('r_rear', 4, 'quarter_back'), loose('r_rear', 5, 'back'),
       { asset: 'r_backs', figure: 3, seen: 'quarter', pose: 'sit', without: 'arms', joints: { head: [364, 7], neck: [297, 442], hips: [319, 777], left_shoulder: [449, 470], left_elbow: [531, 610], left_hand: [547, 755], right_shoulder: [205, 470], right_elbow: [152, 590], right_hand: [141, 720], left_hip: [386, 777], left_knee: [319, 822], left_foot: [264, 833], right_hip: [208, 755], right_knee: [141, 788], right_foot: [47, 777] } }],
     limbs: [{ asset: limbs, limb: 'arm', seen: ROUND }, { asset: limbs, limb: 'leg', first: 4, seen: ROUND }],
     heads: [{ asset: 'r_heads', seen: 'quarter', names: FACES }, { asset: 'r_sides', seen: 'side', names: SIDE }, { asset: 'r_sides', seen: 'front', first: 5, names: SIDE }],

@@ -138,12 +138,13 @@ node films/puppets/film.ts puppets.mp4
 
 ### One set of a character
 
-![Sammy from one set, in three scenes](docs/sets.webp)
+![Sammy and Roise together, from their two sets](docs/sets-both.webp)
 
-For a character that comes back in many scenes, have the views, heads and hands drawn once. `make_set` fits them together, and `place_set` puts the character on any stage, where it turns all round, changes its face and hands, walks, waves and sits. Sammy's set cost $0.41, and the 31 seconds of [the test film](films/cast/play.ts) cost nothing more. Open **One set of Sammy** under **Films** to take it apart.
+For a character that comes back in many scenes, have the views, heads and hands drawn once. `make_set` fits them together, and `place_set` puts the character on any stage, where it turns all round, changes its face and hands, walks, waves and sits. Sammy's set cost $0.41 and Roise's $0.47. The 31 seconds of [Sammy's film](films/cast/play.ts) and the 28 seconds of [the film with both](films/cast/both.ts) cost nothing more. Open **One set of Sammy** or **Two sets, one evening** under **Films** to take them apart.
 
 ```bash
 node films/cast/play.ts --render sammy.mp4
+node films/cast/both.ts --render both.mp4
 ```
 
 [How to make a set, what it saves and where it falls short](docs/SETS.md).
@@ -261,7 +262,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 135 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 166 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: five of the seven samples (the story, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.
