@@ -2,12 +2,12 @@ import type { Part, Skin } from './parts.ts';
 import type { Turned } from './move.ts';
 
 /** Where the knots of a net have gone. Turns are mixed as half turns, so that an elbow keeps its thickness when it bends. */
-export function bend(part: Part, bones: Turned[], m: readonly number[], turned: Float32Array | null = null): Float32Array {
+export function bend(part: Part, bones: Turned[], m: readonly number[], turned: Float32Array | null = null, /** Nothing goes through the ground: what comes below it, such as the hem of a coat, bunches up on it. The line of the ground, and how high it bunches. */ floor?: [number, number]): Float32Array {
   const n = part.at.length / 2, out = new Float32Array(n * 2), half = bones.map((b) => { const hs = Math.sin(b.turn / 2), hc = Math.cos(b.turn / 2), s = Math.sin(b.turn), c = Math.cos(b.turn), [x, y] = b.from, tx = b.to[0] - (x * c + y * s), ty = b.to[1] - (-x * s + y * c); return { hs, hc, dy: ty * hc + tx * hs, dx: tx * hc - ty * hs, b }; });
   for (let i = 0; i < n; i++) {
     let x = part.at[i * 2] + (turned ? turned[i * 2] : 0), y = part.at[i * 2 + 1] + (turned ? turned[i * 2 + 1] : 0), gx = 0, gy = 0, hs = 0, hc = 0, dx = 0, dy = 0;
     for (let q = i * 4; q < i * 4 + 4; q++) { const w = part.pull[q]; if (!w) continue; const h = half[part.bone[q]]; if (!h) continue; hs += h.hs * w; hc += h.hc * w; dx += h.dx * w; dy += h.dy * w; if (h.b.grow !== 1) { const a = h.b.axis, l = ((x - h.b.from[0]) * a[0] + (y - h.b.from[1]) * a[1]) * (h.b.grow - 1) * w; gx += a[0] * l; gy += a[1] * l; } }
-    x += gx; y += gy; const r = Math.hypot(hs, hc) || 1; hs /= r; hc /= r; dx /= r; dy /= r; const s = 2 * hs * hc, c = hc * hc - hs * hs, u = x * c + y * s + dx * hc + dy * hs, v = -x * s + y * c + dy * hc - dx * hs; out[i * 2] = m[0] * u + m[2] * v + m[4]; out[i * 2 + 1] = m[1] * u + m[3] * v + m[5];
+    x += gx; y += gy; const r = Math.hypot(hs, hc) || 1; hs /= r; hc /= r; dx /= r; dy /= r; const s = 2 * hs * hc, c = hc * hc - hs * hs, u = x * c + y * s + dx * hc + dy * hs; let v = -x * s + y * c + dy * hc - dx * hs; if (floor) { const from = Math.max(floor[0] - floor[1], part.at[i * 2 + 1]), room = Math.max(0.5, floor[0] - from); if (v > from) v = from + room * (1 - Math.exp((from - v) / room)); } out[i * 2] = m[0] * u + m[2] * v + m[4]; out[i * 2 + 1] = m[1] * u + m[3] * v + m[5];
   }
   return out;
 }

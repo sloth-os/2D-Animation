@@ -8,9 +8,11 @@ A figure takes a mug from a table, carries it across the room and hands it to so
 
 - **Any layer can be held:** a drawn object, a picture, a drawing, a shape, even another figure.
 - **Everybody can hold it:** the ready-made characters of the library, a [character set](SETS.md), or a [single drawing that was brought to life](RIGGING.md). They also pass things to each other.
-- **Ready-made people bend down** for what lies on the ground. **Ready-made animals** on four legs, and the rooster, take things in the mouth and lower their heads for them.
-- **It costs nothing.** [One film](../films/cast/hands.ts) shows Sammy and Roise with a lantern, a mug and a present, and [another](../scripts/make-hold.ts) shows the ready-made characters. Neither bought a drawing.
-- **It has to be within reach.** Arms give a little, but nobody steps closer by itself, and figures with a skeleton do not bend down. The studio says how many pixels are missing.
+- **They bend down** for what lies on the ground, and stand up again with it. **Ready-made animals** on four legs, and the rooster, take things in the mouth and lower their heads for them.
+- **It costs nothing.** [One film](../films/cast/hands.ts) shows Sammy and Roise with a lantern, a mug and a present, [another](../films/cast/ground.ts) shows them pick things up from the ground, and [a third](../scripts/make-hold.ts) shows the ready-made characters. None of them bought a drawing.
+- **It has to be within reach.** Arms give a little, but nobody steps closer by itself. The studio says how many pixels are missing.
+
+![Roise lifts a present out of the snow, Sammy picks up a candy cane, and puts a present down under the tree](holding-ground.webp)
 
 ![A dog brings a candy cane, a mug is handed on, and a boy lifts a present out of the snow](holding-cast.webp)
 
@@ -43,13 +45,15 @@ Read [hold.ts](../src/engine/hold.ts).
 - **A hold is a list of moments.** The hand starts on its way before each of them and settles after it, for `takes` seconds.
 - **The arm is worked out backwards**, from where the hand has to be to the elbow. The elbow hangs, as elbows do.
 - **Two hands meet halfway** between the shoulders, nearer to the one with the shorter arm.
-- **A ready-made character bends as little as will do.** Its knees and back share the way down, and it stands up again with the object. An animal stretches its neck.
+- **A figure bends as little as will do.** Its knees and back share the way down, and it stands up again with the object. An animal stretches its neck.
+- **A drawn body is squeezed, not cut.** The hips of a figure with a skeleton sink, its trunk leans at the waist, and its head looks at the object. What would go through the ground, such as the hem of a long coat, gathers above it.
 - **The object is drawn between the parts of the figure:** before the body and behind the fingers, and behind the body when the figure turns away.
 - **The other arm goes on acting.** Who carries a mug on the right waves with the left.
 
 ## Where it falls short
 
-- **Figures with a skeleton do not bend down.** What lies on the ground is out of their reach. Put it on a table, or let it start in the hand. Ready-made characters do bend.
+- **It has to lie close to the feet.** What lies on the ground more than about a quarter of the figure's height to the side stays out of reach, and the studio says so.
+- **A drawn figure squats more than it kneels.** Its legs get shorter and wider, and no knee touches the ground. Small creases can show at the collar.
 - **Ready-made characters are seen from one side.** What the far hand holds low is hidden by the body, so the near hand is taken unless you say otherwise.
 - **The fingers do not close round it.** A set shows a fist or a flat hand before it, and a single drawing its own hand.
 - **Raised with both hands**, a large thing covers the face of a figure with short arms, such as Roise.

@@ -269,12 +269,12 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       const set = c.set ? project.sets?.find((q) => q.id === c.set) : undefined; if (set) {
         const at = heldFrame(c, own), mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null, d = figure?.d ?? dress(c, set, at, project.fps, project.motions ?? [], hash(layer.id) % 10);
         const dots = (id: string, [w, h]: Point) => { const image = res.image(id); if (!image) return null; const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }, parts = (id: string, rig: Rig) => { const image = res.image(id); return image && partsOf(image as object, rig, () => dots(id, rig.size)!); };
-        if (!drawSet(ctx, d, set, { open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, parts, dots, (a, b) => res.createCanvas(a, b), holds)) missing(ctx, c, 'Picture is not on this device'); break;
+        if (!drawSet(ctx, d, set, { open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, parts, dots, (a, b) => res.createCanvas(a, b), holds, !!figure?.stoop)) missing(ctx, c, 'Picture is not on this device'); break;
       }
       const image = res.image(c.assetId); if (!image) { missing(ctx, c, 'Picture is not on this device'); break; }
       const at = heldFrame(c, own), [w, h] = c.rig.size, parts = partsOf(image as object, c.rig, () => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); });
       const mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null;
-      drawPuppet(ctx, c, parts, figure?.bones ?? bonesFor(c, at, project.fps, project.motions ?? []), { look: faceFor(c, at, project.fps, hash(layer.id) % 10), open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, (a, b) => res.createCanvas(a, b), holds);
+      drawPuppet(ctx, c, parts, figure?.bones ?? bonesFor(c, at, project.fps, project.motions ?? []), { look: faceFor(c, at, project.fps, hash(layer.id) % 10), open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, (a, b) => res.createCanvas(a, b), holds, !!figure?.stoop);
       break;
     }
     case 'video': {

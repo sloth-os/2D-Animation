@@ -4,7 +4,7 @@ import { actorAt, type Actor, type Busy } from './character.ts';
 import { DEFAULT_LOOK } from './defaults.ts';
 import { PROPS } from './props.ts';
 import { apply, contentBox, invert, isShown, localMatrix, multiply, type Matrix } from './render.ts';
-import { add, along, angle, dist, LIMB_JOINTS, mid, near, sub, type Point, type Rig } from './rig/bones.ts';
+import { add, along, angle, dist, LIMB_JOINTS, mid, near, sub, tall, type Point, type Rig } from './rig/bones.ts';
 import { mainArm, moved, type Turned } from './rig/move.ts';
 import { boneOf } from './rig/parts.ts';
 import { bonesFor, heldFrame, type Puppet } from './rig/puppet.ts';
@@ -66,15 +66,15 @@ function cast(project: Project, layer: Layer, frame: number, stoop = 0): Body {
   const bones = Array.from({ length: Math.max(boneOf('leftArm', 1), boneOf('rightArm', 1)) + 1 }, () => here(none)); bones[1] = bones[2] = here(joints.neck); for (const l of ['leftArm', 'rightArm'] as const) for (const e of [0, 1] as const) bones[boneOf(l, e)] = here(joints[LIMB_JOINTS[l][e]]);
   return { layer, actor, stoop, mouthed: !arms, rig, bones, out: multiply(localMatrix(layer, frame), actor.out), flip: flip && !!arms, fx: 0.9, fz: 0.4 };
 }
-function plain(project: Project, layer: Layer, frame: number, tasks: Task[]): Body {
-  if (layer.content.type === 'character') return cast(project, layer, frame); const c = layer.content as Puppet, own = heldFrame(c, Math.max(0, frame - layer.start)), m = localMatrix(layer, frame), set = c.set ? project.sets?.find((s) => s.id === c.set) : undefined, motions = project.motions ?? [], busy: Side[] = tasks.filter((t) => t.w > 0.5).flatMap((t) => (t.k.hand === 'both' ? (['left', 'right'] as const) : [t.k.hand]));
+function plain(project: Project, layer: Layer, frame: number, tasks: Task[], stoop = 0): Body {
+  if (layer.content.type === 'character') return cast(project, layer, frame, stoop); const c = layer.content as Puppet, own = heldFrame(c, Math.max(0, frame - layer.start)), m = localMatrix(layer, frame), set = c.set ? project.sets?.find((s) => s.id === c.set) : undefined, motions = project.motions ?? [], busy: Side[] = tasks.filter((t) => t.w > 0.5).flatMap((t) => (t.k.hand === 'both' ? (['left', 'right'] as const) : [t.k.hand]));
   const still = (r: Rig, l: Limb[]): Rig => (l.length ? { ...r, still: [...r.still, ...l] } : r);
   if (!set) {
-    const [w, h] = c.rig.size, kx = c.width / w, ky = c.height / h, one = (r: Rig) => bonesFor({ ...c, rig: r }, own, project.fps, motions), limbs = busy.map((b): Limb => `${b}Arm`), free = one(c.rig), bones = limbs.length ? one(still(c.rig, limbs)) : free;
+    const [w, h] = c.rig.size, kx = c.width / w, ky = c.height / h, side = c.rig.facing === 'front' ? 0 : 0.9, one = (r: Rig) => bonesFor({ ...c, rig: r }, own, project.fps, motions, stoop ? { down: stoop, side } : undefined), limbs = busy.map((b): Limb => `${b}Arm`), free = one(c.rig), bones = limbs.length ? one(still(c.rig, limbs)) : free;
     for (const l of limbs) for (const e of [0, 1] as const) bones[boneOf(l, e)] = free[boneOf(l, e)]; return { layer, rig: c.rig, bones, out: multiply(m, [kx, 0, 0, ky, -c.width / 2, -c.height / 2]), flip: false, fx: c.rig.facing === 'left' ? -0.9 : c.rig.facing === 'right' ? 0.9 : 0, fz: c.rig.facing === 'front' ? 1 : 0.4 };
   }
   const wear: Partial<Record<Side, string>> = {}; for (const t of tasks) if (t.has) { const name = fingers(set, t.k); if (name) for (const s of t.k.hand === 'both' ? (['left', 'right'] as const) : [t.k.hand]) wear[s] = name; }
-  const one = (b: Side[]) => dress(c, set, own, project.fps, motions, hashed(layer.id) % 10, { busy: b, hands: wear }), free = one([]), d = busy.length ? one(busy) : free; for (const b of busy) { const l: Limb = d.flip ? crossed(`${b}Arm`) : `${b}Arm`; for (const e of [0, 1] as const) d.bones[boneOf(l, e)] = free.bones[boneOf(l, e)]; }
+  const one = (b: Side[]) => dress(c, set, own, project.fps, motions, hashed(layer.id) % 10, { busy: b, hands: wear, stoop }), free = one([]), d = busy.length ? one(busy) : free; for (const b of busy) { const l: Limb = d.flip ? crossed(`${b}Arm`) : `${b}Arm`; for (const e of [0, 1] as const) d.bones[boneOf(l, e)] = free.bones[boneOf(l, e)]; }
   const yaw = (yawAt(c.turns ?? [], own) * Math.PI) / 180; return { layer, set, d, rig: d.view.rig, bones: d.bones, out: multiply(m, d.place as unknown as Matrix), flip: d.flip, fx: Math.sin(yaw) * (d.flip ? -1 : 1), fz: Math.cos(yaw) };
 }
 const twoHanded = (b: Body, k: HoldKey) => k.hand === 'both' && !b.mouthed;
@@ -117,6 +117,8 @@ function kept(b: Body, k: HoldKey, act: Body, high: number): Point {
   }
 }
 
+/** How far figures go down is worked out once for each time a thing changes hands. */
+const needs = new WeakMap<Scene, { project: Project; of: Map<string, number> }>();
 /** Works out one moment of a scene: every figure once, and everything it holds. */
 class Moment {
   private bodies = new Map<string, Body>(); private posed = new Map<string, Body>(); project: Project; scene: Scene; frame: number;
@@ -151,27 +153,36 @@ class Moment {
   goals(t: Pick<Task, 'item' | 'k' | 'prev' | 'next'>, by: Layer): [Limb, Point][] {
     const b = this.body(by), aim = this.aim(t, by); if (!twoHanded(b, t.k)) return [[limbOf(b, t.k.hand), add(aim.at, this.off(t.item, this.grip(t.item, t.k, by), aim.lean))]];
     const box = contentBox(this.project, t.item, this.frame), m = localMatrix(t.item, this.frame), w = (box?.width ?? 0) * Math.hypot(m[0], m[1]), h = (box?.height ?? 0) * Math.hypot(m[2], m[3]), flat = Math.abs(b.fz), limbs: Limb[] = ['leftArm', 'rightArm'], x = limbs.map((l) => apply(b.out, ...shoulder(b, l))[0]);
-    return limbs.map((l, i) => [l, [aim.at[0] + (x[i] >= x[1 - i] ? 1 : -1) * w * (0.08 + 0.4 * flat), aim.at[1] + h * (0.42 - 0.22 * flat)]]);
+    // Hands that lift something from the ground take it a little higher, so that their fingers stay above it.
+    const J = b.rig.joints, ground = b.actor ? Infinity : apply(b.out, J.neck[0], Math.max(J.leftFoot[1], J.rightFoot[1]) - tall(b.rig) * 0.035)[1];
+    return limbs.map((l, i) => [l, [aim.at[0] + (x[i] >= x[1 - i] ? 1 : -1) * w * (0.08 + 0.4 * flat), Math.max(aim.at[1] - h * 0.4, Math.min(ground, aim.at[1] + h * (0.42 - 0.22 * flat)))]]);
   }
-  /** How close a figure is to the moment when a thing changes hands, 0 to 1. Only then it bends down. */
-  private changes(t: Task, by: Layer): number { const f = this.at(by), { k, prev, next } = t; if (!t.has) return 1; const into = comes(k, prev); return Math.max(into && !goesOn(prev, k) ? soft(1 - (f - k.frame) / into) : 0, next?.over && !goesOn(k, next) ? soft(1 - (next.frame - f) / next.over) : 0); }
-  /** How far a character has to bend down to reach what it takes or puts down: as little as will do. */
+  /** How far a figure bends down now: as far as the moment asks for at which a thing changes hands, and evenly on the way there and back. */
   private stoop(layer: Layer, tasks: Task[]): number {
-    const all = tasks.map((t) => ({ w: t.w * clamp(this.changes(t, layer) * 2.5, 0, 1), goals: this.goals(t, layer) })).filter((x) => x.w > 0.001); let most = 0;
-    for (const { w, goals } of all) {
-      const short = (s: number) => { const b = s ? cast(this.project, layer, this.frame, s) : this.body(layer), back = invert(b.out); return Math.max(...goals.map(([l, to]) => { const p = apply(back, ...to); return Math.max(0, b.mouthed ? dist(b.actor!.to(p).mouth, p) : dist(shoulder(b, l), p) - armLength(b, l) * 1.02); })); };
-      let best = 0, least = short(0); if (least < 0.5) continue; for (let i = 1; i <= 10 && least >= 0.5; i++) { const m = short(i / 10); if (m < least - 0.5) { best = i / 10; least = m; } }
-      if (least < 0.5) { let lo = best - 0.1, hi = best; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (short(m) < 0.5) hi = m; else lo = m; } best = hi; } most = Math.max(most, best * w);
+    const f = this.at(layer); let most = 0; for (const { item, k, prev, next, w, has } of tasks) {
+      const into = comes(k, prev), over = next?.over ?? 0; if (!goesOn(prev, k)) { const near = f < k.frame ? w : into && has ? soft(1 - (f - k.frame) / into) : 0; if (near > 0.001) most = Math.max(most, near * this.need(layer, item, k.frame)); }
+      if (next && !goesOn(k, next)) { const near = f >= next.frame ? w : over ? soft(1 - (next.frame - f) / over) : 0; if (near > 0.001) most = Math.max(most, near * this.need(layer, item, next.frame)); }
     } return most;
+  }
+  /** How far down it has to go for a thing at the frame at which it takes it or gives it away: as little as will do. */
+  private need(layer: Layer, item: Layer, frame: number): number {
+    const kept = Object.isFrozen(this.scene) && Object.isFrozen(this.project), all = kept ? needs.get(this.scene) : undefined, key = `${layer.id} ${item.id} ${frame}`; if (all?.project === this.project && all.of.has(key)) return all.of.get(key)!;
+    const mo = new Moment(this.project, this.scene, frame), tasks = mo.tasks(layer), t = tasks.filter((x) => x.item.id === item.id).at(-1); let best = 0; if (t) {
+      const goals = mo.goals(t, layer), short = (s: number) => { const b = s ? plain(this.project, layer, frame, tasks, s) : mo.body(layer), back = invert(b.out); return Math.max(...goals.map(([l, to]) => { const p = apply(back, ...to); return Math.max(0, b.mouthed ? dist(b.actor!.to(p).mouth, p) : dist(shoulder(b, l), p) - armLength(b, l) * 1.02) * sizeOf(b.out); })); };
+      let least = short(0); if (least >= 0.5) { for (let i = 1; i <= 10 && least >= 0.5; i++) { const m = short(i / 10); if (m < least - 0.5) { best = i / 10; least = m; } } if (least < 0.5) { let lo = best - 0.1, hi = best; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (short(m) < 0.5) hi = m; else lo = m; } best = hi; } }
+    }
+    if (kept) { const to = all?.project === this.project ? all : { project: this.project, of: new Map<string, number>() }; to.of.set(key, best); needs.set(this.scene, to); } return best;
   }
   /** The figure with its arms at what it holds. */
   pose(layer: Layer): Body {
-    const had = this.posed.get(layer.id); if (had) return had; const tasks = this.tasks(layer), free = this.body(layer); if (!tasks.length) return free; const down = free.actor ? this.stoop(layer, tasks) : 0, b = down ? cast(this.project, layer, this.frame, down) : free, bones = [...b.bones], back = invert(b.out), done: Body = { ...b, bones, ...(b.d && { d: { ...b.d, bones } }) };
+    const had = this.posed.get(layer.id); if (had) return had; const tasks = this.tasks(layer), free = this.body(layer); if (!tasks.length) return free; const down = this.stoop(layer, tasks), b = down ? plain(this.project, layer, this.frame, tasks, down) : free, bones = [...b.bones], back = invert(b.out), done: Body = { ...b, bones, ...(b.d && { d: { ...b.d, bones } }) };
     for (const t of tasks) for (const [l, to] of this.goals(t, layer)) {
       if (b.mouthed) { const { nod, mouth } = b.actor!.to(apply(back, ...to)), q = boneOf(l, 1); done.nod = [nod[0] * t.w, nod[1] * t.w]; const now = t.w >= 1 ? mouth : b.actor!.to(between(b.actor!.mouth, mouth, t.w)).mouth; bones[q] = { ...bones[q], from: b.rig.joints.rightHand, to: now }; continue; }
       if (b.rig.still.includes(l)) continue; reach(b, l, apply(back, ...to), b.actor && t.k.way === 'high' && twoHanded(b, t.k) ? 1.6 : 1.08).forEach((g, e) => { const q = boneOf(l, e as 0 | 1), had = bones[q]; bones[q] = t.w >= 1 ? g : { ...g, turn: had.turn + near(g.turn - had.turn) * t.w, grow: lerp(had.grow, g.grow, t.w) }; });
       const q = boneOf(l, 1); bones[q] = { ...bones[q], to: moved(bones[boneOf(l, 0)], b.rig.joints[LIMB_JOINTS[l][1]]) };
     }
+    // A hand that is free to hang does not go through the ground.
+    if (down && !b.actor) { done.stoop = down; const J = b.rig.joints, low = Math.max(J.leftFoot[1], J.rightFoot[1]) - tall(b.rig) * 0.05; for (const l of ['leftArm', 'rightArm'] as const) { if (b.rig.still.includes(l) || tasks.some((t) => t.w > 0.5 && (twoHanded(b, t.k) || limbOf(b, t.k.hand) === l))) continue; const at = palmNow(done, l); if (at[1] > low) reach(b, l, [at[0], low]).forEach((g, e) => { bones[boneOf(l, e as 0 | 1)] = g; }); } }
     this.posed.set(layer.id, done); return done;
   }
 }

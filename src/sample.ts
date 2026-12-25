@@ -23,6 +23,7 @@ export const BIG_SAMPLES = [
   { file: 'sammy.2dfilm', name: 'One set of Sammy', about: 'Three scenes from views, heads and hands that were drawn once. Fetched from the web', icon: 'crew' },
   { file: 'both.2dfilm', name: 'Two sets, one evening', about: 'Sammy and Roise together, each from one set. Fetched from the web', icon: 'crew' },
   { file: 'hands.2dfilm', name: 'Hold this', about: 'A lantern, a mug and a present go from hand to hand. Fetched from the web', icon: 'crew' },
+  { file: 'ground.2dfilm', name: 'Down in the snow', about: 'Sammy and Roise bend down and pick things up. Fetched from the web', icon: 'crew' },
   { file: 'snowflake.2dfilm', name: 'The Snowflake', about: 'Eight key poses, each bent into the next. Fetched from the web', icon: 'image' },
 ] as const;
 export async function bigSample(name: string, tell: (note: string) => void): Promise<File> {

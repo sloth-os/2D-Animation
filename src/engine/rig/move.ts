@@ -22,6 +22,14 @@ export const mixStance = (a: Stance, b: Stance, k: number) => each(a, b, (x, y) 
 /** The same movement, larger or smaller. */
 export const amplify = (s: Stance, k: number): Stance => ({ ...each(REST, s, (x, y) => x + (y - x) * k), free: s.free });
 
+/** Going down for something that lies low, 0 to 1. `side` is how far the figure is seen from the side: 1 there, 0 from the front. */
+export interface Stoop { down: number; side: number }
+/** Bends a stance down. Seen from the side the back leans over and the knees give; from the front the trunk looks shorter instead. */
+export function stooped(s: Stance, rig: Rig, { down: k, side }: Stoop): Stance {
+  if (k <= 0) return s; const way = rig.facing === 'left' ? -1 : rig.facing === 'right' ? 1 : 0, leg = (dist(rig.joints.leftHip, rig.joints.leftFoot) + dist(rig.joints.rightHip, rig.joints.rightFoot)) / 2 / tall(rig), over = way * side * k, flat = 1 - side * side;
+  return { ...s, x: s.x - over * 0.05, y: lerp(s.y, Math.max(s.y, 0) + leg * 0.56, k), lean: s.lean - over * 0.3, bow: s.bow - over * 0.62, head: s.head + over * 0.24, long: s.long * (1 - 0.28 * flat * k), free: s.free * (1 - k) };
+}
+
 /** A movement copied from a video, as stances at a steady rate. */
 export interface Motion { id: string; name: string; fps: number; /** Stance numbers in the order of `pack`, three decimals. */ frames: number[][]; /** Which way the person faced. */ facing: Rig['facing']; /** Begins again at its end, as a walk does. Otherwise the last pose stays. */ loop: boolean }
 /** Recorded in absolute angles, so that a figure that is drawn in another pose still takes the pose of the person. */
@@ -122,7 +130,7 @@ export function solve(rig: Rig, s: Stance, extra?: { turns: number[]; hips: Poin
     if (s.free < 1) {
       // The foot stays where it is put, and the knee bends to the side it is drawn bent to, or forward.
       const want = add(c, [f[0] * H, f[1] * H]), way = rig.facing === 'left' ? -1 : 1, bent = near(own2 - own1), side = Math.abs(bent) > 0.06 || rig.facing === 'front' ? (Math.abs(bent) > 0.02 ? -Math.sign(bent) : Math.sign(a[0] - J.hips[0]) || 1) : way; let d = Math.max(1, dist(h, want)); const most = l1 + l2, stretch = d > most ? Math.min(1.1, d / most) : 1; d = Math.min(d, most * stretch); const q1 = l1 * stretch, q2 = l2 * stretch, x = clamp((q1 * q1 + d * d - q2 * q2) / (2 * q1 * d), -1, 1), to = angle(h, want), a1 = to + Math.acos(x) * side, knee = along(h, a1, q1), foot = along(h, to, d);
-      let i1 = near(a1 - own1), i2 = near(angle(knee, foot) - own2); if (rig.facing === 'front' || most < H * 0.3) { i1 = i2 = near(to - angle(a, c)); g = 1; const k = clamp(dist(h, want) / (dist(a, c) || 1), 0.55, 1.1); t1 = i1 + s[l][0]; t2 = i2 + s[l][1]; set(l, h, a, b, c, t1, t2, k, f[2]); return; } t1 = lerp(i1 + s[l][0], t1, s.free); t2 = lerp(i2 + s[l][1], t2, s.free); g = lerp(stretch, g, s.free);
+      let i1 = near(a1 - own1), i2 = near(angle(knee, foot) - own2); if (rig.facing === 'front' || most < H * 0.3) { i1 = i2 = near(to - angle(a, c)); g = 1; const k = clamp(dist(h, want) / (dist(a, c) || 1), 0.4, 1.1); t1 = i1 + s[l][0]; t2 = i2 + s[l][1]; set(l, h, a, b, c, t1, t2, k, f[2]); return; } t1 = lerp(i1 + s[l][0], t1, s.free); t2 = lerp(i2 + s[l][1], t2, s.free); g = lerp(stretch, g, s.free);
     }
     set(l, h, a, b, c, t1, t2, g, f[2]);
   });

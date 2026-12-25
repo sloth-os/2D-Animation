@@ -2,7 +2,7 @@ import type { Pixels } from '../cutout.ts';
 import type { Content, Ctx } from '../types.ts';
 import { isArm, tall, type Limb, type Rig } from './bones.ts';
 import { bend, lay, plainColours, type Sheet } from './draw.ts';
-import { follow, mixStance, amplify, poseBetween, solve, stanceAt, stanceOf, type Act, type Motion, type Stance, type Turned } from './move.ts';
+import { follow, mixStance, amplify, poseBetween, solve, stanceAt, stanceOf, stooped, type Act, type Motion, type Stance, type Stoop, type Turned } from './move.ts';
 import { brushed, cutParts, inHead, refit, type Part, type Parts } from './parts.ts';
 import { paintFace } from './facepaint.ts';
 import { joined, lookAt, lookOf, mixLook, PLAIN, turnPart, type Look } from './look.ts';
@@ -19,8 +19,8 @@ export function stanceFor(c: Puppet, own: number, fps: number, motions: Motion[]
   if (c.life > 0 && c.rig.kind === 'figure') { const b = stanceOf('breathe', own / fps, c.rig); s = { ...s, long: s.long * (1 + (b.long - 1) * c.life * 0.8), head: s.head + b.head * c.life * 0.5, x: s.x + b.x * c.life * 0.6 }; } return s;
 }
 /** Every bone of a puppet at a frame of its layer. */
-export function bonesFor(c: Puppet, own: number, fps: number, motions: Motion[]): Turned[] {
-  const one = (f: number) => solve(c.rig, stanceFor(c, f, fps, motions), poseBetween(c.poses, f)), now = one(own); return c.rig.tails.length ? follow(c.rig, now, one(Math.max(0, own - fps * 0.13)), own / fps, c.life) : now;
+export function bonesFor(c: Puppet, own: number, fps: number, motions: Motion[], stoop?: Stoop): Turned[] {
+  const one = (f: number) => solve(c.rig, stoop ? stooped(stanceFor(c, f, fps, motions), c.rig, stoop) : stanceFor(c, f, fps, motions), poseBetween(c.poses, f)), now = one(own); return c.rig.tails.length ? follow(c.rig, now, one(Math.max(0, own - fps * 0.13)), own / fps, c.life) : now;
 }
 /** The frame whose drawing is up: with `hold` 2 each drawing stays for two frames, as in drawn animation. */
 export const heldFrame = (c: Puppet, own: number) => Math.max(0, Math.floor(own / Math.max(1, c.hold)) * Math.max(1, c.hold));
@@ -50,9 +50,10 @@ export function faceFor(c: Puppet, own: number, fps: number, seed = 0): Look {
 
 type Order = { part: Part; at: Float32Array }[];
 /** The parts of a puppet from back to front, with their knots where they are now. */
-export function placed(c: Puppet, parts: Parts, bones: Turned[], look: Look, m: readonly number[]): Order {
+export function placed(c: Puppet, parts: Parts, bones: Turned[], look: Look, m: readonly number[], down = false): Order {
+  const floor: [number, number] | undefined = down ? [Math.max(...parts.parts.map((p) => p.skin[0].y + p.skin[0].h / p.skin[0].k)), tall(c.rig) * 0.06] : undefined;
   const behind = (p: Part) => (p.name.startsWith('tail') ? 0 : (c.rig.behind as string[]).includes(p.name) ? 1 : p.name === 'body' ? 2 : 3), onHead = (tail: number) => { const t = c.rig.tails[tail]; return !!t && !!c.rig.face && inHead(c.rig.face, ...t.base) > 0.5; };
-  return fit(parts, c.rig).parts.map((part) => ({ part, at: bend(part, bones, m, turnPart(part, c.rig, look, onHead)) })).sort((a, b) => behind(a.part) - behind(b.part));
+  return fit(parts, c.rig).parts.map((part) => ({ part, at: bend(part, bones, m, turnPart(part, c.rig, look, onHead), floor) })).sort((a, b) => behind(a.part) - behind(b.part));
 }
 /** Which place of the drawing lies under a place of the bent figure. `only` names the part to look on first. */
 export function under(order: Order, x: number, y: number, only?: string): { part: string; at: [number, number] } | null {
@@ -69,10 +70,10 @@ export function drawWeights(ctx: Ctx, order: Order, bone: number, part?: string)
 }
 
 /** Draws a puppet where the context stands. The figure is bent and coloured dot by dot, the same way in a browser and in Node. */
-export function drawPuppet(ctx: Ctx, c: Puppet, parts: Parts, bones: Turned[], face: PuppetFace, sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }, holds: Hold[] = []) {
+export function drawPuppet(ctx: Ctx, c: Puppet, parts: Parts, bones: Turned[], face: PuppetFace, sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }, holds: Hold[] = [], down = false) {
   const t = ctx.getTransform(), kx = c.width / c.rig.size[0], ky = c.height / c.rig.size[1], m = [t.a * kx, t.b * kx, t.c * ky, t.d * ky, t.e - (t.a * c.width) / 2 - (t.c * c.height) / 2, t.f - (t.b * c.width) / 2 - (t.d * c.height) / 2], scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])); if (scale < 1e-4) return;
   const out: Parameters<typeof compose>[1] = [], first = new Set(holds.filter((h) => !h.limb)), before = () => { for (const h of first) out.push(h); first.clear(); };
-  for (const { part, at } of around(placed(c, parts, bones, face.look, m), holds)) {
+  for (const { part, at } of around(placed(c, parts, bones, face.look, m, down), holds)) {
     if (isArm(part.name as Limb) && !c.rig.behind.includes(part.name as Limb)) before(); const mine = holds.filter((h) => h.limb === part.name); for (const h of mine) if (!h.front) out.push(h);
     out.push({ part, at, scale, skin: part.name === 'body' ? paintFace(part, c.rig, { ...face.look, open: Math.max(face.look.open, face.open), round: face.round }) : part.skin }); for (const h of mine) if (h.front) out.push(h);
   }

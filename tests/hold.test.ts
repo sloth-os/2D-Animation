@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Headless } from '../server/headless.ts';
 import { checkFilm } from '../src/engine/check.ts';
 import { figureAt, heldAt, holderOf, isBusy } from '../src/engine/hold.ts';
+import { moved } from '../src/engine/rig/move.ts';
 import { apply, layerMatrix, localMatrix, pick } from '../src/engine/render.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
 import { changeFps } from '../src/tools/film-tools.ts';
@@ -40,6 +41,16 @@ it('goes along when its figure walks, and is drawn behind the hand and before th
 it('holds with both hands, one on each side', async () => {
   await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', hand: 'both' }] }); const b = figureAt(h.store.project, scene(), layer('Ann'), 30), [x] = middle('Box', 30); expect(b.holds[0].limb).toBeNull(); const hands = ([['leftHand', 6], ['rightHand', 4]] as const).map(([j, i]) => { const q = b.bones[i === 6 ? 4 : 6], p = b.rig.joints[j], s = [p[0] - q.from[0], p[1] - q.from[1]], c = Math.cos(q.turn), n = Math.sin(q.turn); return apply(b.out, q.to[0] + s[0] * c + s[1] * n, q.to[1] - s[0] * n + s[1] * c)[0]; });
   expect(Math.max(...hands)).toBeGreaterThan(x + 8); expect(Math.min(...hands)).toBeLessThan(x - 8);
+});
+it('bends down for what lies on the ground, evenly, and stands up again with it', async () => {
+  const ground = 760, ann = (f: number) => figureAt(h.store.project, scene(), layer('Ann'), f), spot = (f: number, bone: number, joint: 'head' | 'rightHand' | 'leftFoot') => { const b = ann(f), p = moved(b.bones[bone], b.rig.joints[joint]); return apply(b.out, ...p); };
+  await t('update_layer', { scene: 1, layer: 'Box', x: 500, y: 730 }); const r = await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 2, by: 'Ann', hand: 'left', takes: 0.8 }, { at: 4, by: 'nobody', to_x: 500, to_y: 730, takes: 0.8 }] }); expect(r.warnings).toBeUndefined();
+  expect([10, 48, 72, 96, 130].map((f) => (ann(f).stoop ?? 0) > 0.3)).toEqual([false, true, false, true, false]); expect(spot(48, 2, 'head')[1]).toBeGreaterThan(spot(10, 2, 'head')[1] + 60); expect(heldAt(h.store.project, scene(), layer('Box'), 48)!.miss).toBeLessThan(2); expect(middle('Box', 72)[1]).toBeLessThan(600);
+  // The feet stay where they are, the other hand stays above the ground, and nothing jumps.
+  for (const f of [30, 48, 60, 96]) { expect(far(spot(f, 8, 'leftFoot'), spot(10, 8, 'leftFoot'))).toBeLessThan(12); expect(spot(f, 6, 'rightHand')[1]).toBeLessThan(ground); }
+  for (let f = 12; f < 130; f++) { expect(far(spot(f, 2, 'head'), spot(f - 1, 2, 'head'))).toBeLessThan(45); expect(Math.abs((ann(f).stoop ?? 0) - (ann(f - 1).stoop ?? 0))).toBeLessThan(0.16); }
+  // Nothing of the drawing goes through the ground.
+  const { data } = await h.renderFrame(0, 48, 1200), im = await loadImage(Buffer.from(data, 'base64')), c = createCanvas(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(200, 0, 400, 800).data, back = [...x.getImageData(2, 2, 1, 1).data]; let low = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - back[0]) + Math.abs(d[i + 1] - back[1]) + Math.abs(d[i + 2] - back[2]) > 90) low = Math.max(low, Math.floor(i / 4 / 400)); expect(low).toBeGreaterThan(700); expect(low).toBeLessThan(ground + 15);
 });
 it('stays level or turns with the hand, and swings while it is carried', async () => {
   const turn = (f: number) => { const m = localMatrix(layer('Box'), f), q = heldAt(h.store.project, scene(), layer('Box'), f)!.matrix; return Math.abs(Math.atan2(q[1], q[0]) - Math.atan2(m[1], m[0])); };
