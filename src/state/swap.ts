@@ -1,9 +1,15 @@
 import type { Draft } from 'immer';
+import type { Point, Rig } from '../engine/rig/bones.ts';
 import type { Asset, Project } from '../engine/types.ts';
 
 /** Does anything in the film show or play this material? */
 export const isUsed = (p: Project, id: string) => JSON.stringify([p.scenes, p.audio, p.characters]).includes(`"${id}"`);
 
+/** The same skeleton in a drawing of another size. */
+function scaleRig(r: Rig, w: number, h: number) {
+  const kx = w / r.size[0], ky = h / r.size[1], to = (p: Point): Point => [p[0] * kx, p[1] * ky]; r.size = [w, h]; for (const j in r.joints) r.joints[j as keyof Rig['joints']] = to(r.joints[j as keyof Rig['joints']]);
+  r.tails = r.tails.map((t) => ({ ...t, base: to(t.base), tip: to(t.tip) })); r.eyes = r.eyes.map((e) => ({ at: to(e.at), size: e.size * ky })); if (r.mouth) r.mouth = { at: to(r.mouth.at), size: r.mouth.size * kx };
+}
 /** Put a new version of some material wherever the old one was, in one step. What it is placed as keeps its width; a new shape changes the height. */
 export function swapAsset(d: Draft<Project>, old: Asset, fresh: Asset) {
   const at = d.assets.findIndex((a) => a.id === old.id); if (at < 0) d.assets.push(fresh); else d.assets[at] = fresh;
@@ -12,7 +18,7 @@ export function swapAsset(d: Draft<Project>, old: Asset, fresh: Asset) {
     if (!v || typeof v !== 'object') return;
     if (Array.isArray(v)) { v.forEach(walk); return; }
     const o = v as Record<string, unknown>;
-    if (o.assetId === old.id) { o.assetId = fresh.id; if (Math.abs(shape - 1) > 0.01 && typeof o.height === 'number' && typeof o.width === 'number') o.height = Math.round(o.height * shape); }
+    if (o.assetId === old.id) { if (o.type === 'puppet' && fresh.width && fresh.height) scaleRig(o.rig as Rig, fresh.width, fresh.height); o.assetId = fresh.id; if (Math.abs(shape - 1) > 0.01 && typeof o.height === 'number' && typeof o.width === 'number') o.height = Math.round(o.height * shape); }
     for (const k in o) walk(o[k]);
   };
   walk(d.scenes);

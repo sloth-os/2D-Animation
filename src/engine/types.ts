@@ -1,4 +1,6 @@
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
+import type { Rig } from './rig/bones.ts';
+import type { Motion as Copied, PoseKey } from './rig/move.ts';
 
 export type Ease = 'linear' | 'hold' | 'in' | 'out' | 'inOut' | 'back' | 'bounce' | 'elastic' | 'expo' | 'spring';
 export const EASES: Ease[] = ['linear', 'hold', 'in', 'out', 'inOut', 'back', 'bounce', 'elastic', 'expo', 'spring'];
@@ -138,6 +140,20 @@ export type Content =
       time?: Anim;
       /** Film frames that each picture stays, as in drawn animation: 2 is "on twos". */
       hold?: number;
+    }
+  | {
+      /** A drawing that moves: cut along its lines into body, limbs and tails, and bent by a skeleton. */
+      type: 'puppet'; assetId: string; width: number; height: number; rig: Rig;
+      /** What it does and from when. `act` is one of the ready-made acts or the id of a copied movement. */
+      acts: { frame: number; act: string; strength: number; speed: number }[];
+      /** Poses set by hand, on top of what it does. */
+      poses: PoseKey[];
+      /** How much it breathes, sways and blinks by itself, 0 to 2. */
+      life: number;
+      /** Film frames that each drawing stays: 2 is "on twos". */
+      hold: number;
+      /** Whose lines move its mouth. */
+      characterId?: string;
     }
   | { type: 'prop'; kind: string; width: number; height: number; colors: string[]; seed: number; speed: number }
   | {
@@ -300,6 +316,8 @@ export interface Project {
   scenes: Scene[];
   audio: AudioClip[];
   assets: Asset[];
+  /** Movements copied from videos, for puppets. */
+  motions?: Copied[];
   /** Colours and letters for the whole film. A colour written as @accent follows it. */
   theme?: Theme;
 }

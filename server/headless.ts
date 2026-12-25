@@ -23,6 +23,7 @@ import { filmSource } from '../src/review/film-source.ts';
 import { reviewForAgent } from '../src/review/tool.ts';
 import type { Source } from '../src/review/types.ts';
 import { Footage } from './footage.ts';
+import { poseInNode } from '../src/pose/node.ts';
 import { nodeKit } from './review-file.ts';
 
 type Napi = typeof import('@napi-rs/canvas');
@@ -134,6 +135,19 @@ export class Headless implements GatewayHost {
     const out = this.napi.createCanvas(part.width, part.height); out.getContext('2d').drawImage(c, part.x, part.y, part.width, part.height, 0, 0, part.width, part.height);
     return this.add(new Uint8Array(out.toBuffer('image/png')), { name, kind: 'image', mime: 'image/png', provenance: { ...old.provenance } });
   };
+  /** Any drawing as its dots. */
+  private dots(img: { width: number; height: number }, width = img.width, height = img.height) { const x = this.napi.createCanvas(width, height).getContext('2d'); x.drawImage(img as never, 0, 0, width, height); return x.getImageData(0, 0, width, height); }
+  rigging: NonNullable<GatewayHost['rigging']> = {
+    model: poseInNode,
+    pixels: async (id) => { const img = this.images.get(id) as { width: number; height: number } | undefined; if (!img) throw new Error(`There is no picture "${id}".`); return this.dots(img); },
+    pictures: (id, from, to, fps) => this.pictures(id, from, to, fps),
+  };
+  private async *pictures(id: string, from: number, to: number | undefined, fps: number) {
+    if (!this.videos.has(id)) throw new Error(`There is no video "${id}".`);
+    // A reader of its own, so that the film's pictures stay where they are.
+    const v = await Footage.open(join(await this.shelf!, id), (w, h) => this.napi.createCanvas(w, h)), n = Math.max(1, Math.floor((Math.min(to ?? Infinity, v.seconds) - from) * fps)), k = Math.min(1, 640 / Math.max(v.width, v.height));
+    try { for (let i = 0; i < n; i++) { await v.seek(from + i / fps, fps); yield this.dots(v.picture as never, Math.round(v.width * k), Math.round(v.height * k)); } } finally { v.close(); }
+  }
   vectorize: NonNullable<GatewayHost['vectorize']> = async (id, name, options) => {
     const old = this.store.project.assets.find((x) => x.id === id), img = this.images.get(id) as { width: number; height: number } | undefined; if (!old || !img) throw new Error(`There is no picture "${id}".`);
     const c = this.napi.createCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img as never, 0, 0); const v = vectorize(x.getImageData(0, 0, img.width, img.height) as never, options);

@@ -9,6 +9,7 @@ import { drawIcon } from './motion/icon.ts';
 import { lookFor, mix, paint, themed } from './motion/theme.ts';
 import { FONTS } from './fonts.ts';
 import { drawProp, PROPS } from './props.ts';
+import { bonesFor, drawPuppet, heldFrame, partsOf } from './rig/puppet.ts';
 import { celAt, drawStroke, strokesBounds } from './strokes.ts';
 import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
 
@@ -188,7 +189,7 @@ function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, fra
   };
   if (options.onion?.layerId === layer.id) onion(ctx, layer, m, frame, options.onion);
   // Anything made of overlapping parts fades, erases or blends as one picture on its own sheet. A single stroke of paint does not need one.
-  const single = layer.blend === 'normal' && ((c.type === 'text' && !c.outline) || c.type === 'number' || c.type === 'image' || (c.type === 'shape' && c.kind !== 'heart' && !(c.fill && c.strokeWidth > 0)));
+  const single = layer.blend === 'normal' && ((c.type === 'text' && !c.outline) || c.type === 'number' || c.type === 'image' || c.type === 'puppet' || (c.type === 'shape' && c.kind !== 'heart' && !(c.fill && c.strokeWidth > 0)));
   const sheet = (alpha < 1 && !single) || layer.blend !== 'normal' || p.blur > 0.01 || shadow > 0 || cel?.strokes.some((s) => s.tool === 'eraser') || live;
   ctx.save();
   if (sheet) {
@@ -250,6 +251,13 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
     case 'image': {
       const q = poseAt(c, own), t = ctx.getTransform?.(), image = res.image(q.assetId, t && q.width * Math.hypot(t.a, t.b));
       image ? ctx.drawImage(image, q.x - q.width / 2, q.y - q.height / 2, q.width, q.height) : missing(ctx, c, 'Picture is not on this device');
+      break;
+    }
+    case 'puppet': {
+      const image = res.image(c.assetId); if (!image) { missing(ctx, c, 'Picture is not on this device'); break; }
+      const at = heldFrame(c, own), [w, h] = c.rig.size, parts = partsOf(image as object, c.rig, () => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); });
+      const blink = (seconds + (hash(layer.id) % 10) * 0.37) % 3.7, mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null;
+      drawPuppet(ctx, c, parts, bonesFor(c, at, project.fps, project.motions ?? []), { shut: c.life > 0 && blink < 0.17 ? 1 - Math.abs(blink - 0.085) / 0.085 : 0, open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, (a, b) => res.createCanvas(a, b));
       break;
     }
     case 'video': {

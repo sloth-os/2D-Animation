@@ -4,6 +4,7 @@ import { apply, cameraMatrix, invert, isShown, layerCorners, layerMatrix, pick }
 import { drawStroke, simplify } from '../engine/strokes.ts';
 import type { BrushTool, Ctx, Layer, Stroke } from '../engine/types.ts';
 import { drag, studio, useStudio } from './common.tsx';
+import { PuppetHandles } from './Puppet.tsx';
 import { addStroke, drawingLayer, editLayer, editScene } from './edit.ts';
 
 const BRUSHES: BrushTool[] = ['pencil', 'ink', 'marker', 'eraser', 'fill'];
@@ -105,6 +106,7 @@ export function Stage() {
           {!layer?.locked && corners.map((c, i) => <rect key={i} class="handle" x={c[0] - 5 / scale} y={c[1] - 5 / scale} width={10 / scale} height={10 / scale} onPointerDown={(e) => resize(e, i)} />)}
           {!layer?.locked && <g><line x1={top[0]} y1={top[1]} x2={top[0]} y2={top[1] - 24 / scale} /><circle class="handle turn" cx={top[0]} cy={top[1] - 28 / scale} r={6 / scale} onPointerDown={turn} /></g>}
         </g>}
+        {layer?.content.type === 'puppet' && corners && !layer.locked && <PuppetHandles layer={layer} c={layer.content} matrix={layerMatrix(p, s.scene, layer, ui.frame, whole)} scale={scale} at={at} />}
         {hover && isBrush(ui.tool) && <circle class="brush" cx={hover[0] / scale} cy={hover[1] / scale} r={Math.max(2 / scale, (ui.size * (layer ? Math.abs(sample(layer.transform.scaleX, ui.frame)) : 1)) / 2)} stroke-width={1.2 / scale} />}
       </svg>
       {!s.scene.layers.length && !ui.playing && <div class="empty-note">This scene is empty. Pick a set or a character on the left, or just draw.</div>}

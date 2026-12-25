@@ -1,5 +1,12 @@
 2D Animation Studio includes work by others.
 
+=== MoveNet Thunder, version 4 (models/movenet-thunder.*, finds the joints of a figure) ===
+Copyright Google LLC. Licensed under the Apache License, Version 2.0, whose text stands at the end of this file.
+The files come from the npm package @vladmandic/human-models 3.0.4 (MIT License, Copyright (c) Vladimir Mandic), unchanged but for their names.
+
+=== TensorFlow.js 4.22 (runs that model) ===
+Copyright Google LLC. Licensed under the Apache License, Version 2.0, whose text stands at the end of this file.
+
 === Lucide icons 1.95 (some icons, as outlines in src/engine/motion/glyphs.ts) ===
 ISC License
 

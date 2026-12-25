@@ -22,6 +22,7 @@ import { Shelf, type ShelfFile } from './storage/shelf.ts';
 import { idIn, Keeper, shownName, type Newer } from './storage/keeper.ts';
 import { cleanAddress, locked, NO_STORE, placeFor, serverKey, tryStore, type RelayInfo, type StoreSettings } from './storage/remote.ts';
 import { swapAsset } from './state/swap.ts';
+import { poseInBrowser, videoPictures } from './pose/browser.ts';
 import { Desk } from './review/desk.ts';
 import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
 import type { GatewayHost } from './tools/gateway-tools.ts';
@@ -31,7 +32,7 @@ export type ToolName = 'select' | BrushTool | 'pan';
 export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
-  tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean;
+  tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null;
   playing: false | 'scene' | 'film'; loop: boolean; left: 'library' | 'material' | 'sound' | 'generate'; right: 'inspect' | 'crew' | 'script';
   dialog: Dialog; toast: { text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } } | null;
 }
@@ -50,12 +51,15 @@ const DEFAULTS: Settings = {
 /** The frame at which a scene looks like itself: its middle when its layers build up, else its first. */
 const settled = (scene: Scene) => (scene.layers.some((l) => 'cues' in l.content || (l.content.type === 'text' && l.content.effect !== 'none' && scene.layers.every((x) => x.content.type !== 'character')) || (l.motion && l.motion.enter !== 'none')) ? Math.floor(scene.duration / 2) : 0);
 
+/** The film with one puppet standing still, exactly as its drawing. */
+const asDrawn = (p: Project, id: string): Project => ({ ...p, scenes: p.scenes.map((s) => (s.layers.some((l) => l.id === id) ? { ...s, layers: s.layers.map((l) => (l.id === id && l.content.type === 'puppet' ? { ...l, content: { type: 'image' as const, assetId: l.content.assetId, width: l.content.width, height: l.content.height } } : l)) } : s)) });
+
 /** The running studio: the open film, its material, and everything outside it that it can talk to. */
 export class Studio implements GatewayHost {
   store = new Store();
   media = new Media();
   ui: Ui = {
-    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, playing: false, loop: true,
+    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, playing: false, loop: true,
     left: 'library', right: 'inspect', dialog: null, toast: null,
   };
   settings: Settings = structuredClone(DEFAULTS);
@@ -329,6 +333,12 @@ export class Studio implements GatewayHost {
     const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png')); if (!blob) throw new Error('The picture could not be saved.');
     return this.keep(blob, { name, kind: 'image', provenance: { ...old.provenance } });
   };
+  rigging: NonNullable<GatewayHost['rigging']> = {
+    model: poseInBrowser,
+    pixels: async (id) => { const img = this.media.image(id); if (!img) throw new Error(`There is no picture "${id}" on this device.`); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); },
+    pictures: (id, from, to, fps) => this.pictures(id, from, to, fps),
+  };
+  private async *pictures(id: string, from: number, to: number | undefined, fps: number) { const a = this.project.assets.find((x) => x.id === id), blob = a && await this.material(a); if (!blob) throw new Error(`There is no video "${id}" on this device.`); yield* videoPictures(blob, from, to, fps); }
   vectorize: NonNullable<GatewayHost['vectorize']> = async (id, name, options) => {
     const old = this.project.assets.find((a) => a.id === id), img = this.media.image(id); if (!old || !img) throw new Error(`There is no picture "${id}" on this device.`);
     const { width, height } = img, c = document.createElement('canvas'); c.width = width; c.height = height; const x = c.getContext('2d')!; x.drawImage(img, 0, 0); const { data } = x.getImageData(0, 0, width, height);
@@ -348,7 +358,7 @@ export class Studio implements GatewayHost {
   }
 
   // Editing -----------------------------------------------------------------------------------------------------
-  select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
+  select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, fixing: null, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
   /** True while the playhead sits where a scene can be seen whole, and nobody has moved it. Then playing starts from the scene's beginning. */
   private resting = false;
   /** Look at a scene. One whose layers all arrive would be blank on its first frame, so it is shown in the middle. */
@@ -406,7 +416,7 @@ export class Studio implements GatewayHost {
 
   /** Draw the stage as the person sees it now. */
   draw(ctx: CanvasRenderingContext2D, scale: number, live?: { layerId: string; draw: (ctx: CanvasRenderingContext2D) => void }) {
-    const p = this.project, u = this.ui, index = this.sceneIndex, drawing = this.layer?.content.type === 'drawing' && u.onion && !u.playing;
+    const u = this.ui, p = u.fixing && !u.playing ? asDrawn(this.project, u.fixing) : this.project, index = this.sceneIndex, drawing = this.layer?.content.type === 'drawing' && u.onion && !u.playing;
     this.media.beginFrame();
     const film = u.playing === 'film' ? this.filmFrame : spans(p)[index].start + u.frame;
     this.media.follow(videosAt(p, film), !!u.playing);

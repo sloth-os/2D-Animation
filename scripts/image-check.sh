@@ -21,6 +21,9 @@ grep -q 'h264' "$out/streams" && grep -q 'aac' "$out/streams" && echo "It render
 # It ends with 2 when it finds something to fix, which is an answer too.
 docker run --rm -v "$out:/films" "$image" review lamp.mp4 || [ $? = 2 ]; test -s "$out/lamp.review.html" && echo "It reviews a finished video."
 
+# The pose model and its WebAssembly work inside, on this processor.
+docker run --rm --entrypoint node "$image" -e "import('/app/src/pose/node.ts').then((m) => m.poseInNode()).then((m) => m.look(new Int32Array(256 * 256 * 3).fill(120))).then((s) => { if (s.length !== 17) process.exit(1); console.log('It finds joints.'); })"
+
 docker rm -f "$name" >/dev/null; docker run -d --name "$name" -e STUDIO_DAV_PASSWORD=check -p 127.0.0.1::5178 "$image" >/dev/null
 port=$(docker port "$name" 5178/tcp | head -1 | sed 's/.*://'); base=http://localhost:$port/dav; for _ in $(seq 30); do curl -fs "$base/../studio/info" >/dev/null && break; sleep 1; done
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/")" = 401 ] || { echo "The asset folder is open without its password."; exit 1; }

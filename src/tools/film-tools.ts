@@ -18,6 +18,7 @@ import {
 } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
 import type { VectorOptions } from '../engine/vectorize.ts';
+import type { Rigging } from '../pose/rigging.ts';
 import { S, type Schema } from './schema.ts';
 
 export interface ToolImage { data: string; mimeType: string }
@@ -34,6 +35,8 @@ export interface ToolHost {
   repaint?(assetId: string, name: string, painter: (p: { data: Uint8ClampedArray; width: number; height: number }) => { x: number; y: number; width: number; height: number } | null): Promise<{ id: string; name: string; width?: number; height?: number }>;
   /** Turn a picture of the material into shapes, as a new piece of material. */
   vectorize?(assetId: string, name: string, options: VectorOptions): Promise<{ id: string; name: string; width?: number; height?: number; size: number; shapes: number }>;
+  /** Look for joints in pictures and videos of the material. */
+  rigging?: Rigging;
 }
 export interface Tool<H extends ToolHost = ToolHost> {
   name: string;
@@ -131,7 +134,7 @@ export function insert(store: Store, sceneId: string, layer: Layer, a: any, labe
 }
 
 /** Charts, code and the like as an agent reads them: the text they are made of, and their cues in scene time. */
-function describeBlock(c: Exclude<Layer['content'], { type: 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' }>, start: number, fps: number) {
+function describeBlock(c: Exclude<Layer['content'], { type: 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' | 'puppet' }>, start: number, fps: number) {
   const { type: _t, ...rest } = c, out: Record<string, unknown> = { ...rest }; delete out.set; delete out.cues;
   for (const k of ['colors', 'source', 'title', 'prefix', 'suffix', 'url']) if (out[k] === '' || (Array.isArray(out[k]) && !(out[k] as unknown[]).length)) delete out[k];
   if (isCued(c) && c.cues.length) out.cues = c.cues.map((q) => ({ at: sec(start + q.frame, fps), do: q.do, ...(q.target && { target: q.target }), ...(q.text && { text: q.text.length > 400 ? `${q.text.slice(0, 400)}…` : q.text }) }));
@@ -145,6 +148,7 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]) }
     : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), strokes: x.strokes.length })) }
     : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
+    : c.type === 'puppet' ? { asset: c.assetId, size: [c.width, c.height], facing: c.rig.facing, does: c.acts.map((x) => [sec(x.frame + layer.start, fps), project.motions?.find((m) => m.id === x.act)?.name ?? x.act, x.strength, x.speed]), ...(c.poses.length && { posed_at: c.poses.map((x) => sec(x.frame + layer.start, fps)) }), ...(c.rig.sure !== undefined && { joints_sure: c.rig.sure }), life: c.life, ...(c.hold > 1 && { hold: c.hold }), ...(c.characterId && { speaks_for: project.characters.find((x) => x.id === c.characterId)?.name }) }
     : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height], ...(c.type === 'video' && c.time && { shows: c.time.keys.map((k) => [sec(k.frame + layer.start, fps), k.value, k.ease]) }), ...(c.type === 'video' && c.hold && { hold: c.hold }), ...(c.type === 'image' && c.poses && { poses: c.poses.map((q) => [sec(q.frame + layer.start, fps), q.assetId]) }) } : describeBlock(c, layer.start, fps);
   return {
     id: layer.id, name: layer.name, type: c.type, ...detail, x: now('x'), y: now('y'), scale: now('scaleX'), rotation: now('rotation'), opacity: now('opacity'), depth: layer.depth,
@@ -167,7 +171,7 @@ export function outline(project: Project) {
       ...(s.transition.type !== 'cut' && { transition: s.transition.type, transition_seconds: sec(overlap(project, i), fps) }), layers: s.layers.map((l) => l.name),
       sound: project.audio.filter((c) => c.sceneId === s.id).map((c) => describeClip(project, c)),
     })),
-    film_sound: project.audio.filter((c) => !c.sceneId).map((c) => describeClip(project, c)), assets: project.assets.length,
+    ...(project.motions?.length && { copied_movements: project.motions.map((m) => ({ id: m.id, name: m.name, seconds: Math.round((m.frames.length / m.fps) * 10) / 10, loops: m.loop })) }), film_sound: project.audio.filter((c) => !c.sceneId).map((c) => describeClip(project, c)), assets: project.assets.length,
   };
 }
 
@@ -411,7 +415,7 @@ export const filmTools: Tool[] = [
       const p = h.store.project, m = p.assets.find((x) => x.id === a.asset) ?? p.assets.find((x) => x.name.toLowerCase() === a.asset.toLowerCase()) ?? fail(`There is no material "${a.asset}".`);
       if (m.kind !== 'image') fail(`"${m.name}" is not a picture.`); if (m.mime === 'image/svg+xml') fail(`"${m.name}" is a vector picture already.`); if (!h.vectorize) return fail('Pictures cannot be changed here.');
       const made = await h.vectorize(m.id, a.name ?? `${m.name} vector`, { detail: a.detail ?? 1 }); let places = 0;
-      if (a.replace) h.store.update(`Turn ${m.name} into vectors`, (d) => { for (const s of d.scenes) for (const l of s.layers) if (l.content.type === 'image') { if (l.content.assetId === m.id) { l.content.assetId = made.id; places++; } for (const q of l.content.poses ?? []) if (q.assetId === m.id) { q.assetId = made.id; places++; } } });
+      if (a.replace) h.store.update(`Turn ${m.name} into vectors`, (d) => { for (const s of d.scenes) for (const l of s.layers) if (l.content.type === 'puppet' && l.content.assetId === m.id) { l.content.assetId = made.id; places++; } else if (l.content.type === 'image') { if (l.content.assetId === m.id) { l.content.assetId = made.id; places++; } for (const q of l.content.poses ?? []) if (q.assetId === m.id) { q.assetId = made.id; places++; } } });
       return json({ asset: made.id, name: made.name, size: [made.width, made.height], shapes: made.shapes, kilobytes: Math.round(made.size / 1024), ...(a.replace ? { places } : {}) });
     },
   }),
@@ -591,6 +595,7 @@ export function changeFps(d: Draft<Project>, fps: number) {
       if (l.motion) { l.motion.enterFrames = Math.max(1, f(l.motion.enterFrames)); l.motion.exitFrames = Math.max(1, f(l.motion.exitFrames)); }
       if ('cues' in l.content) for (const c of l.content.cues) c.frame = f(c.frame);
       if (l.content.type === 'video' && l.content.time) keys(l.content.time);
+      if (l.content.type === 'puppet') { for (const q of l.content.acts) q.frame = f(q.frame); for (const q of l.content.poses) q.frame = f(q.frame); }
       if (l.content.type === 'image' && l.content.poses) for (const q of l.content.poses) q.frame = f(q.frame);
       if (l.content.type === 'character') { for (const c of l.content.actions) c.frame = f(c.frame); for (const c of l.content.expressions) c.frame = f(c.frame); }
     }

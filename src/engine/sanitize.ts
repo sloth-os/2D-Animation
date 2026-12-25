@@ -2,6 +2,9 @@ import { anim, clamp } from './anim.ts';
 import { BLOCKS, DEFAULT_LOOK, newCamera, newProject, newScene, newTransform, uid } from './defaults.ts';
 import { THEMES } from './motion/theme.ts';
 import { PROPS } from './props.ts';
+import { JOINTS, LIMBS, type Point, type Rig } from './rig/bones.ts';
+import { RECORDED, type Motion as Copied, type PoseKey } from './rig/move.ts';
+import { BONES } from './rig/parts.ts';
 import {
   ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, CHARTS, DEVICES, EASES, EXPRESSIONS, FLOWS, HAIR_STYLES, LANGUAGES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSFORM_PROPS, TRANSITIONS,
   type Anim, type Asset, type AudioClip, type Cel, type Character, type Content, type Cue, type Formula, type Layer, type Motion, type Project, type Scene,
@@ -37,6 +40,14 @@ const formula = (v: unknown): Formula => {
   const o = obj(v), n = (x: unknown) => num(x, 0, -1e5, 1e5);
   return { width: num(o.width, 1000, 1, 1e6), ascent: n(o.ascent), descent: n(o.descent), marks: list(o.marks, 3000).map(obj).map((m) => ({ shape: str(m.shape, '', 20000), x: num(m.x, 0), y: num(m.y, 0), sx: num(m.sx, 1, -100, 100), sy: num(m.sy, 1, -100, 100), color: color(m.color, '') })) };
 };
+const spot = (v: unknown, fallback: Point = [0, 0]): Point => (Array.isArray(v) ? [num(v[0], fallback[0], -2e4, 4e4), num(v[1], fallback[1], -2e4, 4e4)] : fallback);
+function rig(v: unknown, w: number, h: number): Rig {
+  const o = obj(v), size = pair(o.size, [w, h]), j = obj(o.joints), face = (x: unknown) => { const q = obj(x); return { at: spot(q.at), size: num(q.size, 8, 0.5, 4000) }; }, limbs = (x: unknown) => LIMBS.filter((l) => list(x).includes(l));
+  return { size: [clamp(Math.round(size[0]), 1, 8192), clamp(Math.round(size[1]), 1, 8192)], kind: one(o.kind, ['figure', 'thing'] as const, 'figure'), facing: one(o.facing, ['left', 'right', 'front'] as const, 'front'), joints: Object.fromEntries(JOINTS.map((n) => [n, spot(j[n], [size[0] / 2, size[1] / 2])])) as Rig['joints'], behind: limbs(o.behind), still: limbs(o.still),
+    tails: list(o.tails, 12).map(obj).map((t) => ({ base: spot(t.base), tip: spot(t.tip), loose: num(t.loose, 0.5, 0, 2) })), eyes: list(o.eyes, 4).map(face), mouth: o.mouth ? face(o.mouth) : null, ...(typeof o.sure === 'number' ? { sure: num(o.sure, 0, 0, 1) } : {}) };
+}
+const poseKeys = (v: unknown): PoseKey[] => steps(list(v, 2000), (o, frame) => { const t = obj(o.turns); return { frame, ease: one(o.ease, EASES, 'inOut'), turns: Object.fromEntries(BONES.filter((b) => typeof t[b] === 'number').map((b) => [b, num(t[b], 0, -20, 20)])), ...(Array.isArray(o.hips) ? { hips: spot(o.hips) } : {}) }; });
+const copied = (v: unknown): Copied | null => { const o = obj(v), id = str(o.id, '', 64); if (!/^mot_[\w-]+$/.test(id)) return null; const frames = list(o.frames, 1800).map((f) => list(f, RECORDED.length)).filter((f) => f.length === RECORDED.length).map((f) => f.map((x) => num(x, 0, -50, 50))); return frames.length ? { id, name: str(o.name, 'Movement', 200), fps: num(o.fps, 12, 1, 60), facing: one(o.facing, ['left', 'right', 'front'] as const, 'front'), loop: bool(o.loop, false), frames } : null; };
 function content(v: unknown): Content | null {
   const o = obj(v), w = num(o.width, 200, 1, 20000), h = num(o.height, 140, 1, 20000);
   switch (o.type) {
@@ -48,6 +59,7 @@ function content(v: unknown): Content | null {
     case 'shape': return { type: 'shape', kind: one(o.kind, SHAPES, 'rect'), width: w, height: h, fill: color(o.fill, '#e76f51'), stroke: color(o.stroke, ''), strokeWidth: num(o.strokeWidth, 0, 0, 400), sides: int(o.sides, 5, 3, 64), radius: num(o.radius, 0, 0, 5000), ...(o.fill2 ? { fill2: color(o.fill2, ''), angle: num(o.angle, 45, -360, 360) } : {}) };
     case 'text': return { type: 'text', text: str(o.text, '', 5000), font: str(o.font, 'rounded', 40), size: num(o.size, 64, 4, 2000), color: color(o.color, '#1d2433'), align: one(o.align, ['left', 'center', 'right'] as const, 'center'), weight: int(o.weight, 700, 100, 900), outline: color(o.outline, ''), effect: one(o.effect, TEXT_EFFECTS, 'none'), width: num(o.width, 0, 0, 20000), ...(o.accent ? { accent: color(o.accent, '') } : {}) };
     case 'image': return { type: 'image', assetId: str(o.assetId, '', 64), width: w, height: h, ...(list(o.poses).length ? { poses: steps(list(o.poses, 2000), (q, frame) => ({ frame, assetId: str(q.assetId, '', 64), width: num(q.width, w, 1, 20000), height: num(q.height, h, 1, 20000), x: num(q.x, 0), y: num(q.y, 0) })) } : {}) };
+    case 'puppet': return { type: 'puppet', assetId: str(o.assetId, '', 64), width: w, height: h, rig: rig(o.rig, w, h), acts: steps(list(o.acts, 2000), (a, frame) => ({ frame, act: str(a.act, 'still', 64), strength: num(a.strength, 1, 0, 3), speed: num(a.speed, 1, 0, 8) })), poses: poseKeys(o.poses), life: num(o.life, 1, 0, 2), hold: int(o.hold, 1, 1, 12), ...(typeof o.characterId === 'string' && o.characterId ? { characterId: o.characterId.slice(0, 64) } : {}) };
     case 'video': return { type: 'video', assetId: str(o.assetId, '', 64), width: w, height: h, offset: num(o.offset, 0, 0, 1e5), loop: bool(o.loop, false), ...(o.time ? { time: animated(o.time, 0) } : {}), ...(int(o.hold, 1, 1, 12) > 1 ? { hold: int(o.hold, 1, 1, 12) } : {}) };
     case 'prop': {
       const kind = str(o.kind, '', 40);
@@ -141,6 +153,6 @@ export function sanitize(input: unknown): Project {
   return newProject({
     ...base, id: str(o.id, '', 64) || uid('prj'), name: str(o.name, 'Untitled film', 200), captions: bool(o.captions, false), script: str(o.script, '', 200000), style: str(o.style, '', 8000),
     characters: unique(list(o.characters, 200).map(character), 'chr'), scenes: scenes.length ? scenes.map((s) => ({ ...s, layers: unique(s.layers, 'lay') })) : [newScene(base, { name: 'Scene 1' })],
-    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}),
+    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}), ...(list(o.motions).length ? { motions: list(o.motions, 200).map(copied).filter((m) => m !== null) } : {}),
   });
 }

@@ -20,7 +20,7 @@ import { TEMPLATES } from '../tools/templates.ts';
 import { Button, cap, Check, Color, Dialog, Icon, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
 import { add, editLayer, tool } from './edit.ts';
 
-type Block = Exclude<Content, { type: 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' }>;
+type Block = Exclude<Content, { type: 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' | 'puppet' }>;
 export const isBlock = (c: Content): c is Block => ['number', 'icon', 'chart', 'plot', 'diagram', 'code', 'formula', 'screen'].includes(c.type);
 
 const CHART_NAMES: Record<(typeof CHARTS)[number], string> = { columns: 'Columns', bars: 'Bars', stacked: 'Stacked columns', line: 'Lines', area: 'Area', scatter: 'Scatter', donut: 'Donut', pie: 'Pie', race: 'Race over time' };

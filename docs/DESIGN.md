@@ -6,7 +6,7 @@ A film is one JSON document: scenes, layers, characters, sound clips and a list 
 
 ```
  person ─────────► editor ──────────────┐
- AI crew (pi) ───► 55 tools ────────────┤
+ AI crew (pi) ───► 60 tools ────────────┤
  MCP client ─► server ─► tab ─► tools ──┼──► Store ──► film.json ──► renderer ─► stage, export, headless
  WebMCP ─────────► tools ───────────────┘                    └─────► mixer ────► speakers, export
 ```
@@ -102,7 +102,8 @@ A request becomes a job in IndexedDB before it is sent, with its own idempotency
 ## Left out for now
 
 - Two people on one film at the same time
-- Bones or meshes on imported pictures, and vector editing of single points
+- Turning a drawn figure round, and skeletons for animals on four legs: see [one drawing that moves](RIGGING.md)
+- Vector editing of single points
 - Lottie or video editor formats, and SVG of a whole film. One picture can be turned into SVG: see [vectors](VECTORS.md)
 - Speech to text for lip sync from an imported recording. Loudness is used instead
 - Accounts on the companion server

@@ -35,7 +35,7 @@ export const styled = (prompt: string, style: string) => (style ? `${prompt}\n\n
 const tool = (t: Tool<GatewayHost>) => t;
 export const gatewayTools: Tool<GatewayHost>[] = [
   tool({
-    name: 'generate_image', title: 'Generate a picture', spends: true, description: 'Have mm-gateway make a picture: a painted background, a prop, a character pose. It joins the film’s material, and goes into a scene when one is given. The film’s style notes are added to the prompt. Reference assets keep a character or place consistent.',
+    name: 'generate_image', title: 'Generate a picture', spends: true, description: 'Have mm-gateway make a picture: a painted background, a prop, a character pose. It joins the film’s material, and goes into a scene when one is given. The film’s style notes are added to the prompt. Reference assets keep a character or place consistent. One figure needs one picture: drawn whole on a flat bright green backdrop, rig_picture makes it act through any number of shots for nothing.',
     parameters: S.obj({ prompt: S.str(), name: S.str('Short name for the material'), scene: SCENE, fill_picture: S.bool('Cover the whole picture, behind everything. Default true when a scene is given'), width: S.int(undefined, 64, 4096), height: S.int(undefined, 64, 4096), transparent: S.bool('Ask for a see-through background, for cut-outs. Not every model can'), references: S.list(S.str(), 'Asset ids of pictures to follow'), seed: S.int(), watermark: S.bool('Whether the provider may stamp its mark on the picture. Some do unless told not to'), ...COMMON }, ['prompt']),
     run: async (a, h) => {
       const p = h.store.project, scene = a.scene != null ? findScene(p, a.scene) : null, refs = await Promise.all((a.references ?? []).map((id: string) => h.assetUri(id)));
@@ -60,7 +60,7 @@ export const gatewayTools: Tool<GatewayHost>[] = [
     },
   }),
   tool({
-    name: 'generate_video', title: 'Generate a video shot', spends: true, description: 'Have mm-gateway make a moving shot, from words or starting from a picture in the film’s material. It goes into a scene when one is given. Video takes minutes and usually costs far more than a picture.',
+    name: 'generate_video', title: 'Generate a video shot', spends: true, description: 'Have mm-gateway make a moving shot, from words or starting from a picture in the film’s material. It goes into a scene when one is given. Video takes minutes and usually costs far more than a picture. For a figure that talks, gestures, walks or dances, rig_picture and direct_puppet do it from one drawing for nothing.',
     parameters: S.obj({ prompt: S.str(), scene: SCENE, seconds: S.num(undefined, 1, 60), first_frame: S.str('Asset id of the picture to start from'), last_frame: S.str('Asset id of the picture to end on'), references: S.list(S.str(), 'Asset ids of pictures that show who and what is in the shot, instead of a first frame'), name: S.str(), still_camera: S.bool(), width: S.int('Smaller costs less. Default: the film’s size', 64, 4096), height: S.int(undefined, 64, 4096), ...COMMON }, ['prompt']),
     run: async (a, h) => {
       const p = h.store.project, scene = a.scene != null ? findScene(p, a.scene) : null, input: GenerationRequest['input'] = [{ type: 'text', text: styled(a.prompt, p.style) }];

@@ -1,10 +1,10 @@
 /**
  * Opens the built studio in Chrome as a person would, before it is published: it starts, a picture is brought in,
- * cut out, turned into vectors and drawn, the film is reviewed, the asset folder works, and material on a WebDAV server survives an outage, with no error on the page. It uses no provider and costs nothing.
+ * cut out, turned into vectors and drawn, a drawn figure comes to life and copies a movement from a video, the film is reviewed, the asset folder works, and material on a WebDAV server survives an outage, with no error on the page. It uses no provider and costs nothing.
  *
  * Run: npm run build && npm start, then STUDIO_URL=http://localhost:5178 node scripts/smoke.ts
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { chromium } from 'playwright-core';
 
@@ -20,6 +20,15 @@ try {
   await page.getByRole('button', { name: 'Cut out the backdrop' }).click(); await page.getByText('Ball cut out', { exact: false }).first().waitFor();
   await page.getByRole('button', { name: 'Turn into vectors' }).click(); await page.getByRole('button', { name: 'Save as SVG' }).waitFor({ timeout: 60_000 });
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save as SVG' }).click()]); console.log('Saved', file.suggestedFilename());
+
+  // A drawn figure gets a skeleton, acts, is posed by hand, and copies a movement from a video.
+  const drawing = (name: string, mimeType: string, path: string) => page.locator('input[type=file][multiple]').setInputFiles({ name, mimeType, buffer: readFileSync(path) }), life = page.getByRole('button', { name: 'Bring to life' });
+  await drawing('Fox.webp', 'image/webp', 'films/puppets/material/vixen.webp'); await page.getByRole('button', { name: /^Fox/ }).first().click(); let t0 = Date.now(); await life.click(); const wave = page.getByRole('button', { name: 'Wave', exact: true }); await wave.waitFor({ timeout: 90_000 }); console.log(`A drawing came to life in ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
+  await page.getByText('It moves.', { exact: false }).waitFor(); await wave.click(); if (await page.locator('.joint').count() < 6) throw new Error('The figure has no hands to take.');
+  const hand = (await page.locator('.joint', { hasText: 'Left hand' }).boundingBox())!; await page.mouse.move(hand.x + hand.width / 2, hand.y + hand.height / 2); await page.mouse.down(); await page.mouse.move(hand.x + 60, hand.y - 90, { steps: 6 }); await page.mouse.up(); await page.getByText('1 pose.', { exact: false }).waitFor(); await page.screenshot({ path: 'out/puppet.png' });
+  await page.getByLabel('Fix the skeleton').check(); await page.locator('.puppet.fixing .bone').first().waitFor(); await page.screenshot({ path: 'out/skeleton.png' }); await page.getByLabel('Fix the skeleton').uncheck();
+  await drawing('Fight.mp4', 'video/mp4', 'films/puppets/material/fight.mp4'); await page.getByLabel('To second').fill('1.5'); await page.getByLabel('To second').press('Tab'); t0 = Date.now(); await page.getByRole('button', { name: 'Copy the movement' }).click(); await page.getByText('is copied,', { exact: false }).waitFor({ timeout: 90_000 }); console.log(`A movement of 1.5 s was copied in ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
+  await page.getByRole('button', { name: 'Walk across' }).click(); await page.waitForTimeout(600); await page.screenshot({ path: 'out/copied.png' });
 
   // The film is reviewed as it stands: every frame is measured, on this device.
   await page.getByRole('button', { name: 'Review' }).click(); await page.getByRole('button', { name: 'Check it' }).click(); await page.getByText('Checked for', { exact: false }).waitFor({ timeout: 90_000 });

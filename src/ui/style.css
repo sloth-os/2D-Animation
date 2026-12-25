@@ -96,6 +96,7 @@ main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-directi
 .overlay { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; } .overlay .handle, .overlay .lens { pointer-events: auto; touch-action: none; }
 .overlay .shade { fill: #0b0912; opacity: 0.55; } .overlay .lens { fill: transparent; stroke: var(--sun); cursor: move; } .overlay .handle { fill: #fff; stroke: #2a2433; cursor: nwse-resize; } .overlay .handle.turn { cursor: grab; }
 .sel polygon { fill: none; stroke: var(--mint); } .sel line { stroke: var(--mint); } .sel .anchor { fill: var(--mint); } .sel.locked polygon { stroke-dasharray: 8 8; opacity: 0.7; } .overlay .brush { fill: none; stroke: #fff; mix-blend-mode: difference; }
+.puppet .bone { stroke: var(--mint); stroke-linecap: round; opacity: 0.9; } .overlay .handle.joint { cursor: grab; } .overlay .handle.joint.grip { fill: var(--mint); } .overlay .handle.joint.tail { fill: var(--sun); } .overlay .handle.eye { fill: rgb(255 255 255 / 0.15); stroke: var(--sun); cursor: grab; } .overlay .handle.mouth { fill: var(--danger); }
 .empty-note { position: absolute; inset: auto 0 12%; margin: auto; width: fit-content; max-width: 82%; padding: 8px 14px; background: #211d2be6; border-radius: 99px; text-align: center; pointer-events: none; font-size: 13.5px; }
 
 .timeline { grid-area: time; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); }

@@ -139,6 +139,8 @@ What we learned on the way:
 
 ## A quiet shot out of one drawing
 
+*The studio can now do this by itself for a whole figure: see [one drawing that moves](RIGGING.md).*
+
 ![The same two moments, vectors on the left and pixels on the right](standoff.webp)
 
 In the eleven blows, 157 steps lead from one drawing to the next. The middle one changes 23% of the picture, and only 4 change less than a tenth. So a fight needs new drawings.
