@@ -35,7 +35,7 @@ process.on('exit', () => { if (tally) writeFileSync(tally, String(d.spent)); });
 for (const key of ['cast', 'sammy']) await d.keep(key);
 await d.do('update_film', { name: 'Sammy, one set', width: 2144, height: 1206, fps: 24, captions: false, style: `an animation model sheet. ${FLAT}` });
 const like = (key: string) => (key === 'bodies' || key === 'limbs' ? ['sammy', 'cast', 'views'] : ['sammy', 'cast']), later = Object.entries(SHEETS).filter(([k]) => like(k).length > 2);
-await Promise.all(Object.entries(SHEETS).filter((q) => !later.includes(q)).map(([key, words]) => d.set(key, words, like(key), true)));
+await Promise.all(Object.entries(SHEETS).filter(([k]) => like(k).length < 3).map(([key, words]) => d.set(key, words, like(key), true)));
 await Promise.all(later.map(([key, words]) => d.set(key, words, like(key), true)));
 console.log(`Spent now: $${d.spent.toFixed(3)}.${d.missing.length ? ` Missing: ${d.missing.join(', ')}.` : ''}`);
 if (make) { await d.h.flush(); d.h.close(); process.exit(d.failed.length ? 1 : 0); }
