@@ -49,6 +49,10 @@ export async function makeSet(b: Bench, sheets: Sheets): Promise<{ set: CastSet;
   const fits = bodies.map((v) => { const h = like(v.yaw); return h ? { h, f: headFits(h.pixels, v.pixels) } : null; }), fitOf = (asset: string) => fits.flatMap((x, i) => (x && bodies[i].q.asset === asset ? [x.f.scale] : [])), headSize = middle(fitOf(first.q.asset)); if (heads.length && !headSize) throw new Error('A set with heads needs a plain head from the side that its first view is seen from.');
   const scales = new Map<string, number>([[first.q.asset, 1]]); for (const v of bodies) if (!scales.has(v.q.asset)) { const own = middle(fitOf(v.q.asset)), whole = bodies.find((x) => x.q.asset === v.q.asset && !x.q.pose && x.q.without !== 'limbs'); if (!own && !whole) throw new Error('Bodies without legs need a plain head in the set, to tell how large they are.'); scales.set(v.q.asset, clean(own ? headSize / own : high / (whole!.rows.low - whole!.rows.top))); }
 
+  // Heads from one side can be drawn a little larger or smaller than those from another. The head that is drawn on the body has to go under them.
+  const sized = new Map<number, number>(), sizeOf = (h: { yaw: number }) => headSize * (sized.get(h.yaw) ?? 1);
+  for (const [i, x] of fits.entries()) { if (!x || bodies[i].q.pose || sized.has(x.h.yaw) || Math.abs(wrap(x.h.yaw - bodies[i].yaw)) > 12 || (!bodies[i].q.without && bodies.some((v) => v.q.without && v.yaw === bodies[i].yaw))) continue; const s = headSize / scales.get(bodies[i].q.asset)!, plain = headFits(x.h.pixels, bodies[i].pixels, s).well; let best = { k: 1, well: plain + 0.015 }; for (let k = 0.88; k < 1.145; k += 0.02) { const { well } = headFits(x.h.pixels, bodies[i].pixels, s * k); if (well > best.well) best = { k, well }; } sized.set(x.h.yaw, best.k); }
+
   const views: (View & { pixels: Pixels; without?: 'limbs' | 'arms' })[] = []; let front: Rig | null = null;
   for (const [i, { q, yaw, id, pixels, rows }] of bodies.entries()) {
     const scale = scales.get(q.asset)!, flat = Math.abs(Math.sin((yaw * Math.PI) / 180)) < 0.3;
@@ -59,13 +63,13 @@ export async function makeSet(b: Bench, sheets: Sheets): Promise<{ set: CastSet;
     // A view that a head of the set covers needs no face of its own.
     rig = Math.abs(yaw) < 70 && !fits[i] ? withFace(rig, pixels) : { ...rig, face: null, eyes: [], mouth: null };
     const J = rig.joints, low = q.without === 'limbs' ? rows.top + high / scale : rows.low, under = Math.max(rows.top, rows.low - 20), ground: Point = [q.pose && q.pose !== 'walk' ? (rows.l[under] + rows.r[under]) / 2 : (J.leftFoot[0] + J.rightFoot[0]) / 2, low];
-    const f = fits[i] && headFits(fits[i]!.h.pixels, pixels, headSize / scale), h = fits[i]?.h; if (f && f.well < 0.86) notes.push(`The head from the ${sideOf(yaw)} lies on ${q.pose ? `"${q.pose}"` : 'its view'} only roughly (${Math.round(f.well * 100)}%).`);
+    const f = fits[i] && headFits(fits[i]!.h.pixels, pixels, sizeOf(fits[i]!.h) / scale), h = fits[i]?.h; if (f && f.well < 0.86) notes.push(`The head from the ${sideOf(yaw)} lies on ${q.pose ? `"${q.pose}"` : 'its view'} only roughly (${Math.round(f.well * 100)}%).`);
     views.push({ assetId: id, yaw, rig, scale, ground: spot(ground), ...(q.pose && { pose: q.pose }), ...(f && h && { neck: { at: spot([f.x + (h.size[0] / 2) * f.scale, f.y + h.size[1] * LOW * f.scale]), like: h.id } }), pixels, ...(q.without && { without: q.without }) });
   }
 
   // Every other head is laid on the same view, so that it sits where the plain one does. The heads of one side are one head with other
   // faces, so they turn as the plain one does, whose face was looked for.
-  for (const h of heads) { h.scale = clean(headSize); const home = views.filter((v) => v.neck && !v.pose).sort((a, z) => Math.abs(wrap(a.yaw - h.yaw)) - Math.abs(wrap(z.yaw - h.yaw)))[0]; h.at = [h.size[0] / 2, h.size[1] * LOW]; if (!home?.neck || Math.abs(wrap(home.yaw - h.yaw)) > 25 || home.neck.like === h.id) continue; const f = headFits(h.pixels, home.pixels, headSize / home.scale); h.at = spot([(home.neck.at[0] - f.x) / f.scale, (home.neck.at[1] - f.y) / f.scale]); }
+  for (const h of heads) { h.scale = clean(sizeOf(h)); const home = views.filter((v) => v.neck && !v.pose).sort((a, z) => Math.abs(wrap(a.yaw - h.yaw)) - Math.abs(wrap(z.yaw - h.yaw)))[0]; h.at = [h.size[0] / 2, h.size[1] * LOW]; if (!home?.neck || Math.abs(wrap(home.yaw - h.yaw)) > 25 || home.neck.like === h.id) continue; const f = headFits(h.pixels, home.pixels, sizeOf(h) / home.scale); h.at = spot([(home.neck.at[0] - f.x) / f.scale, (home.neck.at[1] - f.y) / f.scale]); }
   for (const h of heads) { const as = heads.find((q) => q.name === 'plain' && q.yaw === h.yaw), g = as?.rig.face; if (as === h || !g) continue; const d: Point = [h.at[0] - as!.at[0], h.at[1] - as!.at[1]]; h.rig = { ...h.rig, face: { at: spot([g.at[0] + d[0], g.at[1] + d[1]]), size: [...g.size], nose: spot([g.nose[0] + d[0], g.nose[1] + d[1]]) } }; }
 
   // Limbs by themselves: arms as long as those of the first view, legs as wide as its feet.
