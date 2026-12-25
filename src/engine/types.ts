@@ -1,4 +1,5 @@
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
+import type { Bend } from './between/bend.ts';
 import type { Rig } from './rig/bones.ts';
 import type { FaceKey } from './rig/look.ts';
 import type { Motion as Copied, PoseKey } from './rig/move.ts';
@@ -114,7 +115,7 @@ export interface Character {
 }
 
 /** One drawing of a sequence, shown from `frame` (counted from the layer's start) until the next. `x`, `y` move its middle. */
-export interface Pose { frame: number; assetId: string; width: number; height: number; x: number; y: number }
+export interface Pose { frame: number; assetId: string; width: number; height: number; x: number; y: number; /** The drawing before is bent into this one. Without it they just change. */ bend?: Bend }
 
 export type Content =
   | { type: 'drawing'; cels: Cel[] }

@@ -15,7 +15,7 @@ export function bend(part: Part, bones: Turned[], m: readonly number[], turned: 
 /** A sheet of premultiplied dots, placed at `x`, `y` of the picture it belongs to. */
 export interface Sheet { x: number; y: number; w: number; h: number; data: Uint8ClampedArray }
 /** Lays a bent part over a sheet. Triangles that share a side never touch the same dot twice, so no seams show. */
-export function lay(to: Sheet, part: Part, at: Float32Array, scale: number, skins: Skin[] = part.skin) {
+export function lay(to: Sheet, part: Pick<Part, 'at' | 'tri'>, at: Float32Array, scale: number, skins: Skin[]) {
   let level = 0; while (level + 1 < skins.length && skins[level + 1].k >= scale * 0.92) level++; const s = skins[level], src = s.data, sw = s.w, d = to.data, W = to.w;
   for (let t = 0; t < part.tri.length; t += 3) {
     const a = part.tri[t], b = part.tri[t + 1], c = part.tri[t + 2], x0 = at[a * 2] - to.x, y0 = at[a * 2 + 1] - to.y, x1 = at[b * 2] - to.x, y1 = at[b * 2 + 1] - to.y, x2 = at[c * 2] - to.x, y2 = at[c * 2 + 1] - to.y, det = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0); if (Math.abs(det) < 1e-6) continue;

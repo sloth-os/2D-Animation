@@ -35,7 +35,7 @@ export type ToolName = 'select' | BrushTool | 'pan';
 export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
-  tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null; /** The weight brush, while it is in hand. */ weights: { bone: string; way: Dab['way']; size: number; strength: number } | null;
+  tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The drawing of the picture layer in hand for which it is shown by hand where things go. */ pins: { layer: string; frame: number } | null; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null; /** The weight brush, while it is in hand. */ weights: { bone: string; way: Dab['way']; size: number; strength: number } | null;
   playing: false | 'scene' | 'film'; loop: boolean; left: 'library' | 'material' | 'sound' | 'generate'; right: 'inspect' | 'crew' | 'script';
   dialog: Dialog; toast: { text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } } | null;
 }
@@ -62,7 +62,7 @@ export class Studio implements GatewayHost {
   store = new Store();
   media = new Media();
   ui: Ui = {
-    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, playing: false, loop: true,
+    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, pins: null, playing: false, loop: true,
     left: 'library', right: 'inspect', dialog: null, toast: null,
   };
   settings: Settings = structuredClone(DEFAULTS);
@@ -342,6 +342,10 @@ export class Studio implements GatewayHost {
     pictures: (id, from, to, fps) => this.pictures(id, from, to, fps),
   };
   private async *pictures(id: string, from: number, to: number | undefined, fps: number) { const a = this.project.assets.find((x) => x.id === id), blob = a && await this.material(a); if (!blob) throw new Error(`There is no video "${id}" on this device.`); yield* videoPictures(blob, from, to, fps); }
+  match: NonNullable<GatewayHost['match']> = (pair) => new Promise((done, failed) => {
+    const w = new Worker(new URL('./engine/between/match-worker.ts', import.meta.url), { type: 'module' }), end = (go: () => void) => { w.terminate(); go(); };
+    w.onmessage = (e) => end(() => (e.data.made ? done(e.data.made) : failed(new Error(e.data.error)))); w.onerror = () => end(() => failed(new Error('The drawings could not be matched.'))); w.postMessage(pair);
+  });
   vectorize: NonNullable<GatewayHost['vectorize']> = async (id, name, options) => {
     const old = this.project.assets.find((a) => a.id === id), img = this.media.image(id); if (!old || !img) throw new Error(`There is no picture "${id}" on this device.`);
     const { width, height } = img, c = document.createElement('canvas'); c.width = width; c.height = height; const x = c.getContext('2d')!; x.drawImage(img, 0, 0); const { data } = x.getImageData(0, 0, width, height);
@@ -361,7 +365,7 @@ export class Studio implements GatewayHost {
   }
 
   // Editing -----------------------------------------------------------------------------------------------------
-  select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, fixing: null, weights: null, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
+  select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, fixing: null, weights: null, pins: null, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
   /** True while the playhead sits where a scene can be seen whole, and nobody has moved it. Then playing starts from the scene's beginning. */
   private resting = false;
   /** Look at a scene. One whose layers all arrive would be blank on its first frame, so it is shown in the middle. */

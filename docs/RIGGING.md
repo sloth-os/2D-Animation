@@ -88,7 +88,7 @@ With the tools:
 
 That count is a judgement from the list of poses. We did not redo those parts. The rest are hugs, falls, close-ups with changing faces and figures that hold on to each other.
 
-Heads that turn and faces that act take the close-ups off that list. Together with bending between two drawn poses, which is not built yet, we expect 30 to 45%. That is an estimate from looking at the sheets, too.
+Heads that turn and faces that act take the close-ups off that list. Poses that one drawing cannot reach are drawn as key poses and [bent into each other](BETWEEN.md): there about a third of the changes in the same film needed no drawings in between.
 
 So it saves little in a film that is all acting, and nearly everything in one that is mostly talk and gesture. The gain in either is time: a wrong gesture is changed at once, with no new request.
 

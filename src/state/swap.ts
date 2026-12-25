@@ -19,6 +19,7 @@ export function swapAsset(d: Draft<Project>, old: Asset, fresh: Asset) {
     if (!v || typeof v !== 'object') return;
     if (Array.isArray(v)) { v.forEach(walk); return; }
     const o = v as Record<string, unknown>;
+    if (o.from === old.id) o.from = fresh.id;
     if (o.assetId === old.id) { if (o.type === 'puppet' && fresh.width && fresh.height) scaleRig(o.rig as Rig, fresh.width, fresh.height); o.assetId = fresh.id; if (Math.abs(shape - 1) > 0.01 && typeof o.height === 'number' && typeof o.width === 'number') o.height = Math.round(o.height * shape); }
     for (const k in o) walk(o[k]);
   };

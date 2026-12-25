@@ -1,3 +1,4 @@
+import { knotCount, type Bend, type Box, type Packed } from './between/bend.ts';
 import { anim, clamp } from './anim.ts';
 import { BLOCKS, DEFAULT_LOOK, newCamera, newProject, newScene, newTransform, uid } from './defaults.ts';
 import { THEMES } from './motion/theme.ts';
@@ -29,6 +30,14 @@ function animated(v: unknown, fallback: number): Anim {
   for (const k of list(o.keys).map(obj)) { const frame = int(k.frame, 0); seen.set(frame, { frame, value: num(k.value, fallback), ease: one(k.ease, EASES, 'inOut') }); }
   return { value: num(o.value, fallback), keys: [...seen.values()].sort((a, b) => a.frame - b.frame) };
 }
+/** How a drawing comes out of the one before. A net that is not whole is left out, and the drawings just change. */
+const bent = (v: unknown): { bend?: Bend } => {
+  if (!v || typeof v !== 'object') return {}; const o = obj(v), nums = (x: unknown, n: number, size = 1e5) => list(x, 40000).map((q) => Math.round(num(q, 0, -size, size) * 1000) / 1000).slice(0, n), box = (x: unknown) => { const [a = 0, b = 0, c = 0, d = 0] = nums(x, 4); return [a, b, c, d] as Box; };
+  const net = (x: unknown): Packed | null => { const q = obj(x), at = nums(q.at, 2), runs = nums(q.runs, 40000).map(Math.round), to = nums(q.to, 40000).map(Math.round), cols = int(q.cols, 0, 0, 1000), cell = num(q.cell, 0, 0, 1e4); if (at.length < 2 || !cols || !(cell > 0) || !runs.length || runs.length % 2 || runs.some((r, i) => r < 0 || (i % 2 && r > 1e4))) return null; const p: Packed = { cell, at: [at[0], at[1]], cols, runs, to }; return runs.reduce((n, r, i) => n + (i % 2 ? r : 0), 0) < 20000 && knotCount(p) * 2 === to.length ? p : null; };
+  const there = net(o.there), back = net(o.back), boxes: [Box, Box] = [box(list(o.boxes)[0]), box(list(o.boxes)[1])]; if (!there || !back || boxes.some((b) => !(b[2] > 0 && b[3] > 0))) return {};
+  const spot = nums(o.spot, 2), pins = list(o.pins, 60).map(obj).map((q) => ({ from: nums(q.from, 2), to: nums(q.to, 2) })).filter((q) => q.from.length === 2 && q.to.length === 2) as Bend['pins'];
+  return { bend: { over: int(o.over, 10, 1, 2000), ease: one(o.ease, EASES, 'inOut'), hold: int(o.hold, 2, 1, 12), swap: num(o.swap, 0.5, 0, 1), pins, from: str(o.from, '', 64), jump: num(o.jump, 0, 0, 1), worst: num(o.worst, 0, 0, 1), spot: [spot[0] ?? 0, spot[1] ?? 0], boxes, there, back } };
+};
 const steps = <T>(v: unknown, make: (o: Any, frame: number) => T) => list(v).map(obj).map((o) => make(o, int(o.frame, 0))).sort((a, b) => (a as { frame: number }).frame - (b as { frame: number }).frame);
 
 function stroke(v: unknown): Stroke {
@@ -61,7 +70,7 @@ function content(v: unknown): Content | null {
     }
     case 'shape': return { type: 'shape', kind: one(o.kind, SHAPES, 'rect'), width: w, height: h, fill: color(o.fill, '#e76f51'), stroke: color(o.stroke, ''), strokeWidth: num(o.strokeWidth, 0, 0, 400), sides: int(o.sides, 5, 3, 64), radius: num(o.radius, 0, 0, 5000), ...(o.fill2 ? { fill2: color(o.fill2, ''), angle: num(o.angle, 45, -360, 360) } : {}) };
     case 'text': return { type: 'text', text: str(o.text, '', 5000), font: str(o.font, 'rounded', 40), size: num(o.size, 64, 4, 2000), color: color(o.color, '#1d2433'), align: one(o.align, ['left', 'center', 'right'] as const, 'center'), weight: int(o.weight, 700, 100, 900), outline: color(o.outline, ''), effect: one(o.effect, TEXT_EFFECTS, 'none'), width: num(o.width, 0, 0, 20000), ...(o.accent ? { accent: color(o.accent, '') } : {}) };
-    case 'image': return { type: 'image', assetId: str(o.assetId, '', 64), width: w, height: h, ...(list(o.poses).length ? { poses: steps(list(o.poses, 2000), (q, frame) => ({ frame, assetId: str(q.assetId, '', 64), width: num(q.width, w, 1, 20000), height: num(q.height, h, 1, 20000), x: num(q.x, 0), y: num(q.y, 0) })) } : {}) };
+    case 'image': return { type: 'image', assetId: str(o.assetId, '', 64), width: w, height: h, ...(list(o.poses).length ? { poses: steps(list(o.poses, 2000), (q, frame) => ({ frame, assetId: str(q.assetId, '', 64), width: num(q.width, w, 1, 20000), height: num(q.height, h, 1, 20000), x: num(q.x, 0), y: num(q.y, 0), ...bent(q.bend) })) } : {}) };
     case 'puppet': return { type: 'puppet', assetId: str(o.assetId, '', 64), width: w, height: h, rig: rig(o.rig, w, h), acts: steps(list(o.acts, 2000), (a, frame) => ({ frame, act: str(a.act, 'still', 64), strength: num(a.strength, 1, 0, 3), speed: num(a.speed, 1, 0, 8) })), poses: poseKeys(o.poses), ...(list(o.looks).length ? { looks: looks(o.looks) } : {}), life: num(o.life, 1, 0, 2), hold: int(o.hold, 1, 1, 12), ...(typeof o.characterId === 'string' && o.characterId ? { characterId: o.characterId.slice(0, 64) } : {}) };
     case 'video': return { type: 'video', assetId: str(o.assetId, '', 64), width: w, height: h, offset: num(o.offset, 0, 0, 1e5), loop: bool(o.loop, false), ...(o.time ? { time: animated(o.time, 0) } : {}), ...(int(o.hold, 1, 1, 12) > 1 ? { hold: int(o.hold, 1, 1, 12) } : {}) };
     case 'prop': {

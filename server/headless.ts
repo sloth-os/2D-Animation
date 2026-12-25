@@ -1,3 +1,4 @@
+import { Worker } from 'node:worker_threads';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, rmSync } from 'node:fs';
@@ -148,6 +149,7 @@ export class Headless implements GatewayHost {
     const v = await Footage.open(join(await this.shelf!, id), (w, h) => this.napi.createCanvas(w, h)), n = Math.max(1, Math.floor((Math.min(to ?? Infinity, v.seconds) - from) * fps)), k = Math.min(1, 640 / Math.max(v.width, v.height));
     try { for (let i = 0; i < n; i++) { await v.seek(from + i / fps, fps); yield this.dots(v.picture as never, Math.round(v.width * k), Math.round(v.height * k)); } } finally { v.close(); }
   }
+  match: NonNullable<GatewayHost['match']> = (pair) => new Promise((done, failed) => { const w = new Worker(new URL('./match-worker.ts', import.meta.url), { workerData: pair }); w.once('message', (made) => { done(made); void w.terminate(); }); w.once('error', failed); });
   vectorize: NonNullable<GatewayHost['vectorize']> = async (id, name, options) => {
     const old = this.store.project.assets.find((x) => x.id === id), img = this.images.get(id) as { width: number; height: number } | undefined; if (!old || !img) throw new Error(`There is no picture "${id}".`);
     const c = this.napi.createCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img as never, 0, 0); const v = vectorize(x.getImageData(0, 0, img.width, img.height) as never, options);

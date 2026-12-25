@@ -9,7 +9,7 @@ export const boneOf = (l: Limb, end: 0 | 1 | 2) => BONES.indexOf((l.replace(/Arm
 /** A part of the drawing cut loose along its lines, with a net over it: each knot of the net follows one bone or a few. */
 export interface Part {
   name: string; /** Its picture, premultiplied, smaller copies after it. */ skin: Skin[];
-  /** Knots of the net as x, y in the drawing, and three of them for each triangle. */ at: Float32Array; tri: Uint16Array;
+  /** Knots of the net as x, y in the drawing, and three of them for each triangle. */ at: Float32Array; tri: Uint16Array | Uint32Array;
   /** Up to four bones for each knot, and how much it follows each. */ bone: Int8Array; pull: Float32Array;
 }
 export interface Skin { x: number; y: number; w: number; h: number; k: number; data: Float32Array | Uint8ClampedArray }
@@ -161,4 +161,4 @@ function brush(p: Part, dabs: Dab[]): Part {
 }
 /** What a bone hangs on: that takes over where the brush takes a bone away. */
 const PARENT = (b: number) => { const name = BONES[b] as string | undefined; if (!name) return 0; if (name === 'chest' || /Thigh$/.test(name)) return 0; if (name === 'hips') return 1; if (/Fore$|Shin$|Sole$/.test(name)) return b - 1; return 1; };
-function half(s: Skin): Skin { const w = (s.w + 1) >> 1, h = (s.h + 1) >> 1, data = new Uint8ClampedArray(w * h * 4), at = (x: number, y: number, c: number) => (x < s.w && y < s.h ? s.data[(y * s.w + x) * 4 + c] : 0); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) data[(y * w + x) * 4 + c] = (at(2 * x, 2 * y, c) + at(2 * x + 1, 2 * y, c) + at(2 * x, 2 * y + 1, c) + at(2 * x + 1, 2 * y + 1, c)) / 4; return { x: s.x, y: s.y, w, h, k: s.k / 2, data }; }
+export function half(s: Skin): Skin { const w = (s.w + 1) >> 1, h = (s.h + 1) >> 1, data = new Uint8ClampedArray(w * h * 4), at = (x: number, y: number, c: number) => (x < s.w && y < s.h ? s.data[(y * s.w + x) * 4 + c] : 0); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) data[(y * w + x) * 4 + c] = (at(2 * x, 2 * y, c) + at(2 * x + 1, 2 * y, c) + at(2 * x, 2 * y + 1, c) + at(2 * x + 1, 2 * y + 1, c)) / 4; return { x: s.x, y: s.y, w, h, k: s.k / 2, data }; }

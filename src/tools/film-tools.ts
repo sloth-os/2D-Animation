@@ -18,6 +18,7 @@ import {
 } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
 import type { VectorOptions } from '../engine/vectorize.ts';
+import { verdict, type Matching, type Pair } from '../engine/between/bend.ts';
 import type { Rigging } from '../pose/rigging.ts';
 import { S, type Schema } from './schema.ts';
 
@@ -37,6 +38,8 @@ export interface ToolHost {
   vectorize?(assetId: string, name: string, options: VectorOptions): Promise<{ id: string; name: string; width?: number; height?: number; size: number; shapes: number }>;
   /** Look for joints in pictures and videos of the material. */
   rigging?: Rigging;
+  /** Match two drawings beside the studio, so that one can be bent into the other. */
+  match?(pair: Pair): Promise<Matching>;
 }
 export interface Tool<H extends ToolHost = ToolHost> {
   name: string;
@@ -149,7 +152,7 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
     : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), strokes: x.strokes.length })) }
     : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
     : c.type === 'puppet' ? { asset: c.assetId, size: [c.width, c.height], facing: c.rig.facing, does: c.acts.map((x) => [sec(x.frame + layer.start, fps), project.motions?.find((m) => m.id === x.act)?.name ?? x.act, x.strength, x.speed]), ...(c.poses.length && { posed_at: c.poses.map((x) => sec(x.frame + layer.start, fps)) }), ...(c.rig.sure !== undefined && { joints_sure: c.rig.sure }), face: !!c.rig.face, ...(c.looks?.length && { looks_at: c.looks.map((x) => sec(x.frame + layer.start, fps)) }), life: c.life, ...(c.hold > 1 && { hold: c.hold }), ...(c.characterId && { speaks_for: project.characters.find((x) => x.id === c.characterId)?.name }) }
-    : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height], ...(c.type === 'video' && c.time && { shows: c.time.keys.map((k) => [sec(k.frame + layer.start, fps), k.value, k.ease]) }), ...(c.type === 'video' && c.hold && { hold: c.hold }), ...(c.type === 'image' && c.poses && { poses: c.poses.map((q) => [sec(q.frame + layer.start, fps), q.assetId]) }) } : describeBlock(c, layer.start, fps);
+    : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height], ...(c.type === 'video' && c.time && { shows: c.time.keys.map((k) => [sec(k.frame + layer.start, fps), k.value, k.ease]) }), ...(c.type === 'video' && c.hold && { hold: c.hold }), ...(c.type === 'image' && c.poses && { poses: c.poses.map((q) => [sec(q.frame + layer.start, fps), q.assetId, ...(q.bend ? [`bent for ${sec(q.bend.over, fps)} s: ${verdict(q.bend)}`] : [])]) }) } : describeBlock(c, layer.start, fps);
   return {
     id: layer.id, name: layer.name, type: c.type, ...detail, x: now('x'), y: now('y'), scale: now('scaleX'), rotation: now('rotation'), opacity: now('opacity'), depth: layer.depth,
     ...(q && { box_on_screen: [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))].map(Math.round) }),
@@ -383,7 +386,7 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'set_poses', title: 'Animate with drawings', description: 'Turn a placed picture into a sequence of drawings, as cels are animated: each drawing takes over at its time and stays until the next. Fast action changes the drawing every 2 to 4 film frames, and holds the strong poses much longer. animate moves the whole sequence, and motion_blur smears it on the way. Give all the drawings: earlier ones are replaced.',
+    name: 'set_poses', title: 'Animate with drawings', description: 'Turn a placed picture into a sequence of drawings, as cels are animated: each drawing takes over at its time and stays until the next. Fast action changes the drawing every 2 to 4 film frames, and holds the strong poses much longer. animate moves the whole sequence, and motion_blur smears it on the way. bend_poses then bends each drawing into the next, so that few drawings are enough. Give all the drawings: earlier ones are replaced.',
     parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id of the picture'), poses: S.list(S.obj({ at: AT, asset: S.str('Asset id or name'), scale: S.num('Against the layer’s usual size', 0.01, 50), x: S.num('Moves this drawing, in pixels of the layer'), y: S.num(), feet: S.bool('Stand on the same line as the first drawing, whatever its height') }, ['at', 'asset'])) }, ['scene', 'layer', 'poses']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer), c = layer.content; if (c.type !== 'image') return fail(`"${layer.name}" is not a picture.`);
@@ -393,7 +396,7 @@ export const filmTools: Tool[] = [
         const size = k * (q.scale ?? 1), width = Math.round((m.width ?? 640) * size), height = Math.round((m.height ?? 360) * size);
         return { frame: Math.max(0, Math.round(q.at * p.fps) - layer.start), assetId: m.id, width, height, x: q.x ?? 0, y: (q.y ?? 0) + (q.feet ? (c.height - height) / 2 : 0) };
       }).sort((x: { frame: number }, y: { frame: number }) => x.frame - y.frame);
-      store.update(`Animate ${layer.name}`, (d) => { const l = inLayer(d, s.id, layer.id).content; if (l.type === 'image') { if (poses.length) l.poses = poses; else delete l.poses; } });
+      store.update(`Animate ${layer.name}`, (d) => { const l = inLayer(d, s.id, layer.id).content; if (l.type === 'image') { for (const q of poses) { const old = l.poses?.find((x) => x.assetId === q.assetId && x.width === q.width && x.height === q.height && x.x === q.x && x.y === q.y); if (old?.bend) q.bend = old.bend; } if (poses.length) l.poses = poses; else delete l.poses; } });
       return json({ drawings: poses.length });
     },
   }),
@@ -415,7 +418,7 @@ export const filmTools: Tool[] = [
       const p = h.store.project, m = p.assets.find((x) => x.id === a.asset) ?? p.assets.find((x) => x.name.toLowerCase() === a.asset.toLowerCase()) ?? fail(`There is no material "${a.asset}".`);
       if (m.kind !== 'image') fail(`"${m.name}" is not a picture.`); if (m.mime === 'image/svg+xml') fail(`"${m.name}" is a vector picture already.`); if (!h.vectorize) return fail('Pictures cannot be changed here.');
       const made = await h.vectorize(m.id, a.name ?? `${m.name} vector`, { detail: a.detail ?? 1 }); let places = 0;
-      if (a.replace) h.store.update(`Turn ${m.name} into vectors`, (d) => { for (const s of d.scenes) for (const l of s.layers) if (l.content.type === 'puppet' && l.content.assetId === m.id) { l.content.assetId = made.id; places++; } else if (l.content.type === 'image') { if (l.content.assetId === m.id) { l.content.assetId = made.id; places++; } for (const q of l.content.poses ?? []) if (q.assetId === m.id) { q.assetId = made.id; places++; } } });
+      if (a.replace) h.store.update(`Turn ${m.name} into vectors`, (d) => { for (const s of d.scenes) for (const l of s.layers) if (l.content.type === 'puppet' && l.content.assetId === m.id) { l.content.assetId = made.id; places++; } else if (l.content.type === 'image') { if (l.content.assetId === m.id) { l.content.assetId = made.id; places++; } for (const q of l.content.poses ?? []) { if (q.assetId === m.id) { q.assetId = made.id; places++; } if (q.bend?.from === m.id) q.bend.from = made.id; } } });
       return json({ asset: made.id, name: made.name, size: [made.width, made.height], shapes: made.shapes, kilobytes: Math.round(made.size / 1024), ...(a.replace ? { places } : {}) });
     },
   }),
@@ -596,7 +599,7 @@ export function changeFps(d: Draft<Project>, fps: number) {
       if ('cues' in l.content) for (const c of l.content.cues) c.frame = f(c.frame);
       if (l.content.type === 'video' && l.content.time) keys(l.content.time);
       if (l.content.type === 'puppet') { for (const q of l.content.acts) q.frame = f(q.frame); for (const q of l.content.poses) q.frame = f(q.frame); for (const q of l.content.looks ?? []) q.frame = f(q.frame); }
-      if (l.content.type === 'image' && l.content.poses) for (const q of l.content.poses) q.frame = f(q.frame);
+      if (l.content.type === 'image' && l.content.poses) for (const q of l.content.poses) { q.frame = f(q.frame); if (q.bend) q.bend.over = Math.max(1, f(q.bend.over)); }
       if (l.content.type === 'character') { for (const c of l.content.actions) c.frame = f(c.frame); for (const c of l.content.expressions) c.frame = f(c.frame); }
     }
   }

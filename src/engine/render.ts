@@ -9,6 +9,7 @@ import { drawIcon } from './motion/icon.ts';
 import { lookFor, mix, paint, themed } from './motion/theme.ts';
 import { FONTS } from './fonts.ts';
 import { drawProp, PROPS } from './props.ts';
+import { bendAt, drawBend } from './between/bend.ts';
 import { bonesFor, drawPuppet, faceFor, heldFrame, partsOf } from './rig/puppet.ts';
 import { celAt, drawStroke, strokesBounds } from './strokes.ts';
 import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
@@ -249,6 +250,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
     case 'text': drawText(ctx, c, seconds); break;
     case 'prop': drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, (PROPS[c.kind]?.own ? own : frame) / project.fps * c.speed, (x) => paint(project.theme, x)); break;
     case 'image': {
+      const turn = bendAt(c, own); if (turn && drawBend(ctx, turn, (id) => res.image(id) as never, (image, w, h) => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }, (w, h) => res.createCanvas(w, h))) break;
       const q = poseAt(c, own), t = ctx.getTransform?.(), image = res.image(q.assetId, t && q.width * Math.hypot(t.a, t.b));
       image ? ctx.drawImage(image, q.x - q.width / 2, q.y - q.height / 2, q.width, q.height) : missing(ctx, c, 'Picture is not on this device');
       break;
