@@ -1,5 +1,6 @@
 import { sample } from './anim.ts';
 import { spans } from './film.ts';
+import { shortArms } from './hold.ts';
 import { blockProblem, cueProblem } from './motion/block.ts';
 import { isCued } from './motion/cues.ts';
 import { isShown, layerCorners } from './render.ts';
@@ -23,6 +24,7 @@ export function checkFilm(project: Project): Issue[] {
       if (c.type === 'image') for (const q of c.poses ?? []) if (!has.has(q.assetId)) { add('problem', `"${layer.name}" misses a drawing at ${at(layer.start + q.frame)}.`); break; }
       if (c.type === 'puppet' && c.set) { const set = project.sets?.find((q) => q.id === c.set); if (!set) add('problem', `The character set of "${layer.name}" is not in this film.`); else if ([...set.views, ...set.pieces].some((q) => !has.has(q.assetId))) add('problem', `The set of "${layer.name}" misses a drawing.`); }
       if (c.type === 'puppet') for (const a of c.acts) { if (!(ACTS as readonly string[]).includes(a.act) && !project.motions?.some((m) => m.id === a.act)) add('problem', `"${layer.name}" has lost the movement it had at ${at(layer.start + a.frame)}.`); if (layer.start + a.frame >= scene.duration) { add('note', `"${layer.name}" has a movement at ${at(layer.start + a.frame)}, after the scene ends.`); break; } }
+      if (layer.held) { for (const k of layer.held.keys) if (k.by && !scene.layers.some((l) => l.id === k.by && l.content.type === 'puppet')) { add('problem', `Nobody holds "${layer.name}" at ${at(k.frame)}: the figure that did is gone.`); break; } const late = layer.held.keys.find((k) => k.frame >= scene.duration); if (late) add('note', `"${layer.name}" changes hands at ${at(late.frame)}, after the scene ends.`); for (const q of shortArms(project, scene, layer).slice(0, 3)) add('note', `At ${at(q.frame)} the hand of "${q.who}" is ${q.by} pixels short of "${layer.name}".`); }
       if (c.type === 'character' && !project.characters.some((x) => x.id === c.characterId)) add('problem', `"${layer.name}" has no character.`);
       if (c.type === 'drawing' && !c.cels.some((x) => x.strokes.length)) add('note', `Drawing layer "${layer.name}" is blank.`);
       if (c.type === 'character') {

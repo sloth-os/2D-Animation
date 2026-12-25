@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sample, setValue } from '../engine/anim.ts';
-import { apply, cameraMatrix, invert, isShown, layerCorners, layerMatrix, pick } from '../engine/render.ts';
+import { holderOf } from '../engine/hold.ts';
+import { apply, cameraMatrix, contentBox, invert, isShown, layerCorners, layerMatrix, pick } from '../engine/render.ts';
 import { drawStroke, simplify } from '../engine/strokes.ts';
 import type { BrushTool, Ctx, Layer, Stroke } from '../engine/types.ts';
 import { drag, studio, useStudio } from './common.tsx';
@@ -48,6 +49,11 @@ export function Stage() {
     if (hit) moveLayer(e, hit);
   };
   const moveLayer = (e: PointerEvent, l: Layer) => {
+    // What is in a hand stays there. Dragging it changes where the hand takes it.
+    if (holderOf(s.scene, l, ui.frame)) {
+      const box = contentBox(p, l, ui.frame), m = layerMatrix(p, s.scene, l, ui.frame, whole), inv = invert(m), [u, v] = l.held!.grip, kept = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 1000) / 1000; if (!box) return;
+      drag(e, (dx, dy) => { const x = (inv[0] * dx + inv[2] * dy) / scale, y = (inv[1] * dx + inv[3] * dy) / scale; editLayer(l.id, 'Hold it elsewhere', (d) => { if (d.held) d.held.grip = [kept(u - x / box.width), kept(v - y / box.height)]; }, 'grip'); }); return;
+    }
     const from = { x: sample(l.transform.x, ui.frame), y: sample(l.transform.y, ui.frame) }, plane = l.pinned || whole ? null : cameraMatrix(p, s.scene.camera, ui.frame, l.depth);
     drag(e, (dx, dy, m) => {
       let mx = dx / scale, my = dy / scale;

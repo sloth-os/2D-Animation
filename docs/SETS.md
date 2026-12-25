@@ -87,5 +87,5 @@ This is a judgement from the list. We did not redo those parts. A second film wi
 - The walk is a small shuffle. A round figure hides most of its legs, and longer steps want their own drawings. Roise's long coat hides the legs almost whole, so a run shows in the arms and the bounce.
 - From behind there is no other head, so it cannot look over its shoulder.
 - Seen from the side the head is always calm, joyful, surprised or sad: only those four were drawn.
-- Objects are not held yet. A cup has to be a layer of its own that follows the hand.
+- Hands hold things now, but nobody bends down for them. See [hands that hold things](HOLDING.md).
 - The figure is as sharp as its sheets. With five bodies on one sheet, each of Sammy's is only about 480 dots tall, so on a 1080p film it is a little soft when it fills the picture. Roise's are twice as sharp, but for the back. New bodies for Sammy would cost about $0.10.

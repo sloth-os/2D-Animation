@@ -8,6 +8,7 @@ import { ACTIONS, EASES, EXPRESSIONS, TRANSFORM_PROPS, TRANSITIONS, type AudioCl
 import { download, fileName } from '../export/other.ts';
 import { BlockPanel, isBlock, MotionSection, ThemeSection } from './Blocks.tsx';
 import { DrawingsPanel } from './Between.tsx';
+import { HoldPanel } from './Hold.tsx';
 import { BringToLife, PuppetPanel } from './Puppet.tsx';
 import { AnimNum, Button, Check, Color, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
 import { deleteSelected, duplicateLayer, editClip, editLayer, editScene, setCamera, setLineText, setProp, toggleCameraKey, toggleKey, tool } from './edit.ts';
@@ -60,6 +61,7 @@ function LayerPanel({ layer }: { layer: Layer }) {
   return <>
     <section><div class="title"><Text label="Layer" value={layer.name} onChange={(v) => set('Rename layer', (l) => { l.name = v; }, 'lname')} /><Button icon="copy" tip="Copy layer (Ctrl+D)" onClick={duplicateLayer} /><Button icon="trash" tip="Delete layer (Delete)" onClick={deleteSelected} /></div></section>
     {isBlock(layer.content) ? <BlockPanel layer={layer} /> : <ContentPanel layer={layer} set={set} />}
+    <HoldPanel layer={layer} />
     {layer.content.type !== 'character' && <MotionSection layer={layer} />}
     <section><h3>Place</h3>
       <div class="two">{num('x', 'X')}{num('y', 'Y')}</div>

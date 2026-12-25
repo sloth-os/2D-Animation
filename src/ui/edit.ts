@@ -44,7 +44,7 @@ export function deleteSelected() {
 }
 export function duplicateLayer() {
   const l = studio.layer; if (!l) return;
-  const copy: Layer = { ...structuredClone(l), id: uid('lay'), name: `${l.name} copy` };
+  const copy: Layer = { ...structuredClone(l), id: uid('lay'), name: `${l.name} copy` }; delete copy.held;
   if (!copy.transform.x.keys.length) copy.transform.x.value += 30;
   editScene(`Copy ${l.name}`, (s) => { s.layers.splice(s.layers.findIndex((x) => x.id === l.id) + 1, 0, copy as Draft<Layer>); }); studio.select(copy.id);
 }

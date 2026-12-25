@@ -11,7 +11,8 @@ import { FONTS } from './fonts.ts';
 import { drawProp, PROPS } from './props.ts';
 import { bendAt, drawBend } from './between/bend.ts';
 import type { Point, Rig } from './rig/bones.ts';
-import { bonesFor, drawPuppet, faceFor, heldFrame, partsOf } from './rig/puppet.ts';
+import { figureAt, heldAt, holderOf, isBusy } from './hold.ts';
+import { bonesFor, drawPuppet, faceFor, heldFrame, partsOf, type Hold } from './rig/puppet.ts';
 import { boxAt, dress, drawSet } from './rig/set.ts';
 import { celAt, drawStroke, strokesBounds } from './strokes.ts';
 import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
@@ -74,8 +75,9 @@ export function localMatrix(layer: Layer, frame: number): Matrix {
 }
 /** Layer space to project pixels. */
 export function layerMatrix(project: Project, scene: Scene, layer: Layer, frame: number, ignoreCamera = false): Matrix {
-  const local = localMatrix(layer, frame);
-  return layer.pinned || ignoreCamera ? local : multiply(cameraMatrix(project, scene.camera, frame, layer.depth), local);
+  // What is held is where the hand is, on the plane of the figure.
+  const held = layer.held ? heldAt(project, scene, layer, frame) : null, local = held?.matrix ?? localMatrix(layer, frame), plane = held?.by ?? layer;
+  return plane.pinned || ignoreCamera ? local : multiply(cameraMatrix(project, scene.camera, frame, plane.depth), local);
 }
 export const isShown = (layer: Layer, frame: number) =>
   layer.visible && frame >= layer.start && (layer.end === null || frame < layer.end);
@@ -172,9 +174,10 @@ function renderMorph(ctx: Ctx, project: Project, from: { index: number; local: n
   ctx.restore();
 }
 
-function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions, over: { alpha?: number; matrix?: Matrix; still?: boolean } = {}) {
+function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions, over: { alpha?: number; matrix?: Matrix; still?: boolean; /** It is drawn with the figure that holds it. */ inHand?: boolean } = {}) {
   if (!isShown(layer, frame)) return;
-  const scene = project.scenes[index], scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale), c = layer.content;
+  const scene = project.scenes[index]; if (layer.held && !over.inHand && holderOf(scene, layer, frame)) return;
+  const busy = layer.content.type === 'puppet' && isBusy(scene, layer, frame), scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale), c = layer.content;
   const p = over.still ? pose(project, scene, { ...layer, motion: undefined }, frame) : pose(project, scene, layer, frame), alpha = clamp(sample(layer.transform.opacity, frame), 0, 1) * p.alpha * (over.alpha ?? 1);
   if (alpha <= 0 || p.wipe <= 0) return;
   if (c.type === 'prop' && TREATMENTS.includes(c.kind)) { treat(ctx, c.kind, w, h, PROPS[c.kind].colors.map((x, i) => paint(project.theme, c.colors[i] || x)), c.seed, (frame - layer.start) / project.fps, (a, b) => res.createCanvas(a, b)); return; }
@@ -188,11 +191,11 @@ function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, fra
   const cel = c.type === 'drawing' ? celAt(c.cels, frame - layer.start) : null, live = options.live?.layerId === layer.id, shadow = layer.shadow ?? 0;
   const draw = (to: Ctx) => {
     if (p.wipe < 1) { const b = contentBox(project, layer, frame); if (b) { const pad = Math.max(b.width, b.height) * 0.06; to.beginPath(); to.rect(b.x - pad, b.y - pad, (b.width + pad * 2) * p.wipe, b.height + pad * 2); to.clip(); } }
-    drawContent(to, project, index, layer, frame, res, p);
+    drawContent(to, project, index, layer, frame, res, p, options);
   };
   if (options.onion?.layerId === layer.id) onion(ctx, layer, m, frame, options.onion);
   // Anything made of overlapping parts fades, erases or blends as one picture on its own sheet. A single stroke of paint does not need one.
-  const single = layer.blend === 'normal' && ((c.type === 'text' && !c.outline) || c.type === 'number' || c.type === 'image' || c.type === 'puppet' || (c.type === 'shape' && c.kind !== 'heart' && !(c.fill && c.strokeWidth > 0)));
+  const single = layer.blend === 'normal' && ((c.type === 'text' && !c.outline) || c.type === 'number' || c.type === 'image' || (c.type === 'puppet' && !busy) || (c.type === 'shape' && c.kind !== 'heart' && !(c.fill && c.strokeWidth > 0)));
   const sheet = (alpha < 1 && !single) || layer.blend !== 'normal' || p.blur > 0.01 || shadow > 0 || cel?.strokes.some((s) => s.tool === 'eraser') || live;
   ctx.save();
   if (sheet) {
@@ -217,7 +220,7 @@ function sweep(ctx: Ctx, project: Project, index: number, layer: Layer, frame: n
   const at = (f: number) => multiply([scale, 0, 0, scale, p.dx * scale, p.dy * scale], layerMatrix(project, scene, layer, f, options.ignoreCamera)), corners = (m: Matrix) => [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => apply(m, x, y)), now = corners(at(frame)), then = corners(at(from)), far = Math.max(...now.map(([x, y], i) => Math.hypot(x - then[i][0], y - then[i][1])));
   if (far < 3 * scale) return false;
   const n = Math.round(clamp(far / (7 * scale), 4, 22)), one = res.createCanvas(w, h), all = res.createCanvas(w, h); all.ctx.globalCompositeOperation = 'lighter'; all.ctx.globalAlpha = 1 / n;
-  for (let i = 0; i < n; i++) { one.ctx.setTransform(1, 0, 0, 1, 0, 0); one.ctx.clearRect(0, 0, w, h); one.ctx.setTransform(...at(lerp(from, frame, (i + 1) / n))); drawContent(one.ctx, project, index, layer, frame, res, p); all.ctx.drawImage(one.canvas, 0, 0); }
+  for (let i = 0; i < n; i++) { one.ctx.setTransform(1, 0, 0, 1, 0, 0); one.ctx.clearRect(0, 0, w, h); one.ctx.setTransform(...at(lerp(from, frame, (i + 1) / n))); drawContent(one.ctx, project, index, layer, frame, res, p, options); all.ctx.drawImage(one.canvas, 0, 0); }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = layer.blend === 'normal' ? 'source-over' : layer.blend; ctx.drawImage(all.canvas, 0, 0); ctx.restore(); return true;
 }
 /** The drawing of a sequence that is up at a frame of its layer. */
@@ -238,7 +241,7 @@ function onion(ctx: Ctx, layer: Layer, m: Matrix, frame: number, { before, after
   ctx.globalAlpha = 1;
 }
 
-function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Layer, frame: number, res: Resources, p: Pose) {
+function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Layer, frame: number, res: Resources, p: Pose, options: RenderOptions) {
   const c = themed(layer.content, project.theme), own = frame - layer.start, seconds = own / project.fps;
   switch (c.type) {
     case 'drawing': {
@@ -258,15 +261,19 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       break;
     }
     case 'puppet': {
+      const scene = project.scenes[sceneIndex], figure = isBusy(scene, layer, frame) ? figureAt(project, scene, layer, frame) : null, k = options.scale ?? 1, now = ctx.getTransform(), holds: Hold[] = (figure?.holds ?? []).map(({ item, limb, front, side }) => ({ limb, front, ...(side && { side }), draw: () => {
+        // Whatever the figure goes through as a whole, what it holds goes through with it.
+        const whole = multiply(multiply([now.a, now.b, now.c, now.d, now.e, now.f], invert(layerMatrix(project, scene, layer, frame, options.ignoreCamera))), layerMatrix(project, scene, item, frame, options.ignoreCamera)); paintLayer(ctx, project, sceneIndex, item, frame, res, options, { matrix: multiply([1 / k, 0, 0, 1 / k, 0, 0], whole), inHand: true });
+      } }));
       const set = c.set ? project.sets?.find((q) => q.id === c.set) : undefined; if (set) {
-        const at = heldFrame(c, own), mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null, d = dress(c, set, at, project.fps, project.motions ?? [], hash(layer.id) % 10);
+        const at = heldFrame(c, own), mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null, d = figure?.d ?? dress(c, set, at, project.fps, project.motions ?? [], hash(layer.id) % 10);
         const dots = (id: string, [w, h]: Point) => { const image = res.image(id); if (!image) return null; const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }, parts = (id: string, rig: Rig) => { const image = res.image(id); return image && partsOf(image as object, rig, () => dots(id, rig.size)!); };
-        if (!drawSet(ctx, d, set, { open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, parts, dots, (a, b) => res.createCanvas(a, b))) missing(ctx, c, 'Picture is not on this device'); break;
+        if (!drawSet(ctx, d, set, { open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, parts, dots, (a, b) => res.createCanvas(a, b), holds)) missing(ctx, c, 'Picture is not on this device'); break;
       }
       const image = res.image(c.assetId); if (!image) { missing(ctx, c, 'Picture is not on this device'); break; }
       const at = heldFrame(c, own), [w, h] = c.rig.size, parts = partsOf(image as object, c.rig, () => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); });
       const mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null;
-      drawPuppet(ctx, c, parts, bonesFor(c, at, project.fps, project.motions ?? []), { look: faceFor(c, at, project.fps, hash(layer.id) % 10), open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, (a, b) => res.createCanvas(a, b));
+      drawPuppet(ctx, c, parts, figure?.bones ?? bonesFor(c, at, project.fps, project.motions ?? []), { look: faceFor(c, at, project.fps, hash(layer.id) % 10), open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, (a, b) => res.createCanvas(a, b), holds);
       break;
     }
     case 'video': {
@@ -476,8 +483,8 @@ export function layerCorners(project: Project, scene: Scene, layer: Layer, frame
 }
 /** The topmost unlocked layer under a point of the film frame. */
 export function pick(project: Project, scene: Scene, frame: number, x: number, y: number, ignoreCamera = false): Layer | null {
-  for (let i = scene.layers.length - 1; i >= 0; i--) {
-    const layer = scene.layers[i];
+  // What a hand holds lies on top of its figure.
+  for (const layer of [...scene.layers].reverse().sort((a, b) => Number(!!holderOf(scene, b, frame)) - Number(!!holderOf(scene, a, frame)))) {
     if (layer.locked || !isShown(layer, frame)) continue;
     const b = contentBox(project, layer, frame);
     if (!b) continue;

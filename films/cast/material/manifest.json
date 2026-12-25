@@ -205,5 +205,14 @@
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.048,
   "asked": "Picture 1 shows a yard with one lone tall fir. Paint that fir at night, seen from below at a steep angle, now hung with a hundred small glowing lanterns in amber, its bare tip against a deep blue sky with the first stars; at the lower edge only snow that glows golden. The tip of the tree is in the upper middle of the picture, with empty sky round it"
+ },
+ "yard": {
+  "file": "yard.webp",
+  "mime": "image/webp",
+  "hash": "8d479e70b6b3",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same crooked wooden cottage on its snowy hill and the way of painting. Paint its front, seen from the side at eye level in the blue dusk: the cottage with its open door and warm light on the left, a wide, empty, smooth snow yard in the lower half of the picture, on the right one lone, tall, magnificent fir under snow, behind it the dark valley. A path trodden in the snow leads to the door"
  }
 }

@@ -1,6 +1,6 @@
 import type { Pixels } from '../cutout.ts';
 import type { Content, Ctx } from '../types.ts';
-import { tall, type Rig } from './bones.ts';
+import { isArm, tall, type Limb, type Rig } from './bones.ts';
 import { bend, lay, plainColours, type Sheet } from './draw.ts';
 import { follow, mixStance, amplify, poseBetween, solve, stanceAt, stanceOf, type Act, type Motion, type Stance, type Turned } from './move.ts';
 import { brushed, cutParts, inHead, refit, type Part, type Parts } from './parts.ts';
@@ -69,12 +69,27 @@ export function drawWeights(ctx: Ctx, order: Order, bone: number, part?: string)
 }
 
 /** Draws a puppet where the context stands. The figure is bent and coloured dot by dot, the same way in a browser and in Node. */
-export function drawPuppet(ctx: Ctx, c: Puppet, parts: Parts, bones: Turned[], face: PuppetFace, sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }) {
+export function drawPuppet(ctx: Ctx, c: Puppet, parts: Parts, bones: Turned[], face: PuppetFace, sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }, holds: Hold[] = []) {
   const t = ctx.getTransform(), kx = c.width / c.rig.size[0], ky = c.height / c.rig.size[1], m = [t.a * kx, t.b * kx, t.c * ky, t.d * ky, t.e - (t.a * c.width) / 2 - (t.c * c.height) / 2, t.f - (t.b * c.width) / 2 - (t.d * c.height) / 2], scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])); if (scale < 1e-4) return;
-  compose(ctx, placed(c, parts, bones, face.look, m).map(({ part, at }) => ({ part, at, scale, skin: part.name === 'body' ? paintFace(part, c.rig, { ...face.look, open: Math.max(face.look.open, face.open), round: face.round }) : part.skin })), sheet);
+  const out: Parameters<typeof compose>[1] = [], first = new Set(holds.filter((h) => !h.limb)), before = () => { for (const h of first) out.push(h); first.clear(); };
+  for (const { part, at } of around(placed(c, parts, bones, face.look, m), holds)) {
+    if (isArm(part.name as Limb) && !c.rig.behind.includes(part.name as Limb)) before(); const mine = holds.filter((h) => h.limb === part.name); for (const h of mine) if (!h.front) out.push(h);
+    out.push({ part, at, scale, skin: part.name === 'body' ? paintFace(part, c.rig, { ...face.look, open: Math.max(face.look.open, face.open), round: face.round }) : part.skin }); for (const h of mine) if (h.front) out.push(h);
+  }
+  before(); compose(ctx, out, sheet);
 }
-/** Lays bent parts over each other, the first at the back, and puts the picture where the context stands. */
-export function compose(ctx: Ctx, order: { part: Part; at: Float32Array; /** Dots of the film for a dot of the part. */ scale: number; skin: Part['skin'] }[], sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }) {
+/** Something a figure holds, drawn between its parts: behind the hand of `limb`, or before both arms. */
+export interface Hold { limb: Limb | null; front: boolean; /** The arms that hold it change to the other side of the body: behind it, or before it. */ side?: 'behind' | 'before'; draw: () => void }
+/** The parts in the order they are drawn, with the arms that hold something on the right side of the body. */
+export function around<T extends { part: Part }>(order: T[], holds: Hold[]): T[] {
+  if (!holds.some((h) => h.side)) return order; const at = (q: T) => holds.find((h) => h.side && (h.limb ? h.limb === q.part.name : isArm(q.part.name as Limb)))?.side; return [...order.filter((q) => at(q) === 'behind'), ...order.filter((q) => !at(q)), ...order.filter((q) => at(q) === 'before')];
+}
+interface Laid { part: Part; at: Float32Array; /** Dots of the film for a dot of the part. */ scale: number; skin: Part['skin'] }
+/** Lays bent parts over each other, the first at the back, and puts the picture where the context stands. What is held is drawn in its turn. */
+export function compose(ctx: Ctx, order: (Laid | Hold)[], sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }) {
+  let run: Laid[] = []; for (const q of order) if ('draw' in q) { press(ctx, run, sheet); run = []; ctx.save(); q.draw(); ctx.restore(); } else run.push(q); press(ctx, run, sheet);
+}
+function press(ctx: Ctx, order: Laid[], sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }) {
   const canvas = ctx.canvas as { width: number; height: number } | undefined, cw = canvas?.width ?? 1e5, ch = canvas?.height ?? 1e5;
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const { at } of order) for (let i = 0; i < at.length; i += 2) { if (at[i] < x0) x0 = at[i]; if (at[i] > x1) x1 = at[i]; if (at[i + 1] < y0) y0 = at[i + 1]; if (at[i + 1] > y1) y1 = at[i + 1]; }
   x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(cw, Math.ceil(x1)); y1 = Math.min(ch, Math.ceil(y1)); const w = x1 - x0, h = y1 - y0; if (w < 1 || h < 1) return;

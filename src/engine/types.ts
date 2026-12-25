@@ -1,5 +1,6 @@
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
 import type { Bend } from './between/bend.ts';
+import type { Held } from './hold.ts';
 import type { Rig } from './rig/bones.ts';
 import type { FaceKey } from './rig/look.ts';
 import type { Motion as Copied, PoseKey } from './rig/move.ts';
@@ -223,6 +224,8 @@ export interface Layer {
   shutter?: number;
   /** A soft shadow under the layer, 0 to 1. */
   shadow?: number;
+  /** Who holds it, and from when. Until then, and once it is put down, it lies where `transform` says. */
+  held?: Held;
   content: Content;
 }
 

@@ -1,3 +1,4 @@
+import { CARRIES, HANGS, type Held, type HoldKey } from './hold.ts';
 import { knotCount, type Bend, type Box, type Packed } from './between/bend.ts';
 import { anim, clamp } from './anim.ts';
 import { BLOCKS, DEFAULT_LOOK, newCamera, newProject, newScene, newTransform, uid } from './defaults.ts';
@@ -103,6 +104,7 @@ const theme = (v: unknown): Theme => {
   const o = obj(v), base = THEMES[str(o.name, '', 40)] ?? THEMES.clean, hex = (x: unknown, fallback: string) => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x : fallback), palette = list(o.palette, 8).map((c) => hex(c, '')).filter(Boolean);
   return { name: str(o.name, base.name, 60), bg: hex(o.bg, base.bg), surface: hex(o.surface, base.surface), text: hex(o.text, base.text), muted: hex(o.muted, base.muted), accent: hex(o.accent, base.accent), accent2: hex(o.accent2, base.accent2), font: str(o.font, base.font, 40), palette: palette.length ? palette : base.palette };
 };
+const held = (v: unknown): { held?: Held } => { const o = obj(v), g = list(o.grip), keys = steps(list(o.keys, 500), (k, frame): HoldKey => ({ frame, over: int(k.over, 0, 0, 1e5), by: typeof k.by === 'string' && k.by ? k.by.slice(0, 64) : null, hand: one(k.hand, ['left', 'right', 'both'] as const, 'right'), way: one(k.way, CARRIES, 'front'), ...(worn(k.fingers) ? { fingers: worn(k.fingers)! } : {}) })); return keys.length ? { held: { grip: [num(g[0], 0.5, -1, 2), num(g[1], 0.5, -1, 2)], turn: one(o.turn, HANGS, 'level'), keys } } : {}; };
 function layer(v: unknown): Layer | null {
   const o = obj(v), c = content(o.content);
   if (!c) return null;
@@ -111,7 +113,7 @@ function layer(v: unknown): Layer | null {
   return {
     id: str(o.id, '', 64) || uid('lay'), name: str(o.name, 'Layer', 120), visible: bool(o.visible, true), locked: bool(o.locked, false),
     start: int(o.start, 0), end: o.end === null || o.end === undefined ? null : int(o.end, 0), depth: num(o.depth, 0, -2, 1), pinned: bool(o.pinned, false),
-    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shutter, 0, 0, 4) ? { shutter: num(o.shutter, 0, 0, 4) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), content: c,
+    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shutter, 0, 0, 4) ? { shutter: num(o.shutter, 0, 0, 4) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), ...(o.held ? held(o.held) : {}), content: c,
   };
 }
 function scene(v: unknown, base: Pick<Project, 'width' | 'height' | 'fps'>): Scene {

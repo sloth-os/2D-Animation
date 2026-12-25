@@ -1,0 +1,63 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { beforeAll, beforeEach, expect, it } from 'vitest';
+import { Headless } from '../server/headless.ts';
+import { checkFilm } from '../src/engine/check.ts';
+import { figureAt, heldAt, holderOf, isBusy } from '../src/engine/hold.ts';
+import { apply, layerMatrix, localMatrix, pick } from '../src/engine/render.ts';
+import { sanitize } from '../src/engine/sanitize.ts';
+import { changeFps } from '../src/tools/film-tools.ts';
+import { allTools, runTool } from '../src/tools/registry.ts';
+
+/** A jointed doll: a red body, and blue arms that hang down on both sides. */
+const doll = () => { const c = createCanvas(400, 640), x = c.getContext('2d'); x.fillStyle = '#ff00ff'; x.fillRect(0, 0, 400, 640); x.lineCap = 'round'; x.lineWidth = 34; const limb = (color: string, ...p: number[]) => { x.strokeStyle = color; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[2], p[3]); x.stroke(); }; limb('#70b0a0', 170, 420, 160, 600); limb('#70b0a0', 230, 420, 240, 600); x.fillStyle = '#d03020'; x.fillRect(140, 200, 120, 240); x.fillStyle = '#e0c090'; x.beginPath(); x.arc(200, 125, 90, 0, 7); x.fill(); limb('#2060d0', 150, 225, 110, 230); limb('#2060d0', 110, 230, 60, 420); limb('#2060d0', 250, 225, 290, 230); limb('#2060d0', 290, 230, 340, 420); return new Uint8Array(c.toBuffer('image/png')); };
+const JOINTS = { head: [200, 40], neck: [200, 195], hips: [200, 425], left_shoulder: [290, 230], left_elbow: [315, 325], left_hand: [340, 420], right_shoulder: [110, 230], right_elbow: [85, 325], right_hand: [60, 420], left_hip: [230, 430], left_knee: [235, 515], left_foot: [240, 600], right_hip: [170, 430], right_knee: [165, 515], right_foot: [160, 600] };
+let h: Headless; const run = (name: string, args: Record<string, unknown> = {}) => runTool(allTools, name, args, h), t = async (name: string, args: Record<string, unknown> = {}) => { const r = await run(name, args); if (r.isError) throw new Error(`${name}: ${r.text}`); return JSON.parse(r.text); };
+const scene = () => h.store.project.scenes[0], layer = (name: string) => scene().layers.find((l) => l.name === name)!, middle = (name: string, f: number) => apply(layerMatrix(h.store.project, scene(), layer(name), f), 0, 0), far = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+beforeAll(async () => {
+  h = await Headless.open(join(await mkdtemp(join(tmpdir(), 'hold-')), 'a.2dfilm')); await t('update_film', { width: 1200, height: 800, fps: 24 }); await t('update_scene', { scene: 1, seconds: 6 }); await h.add(doll(), { name: 'Doll', kind: 'image', mime: 'image/png', provenance: { origin: 'imported' } });
+  for (const [name, x] of [['Ann', 400], ['Bob', 760]] as const) { await t('add_media', { scene: 1, asset: 'Doll', name, x, y: 460, height: 640 }); await t('rig_picture', { scene: 1, layer: name }); const [w, h2] = (layer(name).content as { rig: { size: number[] } }).rig.size, off = [43 - (w - 314) / 2, 35 - (h2 - 582) / 2]; await t('adjust_rig', { scene: 1, layer: name, not_moved: [], joints: Object.fromEntries(Object.entries(JOINTS).map(([j, [x, y]]) => [j, [Math.max(0, x - off[0]), Math.max(0, y - off[1])]])) }); await t('direct_puppet', { scene: 1, layer: name, cues: [{ at: 0, act: 'still' }], life: 0, hold: 1 }); }
+  await t('add_shape', { scene: 1, shape: 'rect', name: 'Box', x: 560, y: 480, width: 50, height: 50, fill: '#20b040' });
+}, 60_000);
+beforeEach(() => { h.store.update('Out of all hands', (d) => { for (const l of d.scenes[0].layers) { delete l.held; if (l.name === 'Box') { l.transform.x = { value: 560, keys: [] }; l.transform.y = { value: 480, keys: [] }; } } }); });
+
+it('takes a thing where it lies, carries it, passes it on and puts it down, without a jump', async () => {
+  const r = await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 1, by: 'Ann', hand: 'left' }, { at: 2.5, by: 'Bob', hand: 'right' }, { at: 4, by: 'nobody', to_x: 620, to_y: 520 }] }); expect(r.holds.map((q: any) => q.by)).toEqual(['Ann', 'Bob', 'nobody']); expect(r.warnings).toBeUndefined();
+  expect(middle('Box', 10)).toEqual([560, 480]); expect(middle('Box', 143)).toEqual([620, 520]); expect(holderOf(scene(), layer('Box'), 23)).toBeNull(); expect(holderOf(scene(), layer('Box'), 30)?.name).toBe('Ann'); expect(holderOf(scene(), layer('Box'), 70)?.name).toBe('Bob');
+  let most = 0; for (let f = 12; f < 110; f++) most = Math.max(most, far(middle('Box', f), middle('Box', f - 1))); expect(most).toBeLessThan(50);
+  // The hand is where the thing is.
+  for (const [f, who, l] of [[24, 'Ann', 'leftArm'], [45, 'Ann', 'leftArm'], [80, 'Bob', 'rightArm']] as const) { const b = figureAt(h.store.project, scene(), layer(who), f); expect(b.holds).toMatchObject([{ limb: l }]); expect(heldAt(h.store.project, scene(), layer('Box'), f)!.miss).toBeLessThan(2); }
+  // The arm is on its way before it has the thing, and after it has given it away.
+  expect([5, 20, 30, 64, 80].map((f) => isBusy(scene(), layer('Ann'), f))).toEqual([false, true, true, true, false]);
+});
+it('goes along when its figure walks, and is drawn behind the hand and before the body', async () => {
+  await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', hand: 'left', way: 'front' }] }); const at = middle('Box', 30); await t('animate', { scene: 1, layer: 'Ann', keys: [{ at: 0, x: 600 }] }); expect(middle('Box', 30)[0] - at[0]).toBeCloseTo(200, 3); await t('animate', { scene: 1, layer: 'Ann', keys: [{ at: 0, x: 400 }] });
+  const { data } = await h.renderFrame(0, 30, 1200), im = await loadImage(Buffer.from(data, 'base64')), c = createCanvas(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); const [bx, by] = middle('Box', 30).map(Math.round), d = x.getImageData(bx - 30, by - 30, 60, 60).data; let green = 0, blue = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 1] > 140 && d[i] < 90 && d[i + 2] < 110) green++; if (d[i + 2] > 160 && d[i] < 90) blue++; }
+  expect(green).toBeGreaterThan(300); expect(blue).toBeGreaterThan(200); expect(pick(h.store.project, scene(), 30, bx - 20, by + 20)?.name).toBe('Box');
+});
+it('holds with both hands, one on each side', async () => {
+  await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', hand: 'both' }] }); const b = figureAt(h.store.project, scene(), layer('Ann'), 30), [x] = middle('Box', 30); expect(b.holds[0].limb).toBeNull(); const hands = ([['leftHand', 6], ['rightHand', 4]] as const).map(([j, i]) => { const q = b.bones[i === 6 ? 4 : 6], p = b.rig.joints[j], s = [p[0] - q.from[0], p[1] - q.from[1]], c = Math.cos(q.turn), n = Math.sin(q.turn); return apply(b.out, q.to[0] + s[0] * c + s[1] * n, q.to[1] - s[0] * n + s[1] * c)[0]; });
+  expect(Math.max(...hands)).toBeGreaterThan(x + 8); expect(Math.min(...hands)).toBeLessThan(x - 8);
+});
+it('stays level or turns with the hand, and swings while it is carried', async () => {
+  const turn = (f: number) => { const m = localMatrix(layer('Box'), f), q = heldAt(h.store.project, scene(), layer('Box'), f)!.matrix; return Math.abs(Math.atan2(q[1], q[0]) - Math.atan2(m[1], m[0])); };
+  await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', hand: 'left', way: 'low' }], turns: 'level' }); expect(turn(20)).toBeCloseTo(0, 6); await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', hand: 'left', way: 'low' }], turns: 'hand' }); expect(turn(20)).toBeGreaterThan(0.5); await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', hand: 'left', way: 'low' }], turns: 'swing', grip: 'top' }); expect([10, 20, 30].some((f) => turn(f) > 0.005)).toBe(true);
+});
+it('says what is out of reach, and refuses what cannot hold', async () => {
+  const r = await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 1, by: 'Ann', hand: 'left' }, { at: 3, by: 'nobody', to_x: 1150, to_y: 100 }] }); expect(r.warnings).toHaveLength(1); expect(r.warnings[0]).toMatch(/3s.*Ann.*short/); expect(checkFilm(h.store.project).some((i) => /short of "Box"/.test(i.text))).toBe(true);
+  expect((await run('hold_object', { scene: 1, layer: 'Ann', cues: [{ at: 0, by: 'Box' }] })).text).toMatch(/no puppet/); expect((await run('hold_object', { scene: 1, layer: 'Ann', cues: [{ at: 0, by: 'Ann' }] })).text).toMatch(/itself/); expect((await run('hold_object', { scene: 1, layer: 'Box', grip: 'ear', cues: [{ at: 0, by: 'Ann' }] })).text).toMatch(/no place/); expect((await run('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', fingers: 'claw' }] })).text).toMatch(/no hand/);
+  // An arm that is part of the body holds nothing, and the other one is picked by itself.
+  await t('adjust_rig', { scene: 1, layer: 'Bob', not_moved: ['right_arm'] }); expect((await run('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Bob', hand: 'right' }] })).text).toMatch(/does not move/); expect((await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Bob' }] })).holds[0].hand).toBe('left'); await t('adjust_rig', { scene: 1, layer: 'Bob', not_moved: [] });
+  // Two figures cannot carry each other.
+  await t('hold_object', { scene: 1, layer: 'Bob', cues: [{ at: 0, by: 'Ann' }] }); expect((await run('hold_object', { scene: 1, layer: 'Ann', cues: [{ at: 0, by: 'Bob' }] })).text).toMatch(/holds/); expect(Number.isFinite(middle('Bob', 20)[0])).toBe(true);
+});
+it('is saved, copied with its scene, and keeps its time at another frame rate', async () => {
+  await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 1, by: 'Ann', hand: 'left' }, { at: 2, by: 'Ann', way: 'high' }, { at: 4, by: 'nobody' }] }); expect(sanitize(JSON.parse(JSON.stringify(h.store.project))).scenes[0].layers.find((l) => l.name === 'Box')!.held).toEqual(layer('Box').held); expect(layer('Box').held!.keys[1].hand).toBe('left');
+  const copy = structuredClone(h.store.project); changeFps(copy, 12); expect(copy.scenes[0].layers.find((l) => l.name === 'Box')!.held!.keys.map((k) => k.frame)).toEqual([12, 24, 48]);
+  await t('duplicate_scene', { scene: 1 }); const s = h.store.project.scenes[1], box = s.layers.find((l) => l.name === 'Box')!; expect(box.held!.keys[0].by).toBe(s.layers.find((l) => l.name === 'Ann')!.id); h.store.undo();
+  const bad = sanitize({ ...JSON.parse(JSON.stringify(h.store.project)), scenes: [{ layers: [{ content: { type: 'shape' }, held: { grip: ['x'], turn: 'spin', keys: [{ frame: -4, by: 7, hand: 'foot', way: 'up' }] } }] }] }).scenes[0].layers[0].held!; expect(bad).toEqual({ grip: [0.5, 0.5], turn: 'level', keys: [{ frame: 0, over: 0, by: null, hand: 'right', way: 'front' }] });
+  // Without its figure nobody holds it, and it lies where it lay.
+  await t('delete_layer', { scene: 1, layer: 'Ann' }); expect(middle('Box', 50)).toEqual([560, 480]); expect(checkFilm(h.store.project).some((i) => /Nobody holds "Box"/.test(i.text))).toBe(true); h.store.undo();
+});

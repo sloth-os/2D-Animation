@@ -8,7 +8,7 @@ import { paintFace } from './facepaint.ts';
 import { LOOK_LIMITS, PLAIN, turnPart, type Look } from './look.ts';
 import { mainArm, moved, solve, stanceOf, type Motion, type Turned } from './move.ts';
 import { BONES, boneOf, half, joinParts, type LooseLimb, type Part, type Parts, type Skin } from './parts.ts';
-import { bonesFor, compose, faceFor, fit, placed, type Puppet, type PuppetFace } from './puppet.ts';
+import { around, bonesFor, compose, faceFor, fit, placed, type Hold, type Puppet, type PuppetFace } from './puppet.ts';
 
 /**
  * A figure that is drawn once as a set: whole views from several sides, and heads and hands by themselves. A puppet that plays with a
@@ -85,13 +85,13 @@ export interface Dressed {
 /** What acts wear when nothing else is said. */
 const WORN: Record<string, { head?: string; hand?: string; both?: true }> = { wave: { hand: 'open' }, point: { hand: 'point' }, cheer: { head: 'joyful', hand: 'open', both: true }, laugh: { head: 'joyful' }, sad: { head: 'sad' }, punch: { hand: 'fist', both: true }, clap: { hand: 'flat', both: true } };
 const seen = (l: Look, flip: boolean): Look => (flip ? { ...l, turn: -l.turn, x: -l.x } : l);
-export function dress(c: Puppet, set: CastSet, own: number, fps: number, motions: Motion[], seed = 0): Dressed {
-  let i = -1; while (i + 1 < c.acts.length && c.acts[i + 1].frame <= own) i++; const act = c.acts[Math.max(0, i)]?.act, yaw = yawAt(c.turns ?? [], own), wear = wearAt(c.wears ?? [], own), { one: view, flip, rest } = viewFor(set, yaw, wear.pose ?? (act === 'run' ? 'walk' : act)), film = flip ? mirrored(view.rig) : view.rig;
+export function dress(c: Puppet, set: CastSet, own: number, fps: number, motions: Motion[], seed = 0, more: { /** Its own hands that have something else to do than the act. */ busy?: ('left' | 'right')[]; /** Which hands of the set they are. */ hands?: Partial<Record<'left' | 'right', string>> } = {}): Dressed {
+  let i = -1; while (i + 1 < c.acts.length && c.acts[i + 1].frame <= own) i++; const act = c.acts[Math.max(0, i)]?.act, yaw = yawAt(c.turns ?? [], own), wear = wearAt(c.wears ?? [], own), { one: view, flip, rest } = viewFor(set, yaw, wear.pose ?? (act === 'run' ? 'walk' : act)), drawn = flip ? mirrored(view.rig) : view.rig, film: Rig = more.busy?.length ? { ...drawn, still: [...drawn.still, ...more.busy.map((s): Limb => `${s}Arm`)] } : drawn;
   const now: Puppet = { ...c, assetId: view.assetId, rig: film }, bones = bonesFor(now, own, fps, motions), face = faceFor({ ...now, rig: { ...film, face: film.face ?? FACED } }, own, fps, seed), first = set.views[0], k0 = c.width / first.rig.size[0], k = k0 * view.scale / first.scale, f = flip ? -1 : 1;
   // A head that is drawn with a face of its own keeps that face: it only turns, nods and blinks.
   // A head shows its face as long as the figure does not turn its back to us.
   const want = wear.head ?? WORN[act ?? '']?.head ?? 'plain', to = clamp(wrap(yaw + wear.turn + (Math.abs(yaw) > 100 ? 0 : face.turn)), -125, 125), heads = view.neck && Math.abs(yaw) < 125 ? set.pieces.filter((q) => q.for === 'head') : [], best = nearest(heads, to, (q) => (q.name === want ? 0 : q.name === 'plain' ? 60 : 200)), held = (v: number) => clamp(v, ...LOOK_LIMITS.turn);
-  const arm = mainArm(film), mine = WORN[act ?? ''] ?? {}, own2 = best && Math.abs(best.rest) < 60 ? best : null, hands: Dressed['hands'] = []; for (const side of ['left', 'right'] as const) { const name = wear[side] ?? (mine.hand && (mine.both || arm.startsWith(side)) ? mine.hand : null), piece = name && set.pieces.find((q) => q.for === 'hand' && q.name === name); if (!piece) continue; const limb = (flip ? other(`${side}Arm`) : `${side}Arm`) as 'leftArm' | 'rightArm'; if (view.wrists?.[limb] && !view.rig.still.includes(limb)) hands.push({ limb, piece, flip: ((piece.hand ?? 'right') !== side) !== (Math.abs(yaw) > 90) !== flip }); }
+  const arm = mainArm(film), mine = WORN[act ?? ''] ?? {}, own2 = best && Math.abs(best.rest) < 60 ? best : null, hands: Dressed['hands'] = []; for (const side of ['left', 'right'] as const) { const name = more.hands?.[side] ?? wear[side] ?? (mine.hand && (mine.both || arm.startsWith(side)) ? mine.hand : null), piece = name && set.pieces.find((q) => q.for === 'hand' && q.name === name); if (!piece) continue; const limb = (flip ? other(`${side}Arm`) : `${side}Arm`) as 'leftArm' | 'rightArm'; if (view.wrists?.[limb] && !view.rig.still.includes(limb)) hands.push({ limb, piece, flip: ((piece.hand ?? 'right') !== side) !== (Math.abs(yaw) > 90) !== flip }); }
   return { view, flip, c: { ...now, rig: view.rig }, bones: flip ? back(bones, view.rig.size[0]) : bones, look: seen({ ...face, turn: held(rest + wear.turn + face.turn) }, flip), place: [k * f, 0, 0, k, (first.ground[0] - first.rig.size[0] / 2) * k0 - view.ground[0] * k * f, (first.ground[1] - first.rig.size[1] / 2) * k0 - view.ground[1] * k],
     head: own2 && { piece: own2.one, flip: own2.flip !== flip, look: seen({ ...(own2.one.name === 'plain' ? face : { ...PLAIN, nod: face.nod, lids: face.lids < 0.45 ? face.lids : 1 }), turn: held(own2.rest) }, own2.flip) }, hands };
 }
@@ -140,17 +140,19 @@ function joinView(view: View, set: CastSet, dots: (assetId: string, size: Point)
 }
 
 /** Draws a puppet with its set where the context stands. `parts` cuts a picture along a skeleton, and keeps it. */
-export function drawSet(ctx: Ctx, d: Dressed, set: CastSet, mouth: Pick<PuppetFace, 'open' | 'round'>, parts: (assetId: string, rig: Rig) => Parts | null, dots: (assetId: string, size: Point) => Pixels | null, sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }): boolean {
+export function drawSet(ctx: Ctx, d: Dressed, set: CastSet, mouth: Pick<PuppetFace, 'open' | 'round'>, parts: (assetId: string, rig: Rig) => Parts | null, dots: (assetId: string, size: Point) => Pixels | null, sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }, holds: Hold[] = []): boolean {
   const cut = d.view.limbs ? joinView(d.view, set, dots) : parts(d.view.assetId, d.view.rig); if (!cut) return false; const t = ctx.getTransform(), m = times([t.a, t.b, t.c, t.d, t.e, t.f], d.place), big = (q: M) => Math.sqrt(Math.abs(q[0] * q[3] - q[1] * q[2])), speaks = (l: Look): PuppetFace['look'] & { round: number } => ({ ...l, open: Math.max(l.open, mouth.open), round: mouth.round });
-  const out: Parameters<typeof compose>[1] = [], like = d.head && set.pieces.find((p) => p.id === d.view.neck?.like), cover = like && parts(like.assetId, like.rig), worn = d.head && cover ? parts(d.head.piece.assetId, d.head.piece.rig) : null, rest = (r: Rig) => solve(r, stanceOf('still', 0, r));
+  const out: Parameters<typeof compose>[1] = [], first = new Set(holds.filter((h) => !h.limb)), before = () => { for (const h of first) out.push(h); first.clear(); }, like = d.head && set.pieces.find((p) => p.id === d.view.neck?.like), cover = like && parts(like.assetId, like.rig), worn = d.head && cover ? parts(d.head.piece.assetId, d.head.piece.rig) : null, rest = (r: Rig) => solve(r, stanceOf('still', 0, r));
   const pin = (piece: Piece, own: Parts, on: M, look: Look) => { const q = times(m, on), scale = big(q); for (const part of fit(own, piece.rig).parts) out.push({ part, at: bend(part, rest(piece.rig), q, turnPart(part, piece.rig, look, () => false)), scale, skin: part.name === 'body' && piece.for === 'head' ? paintFace(part, piece.rig, speaks(look)) : part.skin }); };
-  for (const { part, at } of placed(d.c, cut, d.bones, d.look, m)) {
-    const hand = d.hands.find((h) => h.limb === part.name), on = hand && parts(hand.piece.assetId, hand.piece.rig);
+  for (const h of first) if (h.side === 'behind') { out.push(h); first.delete(h); }
+  for (const { part, at } of around(placed(d.c, cut, d.bones, d.look, m), holds)) {
+    // What both hands hold lies between the body and the arms in front of it.
+    if (isArm(part.name as Limb) && !d.view.rig.behind.includes(part.name as Limb)) before(); const mine = holds.filter((h) => h.limb === part.name), hand = d.hands.find((h) => h.limb === part.name), on = hand && parts(hand.piece.assetId, hand.piece.rig);
     if (part.name === 'body') { out.push({ part, at, scale: big(m), skin: worn ? headless(part, d.view, like!, cover!.parts[0].skin[0]).skin : paintFace(part, d.c.rig, speaks(d.look)) }); if (worn) pin(d.head!.piece, worn, times(carried(d.bones[2]), headOn(d.view, d.head!.piece, d.head!.flip)), d.head!.look); }
     else if (worn && part.name.startsWith('tail') && above(d.view.rig, d.view.rig.tails[Number(part.name.slice(4))]?.base)) continue;
-    else { out.push({ part, at, scale: big(m), skin: hand && on ? handless(part, d.view, hand.limb).skin : part.skin }); if (hand && on) pin(hand.piece, on, times(carried(d.bones[boneOf(hand.limb, 1)]), handOn(d.view, hand.limb, hand.piece, hand.flip)), d.look); }
+    else { const bare = hand && on; if (!bare) for (const h of mine) if (!h.front) out.push(h); out.push({ part, at, scale: big(m), skin: bare ? handless(part, d.view, hand.limb).skin : part.skin }); if (bare) for (const h of mine) if (!h.front) out.push(h); if (hand && on) pin(hand.piece, on, times(carried(d.bones[boneOf(hand.limb, 1)]), handOn(d.view, hand.limb, hand.piece, hand.flip)), d.look); for (const h of mine) if (h.front) out.push(h); }
   }
-  compose(ctx, out, sheet); return true;
+  before(); compose(ctx, out, sheet); return true;
 }
 const above = (r: Rig, p?: Point) => !!p && p[1] < r.joints.neck[1];
 

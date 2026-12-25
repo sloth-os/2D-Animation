@@ -156,7 +156,7 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   return {
     id: layer.id, name: layer.name, type: c.type, ...detail, x: now('x'), y: now('y'), scale: now('scaleX'), rotation: now('rotation'), opacity: now('opacity'), depth: layer.depth,
     ...(q && { box_on_screen: [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))].map(Math.round) }),
-    start: sec(layer.start, fps), end: layer.end === null ? null : sec(layer.end, fps), ...(Object.keys(keys).length && { keys }), ...(layer.motion && { enter: layer.motion.enter, exit: layer.motion.exit, loop: layer.motion.loop }), ...(layer.shadow && { shadow: layer.shadow }), ...(!layer.visible && { hidden: true }), ...(layer.locked && { locked: true }),
+    start: sec(layer.start, fps), end: layer.end === null ? null : sec(layer.end, fps), ...(Object.keys(keys).length && { keys }), ...(layer.motion && { enter: layer.motion.enter, exit: layer.motion.exit, loop: layer.motion.loop }), ...(layer.shadow && { shadow: layer.shadow }), ...(layer.held && { held: layer.held.keys.map((k) => ({ at: sec(k.frame, fps), by: k.by ? scene.layers.find((l) => l.id === k.by)?.name ?? k.by : 'nobody', ...(k.by && { hand: k.hand, way: k.way }) })) }), ...(!layer.visible && { hidden: true }), ...(layer.locked && { locked: true }),
   };
 }
 const describeClip = (project: Project, c: Project['audio'][number]) => ({
@@ -582,7 +582,8 @@ export function mediaLayer(p: Project, m: Project['assets'][number], a: { x?: nu
 }
 export function copyScene(s: Scene, name: string): Scene {
   const copy = structuredClone(s) as Scene;
-  return { ...copy, id: uid('scn'), name, layers: copy.layers.map((l) => ({ ...l, id: uid('lay') })) };
+  // Whoever holds something in the copy is the copy of the one who held it.
+  const fresh = new Map(copy.layers.map((l) => [l.id, uid('lay')])); return { ...copy, id: uid('scn'), name, layers: copy.layers.map((l) => ({ ...l, id: fresh.get(l.id)!, ...(l.held && { held: { ...l.held, keys: l.held.keys.map((k) => ({ ...k, by: k.by && (fresh.get(k.by) ?? null) })) } }) })) };
 }
 export function removeScene(d: Draft<Project>, id: string) { d.scenes = d.scenes.filter((x) => x.id !== id); d.audio = d.audio.filter((c) => c.sceneId !== id); }
 
@@ -593,7 +594,7 @@ export function changeFps(d: Draft<Project>, fps: number) {
     s.duration = Math.max(1, f(s.duration)); s.transition.frames = f(s.transition.frames);
     Object.values(s.camera).forEach(keys);
     for (const l of s.layers) {
-      l.start = f(l.start); if (l.end !== null) l.end = Math.max(l.start + 1, f(l.end)); Object.values(l.transform).forEach(keys);
+      l.start = f(l.start); if (l.end !== null) l.end = Math.max(l.start + 1, f(l.end)); Object.values(l.transform).forEach(keys); for (const q of l.held?.keys ?? []) { q.frame = f(q.frame); q.over = f(q.over); }
       if (l.content.type === 'drawing') { const seen = new Set<number>(); l.content.cels = l.content.cels.filter((c) => { c.frame = f(c.frame); return !seen.has(c.frame) && !!seen.add(c.frame); }); }
       if (l.motion) { l.motion.enterFrames = Math.max(1, f(l.motion.enterFrames)); l.motion.exitFrames = Math.max(1, f(l.motion.exitFrames)); }
       if ('cues' in l.content) for (const c of l.content.cues) c.frame = f(c.frame);

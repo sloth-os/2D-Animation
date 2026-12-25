@@ -1,6 +1,7 @@
 import type { Draft } from 'immer';
 import { useState } from 'preact/hooks';
 import { sample } from '../engine/anim.ts';
+import { figureAt, isBusy } from '../engine/hold.ts';
 import { apply, invert, type Matrix } from '../engine/render.ts';
 import { along, JOINTS, LIMB_JOINTS, LIMBS, mid, tall, type Joint, type Limb, type Point } from '../engine/rig/bones.ts';
 import { LOOK_KEYS, LOOK_LIMITS, lookAt, MOODS, PLAIN, setLook, type FaceKey, type Look, type Mood } from '../engine/rig/look.ts';
@@ -136,7 +137,7 @@ export function PuppetHandles({ layer, c, matrix, scale, at }: { layer: Layer; c
     return <g class="puppet painting"><rect class="paint" x={0} y={0} width={s.project.width} height={s.project.height} onPointerDown={start} onPointerMove={(e) => setTip(at(e))} onPointerLeave={() => setTip(null)} />{tip && <circle class="brush" cx={tip[0]} cy={tip[1]} r={Math.max(2 / scale, wide)} stroke-width={1.4 / scale} />}</g>;
   }
   const line = (key: string, a: Point, b: Point) => { const [x1, y1] = show(a), [x2, y2] = show(b); return <line key={key} class="bone" x1={x1} y1={y1} x2={x2} y2={y2} stroke-width={2.4 / scale} />; };
-  const bones = fixing ? null : bonesFor(c, own, s.project.fps, motions), place = (j: Joint) => (bones ? jointOn(c.rig, bones, j) : c.rig.joints[j]), limbs = c.rig.kind === 'thing' ? [] : LIMBS.filter((l) => !c.rig.still.includes(l));
+  const bones = fixing ? null : isBusy(s.scene, layer, s.ui.frame) ? figureAt(s.project, s.scene, layer, s.ui.frame).bones : bonesFor(c, own, s.project.fps, motions), place = (j: Joint) => (bones ? jointOn(c.rig, bones, j) : c.rig.joints[j]), limbs = c.rig.kind === 'thing' ? [] : LIMBS.filter((l) => !c.rig.still.includes(l));
   return <g class={`puppet ${fixing ? 'fixing' : ''}`}>
     {fixing && <>{line('trunk', c.rig.joints.hips, c.rig.joints.neck)}{line('head', c.rig.joints.neck, c.rig.joints.head)}{limbs.map((l) => { const [a, b, d] = LIMB_JOINTS[l].map((j) => c.rig.joints[j]); return <g key={l}>{line('a', a, b)}{line('b', b, d)}</g>; })}{c.rig.tails.map((t, i) => <g key={i}>{line('t', t.base, t.tip)}{dot('tip', t.tip, 5, 'tail', 'Tip of a hanging part', (e) => grab(e, t.tip, (q) => edit(layer, 'Move a tip', (x) => { x.rig.tails[i].tip = held(q); }, 'rig')))}</g>)}</>}
     {shown.filter((j) => fixing || (j in GRIPS && !/Elbow|Knee|neck/.test(j) && (c.rig.kind === 'figure' || j !== 'hips'))).map((j) => dot(j, place(j), fixing ? 6 : 7, fixing ? '' : 'grip', nice(j.replace(/([A-Z])/, ' $1').toLowerCase()), (e) => grab(e, place(j), (q) => edit(layer, fixing ? 'Fix the skeleton' : 'Pose', (x) => { if (fixing) { x.rig.joints[j] = held(q); x.rig.sure = 1; } else put(x.poses, reachFor(x as Puppet, own, studio.project.fps, motions, j, q) as Draft<Puppet['poses'][number]>); }, fixing ? 'rig' : 'pose'))))}

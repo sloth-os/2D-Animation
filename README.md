@@ -149,6 +149,18 @@ node films/cast/both.ts --render both.mp4
 
 [How to make a set, what it saves and where it falls short](docs/SETS.md).
 
+### Hands that hold things
+
+![A lantern, a mug and a present, in the hands of Sammy and Roise](docs/holding.webp)
+
+Any object can go into the hand of a figure with a skeleton. `hold_object`, or **In a hand** in the editor, says who has it and from when. The arm reaches for it, carries it, brings it to the mouth, passes it on and puts it down, without a new drawing. Open **Hold this** under **Films** to take it apart.
+
+```bash
+node films/cast/hands.ts --render hands.mp4
+```
+
+[How to use it, how it works and where it falls short](docs/HOLDING.md).
+
 ### Light on flat drawings: The Long Red Scarf
 
 ![Pictures from the film](docs/christmas.webp)
@@ -262,7 +274,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 166 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 172 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: five of the seven samples (the story, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.
@@ -276,4 +288,4 @@ The end-to-end test spends a little money each time. It takes the keys and model
 
 Not tested, for want of accounts or devices: a hosted or local language model writing a whole film or looking at one in a review, Finder and Explorer on the asset folder, Safari, Firefox, a phone, a pen and a microphone.
 
-More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [moving one drawing](docs/RIGGING.md), [character sets](docs/SETS.md), [from pose to pose](docs/BETWEEN.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).
+More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [moving one drawing](docs/RIGGING.md), [character sets](docs/SETS.md), [hands that hold things](docs/HOLDING.md), [from pose to pose](docs/BETWEEN.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).

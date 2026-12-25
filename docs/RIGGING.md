@@ -71,6 +71,8 @@ With the tools:
 
 **For a face that turns:** ask for a front or three-quarter view with both eyes open, some white in them, the mouth shut and nothing in front of the face.
 
+A puppet can also hold things: see [hands that hold things](HOLDING.md).
+
 ## What it saves
 
 **The test film** ([film.ts](../films/puppets/film.ts)): 25 seconds, three figures. Each is one still drawing from a sheet that another film had bought. Finding the skeletons and copying the movement took about a minute on a server, and nothing was generated. The Christmas film bought drawings at about $0.03 for each second, so the same length drawn that way comes to about $0.75, with richer acting.
