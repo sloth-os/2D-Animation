@@ -55,6 +55,23 @@ This is counted on drawings that exist, judged by one pair of eyes. We did not m
 
 The film of [three still drawings](../films/puppets/film.ts) shows it: two pandas with small boxes from the four poses of one sheet, and a walk of 8 seconds from four drawings.
 
+## A new scene, written for it
+
+[The Snowflake](../films/sneeze/film.ts) is ten seconds long. A flake lands on the nose of the small panda, who sneezes the hat over both eyes, and both laugh. We bought key poses only: eight, on two sheets of four. The model sheets and the painted porch are from the Christmas film.
+
+| | Sheets | Cost |
+| --- | --- | --- |
+| Key poses, as they are in the film | 2 | $0.11 |
+| The second sheet, drawn a first time | 1 | $0.06 |
+| **Paid** | **3** | **$0.17** |
+| Three drawings in between for each of the seven changes, as the Christmas film has them. Not bought | 6 | about $0.32 |
+
+So the figures cost $0.17 instead of about $0.49, a third. All seven changes bend, five of them cleanly. The other two are the sneeze, which takes three frames, and the last laugh. Nothing was shown by hand.
+
+**The words made the difference.** The first second sheet had the small panda on its knees in the sneeze and in the laugh. Its feet vanished, and two changes jumped. We asked again: *stays seated exactly as before, the soles of both feet towards us, both paws round the mug, only the head snaps forward*. Then none jumped. So say in every pose what stays where it is, and let one thing move.
+
+A scene like this suits bending: two figures who stay in their place. Take the 26% above for a film with chases and hugs, and this for quiet scenes.
+
 ## What goes wrong
 
 - **A new hand, arm or thing** is suddenly there. Ask for a drawing in which it is on its way, or let the change fall into a fast move of two or three frames.

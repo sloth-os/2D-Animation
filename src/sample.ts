@@ -19,6 +19,7 @@ export async function sampleFilm(id: SampleId = 'story'): Promise<Project> { ret
 export const BIG_SAMPLES = [
   { file: 'bremen.2dfilm', name: 'The Town Musicians of Bremen', about: 'A whole tale with generated voices, music and sets. Fetched from the web', icon: 'crew' },
   { file: 'puppets.2dfilm', name: 'Three still drawings', about: 'One drawing a figure, brought to life with a skeleton. Fetched from the web', icon: 'image' },
+  { file: 'snowflake.2dfilm', name: 'The Snowflake', about: 'Eight key poses, each bent into the next. Fetched from the web', icon: 'image' },
 ] as const;
 export async function bigSample(name: string, tell: (note: string) => void): Promise<File> {
   tell('Fetching the film…');

@@ -51,7 +51,7 @@ if (make) { await d.h.flush(); d.h.close(); process.exit(d.failed.length ? 1 : 0
 // The scene. Every pose is cut out and lit once for the porch, as the figures of the Christmas film are. The rest is done by the studio's tools.
 const out = value('render') ?? value('frames'); if (!out || d.missing.length) { d.h.close(); process.exit(0); }
 const S = 1.38, FOOT = 807, AT: [number, number] = [212, 153], AMBER: Colour = [1, 0.64, 0.3], W = 1920, H = 1080;
-const porch: Mood = { air: [0.36, 0.36, 0.52], lamps: [{ x: 620, y: 300, z: 420, color: AMBER, power: 1.3, reach: 900 }, { x: 1300, y: 480, z: 160, color: AMBER, power: 0.75, reach: 460 }], sky: { from: [0.4, -0.6, 0.5], color: [0.45, 0.64, 1], power: 0.2 }, bounce: [0.14, 0.1, 0.1], rim: { from: [0.7, -0.6], color: [1, 0.72, 0.4], power: 0.6, width: 6 }, dents: 0.46, brush: 0.32 };
+const porch: Mood = { air: [0.33, 0.34, 0.5], lamps: [{ x: 620, y: 300, z: 420, color: AMBER, power: 0.92, reach: 900 }, { x: 1300, y: 480, z: 160, color: AMBER, power: 0.42, reach: 460 }], sky: { from: [0.4, -0.6, 0.5], color: [0.45, 0.64, 1], power: 0.2 }, bounce: [0.14, 0.1, 0.1], rim: { from: [0.7, -0.6], color: [1, 0.72, 0.4], power: 0.6, width: 6 }, dents: 0.46, brush: 0.32 };
 const paint = async (id: string) => loadImage(Buffer.from(d.h.material.get(id)!)), keep = (name: string, c: Canvas) => d.h.add(new Uint8Array(c.toBuffer('image/webp', 92)), { name, kind: 'image', mime: 'image/webp', provenance: { origin: 'rendered' } });
 await d.do('update_film', { width: W, height: H, style: '' });
 const poses: string[] = []; let size = [0, 0];
@@ -62,19 +62,19 @@ for (const n of Object.keys(SHEETS)) for (const { asset } of (await d.do('cut_sh
 const back = createCanvas(W, H), b = back.getContext('2d'); b.drawImage(await paint(d.known('step')!), 0, 0, W, H); shadow(b, AT[0] + 470, AT[1] + 800, 300, [0.04, 0.04, 0.13], 0.7); shadow(b, AT[0] + 1000, AT[1] + 800, 430, [0.04, 0.04, 0.13], 0.7); const porchId = (await keep('Porch', back)).id;
 
 const film = d.h.store.project, scene = film.scenes[0].id, SECONDS = 10.5, X = AT[0] + size[0] / 2, Y = AT[1] + size[1] / 2, t = (name: string, a: Record<string, unknown>) => d.do(name, { scene, ...a });
-await t('update_scene', { name: 'The Snowflake', seconds: SECONDS, notes: 'A snowflake lands on the nose of Roise.' });
+await t('update_scene', { name: 'The Snowflake', seconds: SECONDS, note: 'A snowflake lands on the nose of Roise.' });
 await t('add_media', { asset: porchId, name: 'Porch', fill_picture: true });
-await t('add_prop', { kind: 'snow', name: 'Snow behind', opacity: 0.7 }); await t('add_media', { asset: poses[0], name: 'The two', x: X, y: Y, width: size[0] });
+await t('add_prop', { kind: 'snow', name: 'Snow behind', opacity: 0.6 }); await t('add_media', { asset: poses[0], name: 'The two', x: X, y: Y, width: size[0] });
 // When each pose is up, and how long the way to it takes.
 const SNEEZE = 5.35, UP: [number, number, string][] = [[0, 0, 'inOut'], [1.7, 0.42, 'out'], [3.15, 0.5, 'inOut'], [4.75, 0.95, 'in'], [SNEEZE, 0.13, 'in'], [6.35, 0.4, 'out'], [7.6, 0.6, 'inOut'], [8.75, 0.5, 'inOut']];
 await t('set_poses', { layer: 'The two', poses: UP.map(([at], i) => ({ at, asset: poses[i] })) });
 const { bent } = await t('bend_poses', { layer: 'The two', changes: UP.slice(1).map(([at, seconds, ease], i) => ({ at, seconds, ease, ...(i === 3 && { hold: 1 }) })) }); for (const q of bent) console.log(q.at, q.jump, q.result, JSON.stringify(q.most_at ?? ''));
 // They breathe: the feet stay, the shoulders rise by two or three dots.
 const breath = Array.from({ length: 8 }, (_, i) => ({ at: i * 1.5, scale_y: i % 2 ? 1.007 : 1, y: Y - (i % 2 ? 0.007 : 0) * (FOOT - size[1] / 2), ease: 'inOut' })); await t('animate', { layer: 'The two', keys: breath });
-// The one flake that matters falls from above to the nose.
-const NOSE = [AT[0] + 370 * S, AT[1] + 300 * S]; await t('add_shape', { shape: 'ellipse', name: 'The flake', x: NOSE[0], y: -20, width: 13, height: 13, fill: '#ffffff', start: 0.5, end: 2.95 });
-await t('animate', { layer: 'The flake', keys: [{ at: 0.5, x: NOSE[0] + 120, y: -20, ease: 'inOut' }, { at: 1.2, x: NOSE[0] + 50, y: 150, ease: 'inOut' }, { at: 1.9, x: NOSE[0] + 95, y: 300, ease: 'inOut' }, { at: 2.5, x: NOSE[0] - 10, y: NOSE[1] - 95, ease: 'inOut' }, { at: 2.95, x: NOSE[0], y: NOSE[1] }] });
-await t('add_prop', { kind: 'snow', name: 'Snow in front', opacity: 0.55, scale: 1.7 }); await t('add_prop', { kind: 'vignette', name: 'Dark corners', opacity: 0.7 });
+// The one flake that matters falls from above to the nose, and goes down with it until the next drawing has a flake of its own.
+const NOSE = [AT[0] + 363 * S, AT[1] + 239 * S]; await t('add_shape', { shape: 'ellipse', name: 'The flake', x: NOSE[0], y: -20, width: 19, height: 19, fill: '#ffffff', start: 0.5, end: 2.88 });
+await t('animate', { layer: 'The flake', keys: [{ at: 0.5, x: NOSE[0] + 120, y: -20, ease: 'inOut' }, { at: 1.2, x: NOSE[0] + 50, y: 150, ease: 'inOut' }, { at: 1.9, x: NOSE[0] + 95, y: 300, ease: 'inOut' }, { at: 2.66, x: NOSE[0], y: NOSE[1] - 8, ease: 'inOut' }, { at: 2.92, x: NOSE[0], y: NOSE[1] + 40 }] });
+await t('add_prop', { kind: 'snow', name: 'Snow in front', opacity: 0.32, scale: 1.4 }); await t('add_prop', { kind: 'vignette', name: 'Dark corners', opacity: 0.7 });
 await t('animate', { layer: 'camera', keys: [{ at: 0, x: 960, y: 560, zoom: 1.04, ease: 'inOut' }, { at: 4.6, x: 880, y: 590, zoom: 1.2, ease: 'inOut' }, { at: SNEEZE - 0.05, x: 880, y: 590, zoom: 1.2, shake: 0, ease: 'linear' }, { at: SNEEZE, shake: 16, zoom: 1.16, ease: 'out' }, { at: SNEEZE + 0.45, shake: 0 }, { at: 7, x: 900, y: 580, zoom: 1.14, ease: 'inOut' }, { at: SECONDS, x: 920, y: 585, zoom: 1.2 }] });
 for (const [effect, at, volume, seconds] of [['wind', 0, 0.18, SECONDS], ['chime', 2.85, 0.14], ['sneeze', SNEEZE - 1.13, 0.95], ['pop', 6.2, 0.3], ['giggle', 8.65, 0.6]] as [string, number, number, number?][]) await t('add_sound', { effect, at, volume, ...(seconds && { seconds }) });
 await t('add_sound', { music: 'lullaby', at: 0, volume: 0.42 });
