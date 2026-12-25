@@ -20,7 +20,13 @@ const wordy = (l: Limb) => nice(l.replace(/([A-Z])/, ' $1').toLowerCase());
 /** Turns a picture into a puppet. */
 export function BringToLife({ layer }: { layer: Layer }) {
   const [busy, setBusy] = useState(false);
-  return <Button icon="crew" kind="primary" disabled={busy} tip="Find the skeleton of the drawn figure, so that it can move" onClick={async () => { setBusy(true); const r = await tool('rig_picture', { scene: studio.scene.id, layer: layer.id }); setBusy(false); if (r) studio.note(r.kind === 'thing' ? 'No arms and legs were found, so it bends as one piece.' : r.sure < 0.3 ? 'It moves. The joints were hard to find, so look them over with “Fix the skeleton”.' : 'It moves. Pick what it does on the right, or drag its hands.', 'info', { label: 'Undo', run: () => studio.store.undo() }); }}>{busy ? 'Finding the joints…' : 'Bring to life'}</Button>;
+  const go = async (figure?: number) => {
+    setBusy(true); const r = await tool('rig_picture', { scene: studio.scene.id, layer: layer.id, ...(figure && { figure }) }); setBusy(false); if (!r) return; const all: number = r.figures_in_the_drawing ?? 1;
+    const said = r.kind === 'thing' ? 'No arms and legs were found, so it bends as one piece.' : r.sure < 0.3 ? 'It moves. The joints were hard to find, so look them over with “Fix the skeleton”.' : 'It moves. Pick what it does on the right, or drag its hands.';
+    // A sheet with several figures: one was taken, and the next is one press away.
+    studio.note(all > 1 ? `${said} The drawing holds ${all} figures, and this is number ${r.took}.` : said, 'info', all > 1 ? { label: 'Take the next one', run: () => { editLayer(layer.id, 'Back to the sheet', (l) => { l.content = structuredClone(layer.content) as Draft<Layer>['content']; l.transform = structuredClone(layer.transform); }); void go((r.took % all) + 1); } } : { label: 'Undo', run: () => studio.store.undo() });
+  };
+  return <Button icon="crew" kind="primary" disabled={busy} tip="Find the skeleton of the drawn figure, so that it can move" onClick={() => void go()}>{busy ? 'Finding the joints…' : 'Bring to life'}</Button>;
 }
 
 export function PuppetPanel({ layer, c }: { layer: Layer; c: Puppet }) {

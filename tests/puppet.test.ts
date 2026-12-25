@@ -15,7 +15,7 @@ import { bonesFor, drawPuppet, partsOf, type Puppet } from '../src/engine/rig/pu
 import { sanitize } from '../src/engine/sanitize.ts';
 import { sample } from '../src/engine/anim.ts';
 import { poseInNode } from '../src/pose/node.ts';
-import { figures, hasBackdrop, isPlain } from '../src/pose/rigging.ts';
+import { figures, hasBackdrop, isPlain, wholeOne } from '../src/pose/rigging.ts';
 import { swapAsset } from '../src/state/swap.ts';
 import { allTools, runTool } from '../src/tools/registry.ts';
 
@@ -72,6 +72,8 @@ it('finds the joints of a drawn person by itself', async () => {
 it('tells a plain backdrop from a painted one, and figures from each other', () => {
   const green = paint((x) => { x.fillStyle = '#10d020'; x.fillRect(0, 0, W * 2, H); person(x); x.translate(W, 0); person(x); }, W * 2), sky = paint((x) => { for (let i = 0; i < 12; i++) { x.fillStyle = `hsl(${i * 30} 60% 50%)`; x.fillRect(i * 25, 0, 25, H); } });
   expect(hasBackdrop(drawn.pixels)).toBe(false); expect(hasBackdrop(green.pixels)).toBe(true); expect(isPlain(green.pixels)).toBe(true); expect(isPlain(sky.pixels)).toBe(false); expect(figures(drawn.pixels)).toHaveLength(1);
+  // Beside a large close-up of a face, the figure that stands whole is taken.
+  const model = paint((x) => { person(x); x.fillStyle = '#f0c8a0'; x.beginPath(); x.arc(W + 170, 240, 160, 0, 7); x.fill(); }, W * 2 + 60), all = figures(model.pixels); expect(all).toHaveLength(2); expect(all[1].length).toBeGreaterThan(all[0].length); expect(wholeOne(all, model.pixels.width)).toBe(0);
 });
 
 it('brings a sheet to life through the tools, walks, copies a movement, and survives saving', async () => {

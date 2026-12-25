@@ -7,7 +7,7 @@ import { ACTS, type PoseKey } from '../engine/rig/move.ts';
 import { BONES } from '../engine/rig/parts.ts';
 import type { Puppet } from '../engine/rig/puppet.ts';
 import { EASES, type Ease, type Layer, type Project } from '../engine/types.ts';
-import { figures, hasBackdrop, isPlain, motionFrom, onlyFigure, rigOf } from '../pose/rigging.ts';
+import { figures, hasBackdrop, isPlain, motionFrom, onlyFigure, rigOf, wholeOne } from '../pose/rigging.ts';
 import { AT, fail, findCharacter, findLayer, findScene, inLayer, insert, json, mediaLayer, PLACE, SCENE, sec, tool, type Tool } from './film-tools.ts';
 import { S } from './schema.ts';
 
@@ -26,12 +26,12 @@ export function pace(c: Puppet, act: string, scale: number) { const J = c.rig.jo
 export const puppetTools: Tool[] = [
   tool({
     name: 'rig_picture', title: 'Bring a drawing to life', description: 'Turn one drawn figure into a puppet that moves: its joints are found, it is cut along its lines into body, arms, legs and tails, what they covered is filled in, and it bends by a skeleton. It costs nothing and works offline, so one generated drawing can play a whole shot. Give a picture layer to turn, or an asset to place. Best: one whole figure, arms a little away from the body, on a plain backdrop (it is cut out by itself). A figure cannot turn round this way: for another side, use another drawing. Then use direct_puppet.',
-    parameters: S.obj({ scene: SCENE, layer: S.str('A picture layer to turn into a puppet'), asset: S.str('Or: asset id or name of a picture to place'), act: S.str(`What it does first. ${ACT}. Default breathe`), figure: S.int('Which figure, from left to right, when the drawing holds several. Default: the largest', 1, 50), thing: S.bool('It is a tree, a flag, a fish: no arms and legs, it only bends'), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000) }, ['scene']),
+    parameters: S.obj({ scene: SCENE, layer: S.str('A picture layer to turn into a puppet'), asset: S.str('Or: asset id or name of a picture to place'), act: S.str(`What it does first. ${ACT}. Default breathe`), figure: S.int('Which figure, from left to right, when the drawing holds several. Default: the one that seems to stand whole', 1, 50), thing: S.bool('It is a tree, a flag, a fish: no arms and legs, it only bends'), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000) }, ['scene']),
     run: async (a, h) => {
       const p = h.store.project, s = findScene(p, a.scene), old = a.layer ? findLayer(s, a.layer) : null, act = known(p, a.act ?? 'breathe'), rigging = h.rigging ?? fail('Pictures cannot be read here.'); if (old && old.content.type !== 'image') fail(`"${old.name}" is not a picture.`); if (!old && !a.asset) fail('Give a layer or an asset.');
       let m = material(p, old ? (old.content as { assetId: string }).assetId : a.asset); if (m.kind !== 'image') fail(`"${m.name}" is not a picture.`); const look = await rigging.pixels(m.id), painted = hasBackdrop(look);
       if (painted) { if (!isPlain(look)) fail(`"${m.name}" has a painted background, so the figure cannot be cut out of it. Use a drawing of the figure alone on a plain bright backdrop.`); cutOut(look); }
-      const all = figures(look), pick = all.length > 1 ? all[(a.figure ?? all.reduce((b, f, i) => (f.length > all[b].length ? i : b), 0) + 1) - 1] ?? fail(`This drawing holds ${all.length} figures.`) : all[0] ?? fail('Nothing would be left of this picture without its backdrop.');
+      const all = figures(look), pick = all.length > 1 ? all[(a.figure ?? wholeOne(all, look.width) + 1) - 1] ?? fail(`This drawing holds ${all.length} figures.`) : all[0] ?? fail('Nothing would be left of this picture without its backdrop.');
       let part = { x: 0, y: 0, width: look.width, height: look.height };
       if (painted || all.length > 1) { const made = await h.repaint!(m.id, `${m.name} ${all.length > 1 ? `figure ${all.indexOf(pick) + 1}` : 'cut out'}`, (q) => { if (painted) cutOut(q); return (part = onlyFigure(q, pick)); }); m = h.store.project.assets.find((x) => x.id === made.id) ?? m; }
       const several = all.length > 1 ? { figures_in_the_drawing: all.length, took: all.indexOf(pick) + 1 } : {}, rig = await rigOf(rigging, m.id, a.thing), base = { type: 'puppet' as const, assetId: m.id, rig, acts: [{ frame: 0, act, strength: 1, speed: 1 }], poses: [], life: 1, hold: 1 };

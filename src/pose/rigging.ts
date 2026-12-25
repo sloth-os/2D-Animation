@@ -22,6 +22,10 @@ export function figures({ data, width: w, height: h }: Pixels): number[][] {
   for (const crumb of all.slice(large.length)) { const x = crumb[0] % w, y = (crumb[0] / w) | 0, away = (f: (typeof large)[number]) => Math.hypot(Math.max(f.l - x, 0, x - f.r), Math.max(f.t - y, 0, y - f.b)); const near = large.reduce((a, b) => (away(b) < away(a) ? b : a)); if (away(near) < h * 0.08) for (const i of crumb) near.dots.push(i); }
   return large.sort((a, b) => a.l + a.r - b.l - b.r).map((f) => f.dots);
 }
+/** The figure that most likely stands whole, and is no close-up of a face: large, and much taller than wide. */
+export function wholeOne(all: number[][], width: number): number {
+  const worth = all.map((dots) => { let l = 1e9, r = 0, t = 1e9, b = 0; for (const i of dots) { const x = i % width, y = (i / width) | 0; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return Math.sqrt(dots.length) * Math.min(2.5, (b + 1 - t) / (r + 1 - l)); }); return worth.indexOf(Math.max(...worth));
+}
 /** Clears everything but one figure, and says where it is, with a little room around it. */
 export function onlyFigure(p: Pixels, dots: number[]): { x: number; y: number; width: number; height: number } {
   const { data, width: w, height: h } = p, keep = new Uint8Array(w * h); let l = w, r = 0, t = h, b = 0; for (const i of dots) { keep[i] = 1; const x = i % w, y = (i / w) | 0; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
