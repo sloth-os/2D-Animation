@@ -71,10 +71,14 @@ export function drawWeights(ctx: Ctx, order: Order, bone: number, part?: string)
 /** Draws a puppet where the context stands. The figure is bent and coloured dot by dot, the same way in a browser and in Node. */
 export function drawPuppet(ctx: Ctx, c: Puppet, parts: Parts, bones: Turned[], face: PuppetFace, sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }) {
   const t = ctx.getTransform(), kx = c.width / c.rig.size[0], ky = c.height / c.rig.size[1], m = [t.a * kx, t.b * kx, t.c * ky, t.d * ky, t.e - (t.a * c.width) / 2 - (t.c * c.height) / 2, t.f - (t.b * c.width) / 2 - (t.d * c.height) / 2], scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])); if (scale < 1e-4) return;
-  const canvas = ctx.canvas as { width: number; height: number } | undefined, cw = canvas?.width ?? 1e5, ch = canvas?.height ?? 1e5, order = placed(c, parts, bones, face.look, m);
+  compose(ctx, placed(c, parts, bones, face.look, m).map(({ part, at }) => ({ part, at, scale, skin: part.name === 'body' ? paintFace(part, c.rig, { ...face.look, open: Math.max(face.look.open, face.open), round: face.round }) : part.skin })), sheet);
+}
+/** Lays bent parts over each other, the first at the back, and puts the picture where the context stands. */
+export function compose(ctx: Ctx, order: { part: Part; at: Float32Array; /** Dots of the film for a dot of the part. */ scale: number; skin: Part['skin'] }[], sheet: (w: number, h: number) => { canvas: CanvasImageSource; ctx: Ctx }) {
+  const canvas = ctx.canvas as { width: number; height: number } | undefined, cw = canvas?.width ?? 1e5, ch = canvas?.height ?? 1e5;
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const { at } of order) for (let i = 0; i < at.length; i += 2) { if (at[i] < x0) x0 = at[i]; if (at[i] > x1) x1 = at[i]; if (at[i + 1] < y0) y0 = at[i + 1]; if (at[i + 1] > y1) y1 = at[i + 1]; }
   x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(cw, Math.ceil(x1)); y1 = Math.min(ch, Math.ceil(y1)); const w = x1 - x0, h = y1 - y0; if (w < 1 || h < 1) return;
-  const own = sheet(w, h), image = own.ctx.createImageData(w, h), to: Sheet = { x: x0, y: y0, w, h, data: image.data as Uint8ClampedArray }; for (const { part, at } of order) lay(to, part, at, scale, part.name === 'body' ? paintFace(part, c.rig, { ...face.look, open: Math.max(face.look.open, face.open), round: face.round }) : part.skin); plainColours(to);
+  const own = sheet(w, h), image = own.ctx.createImageData(w, h), to: Sheet = { x: x0, y: y0, w, h, data: image.data as Uint8ClampedArray }; for (const { part, at, scale, skin } of order) lay(to, part, at, scale, skin); plainColours(to);
   own.ctx.putImageData(image, 0, 0); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(own.canvas, x0, y0); ctx.restore();
 }
 /** Which joint, if any, is at a place of the drawing. */

@@ -40,6 +40,9 @@ function maker(rig: Rig) {
   return { s, way, front, open, arm, swing, main, other: (main === 'leftArm' ? 'rightArm' : 'leftArm') as 'leftArm' | 'rightArm' };
 }
 
+/** The arm that waves and points. */
+export const mainArm = (rig: Rig) => maker(rig).main;
+
 /** Where a figure is after `t` seconds of an act. Every act loops. */
 export function stanceOf(act: Act, t: number, rig: Rig): Stance {
   const { s, way, front, open, arm, swing, main, other } = maker(rig), S = Math.sin, C = Math.cos, both = ['leftArm', 'rightArm'] as const, leg = Math.min(0.5, (dist(rig.joints.leftHip, rig.joints.leftFoot) + dist(rig.joints.rightHip, rig.joints.rightFoot)) / 2 / tall(rig));

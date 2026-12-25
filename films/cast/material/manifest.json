@@ -79,5 +79,32 @@
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.054,
   "asked": "Picture 1 is the model sheet of SAMMY, a very big, round, soft giant panda shaped like a pear, with a wide belly, short legs and small ears, cream-white and warm charcoal-brown fur, kind sleepy dark eyes behind small round brass glasses that sit low on the nose, wearing a cream cable-knit jumper with one patched elbow under a rust-brown waistcoat. Picture 2 shows SAMMY from three-quarters, on the left. Same character, same clothes, same proportions, same colours and same line in every drawing. Picture 3 is the turnaround of SAMMY. Draw the bodies of a jointed cut-out paper puppet of SAMMY for animation on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame: six bodies in two rows of three, all in the same scale, with wide clear gaps between them. Each body has its head, the rolled collar, the waistcoat and the big round white belly, but it has NO ARMS AND NO SLEEVES: where an arm would begin, the rust-brown waistcoat simply goes on smooth and closed over the shoulder and down the side to its hem, with no hole, no cut and no stump. The first five have NO LEGS either: the white belly is whole and closed, and ends at the bottom as one smooth round curve, with nothing below it. Top row: 1. seen straight from the front. 2. turned three-quarters to the left of the picture. 3. exactly from the side, facing left. Bottom row: 4. a three-quarter view from behind, turned away to the left, the broad back of the waistcoat seen, the face not seen. 5. exactly from the back. 6. sitting on the ground, turned three-quarters to the left, this one WITH both legs stretched out towards us and both soles seen, but also with no arms. Faces calm with a small shut smile, eyes open. Exactly six drawings, no arms, no hands, no sleeves anywhere"
+ },
+ "dawn": {
+  "file": "dawn.webp",
+  "mime": "image/webp",
+  "hash": "2053fe859b76",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows the same crooked wooden cottage on its snowy hill and the way of painting. Paint the first light of Christmas morning, seen from the hill with the cottage behind us: a wide valley under fresh snow in pink, peach and gold, long lilac shadows, mist in the valley, the small village with smoking chimneys far below, a huge clear glowing sky that takes the upper two thirds. In the lower part an empty, smooth, sunlit snow bank"
+ },
+ "room": {
+  "file": "room.webp",
+  "mime": "image/webp",
+  "hash": "81e3dc47c741",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.045,
+  "asked": "Inside the crooked wooden cottage of a lantern maker in the evening, seen straight on from the middle of the room. On the left a stone fireplace with a low fire. In the middle of the back wall a wide, open front door shows blue snowy night outside, with a little drifted snow on the sill. On the right a workbench under many unlit glass lanterns that hang from the beams. A worn round rug on wide floorboards with plenty of empty floor in front. Warm amber on the left, cold blue from the door"
+ },
+ "lit": {
+  "file": "lit.webp",
+  "mime": "image/webp",
+  "hash": "cb67eb3f0e61",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Picture 1 shows a room. Paint exactly the same room from the same camera, with everything in the same place, but now the fir tree is decorated: many small burning candles, straw stars, red apples, glass baubles, paper chains; the room glows golden, small lights are mirrored everywhere. The very top of the tree is bare"
  }
 }

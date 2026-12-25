@@ -434,7 +434,7 @@ export class Studio implements GatewayHost {
   }
   /** The parts of a puppet as they stand at this moment, in dots of its drawing. */
   puppetParts(l: Layer) {
-    const c = l.content; if (c.type !== 'puppet') return null; const image = this.media.image(c.assetId); if (!image) return null; const [w, h] = c.rig.size, fps = this.project.fps, own = heldFrame(c, Math.max(0, this.ui.frame - l.start));
+    const c = l.content; if (c.type !== 'puppet' || c.set) return null; const image = this.media.image(c.assetId); if (!image) return null; const [w, h] = c.rig.size, fps = this.project.fps, own = heldFrame(c, Math.max(0, this.ui.frame - l.start));
     const parts = partsOf(image as object, c.rig, () => { const s = this.media.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }); return placed(c, parts, bonesFor(c, own, fps, this.project.motions ?? []), faceFor(c, own, fps, 0), [1, 0, 0, 1, 0, 0]);
   }
   async renderFrame(index: number, frame: number, width: number): Promise<ToolImage> {

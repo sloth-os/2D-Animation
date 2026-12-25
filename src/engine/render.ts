@@ -10,7 +10,9 @@ import { lookFor, mix, paint, themed } from './motion/theme.ts';
 import { FONTS } from './fonts.ts';
 import { drawProp, PROPS } from './props.ts';
 import { bendAt, drawBend } from './between/bend.ts';
+import type { Point, Rig } from './rig/bones.ts';
 import { bonesFor, drawPuppet, faceFor, heldFrame, partsOf } from './rig/puppet.ts';
+import { dress, drawSet } from './rig/set.ts';
 import { celAt, drawStroke, strokesBounds } from './strokes.ts';
 import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
 
@@ -256,6 +258,11 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       break;
     }
     case 'puppet': {
+      const set = c.set ? project.sets?.find((q) => q.id === c.set) : undefined; if (set) {
+        const at = heldFrame(c, own), mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null, d = dress(c, set, at, project.fps, project.motions ?? [], hash(layer.id) % 10);
+        const dots = (id: string, [w, h]: Point) => { const image = res.image(id); if (!image) return null; const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }, parts = (id: string, rig: Rig) => { const image = res.image(id); return image && partsOf(image as object, rig, () => dots(id, rig.size)!); };
+        if (!drawSet(ctx, d, set, { open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, parts, dots, (a, b) => res.createCanvas(a, b))) missing(ctx, c, 'Picture is not on this device'); break;
+      }
       const image = res.image(c.assetId); if (!image) { missing(ctx, c, 'Picture is not on this device'); break; }
       const at = heldFrame(c, own), [w, h] = c.rig.size, parts = partsOf(image as object, c.rig, () => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); });
       const mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null;

@@ -136,6 +136,18 @@ node films/puppets/film.ts puppets.mp4
 
 [How it works, what it saves and where it fails](docs/RIGGING.md).
 
+### One set of a character
+
+![Sammy from one set, in three scenes](docs/sets.webp)
+
+For a character that comes back in many scenes, have the views, heads and hands drawn once. `make_set` fits them together, and `place_set` puts the character on any stage, where it turns all round, changes its face and hands, walks, waves and sits. Sammy's set cost $0.41, and the 31 seconds of [the test film](films/cast/play.ts) cost nothing more. Open **One set of Sammy** under **Films** to take it apart.
+
+```bash
+node films/cast/play.ts --render sammy.mp4
+```
+
+[How to make a set, what it saves and where it falls short](docs/SETS.md).
+
 ### Light on flat drawings: The Long Red Scarf
 
 ![Pictures from the film](docs/christmas.webp)
@@ -210,7 +222,7 @@ For a client that starts its own servers, on a film file and with no browser:
 
 Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
 
-There are 64 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
+There are 66 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
 
 Render a film file to video without a browser (needs `ffmpeg`):
 
@@ -263,4 +275,4 @@ The end-to-end test spends a little money each time. It takes the keys and model
 
 Not tested, for want of accounts or devices: a hosted or local language model writing a whole film or looking at one in a review, Finder and Explorer on the asset folder, Safari, Firefox, a phone, a pen and a microphone.
 
-More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [moving one drawing](docs/RIGGING.md), [from pose to pose](docs/BETWEEN.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).
+More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [moving one drawing](docs/RIGGING.md), [character sets](docs/SETS.md), [from pose to pose](docs/BETWEEN.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).

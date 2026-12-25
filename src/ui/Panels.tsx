@@ -53,6 +53,7 @@ function Library() {
       {p.characters.map((c) => <div class="tile who" key={c.id}><button type="button" title={`Put ${c.name} in this scene`} onClick={() => add('place_character', { character: c.id })}><Portrait look={c.look} /><span>{c.name}</span></button><button type="button" class="corner" title={`Change ${c.name}`} aria-label={`Change ${c.name}`} onClick={() => s.set({ dialog: { character: c.id } })}><Icon name="pencil" size={13} /></button></div>)}
       <button type="button" class="tile add" onClick={async () => { const n = p.characters.length + 1, r = await tool('add_character', { name: freeName(n), ...PRESETS[(n - 1) % PRESETS.length] }); if (r) s.set({ dialog: { character: r.id } }); }}><Icon name="plus" /><span>New character</span></button>
     </div></section>}
+    {!find && !!p.sets?.length && <section><h3>Character sets</h3><div class="grid">{p.sets.map((q) => <button type="button" class="tile" key={q.id} title={`Put ${q.name} in this scene`} onClick={() => add('place_set', { set: q.id })}><Drawn asset={q.views[0].assetId} /><span>{q.name}</span></button>)}</div></section>}
     {!find && <section><h3>Draw and write</h3><div class="row-buttons"><Button icon="pencil" onClick={() => { drawingLayer(); s.set({ tool: 'ink' }); }}>Drawing layer</Button><Button icon="text" onClick={() => add('add_text', { text: 'Your title' })}>Text</Button></div>
       <div class="row-buttons">{(['rect', 'ellipse', 'star', 'heart', 'bubble', 'line', 'arrow'] as const).map((k) => <Button key={k} onClick={() => add('add_shape', { shape: k })}>{nice(k)}</Button>)}</div></section>}
     {!find && <MotionKit />}
@@ -92,6 +93,11 @@ function Files() {
     {list && !list.length && !why && <p class="blank">{at === 'Assets' ? 'Nothing here yet.' : 'This folder is empty.'}</p>}{why && <p class="hint bad" role="alert">{why}</p>}
     {write && loose > 0 && <Button disabled={busy} onClick={() => void work(async () => { for (const a of [...s.project.assets].filter((x) => !x.provenance.file)) await s.giveFile(a); await load(); })}>Copy this film’s material there ({loose})</Button>}
   </div>;
+}
+/** A picture of the film's material by itself. */
+function Drawn({ asset }: { asset: string }) {
+  const [url, setUrl] = useState<string | null>(null), here = studio.media.has(asset); useEffect(() => { let live = true; void studio.media.url(asset).then((u) => live && setUrl(u)).catch(() => {}); return () => { live = false; }; }, [asset, here]);
+  return url ? <img src={url} alt="" loading="lazy" style={{ objectFit: 'contain' }} /> : <span class="ph"><Icon name="crew" size={24} /></span>;
 }
 function AssetTile({ asset }: { asset: Asset }) {
   const [url, setUrl] = useState<string | null>(null), here = studio.media.has(asset.id);

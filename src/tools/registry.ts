@@ -4,9 +4,10 @@ import { gatewayTools, type GatewayHost } from './gateway-tools.ts';
 import { motionTools } from './motion-tools.ts';
 import { puppetTools } from './puppet-tools.ts';
 import { validate } from './schema.ts';
+import { setTools } from './set-tools.ts';
 
 /** Every tool, for the built-in agents, MCP and WebMCP alike. */
-export const allTools: Tool<GatewayHost>[] = [...(filmTools as Tool<GatewayHost>[]), ...(motionTools as Tool<GatewayHost>[]), ...(puppetTools as Tool<GatewayHost>[]), ...(betweenTools as Tool<GatewayHost>[]), ...gatewayTools];
+export const allTools: Tool<GatewayHost>[] = [...(filmTools as Tool<GatewayHost>[]), ...(motionTools as Tool<GatewayHost>[]), ...(puppetTools as Tool<GatewayHost>[]), ...(setTools as Tool<GatewayHost>[]), ...(betweenTools as Tool<GatewayHost>[]), ...gatewayTools];
 export const findTool = (name: string) => allTools.find((t) => t.name === name);
 
 export type Outcome = ToolResult & { isError?: boolean };

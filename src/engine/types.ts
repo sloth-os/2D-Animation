@@ -3,6 +3,7 @@ import type { Bend } from './between/bend.ts';
 import type { Rig } from './rig/bones.ts';
 import type { FaceKey } from './rig/look.ts';
 import type { Motion as Copied, PoseKey } from './rig/move.ts';
+import type { CastSet, TurnKey, WearKey } from './rig/set.ts';
 
 export type Ease = 'linear' | 'hold' | 'in' | 'out' | 'inOut' | 'back' | 'bounce' | 'elastic' | 'expo' | 'spring';
 export const EASES: Ease[] = ['linear', 'hold', 'in', 'out', 'inOut', 'back', 'bounce', 'elastic', 'expo', 'spring'];
@@ -158,6 +159,8 @@ export type Content =
       hold: number;
       /** Whose lines move its mouth. */
       characterId?: string;
+      /** The set it plays with (see `rig/set.ts`): other views, heads and hands. The picture and the skeleton above are its first view. */
+      set?: string; turns?: TurnKey[]; wears?: WearKey[];
     }
   | { type: 'prop'; kind: string; width: number; height: number; colors: string[]; seed: number; speed: number }
   | {
@@ -322,6 +325,8 @@ export interface Project {
   assets: Asset[];
   /** Movements copied from videos, for puppets. */
   motions?: Copied[];
+  /** Figures drawn once as views, heads and hands, for puppets to play with. */
+  sets?: CastSet[];
   /** Colours and letters for the whole film. A colour written as @accent follows it. */
   theme?: Theme;
 }

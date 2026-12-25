@@ -107,7 +107,7 @@ export function Stage() {
           {!layer?.locked && corners.map((c, i) => <rect key={i} class="handle" x={c[0] - 5 / scale} y={c[1] - 5 / scale} width={10 / scale} height={10 / scale} onPointerDown={(e) => resize(e, i)} />)}
           {!layer?.locked && <g><line x1={top[0]} y1={top[1]} x2={top[0]} y2={top[1] - 24 / scale} /><circle class="handle turn" cx={top[0]} cy={top[1] - 28 / scale} r={6 / scale} onPointerDown={turn} /></g>}
         </g>}
-        {layer?.content.type === 'puppet' && corners && !layer.locked && <PuppetHandles layer={layer} c={layer.content} matrix={layerMatrix(p, s.scene, layer, ui.frame, whole)} scale={scale} at={at} />}
+        {layer?.content.type === 'puppet' && !layer.content.set && corners && !layer.locked && <PuppetHandles layer={layer} c={layer.content} matrix={layerMatrix(p, s.scene, layer, ui.frame, whole)} scale={scale} at={at} />}
         {ui.pins && ui.pins.layer === layer?.id && layer.content.type === 'image' && !ui.playing && <PinHandles key={`${layer.id}-${ui.pins.frame}`} layer={layer} c={layer.content} frame={ui.pins.frame} matrix={layerMatrix(p, s.scene, layer, ui.frame, whole)} scale={scale} at={at} />}
         {hover && isBrush(ui.tool) && <circle class="brush" cx={hover[0] / scale} cy={hover[1] / scale} r={Math.max(2 / scale, (ui.size * (layer ? Math.abs(sample(layer.transform.scaleX, ui.frame)) : 1)) / 2)} stroke-width={1.2 / scale} />}
       </svg>

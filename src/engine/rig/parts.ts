@@ -47,6 +47,9 @@ export function cutParts(p: Pixels, rig: Rig): Parts {
   limbs.forEach((l, i) => { const c = chain[i + 1], r = Math.max(1, thick[i + 1] * 0.4), from = isArm(l) ? 0.2 : Math.max(0.24, Math.min(0.85, hem + 0.06)); if (from < 0.5) stroke(i + 1, on(c, from), c[1], r); stroke(i + 1, on(c, Math.max(0.5, from)), c[2], r); });
   tails.forEach((t, i) => stroke(1 + limbs.length + i, mid(t.base, t.tip, 0.25), t.tip, Math.max(1, thick[1 + limbs.length + i] * 0.2)));
   for (let m = 1; m < names.length; m++) for (let i = 0; i < n; i++) if (s.inside[i]) { const x = i % w, y = (i / w) | 0, [a, b] = chain[m], l = dist(a, b) || 1, before = -((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l; over[m * n + i] = Math.max(0, away(x, y, chain[m]) / thick[m] - 1) + (m <= limbs.length ? Math.max(0, before / thick[m] + 0.2) * 2 : 0); }
+  // Seen from the side, an arm hangs right before the trunk and hides where the body would be marked. Then all that lies well away from
+  // the limbs is body, and so are legs that do not move by themselves.
+  if (rig.kind === 'figure' && rig.facing !== 'front' && limbs.length) { let kept = 0; const l = dist(chain[0][0], chain[0][1]); for (let t = 0; t < l; t++) if (seeds[dot(mid(chain[0][0], chain[0][1], t / l))] === 0) kept++; if (kept < l * 0.5) { for (const q of rig.still) if (!isArm(q)) { const c = LIMB_JOINTS[q].map(J); stroke(0, mid(c[0], c[1], 0.5), c[1], core, true); stroke(0, c[1], c[2], core, true); } for (let i = 0; i < n; i++) if (s.inside[i] && seeds[i] < 0 && deep[i] > 2 && limbs.every((_, m) => over[(m + 1) * n + i] > 0.75)) seeds[i] = 0; } }
   const { label } = spread(seeds, s.inside, w, h, (i, j, l) => { const a = i * 3, b = j * 3, e = Math.hypot(s.rgb[a] - s.rgb[b], s.rgb[a + 1] - s.rgb[b + 1], s.rgb[a + 2] - s.rgb[b + 2]); return (1 + 14 * Math.max(0, Math.min(1.6, (e - 12) / 50))) * (1 + 3 * over[l * n + j]); });
   // Where a cut runs through plain cloth it is ragged. Each dot near it goes with most of its neighbours, unless a line runs there.
   const R0 = Math.max(2, Math.round(H * 0.013)); for (let turn = 0; turn < 3; turn++) { const was = label.slice(), count = new Int32Array(names.length); for (let i = 0; i < n; i++) { if (was[i] < 0) continue; const x = i % w, y = (i / w) | 0; if (x < R0 || y < R0 || x >= w - R0 || y >= h - R0) continue; let mixed = false; for (const j of [i - R0, i + R0, i - R0 * w, i + R0 * w]) if (was[j] >= 0 && was[j] !== was[i]) mixed = true; if (!mixed || Math.max(step(i, i + 2), step(i, i - 2), step(i, i + 2 * w), step(i, i - 2 * w)) > 34) continue; count.fill(0); for (let v = -R0; v <= R0; v++) for (let u = -R0; u <= R0; u++) { const l = was[i + v * w + u]; if (l >= 0 && u * u + v * v <= R0 * R0) count[l]++; } let best = was[i]; for (let l = 0; l < count.length; l++) if (count[l] > count[best]) best = l; label[i] = best; } }
@@ -90,6 +93,24 @@ export function cutParts(p: Pixels, rig: Rig): Parts {
   } }
   names.forEach((name, l) => { const { data, box } = sheets[l]; if (data) parts.push(net(name, data, p.width, box, (x, y) => weigh(rig, l === 0 ? 'body' : limbs[l - 1] ?? l - 1 - limbs.length, x, y, (l && thick[l] / k) || 0, l && l <= limbs.length ? lower[l - 1](x, y) : 0), tall(rig))); });
   return { parts, map: { w, h, label } };
+}
+
+/** A limb that was drawn by itself: its picture, and the way from its dots to those of the body. */
+export interface LooseLimb { name: Limb; pixels: Pixels; m: readonly [number, number, number, number, number, number] }
+/** Puts a body that was drawn without limbs together with limbs that were drawn by themselves, as in a jointed paper puppet. Nothing has to be cut, or made up. */
+export function joinParts(p: Pixels, rig: Rig, limbs: LooseLimb[]): Parts {
+  const box = [p.width, p.height, -1, -1]; for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) if (p.data[(y * p.width + x) * 4 + 3]) { if (x < box[0]) box[0] = x; if (x > box[2]) box[2] = x; if (y < box[1]) box[1] = y; if (y > box[3]) box[3] = y; } if (box[2] < 0) box.splice(0, 4, 0, 0, 0, 0);
+  const H = tall(rig), parts = [net('body', new Uint8ClampedArray(p.data), p.width, box, (x, y) => weigh(rig, 'body', x, y, 0, 0), H)];
+  for (const { name, pixels: q, m } of limbs) {
+    // The picture of the limb is turned to where it hangs, as large as it was drawn.
+    const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), det = m[0] * m[3] - m[1] * m[2], corners = [[0, 0], [q.width, 0], [q.width, q.height], [0, q.height]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]), x0 = Math.min(...corners.map((c) => c[0])) - 2 * k, y0 = Math.min(...corners.map((c) => c[1])) - 2 * k, w = Math.ceil((Math.max(...corners.map((c) => c[0])) - x0) / k) + 3, h = Math.ceil((Math.max(...corners.map((c) => c[1])) - y0) / k) + 3, data = new Uint8ClampedArray(w * h * 4), at = (x: number, y: number, c: number) => (x < 0 || y < 0 || x >= q.width || y >= q.height ? 0 : c === 3 ? q.data[(y * q.width + x) * 4 + 3] : (q.data[(y * q.width + x) * 4 + c] * q.data[(y * q.width + x) * 4 + 3]) / 255);
+    for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { const X = x0 + (u + 0.5) * k - m[4], Y = y0 + (v + 0.5) * k - m[5], sx = (X * m[3] - Y * m[2]) / det - 0.5, sy = (Y * m[0] - X * m[1]) / det - 0.5, a = Math.floor(sx), b = Math.floor(sy); if (a < -1 || b < -1 || a >= q.width || b >= q.height) continue; const f = sx - a, g = sy - b, i = (v * w + u) * 4; for (let c = 0; c < 4; c++) data[i + c] = (at(a, b, c) * (1 - f) + at(a + 1, b, c) * f) * (1 - g) + (at(a, b + 1, c) * (1 - f) + at(a + 1, b + 1, c) * f) * g; }
+    const skin: Skin[] = [{ x: x0, y: y0, w, h, k: 1 / k, data }]; while (skin.at(-1)!.w > 40 && skin.length < 5) skin.push(half(skin.at(-1)!));
+    const [a, b, c] = LIMB_JOINTS[name].map((j) => rig.joints[j]), l = dist(a, c) || 1, past = (o: Point, x: number, y: number) => ((x - o[0]) * (c[0] - a[0]) + (y - o[1]) * (c[1] - a[1])) / l, r = Math.max(2, l * (isArm(name) ? 0.13 : 0.16)), [up, low] = [boneOf(name, 0), boneOf(name, 1)];
+    const { at: knots, ...rest } = grid({ ...skin[0], x: 0, y: 0 }, Math.max(4, H / 46) / k, (u, v) => { const x = x0 + u * k, y = y0 + v * k, bent = smooth(-r, r, past(b, x, y)), foot = isArm(name) ? 0 : smooth(-r * 0.4, r * 0.4, past(c, x, y)); return [[up, 1 - bent], [low, bent * (1 - foot)], [boneOf(name, 2), bent * foot]]; });
+    parts.push({ name, skin, ...rest, at: knots.map((v, i) => (i & 1 ? y0 : x0) + v * k) });
+  }
+  return { parts, map: { w: 1, h: 1, label: new Int8Array(1) } };
 }
 
 /** The colour and width of the ink a drawing is outlined with, or null when it has none. */

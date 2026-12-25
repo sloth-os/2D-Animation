@@ -9,6 +9,7 @@ import { boneNamed, BONES } from '../engine/rig/parts.ts';
 import { GRIPS, jointOn, reachFor } from '../engine/rig/pose.ts';
 import { moved } from '../engine/rig/move.ts';
 import { bonesFor, under, type Puppet } from '../engine/rig/puppet.ts';
+import { turnFrom, wearAt, wearFrom, yawAt, type CastSet, type WearKey } from '../engine/rig/set.ts';
 import type { Layer, Project } from '../engine/types.ts';
 import { Button, Check, drag, nice, Num, Select, studio, useStudio } from './common.tsx';
 import { editLayer, tool } from './edit.ts';
@@ -61,6 +62,21 @@ function WeightsPanel({ layer, c }: { layer: Layer; c: Puppet }) {
   </section>;
 }
 
+const FACES: [number, string][] = [[0, 'Front'], [-45, 'Half left'], [-90, 'Left'], [-135, 'Half away, left'], [180, 'Away'], [135, 'Half away, right'], [90, 'Right'], [45, 'Half right']];
+/** What a figure from a character set shows of itself from the playhead on. */
+function SetPanel({ layer, c, set, own }: { layer: Layer; c: Puppet; set: CastSet; own: number }) {
+  const yaw = Math.round(yawAt(c.turns ?? [], own)), now = wearAt(c.wears ?? [], own), fps = studio.project.fps, names = (kind: 'head' | 'hand') => [...new Set(set.pieces.filter((q) => q.for === kind).map((q) => q.name))], poses = [...new Set(set.views.flatMap((v) => v.pose ?? []))];
+  const turn = (to: number, over: number, merge?: string) => edit(layer, 'Turn round', (x) => turnFrom(x, own, to, over), merge), wear = (label: string, change: Partial<WearKey>, over = 0, merge?: string) => edit(layer, label, (x) => wearFrom(x, own, change, over), merge), pick = (all: string[], drawn = false) => [{ id: '', name: 'The act picks' }, ...(drawn ? [{ id: 'drawn', name: 'As drawn' }] : []), ...all.map((n) => ({ id: n, name: nice(n) }))];
+  return <section><h3>How it is seen <small>from the playhead on</small></h3>
+    <div class="chips pick">{FACES.map(([to, name]) => <button type="button" key={to} class={yaw === to ? 'on' : ''} aria-pressed={yaw === to} onClick={() => turn(to, Math.round(fps * 0.35))}>{name}</button>)}</div>
+    <label class="field slide"><span>Turn it by hand</span><input type="range" min={-180} max={180} step={5} value={yaw} onInput={(e) => turn(Number(e.currentTarget.value), 0, 'set-turn')} /></label>
+    {poses.length > 0 && <div class="chips">{[null, ...poses].map((q) => <button type="button" key={q} class={now.pose === q ? 'on' : ''} aria-pressed={now.pose === q} onClick={() => wear('Change the pose', { pose: q })}>{q ? nice(q) : 'Standing'}</button>)}</div>}
+    {names('head').length > 0 && <div class="two"><Select label="Head" value={now.head ?? ''} options={pick(names('head'))} onChange={(v) => wear('Change the head', { head: v || null })} /><label class="field slide"><span>Head against the body</span><input type="range" min={-90} max={90} step={5} value={Math.round(now.turn)} onInput={(e) => wear('Turn the head', { turn: Number(e.currentTarget.value) }, 0, 'set-head')} /></label></div>}
+    {names('hand').length > 0 && <div class="two"><Select label="Its left hand" value={now.left ?? ''} options={pick(names('hand'), true)} onChange={(v) => wear('Change a hand', { left: v || null })} /><Select label="Its right hand" value={now.right ?? ''} options={pick(names('hand'), true)} onChange={(v) => wear('Change a hand', { right: v || null })} /></div>}
+    {((c.turns?.length ?? 0) > 1 || (c.wears?.length ?? 0) > 1) && <div class="row-buttons"><Button onClick={() => edit(layer, 'Clear turns and heads', (x) => { x.turns = x.turns?.slice(0, 1); x.wears = x.wears?.slice(0, 1).filter((w) => w.frame === 0); })}>Clear turns, heads and hands</Button></div>}
+  </section>;
+}
+
 /** Turns a picture into a puppet. */
 export function BringToLife({ layer }: { layer: Layer }) {
   const [busy, setBusy] = useState(false);
@@ -74,7 +90,7 @@ export function BringToLife({ layer }: { layer: Layer }) {
 }
 
 export function PuppetPanel({ layer, c }: { layer: Layer; c: Puppet }) {
-  const s = useStudio(), p = s.project, f = s.ui.frame, own = Math.max(0, f - layer.start), at = [...c.acts].reverse().find((a) => a.frame <= own) ?? c.acts[0], [from, setFrom] = useState(''), [busy, setBusy] = useState(false), [span, setSpan] = useState<[number, number]>([0, 0]), fixing = s.ui.fixing === layer.id;
+  const s = useStudio(), p = s.project, f = s.ui.frame, own = Math.max(0, f - layer.start), at = [...c.acts].reverse().find((a) => a.frame <= own) ?? c.acts[0], [from, setFrom] = useState(''), [busy, setBusy] = useState(false), [span, setSpan] = useState<[number, number]>([0, 0]), fixing = s.ui.fixing === layer.id, set = c.set ? p.sets?.find((q) => q.id === c.set) : undefined;
   const act = (id: string) => edit(layer, `Act: ${actName(p, id)}`, (x) => put(x.acts, { frame: own, act: id, strength: 1, speed: 1 })), tune = (key: 'strength' | 'speed', v: number) => edit(layer, `Change ${key}`, (x) => { const a = [...x.acts].reverse().find((q) => q.frame <= own); if (a) a[key] = v; }, `pup-${key}`);
   const sources = p.assets.filter((a) => a.kind !== 'audio' && a.id !== c.assetId), chosen = sources.find((a) => a.id === from) ?? sources.find((a) => a.kind === 'video') ?? sources[0], acts = c.rig.kind === 'thing' ? (['still', 'breathe', 'sway', 'float', 'hop', 'shiver', 'nod', 'bow', 'dance'] as const) : ACTS;
   // Up to 30 seconds are read, from the moment that is set.
@@ -82,7 +98,7 @@ export function PuppetPanel({ layer, c }: { layer: Layer; c: Puppet }) {
   const copy = async () => { if (!chosen) return; setBusy(true); const r = await tool('copy_motion', { asset: chosen.id, ...(chosen.kind === 'video' && { from: first, to: last }) }); setBusy(false); if (r) { act(r.movement); s.note(`“${r.name}” is copied, ${r.seconds} s long. Every puppet can do it.`); } };
   const across = () => { const x = sample(layer.transform.x, f), to = x < p.width / 2 ? p.width * 0.78 : p.width * 0.22; void tool('direct_puppet', { scene: s.scene.id, layer: layer.id, replace: false, cues: [{ at: f / p.fps, act: at?.act === 'run' ? 'run' : 'walk', move_to_x: Math.round(to) }] }); };
   const blinks = () => edit(layer, c.rig.eyes.length ? 'No blinking' : 'Mark the eyes', (x) => { const J = x.rig.joints, m = mid(J.neck, J.head, 0.5), d = tall(x.rig) * 0.045; x.rig.eyes = x.rig.eyes.length ? [] : [{ at: [m[0] - d, m[1]], size: d * 0.6 }, { at: [m[0] + d, m[1]], size: d * 0.6 }]; });
-  const speaks = (id: string) => { edit(layer, 'Change the voice', (x) => { if (id) x.characterId = id; else delete x.characterId; if (id && !x.rig.mouth) x.rig.mouth = { at: mid(x.rig.joints.neck, x.rig.joints.head, 0.25), size: tall(x.rig) * 0.06 }; }); if (id && !c.rig.mouth) s.set({ fixing: layer.id }); };
+  const speaks = (id: string) => { edit(layer, 'Change the voice', (x) => { if (id) x.characterId = id; else delete x.characterId; if (id && !x.rig.mouth) x.rig.mouth = { at: mid(x.rig.joints.neck, x.rig.joints.head, 0.25), size: tall(x.rig) * 0.06 }; }); if (id && !c.rig.mouth && !set) s.set({ fixing: layer.id }); };
   const place = (l: Limb) => (c.rig.still.includes(l) ? 'still' : c.rig.behind.includes(l) ? 'behind' : 'front');
   return <>
     <section><h3>What it does <small>from the playhead on</small></h3>
@@ -91,18 +107,18 @@ export function PuppetPanel({ layer, c }: { layer: Layer; c: Puppet }) {
       <div class="row-buttons">{c.rig.kind === 'figure' && <Button onClick={across}>Walk across</Button>}{c.acts.length > 1 && <Button onClick={() => edit(layer, 'Clear acting', (x) => { x.acts = x.acts.slice(0, 1); })}>Clear acts</Button>}</div>
       <div class="two"><Num label="Own life" value={c.life} step={0.25} min={0} max={2} digits={2} onChange={(v) => edit(layer, 'Change own life', (x) => { x.life = v; }, 'pup-life')} /><Select label="New drawing" value={String(c.hold)} options={[{ id: '1', name: 'Every frame' }, { id: '2', name: 'Every 2 frames' }, { id: '3', name: 'Every 3 frames' }, ...(c.hold > 3 ? [{ id: String(c.hold), name: `Every ${c.hold} frames` }] : [])]} onChange={(v) => edit(layer, 'Change drawings a second', (x) => { x.hold = Number(v); })} /></div>
     </section>
-    <section><h3>Pose</h3><p class="hint">{c.poses.length ? `${c.poses.length} ${c.poses.length === 1 ? 'pose' : 'poses'}. Go to another moment and drag again: it moves smoothly from one to the next.` : 'Drag a hand, a foot, the head or the hips on the stage.'}</p>
+    {set ? <SetPanel layer={layer} c={c} set={set} own={own} /> : <><section><h3>Pose</h3><p class="hint">{c.poses.length ? `${c.poses.length} ${c.poses.length === 1 ? 'pose' : 'poses'}. Go to another moment and drag again: it moves smoothly from one to the next.` : 'Drag a hand, a foot, the head or the hips on the stage.'}</p>
       {c.poses.length > 0 && <div class="row-buttons"><Button onClick={() => edit(layer, 'Let go', (x) => put(x.poses, { frame: own, ease: 'inOut', turns: {} }))} tip="From here on it does only what it acts">Let go here</Button><Button onClick={() => edit(layer, 'Clear poses', (x) => { x.poses = []; })}>Clear poses</Button></div>}</section>
-    <FacePanel layer={layer} c={c} own={own} />
+    <FacePanel layer={layer} c={c} own={own} /></>}
     <section><h3>Copy a movement</h3>{sources.length ? <><Select label="From" value={chosen?.id ?? ''} options={sources.map((a) => ({ id: a.id, name: `${a.name}${a.kind === 'image' ? ' (one pose)' : ''}` }))} onChange={(v) => { setFrom(v); setSpan([0, 0]); }} />{chosen?.kind === 'video' && <div class="two"><Num label="From second" value={first} step={0.5} min={0} max={long} digits={2} onChange={(v) => setSpan([v, span[1]])} /><Num label="To second" value={last} step={0.5} min={0} max={long} digits={2} onChange={(v) => setSpan([span[0], v])} /></div>}<Button disabled={busy} onClick={() => void copy()}>{busy ? 'Watching…' : chosen?.kind === 'image' ? 'Copy the pose' : 'Copy the movement'}</Button></> : null}<p class="hint">{sources.length ? 'It is read on this device. Best is one whole person, head to feet, with a still camera.' : 'Import a video of a person moving, then copy it here.'}</p></section>
-    <section><h3>Skeleton</h3>
+    {set ? <section><h3>Voice</h3><Select label="Speaks the lines of" value={c.characterId ?? ''} options={[{ id: '', name: 'Nobody' }, ...p.characters.map((x) => ({ id: x.id, name: x.name }))]} onChange={speaks} /></section> : <><section><h3>Skeleton</h3>
       <Check label="Fix the skeleton" hint="Shows the drawing as it is, with its joints to drag" value={fixing} onChange={(v) => s.set({ fixing: v ? layer.id : null, weights: null })} />
       {c.rig.kind === 'figure' && <div class="two">{LIMBS.map((l) => <Select key={l} label={wordy(l)} value={place(l)} options={{ front: 'In front', behind: 'Behind', still: 'Does not move' }} onChange={(v) => edit(layer, `Change ${wordy(l).toLowerCase()}`, (x) => { x.rig.behind = x.rig.behind.filter((q) => q !== l); x.rig.still = x.rig.still.filter((q) => q !== l); if (v === 'behind') x.rig.behind.push(l); if (v === 'still') x.rig.still.push(l); })} />)}</div>}
       <Check label="Blinks" hint="Put the two rings on its eyes" value={c.rig.eyes.length > 0} onChange={() => { if (!c.rig.eyes.length) s.set({ fixing: layer.id }); blinks(); }} />
       <Select label="Speaks the lines of" value={c.characterId ?? ''} options={[{ id: '', name: 'Nobody' }, ...p.characters.map((x) => ({ id: x.id, name: x.name }))]} onChange={speaks} />
       <Button onClick={() => { s.set({ fixing: null, weights: null }); editLayer(layer.id, 'Back to a picture', (l) => { if (l.content.type === 'puppet') l.content = { type: 'image', assetId: l.content.assetId, width: l.content.width, height: l.content.height }; }); }}>Back to a still picture</Button>
     </section>
-    <WeightsPanel layer={layer} c={c} /></>;
+    <WeightsPanel layer={layer} c={c} /></>}</>;
 }
 
 /** Joints on the stage: to pose the figure at this moment, or to put its skeleton right. */
