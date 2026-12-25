@@ -22,7 +22,7 @@ const a = await scene('What is that?', 10, 'yard');
 await figure(a, 'Roise', { x: -170, y: 985, height: 640 * SMALL, facing: 'right' }, [{ at: 0.3, act: 'run', move_to_x: 850, move_seconds: 2.4 }, { at: 2.8, turn_to: 'half_right', act: 'breathe', head: 'surprised' }, { at: 5.6, head: 'joyful' }, { at: 6.3, turn_to: 'front' }, { at: 8.4, act: 'laugh' }]);
 await prop(a, 'gift', 'Present', { x: 975, y: 952, scale: 0.85, colors: RED });
 await hold(a, 'Present', [{ at: 4.4, by: 'Roise', hand: 'both', takes: 0.9 }]);
-await camera(a, [[0, 900, 560, 1.06], [2.6, 930, 640, 1.3], [5, 920, 700, 1.6], [10, 880, 680, 1.55]]);
+await camera(a, [[0, 925, 560, 1.06], [2.6, 930, 640, 1.3], [5, 920, 700, 1.6], [10, 880, 680, 1.55]]);
 await sound(a, 'footsteps', 0.3, 0.35, 2.4); await sound(a, 'wind', 0, 0.12, 10); await sound(a, 'giggle', 8.4, 0.35);
 
 // Sammy picks up what fell down, and bends once more to give it.
@@ -32,7 +32,7 @@ await figure(b, 'Sammy', { x: 1640, y: 1000, height: 780, facing: 'left' }, [{ a
 await prop(b, 'candy_cane', 'Candy cane', { x: 1030, y: 955, scale: 0.8, rotation: 78 });
 await hold(b, 'Candy cane', [{ at: 3.2, by: 'Sammy', takes: 0.9 }, { at: 7.4, by: 'Roise', takes: 0.6 }, { at: 9.3, by: 'Roise', way: 'high', takes: 0.4 }]);
 await turn(b, 'Candy cane', [[3.2, 78], [4, 6]]);
-await camera(b, [[0, 1020, 560, 1.06], [2.6, 1020, 620, 1.2], [5, 960, 610, 1.18], [7.4, 760, 600, 1.28], [12, 740, 600, 1.32]]);
+await camera(b, [[0, 1000, 560, 1.06], [2.6, 1020, 620, 1.2], [5, 960, 610, 1.18], [7.4, 760, 600, 1.28], [12, 740, 600, 1.32]]);
 await sound(b, 'fire', 0, 0.25, 12); await sound(b, 'footsteps', 0, 0.3, 1.7); await sound(b, 'footsteps', 4.9, 0.3, 1.3); await sound(b, 'giggle', 9.5, 0.35);
 
 // Both are put down under the tree.
