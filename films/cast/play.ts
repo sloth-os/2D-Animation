@@ -3,38 +3,19 @@
  * Christmas film has painted.
  *   node films/cast/play.ts --render OUT.mp4 | --film OUT.2dfilm | --frames PREFIX --at 1.5,4,12
  */
-import { createCanvas, loadImage, type Canvas } from '@napi-rs/canvas';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Pixels } from '../../src/engine/cutout.ts';
 import { spans } from '../../src/engine/film.ts';
 import { Director } from '../director.ts';
-import { lit, relief, type Mood } from '../light.ts';
-import { recolour } from './touch.ts';
+import { EVENING, light, sammy as makeSammy, SHEETS, tidy } from './sets.ts';
 
 const args = process.argv.slice(2), value = (n: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined), here = dirname(fileURLToPath(import.meta.url)), W = 1920, H = 1080;
 const d = await Director.open(value('film') ?? '/tmp/sammy.2dfilm', join(here, 'material')), t = d.do;
-for (const key of ['views', 'bodies', 'limbs', 'heads', 'sides', 'paws', 'dawn', 'room', 'lit']) await d.keep(key);
+for (const key of [...SHEETS.Sammy, 'dawn', 'room', 'lit']) await d.keep(key);
 await t('update_film', { name: 'One set of Sammy', width: W, height: H, fps: 24 });
 
-// Places on the sheets are given as on a copy that is 1200 dots wide.
-const K = 2144 / 1200, touch = async (key: string, spots: [number, number, number, number, number, number][]) => (await d.h.repaint(d.known(key)!, `${key} touched up`, (p: Pixels) => { for (const [x, y, u, v, within, rim] of spots) recolour(p, [x * K, y * K], [u * K, v * K], within, rim); return { x: 0, y: 0, width: p.width, height: p.height }; })).id;
-const bodies = await touch('bodies', [[637, 153, 600, 190, 40, 7], [912, 156, 880, 200, 40, 7], [257, 472, 320, 480, 40, 7], [951, 478, 910, 520, 40, 7]]), limbs = await touch('limbs', [[118, 175, 105, 420, 17, 0], [317, 175, 285, 400, 17, 0], [490, 172, 520, 400, 17, 0]]);
-const loose = (n: number, seen: string) => ({ asset: bodies, figure: n, seen, without: 'limbs' });
-const made = await t('make_set', {
-  name: 'Sammy',
-  // The one whole drawing gives the skeleton. Its shoulders were found on the waistcoat, so they are given.
-  views: [{ asset: 'views', figure: 1, seen: 'front', joints: { left_shoulder: [364, 205], left_elbow: [425, 309], left_hand: [414, 477], right_shoulder: [99, 205], right_elbow: [38, 309], right_hand: [48, 477] } }, loose(1, 'front'), loose(2, 'quarter'), loose(3, 'side'), loose(4, 'quarter_back'), loose(5, 'back'),
-    { asset: bodies, figure: 6, seen: 'quarter', pose: 'sit', without: 'arms', joints: { head: [272, 15], neck: [254, 154], hips: [263, 395], left_shoulder: [356, 176], left_elbow: [385, 279], left_hand: [374, 395], right_shoulder: [152, 176], right_elbow: [124, 279], right_hand: [111, 386], left_hip: [308, 377], left_knee: [263, 404], left_foot: [206, 422], right_hip: [174, 368], right_knee: [111, 377], right_foot: [49, 377] } }],
-  limbs: [{ asset: limbs, limb: 'arm', seen: ['front', 'side', 'back'] }, { asset: limbs, limb: 'leg', first: 4, seen: ['front', 'side', 'back'] }],
-  heads: [{ asset: 'heads', seen: 'quarter', eyes: [{ x: 90, y: 148, size: 14 }, { x: 199, y: 153, size: 21 }], names: ['plain', 'joyful', 'surprised', 'sad', 'angry', 'asleep', 'talking', 'sly'] }, { asset: 'sides', seen: 'side', names: ['plain', 'joyful', 'surprised', 'sad'] }, { asset: 'sides', seen: 'front', first: 5, names: ['plain', 'joyful', 'surprised', 'sad'] }],
-  hands: [{ asset: 'paws', names: ['open', 'point', 'fist', 'thumb', 'relaxed', 'grip', 'offer', 'flat'], points: ['up', 'up', 'up', 'up', 'up', 'up', 'left', 'up'] }],
-}); console.log(JSON.stringify(made));
-
-// Every piece is lit once, as evening light falls on it, and then plays in all scenes.
-const EVENING: Mood = { air: [0.56, 0.55, 0.64], lamps: [], sky: { from: [-0.45, -0.62, 0.62], color: [1, 0.84, 0.62], power: 0.52 }, bounce: [0.1, 0.09, 0.1], dents: 0.4, brush: 0.3 }, set = d.h.store.project.sets![0], TALL = set.views[0].ground[1] * set.views[0].scale;
-for (const q of structuredClone([...set.views, ...set.pieces])) { const im = await loadImage(Buffer.from(d.h.material.get(q.assetId)!)), c: Canvas = createCanvas(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); await d.h.replace(q.assetId, new Uint8Array(lit(relief(c, TALL / q.scale), EVENING).toBuffer('image/webp', 90)), 'image/webp'); }
+console.log(JSON.stringify(await makeSammy(d))); await light(d, 'Sammy', EVENING);
 
 type Cue = Record<string, unknown>;
 const scene = async (name: string, seconds: number, asset: string, first = false) => { const id = first ? d.h.store.project.scenes[0].id : (await t('add_scene', { name, seconds, transition: 'fade', transition_seconds: 0.4 })).id; if (first) await t('update_scene', { scene: id, name, seconds }); await t('add_media', { scene: id, asset: d.known(asset)!, name: 'Place', fill_picture: true }); return id as string; };
@@ -62,7 +43,7 @@ for (const s of [a, b, c]) { await t('add_prop', { scene: s, kind: 'vignette', n
 await t('add_sound', { music: 'lullaby', volume: 0.4 });
 
 // The sheets have done their work: only what plays stays in the film.
-const used = JSON.stringify([d.h.store.project.scenes, d.h.store.project.sets]); d.h.store.update('Tidy up', (p) => { p.assets = p.assets.filter((x) => used.includes(x.id)); });
+tidy(d);
 const film = d.h.store.project, all = spans(film), frames = value('frames'), out = value('render');
 if (frames) for (const at of (value('at') ?? '1').split(',').map(Number)) { const f = Math.round(at * 24), i = all.findIndex((s, n) => f >= s.start && (n === all.length - 1 || f < all[n + 1].start)); const r = await d.h.renderFrame(i, f - all[i].start, 960); writeFileSync(`${frames}-${at}.jpg`, Buffer.from((r as { data: string }).data, 'base64')); }
 if (out) await d.h.render(out, H);

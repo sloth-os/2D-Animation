@@ -16,7 +16,7 @@ export interface Sheets {
   heads: { asset: string; first: number; seen: Side; facing: Facing; names: string[]; /** Eyes of the plain head, where they were not found right. */ eyes?: { at: Point; size: number }[] }[];
   /** Left arms and legs by themselves, hanging straight down, one for each side it is seen from. */
   limbs: { asset: string; first: number; limb: 'arm' | 'leg'; seen: Side[]; facing: Facing; size?: number }[];
-  hands: { asset: string; first: number; names: string[]; hand: Facing; /** Where the fingers point in each drawing. */ points: ('up' | 'down' | 'left' | 'right')[] }[];
+  hands: { asset: string; first: number; /** Larger or smaller than the sleeves ask for. */ size?: number; names: string[]; hand: Facing; /** Where the fingers point in each drawing. */ points: ('up' | 'down' | 'left' | 'right')[] }[];
 }
 type Cut = { id: string; pixels: Pixels };
 /** What the studio lends: its pictures as dots, and a way to keep a changed copy of one. */
@@ -104,7 +104,7 @@ export async function makeSet(b: Bench, sheets: Sheets): Promise<{ set: CastSet;
       hands.push({ id: uid('pc'), name, for: 'hand', assetId: id, size: [w, h], yaw: 0, scale: clean(across / Math.max(8, at.wide)), at: spot(at.at), hand: q.hand, ...(TURNS[way] && { way: TURNS[way] }), rig: pieceRig(w, h) });
     }
     // One sheet, one size: a cuff that is drawn a little narrower does not make a larger hand.
-    const one = middle(hands.map((p) => p.scale)); for (const p of hands) p.scale = one;
+    const one = middle(hands.map((p) => p.scale)); for (const p of hands) p.scale = clean(one * (sheets.hands.find((q) => q.names.includes(p.name))?.size ?? 1));
   }
   // Where there is a body without limbs, the whole drawing from that side has done its work.
   const kept = views.filter((v) => v.without || !views.some((x) => x.without && x.yaw === v.yaw && x.pose === v.pose)), plain = ({ pixels: _p, without: _w, ...v }: (typeof views)[number]): View => v;
