@@ -95,6 +95,13 @@ export function dress(c: Puppet, set: CastSet, own: number, fps: number, motions
   return { view, flip, c: { ...now, rig: view.rig }, bones: flip ? back(bones, view.rig.size[0]) : bones, look: seen({ ...face, turn: held(rest + wear.turn + face.turn) }, flip), place: [k * f, 0, 0, k, (first.ground[0] - first.rig.size[0] / 2) * k0 - view.ground[0] * k * f, (first.ground[1] - first.rig.size[1] / 2) * k0 - view.ground[1] * k],
     head: own2 && { piece: own2.one, flip: own2.flip !== flip, look: seen({ ...(own2.one.name === 'plain' ? face : { ...PLAIN, nod: face.nod, lids: face.lids < 0.45 ? face.lids : 1 }), turn: held(own2.rest) }, own2.flip) }, hands };
 }
+/** The frame round a figure from a set, as it stands, with the middle of its layer at 0, 0. */
+export function boxAt(c: Puppet, set: CastSet, own: number) {
+  const wear = wearAt(c.wears ?? [], own), act = [...c.acts].reverse().find((a) => a.frame <= own)?.act, { one: v, flip } = viewFor(set, yawAt(c.turns ?? [], own), wear.pose ?? (act === 'run' ? 'walk' : act)), first = set.views[0], k0 = c.width / first.rig.size[0], k = k0 * v.scale / first.scale, [w, h] = v.rig.size;
+  // Loose limbs reach out of the drawing of the body, so the joints count too.
+  const all: Point[] = [[0, 0], [w, h], [v.ground[0], v.ground[1]], ...Object.values(v.rig.joints)], xs = all.map((p) => (first.ground[0] - first.rig.size[0] / 2) * k0 + (p[0] - v.ground[0]) * k * (flip ? -1 : 1)), ys = all.map((p) => (first.ground[1] - first.rig.size[1] / 2) * k0 + (p[1] - v.ground[1]) * k), x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
 /** Stands in for the face of a profile, so that acts still turn and nod the head. */
 const FACED: NonNullable<Rig['face']> = { at: [0, 0], size: [1, 1], nose: [0, 0] };
 /** Every picture a puppet with a set needs. */

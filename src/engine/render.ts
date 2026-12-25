@@ -12,7 +12,7 @@ import { drawProp, PROPS } from './props.ts';
 import { bendAt, drawBend } from './between/bend.ts';
 import type { Point, Rig } from './rig/bones.ts';
 import { bonesFor, drawPuppet, faceFor, heldFrame, partsOf } from './rig/puppet.ts';
-import { dress, drawSet } from './rig/set.ts';
+import { boxAt, dress, drawSet } from './rig/set.ts';
 import { celAt, drawStroke, strokesBounds } from './strokes.ts';
 import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
 
@@ -462,6 +462,7 @@ export function contentBox(project: Project, layer: Layer, frame: number): Box |
     }
     case 'character': { const who = project.characters.find((x) => x.id === c.characterId); return who ? characterBounds(who.look) : null; }
     case 'image': { const q = poseAt(c, frame - layer.start); return { x: q.x - q.width / 2, y: q.y - q.height / 2, width: q.width, height: q.height }; }
+    case 'puppet': { const set = c.set && project.sets?.find((s) => s.id === c.set); return set ? boxAt(c, set, Math.max(0, frame - layer.start)) : { x: -c.width / 2, y: -c.height / 2, width: c.width, height: c.height }; }
     case 'number': { const w = Math.max(numberText(c, c.from).length, numberText(c, c.to).length) * c.size * 0.58; return { x: c.align === 'center' ? -w / 2 : c.align === 'left' ? 0 : -w, y: -c.size * 0.6, width: w, height: c.size * 1.2 }; }
     default: return { x: -c.width / 2, y: -c.height / 2, width: c.width, height: c.height };
   }

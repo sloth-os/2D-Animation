@@ -6,6 +6,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { Headless } from '../server/headless.ts';
 import { newAsset } from '../src/engine/defaults.ts';
 import { checkFilm } from '../src/engine/check.ts';
+import { layerCorners } from '../src/engine/render.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
 import { laid, turnFrom, viewFor, wearAt, wearFrom, yawAt, type CastSet, type TurnKey, type WearKey } from '../src/engine/rig/set.ts';
 import { isUsed, swapAsset } from '../src/state/swap.ts';
@@ -63,6 +64,8 @@ it('plays a set: it turns its back, and its head and hands change with what it d
   const at = async (s: number) => ({ front: await count(s * 24, BLUE), back: await count(s * 24, RED), open: await count(s * 24, GREEN), fist: await count(s * 24, YELLOW), laugh: await count(s * 24, PINK) });
   const a = await at(0.5), b = await at(1.6), c = await at(2.7), d = await at(3.6); expect(a.front).toBeGreaterThan(1500); expect(a.back + a.open + a.fist + a.laugh).toBeLessThan(60);
   expect(b.back).toBeGreaterThan(1500); expect(b.front).toBeLessThan(60); expect(c.front).toBeGreaterThan(1500); expect(c.open).toBeGreaterThan(80); expect(d.open).toBeLessThan(30); expect(d.fist).toBeGreaterThan(80); expect(d.laugh).toBeGreaterThan(80);
+  // The frame round it holds the whole figure, from the ears to the feet.
+  const corners = layerCorners(h.store.project, h.store.project.scenes[0], h.store.project.scenes[0].layers.find((l) => l.name === 'Bear')!, 12)!; expect(corners[0][1]).toBeLessThan(110); expect(Math.abs(corners[2][1] - 690)).toBeLessThan(12);
   const layer = (await t('get_scene', { scene: 1 })).layers.find((l: { name: string }) => l.name === 'Bear'); expect(JSON.stringify(layer)).toContain('"set":"Bear"'); expect(JSON.stringify(layer)).toContain('"left_hand":"fist"');
 }, 60_000);
 it('says what is wrong, instead of drawing something else', async () => {
