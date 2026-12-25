@@ -24,7 +24,7 @@ export function figures({ data, width: w, height: h }: Pixels): number[][] {
 }
 /** The figure that most likely stands whole, and is no close-up of a face: large, and much taller than wide. */
 export function wholeOne(all: number[][], width: number): number {
-  const worth = all.map((dots) => { let l = 1e9, r = 0, t = 1e9, b = 0; for (const i of dots) { const x = i % width, y = (i / width) | 0; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return Math.sqrt(dots.length) * Math.min(2.5, (b + 1 - t) / (r + 1 - l)); }); return worth.indexOf(Math.max(...worth));
+  const worth = all.map((dots) => { let l = 1e9, r = 0, t = 1e9, b = 0; for (const i of dots) { const x = i % width, y = (i / width) | 0; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return Math.sqrt(dots.length) * Math.min(3, (b + 1 - t) / (r + 1 - l)) ** 1.5; }); return worth.indexOf(Math.max(...worth));
 }
 /** Clears everything but one figure, and says where it is, with a little room around it. */
 export function onlyFigure(p: Pixels, dots: number[]): { x: number; y: number; width: number; height: number } {
