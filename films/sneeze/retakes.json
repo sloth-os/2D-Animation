@@ -1,6 +1,6 @@
 {
  "run": 51759804797,
- "round": 1,
+ "round": 2, "stop": true,
  "takes": { "pose-2": 1 },
  "sheets": {
   "2": [
