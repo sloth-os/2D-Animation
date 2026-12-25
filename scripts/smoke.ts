@@ -49,7 +49,9 @@ try {
       await page.waitForTimeout(1500); await page.reload(); await pill('1 waiting'); server = await start(); await pill('On server'); if (await names() !== before + 1) throw new Error('The picture did not reach the server.'); console.log('Material waits out an outage and reaches the server.');
       // The browser loses its copy, and the film gets it back.
       await page.evaluate(() => new Promise<void>((done, no) => { const open = indexedDB.open('2d-animation-studio'); open.onsuccess = () => { const tx = open.result.transaction('blobs', 'readwrite'); tx.objectStore('blobs').clear(); tx.oncomplete = () => { open.result.close(); done(); }; tx.onerror = () => no(tx.error); }; }));
-      await page.reload(); await page.getByRole('tab', { name: 'Material' }).click(); await page.locator('.tile img').first().waitFor({ timeout: 30_000 }); await page.waitForTimeout(1500); if (await page.getByText('Missing', { exact: true }).count()) throw new Error('Material did not come back from the server.'); console.log('Material comes back from the server.');
+      // Slowly, so that the list is on the screen long before the pictures are.
+      await page.route('**/dav-out/**', async (r) => { if (r.request().method() === 'GET') await new Promise((f) => setTimeout(f, 2000)); await r.continue(); });
+      await page.reload(); await page.getByRole('tab', { name: 'Material' }).click(); await page.waitForFunction(() => { const t = [...document.querySelectorAll('.tile')]; return t.length > 3 && t.every((x) => x.querySelector('img')); }, null, { timeout: 30_000 }); await page.unroute('**/dav-out/**'); if (await page.getByText('Missing', { exact: true }).count()) throw new Error('Material did not come back from the server.'); console.log('Material comes back from the server.');
       await page.getByRole('button', { name: 'Settings', exact: true }).click(); await d.getByLabel('Save it').selectOption('browser'); await d.getByRole('button', { name: 'Use this browser' }).click(); await d.getByText('are on the server').waitFor({ state: 'detached' }); await d.getByRole('button', { name: 'Close' }).click();
     } finally { server.kill(); }
   }

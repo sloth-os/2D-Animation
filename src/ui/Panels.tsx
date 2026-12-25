@@ -94,8 +94,8 @@ function Files() {
   </div>;
 }
 function AssetTile({ asset }: { asset: Asset }) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => { let live = true; if (asset.kind !== 'audio') void studio.media.url(asset.id).then((u) => live && setUrl(u)).catch(() => {}); return () => { live = false; }; }, [asset.id]);
+  const [url, setUrl] = useState<string | null>(null), here = studio.media.has(asset.id);
+  useEffect(() => { let live = true; if (asset.kind !== 'audio') void studio.media.url(asset.id).then((u) => live && setUrl(u)).catch(() => {}); return () => { live = false; }; }, [asset.id, here]);
   const from = { imported: 'Imported', recorded: 'Recorded', gateway: `Made by mm-gateway${asset.provenance.model ? ` with ${asset.provenance.model}` : ''}`, rendered: 'Rendered' }[asset.provenance.origin];
   return <button type="button" class="tile" title={`${asset.name}\n${from}${asset.provenance.prompt ? `\n“${asset.provenance.prompt.slice(0, 200)}”` : ''}\nClick to place it in this scene`} onClick={() => studio.placeAsset(asset)}>
     {asset.kind === 'image' && url ? <img src={url} alt="" loading="lazy" /> : asset.kind === 'video' && url ? <video src={url} muted preload="metadata" /> : <span class="ph"><Icon name={asset.kind === 'audio' ? 'sound' : 'image'} size={24} /></span>}

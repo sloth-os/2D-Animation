@@ -68,9 +68,11 @@ export class Media implements Resources {
 
   /** How many pictures and videos can be drawn now: a preview made with fewer is out of date. */
   get pictures() { return this.images.size + this.videos.size; }
+  /** Is this material here and decoded? It can come later, from the server. */
+  has(id: string) { return this.images.has(id) || this.sounds.has(id) || this.videos.has(id); }
   async load(project: Project) { await Promise.all(project.assets.map((a) => this.ensure(a))); }
   ensure(asset: Asset): Promise<void> {
-    if (this.images.has(asset.id) || this.sounds.has(asset.id) || this.videos.has(asset.id)) return Promise.resolve();
+    if (this.has(asset.id)) return Promise.resolve();
     let work = this.loading.get(asset.id);
     if (!work) {
       work = (async () => {
