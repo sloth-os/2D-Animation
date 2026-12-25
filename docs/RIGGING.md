@@ -105,6 +105,7 @@ What goes wrong, so that you know where to look:
 - **Very short legs** cannot take long steps.
 - **Animals on four legs** are not known to the model.
 - **It cannot turn round.** Going the other way it is mirrored, scarf and patch included.
+- **Older films:** a figure that was brought to life before faces were known gets a *Find the face* button, and `act_face` looks for the face by itself.
 - **Faces:** 57 figures were cut from the sheets of two films, and 44 of them show both eyes. The face is found right in 33. In 4 something has to be moved a little, such as one eye or the nose. In 7 it is missed or wrong: small goats with sleepy eyes, one hedgehog, and a panda with snow on his head. We improved the search on these same figures, so expect a little less on others. In profile and from behind it finds none, as it should. **Fix the skeleton** shows the rings to drag, and **Mark the face** starts them by hand.
 - **A head turned far** shows what was never drawn: the far cheek is stretched and an ear does not come out from behind. Up to about 25 degrees looks best.
 - **Glasses** bend with the face, since they are part of the same drawing.
