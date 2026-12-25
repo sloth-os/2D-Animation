@@ -12,6 +12,10 @@ export interface PoseFiles { json(): Promise<unknown>; weights(): Promise<ArrayB
 export interface View { x: number; y: number; width: number; height: number; flip?: boolean }
 
 const MIRROR = [0, 2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15];
+/** Is there a real graphics card? Where the processor only plays one, it finds joints faster without. */
+function drawsFast(): boolean {
+  try { const g = document.createElement('canvas').getContext('webgl2'), info = g?.getExtension('WEBGL_debug_renderer_info'); if (!g) return false; const name = String(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name); } catch { return false; }
+}
 export class PoseModel {
   readonly backend: string; private tf: typeof import('@tensorflow/tfjs-core'); private model: GraphModel;
   private constructor(tf: typeof import('@tensorflow/tfjs-core'), model: GraphModel) { this.tf = tf; this.model = model; this.backend = tf.getBackend(); }
@@ -20,7 +24,7 @@ export class PoseModel {
     const [tf, { loadGraphModel }, { setWasmPaths }] = await Promise.all([import('@tensorflow/tfjs-core'), import('@tensorflow/tfjs-converter'), import('@tensorflow/tfjs-backend-wasm')]);
     let ready = false;
     // The graphics card is several times faster, which counts for videos. Where there is none, the processor does it.
-    if (graphics) try { await import('@tensorflow/tfjs-backend-webgl'); ready = await tf.setBackend('webgl'); if (ready) await tf.ready(); } catch { ready = false; }
+    if (graphics && drawsFast()) try { await import('@tensorflow/tfjs-backend-webgl'); ready = await tf.setBackend('webgl'); if (ready) await tf.ready(); } catch { ready = false; }
     if (!ready) { setWasmPaths(files.wasm as string); if (!(await tf.setBackend('wasm'))) throw new Error('This browser cannot run the pose model.'); await tf.ready(); }
     const [json, weightData] = await Promise.all([files.json() as Promise<{ modelTopology: object; weightsManifest: { weights: never[] }[]; format: string; signature: object }>, files.weights()]);
     return new PoseModel(tf, await loadGraphModel({ load: async () => ({ modelTopology: json.modelTopology, weightSpecs: json.weightsManifest.flatMap((w) => w.weights), weightData, format: json.format, signature: json.signature }) as never }));

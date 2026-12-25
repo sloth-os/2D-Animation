@@ -60,7 +60,7 @@ export const puppetTools: Tool[] = [
             // Constant speed keeps the feet in step with the ground.
             setKey(l.transform.x, frame, from, 'linear'); setKey(l.transform.x, frame + frames, q.move_to_x, 'linear'); arrives.push(sec(frame + frames, fps));
             const drawn = c.rig.facing === 'front' ? 0 : c.rig.facing === 'right' ? 1 : -1, way = Math.sign(q.move_to_x - from), now = sample(l.transform.scaleX, frame); if (drawn && way && way * drawn !== Math.sign(now)) { if (frame <= l.start) setValue(l.transform.scaleX, frame, -now, false); else { setKey(l.transform.scaleX, Math.max(0, frame - 1), now, 'hold'); setKey(l.transform.scaleX, frame, -now, 'hold'); } }
-            if (act) put(c.acts, { frame: own, act, strength: q.strength ?? 1, speed: Math.round(speed * 100) / 100 }); const next = cues[cues.indexOf(q) + 1]; if (!next || next.at * fps > frame + frames) put(c.acts, { frame: own + frames, act: 'breathe', strength: 1, speed: 1 });
+            if (act) put(c.acts, { frame: own, act, strength: q.strength ?? 1, speed: Math.round(speed * 100) / 100 }); const next = cues[cues.indexOf(q) + 1]; if (frame + frames < s.duration && (!next || next.at * fps > frame + frames)) put(c.acts, { frame: own + frames, act: 'breathe', strength: 1, speed: 1 });
           } else if (act) put(c.acts, { frame: own, act, strength: q.strength ?? 1, speed });
         }
         if (c.acts[0]?.frame) c.acts.unshift({ frame: 0, act: 'breathe', strength: 1, speed: 1 });
