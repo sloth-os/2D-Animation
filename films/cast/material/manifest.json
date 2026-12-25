@@ -106,5 +106,14 @@
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.048,
   "asked": "Picture 1 shows a room. Paint exactly the same room from the same camera, with everything in the same place, but now the fir tree is decorated: many small burning candles, straw stars, red apples, glass baubles, paper chains; the room glows golden, small lights are mirrored everywhere. The very top of the tree is bare"
+ },
+ "roise": {
+  "file": "roise.webp",
+  "mime": "image/webp",
+  "hash": "ecae304ef26a",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.048,
+  "asked": "Character model sheet on a perfectly even, flat, pure magenta background (#FF00FF) with nothing else on it: no floor, no shadow, no frame. Picture 1 shows both characters of the film. Draw only the small one: ROISE, a small, quick giant panda half as tall as SAMMY, shaped like a triangle, with a pointed tuft of fur, large bright hazel eyes and big paws, cream-white and warm charcoal-brown fur, wearing a mustard-yellow duffel coat that is too long, with wooden toggles, and a teal knitted bobble hat with one ear sticking out through it. Three times the same character: full body from the side running to the right, full body from the back, and one large close-up of the delighted face from three-quarters"
  }
 }
