@@ -27,7 +27,7 @@ const tidy = (v: number, by = 100) => Math.round(v * by) / by;
 /** A square to steer two things at once, as with a joystick. */
 function Pad({ label, x, y, onChange }: { label: string; x: number; y: number; onChange: (x: number, y: number) => void }) {
   const held = (v: number) => Math.max(-1, Math.min(1, v)), take = (el: SVGSVGElement, e: { clientX: number; clientY: number }) => { const b = el.getBoundingClientRect(); onChange(held(((e.clientX - b.left) / b.width) * 2.3 - 1.15), held(((e.clientY - b.top) / b.height) * 2.3 - 1.15)); };
-  return <div class="pad"><span>{label}</span><svg viewBox="-1.15 -1.15 2.3 2.3" tabIndex={0} role="application" aria-label={`${label}: drag, or use the arrow keys`} onDblClick={() => onChange(0, 0)} onPointerDown={(e) => { const el = e.currentTarget; take(el, e); drag(e, (_x, _y, m) => take(el, m)); }}
+  return <div class="pad"><span>{label}</span><svg viewBox="-1.15 -1.15 2.3 2.3" tabIndex={0} role="application" aria-label={`${label}: drag, or use the arrow keys`} onDblClick={() => onChange(0, 0)} onPointerDown={(e) => { const el = e.currentTarget; el.focus(); take(el, e); drag(e, (_x, _y, m) => take(el, m)); }}
     onKeyDown={(e) => { const [a, b] = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key] ?? []; if (a === undefined) return; e.preventDefault(); e.stopPropagation(); onChange(held(tidy(x + a)), held(tidy(y + b!))); }}>
     <rect x="-1.1" y="-1.1" width="2.2" height="2.2" rx="0.25" /><path d="M-1 0h2M0 -1v2" /><circle cx={x} cy={y} r="0.17" /></svg></div>;
 }
