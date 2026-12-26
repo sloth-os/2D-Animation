@@ -214,11 +214,14 @@ function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, fra
   ctx.restore();
 }
 
+/** Whether the camera jumps to another view after one moment and up to another. */
+const cutBetween = (c: Scene['camera'], from: number, to: number) => [c.x, c.y, c.zoom].some((a) => a.keys.some((k, i) => i > 0 && k.frame > from && k.frame <= to && a.keys[i - 1].ease === 'hold'));
+
 /** Draws what moves as a shutter sees it: many times along its way since the last moment, each time a little. False when nothing moves. */
 function sweep(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions, alpha: number, p: Pose, scale: number, w: number, h: number) {
   const scene = project.scenes[index], b = contentBox(project, layer, frame), from = Math.max(layer.start, 0, frame - layer.shutter!); if (!b || from >= frame) return false;
   const at = (f: number) => multiply([scale, 0, 0, scale, p.dx * scale, p.dy * scale], layerMatrix(project, scene, layer, f, options.ignoreCamera)), corners = (m: Matrix) => [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => apply(m, x, y)), now = corners(at(frame)), then = corners(at(from)), far = Math.max(...now.map(([x, y], i) => Math.hypot(x - then[i][0], y - then[i][1])));
-  if (far < 3 * scale) return false;
+  if (far < 3 * scale || (!options.ignoreCamera && cutBetween(scene.camera, from, frame))) return false;
   const n = Math.round(clamp(far / (7 * scale), 4, 22)), one = res.createCanvas(w, h), all = res.createCanvas(w, h); all.ctx.globalCompositeOperation = 'lighter'; all.ctx.globalAlpha = 1 / n;
   for (let i = 0; i < n; i++) { one.ctx.setTransform(1, 0, 0, 1, 0, 0); one.ctx.clearRect(0, 0, w, h); one.ctx.setTransform(...at(lerp(from, frame, (i + 1) / n))); drawContent(one.ctx, project, index, layer, frame, res, p, options); all.ctx.drawImage(one.canvas, 0, 0); }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = layer.blend === 'normal' ? 'source-over' : layer.blend; ctx.drawImage(all.canvas, 0, 0); ctx.restore(); return true;

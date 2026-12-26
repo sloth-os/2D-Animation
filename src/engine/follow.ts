@@ -13,16 +13,18 @@ export type Closeness = (typeof CLOSENESS)[number];
 /** How much of the height of the picture the figures fill, how much of them is looked at, from the top, and how near the camera goes at most. */
 const HOW: Record<Closeness, { fill: number; part: number; most: number }> = { wide: { fill: 0.56, part: 1, most: 1.3 }, medium: { fill: 0.74, part: 1, most: 1.7 }, close: { fill: 0.72, part: 0.6, most: 2.4 } };
 
-interface Box { l: number; t: number; r: number; b: number }
+export interface Box { l: number; t: number; r: number; b: number }
 export interface View { x: number; y: number; zoom: number }
-const join = (all: Box[]): Box => ({ l: Math.min(...all.map((q) => q.l)), t: Math.min(...all.map((q) => q.t)), r: Math.max(...all.map((q) => q.r)), b: Math.max(...all.map((q) => q.b)) });
-const boxOf = (project: Project, scene: Scene, l: Layer, frame: number): Box | null => { const c = layerCorners(project, scene, l, frame, true); return c && { l: Math.min(...c.map((p) => p[0])), r: Math.max(...c.map((p) => p[0])), t: Math.min(...c.map((p) => p[1])), b: Math.max(...c.map((p) => p[1])) }; };
+export const join = (all: Box[]): Box => ({ l: Math.min(...all.map((q) => q.l)), t: Math.min(...all.map((q) => q.t)), r: Math.max(...all.map((q) => q.r)), b: Math.max(...all.map((q) => q.b)) });
+export const boxOf = (project: Project, scene: Scene, l: Layer, frame: number): Box | null => { const c = layerCorners(project, scene, l, frame, true); return c && { l: Math.min(...c.map((p) => p[0])), r: Math.max(...c.map((p) => p[0])), t: Math.min(...c.map((p) => p[1])), b: Math.max(...c.map((p) => p[1])) }; };
 /** What reaches from edge to edge of the picture has to go on doing so: the camera must not find its end. */
-interface Wall { near: number; across: boolean; from: number; to: number; size: number }
-function walls(project: Project, scene: Scene, frame: number): Wall[] {
-  const { width: W, height: H } = project, out: Wall[] = []; for (const l of scene.layers) {
+export interface Wall { near: number; across: boolean; from: number; to: number; size: number }
+export function walls(project: Project, scene: Scene, frame: number): Wall[] {
+  const { width: W, height: H } = project, out: Wall[] = [];
+  // What lies just beside the picture was meant to be cut off: a painted set often ends in an uneven rim.
+  const lo = (v: number, size: number) => (v > -size * 0.06 ? 0 : v), hi = (v: number, size: number) => (v < size * 1.06 ? size : v); for (const l of scene.layers) {
     const near = 1 - clamp(l.depth, -2, 1); if (l.pinned || !near || !isShown(l, frame) || l.held?.keys.length || canHold(l) || !contentBox(project, l, frame)) continue; const b = boxOf(project, scene, l, frame)!;
-    if (b.l <= 1 && b.r >= W - 1) out.push({ near, across: true, from: b.l, to: b.r, size: W }); if (b.t <= 1 && b.b >= H - 1) out.push({ near, across: false, from: b.t, to: b.b, size: H });
+    if (b.l <= 1 && b.r >= W - 1) out.push({ near, across: true, from: lo(b.l, W), to: hi(b.r, W), size: W }); if (b.t <= 1 && b.b >= H - 1) out.push({ near, across: false, from: lo(b.t, H), to: hi(b.b, H), size: H });
   } return out;
 }
 /** The nearest view to the one that is wanted that shows no edge. */
@@ -32,7 +34,7 @@ export function within(v: View, all: Wall[]): View {
   const W = all.find((w) => w.across)?.size ?? 0, H = all.find((w) => !w.across)?.size ?? 0; return { x: W ? range(true, v.x, W) : v.x, y: H ? range(false, v.y, H) : v.y, zoom };
 }
 
-export interface Followed { /** Whom it follows. */ who: Layer[]; stays: { from: number; to: number; view: View; who: string[]; /** It leaves for the next one at an even pace. */ even?: boolean }[] }
+export interface Followed { /** Whom it follows. */ who: Layer[]; stays: { from: number; to: number; view: View; who: string[]; /** It leaves for the next one at an even pace. */ even?: boolean; /** The view it has reached when it leaves, in a slow push. */ end?: View }[]; /** From one to the next it jumps. */ cuts?: boolean }
 /** Works out where the camera is over a stretch of a scene. Without names it follows whoever does something. */
 export function followed(project: Project, scene: Scene, { who = [], close = 'medium', from = 0, to = scene.duration, opens = true }: { who?: Layer[]; close?: Closeness; from?: number; to?: number; /** It begins with a view of the whole place. */ opens?: boolean }): Followed | null {
   const fps = project.fps, { width: W, height: H } = project, how = HOW[close], step = Math.max(1, Math.round(fps / 6)), all = who.length ? who : scene.layers.filter((l) => l.visible && canHold(l)); if (!all.length || to - from < 2) return null;

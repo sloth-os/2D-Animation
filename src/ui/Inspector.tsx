@@ -55,9 +55,10 @@ function CameraPanel() {
 const NEAR: Record<Closeness, string> = { wide: 'Far', medium: 'Middle', close: 'Close' };
 /** The camera follows whoever does something, or one figure. Pressing it again works it out anew. */
 function FollowRow() {
-  const s = useStudio(), [who, setWho] = useState(''), all = s.scene.layers.filter(canHold); if (!all.length) return null; const one = all.find((l) => l.id === who);
+  const s = useStudio(), [who, setWho] = useState(''), [cuts, setCuts] = useState(false), all = s.scene.layers.filter(canHold); if (!all.length) return null; const one = all.find((l) => l.id === who);
   return <div class="follow"><Select label="Follow" value={one?.id ?? ''} options={[{ id: '', name: 'Whoever does something' }, ...all.map((l) => ({ id: l.id, name: l.name }))]} onChange={setWho} />
-    <div class="row-buttons">{CLOSENESS.map((c) => <Button key={c} onClick={() => void tool('follow_with_camera', { scene: s.scene.id, close: c, ...(one && { who: [one.id] }) })}>{NEAR[c]}</Button>)}</div>
+    <Select label="From one view to the next" value={cuts ? 'cut' : 'move'} options={[{ id: 'move', name: 'It moves there' }, { id: 'cut', name: 'It cuts, as in a film with talk' }]} onChange={(v) => setCuts(v === 'cut')} />
+    <div class="row-buttons">{CLOSENESS.map((c) => <Button key={c} onClick={() => void tool('follow_with_camera', { scene: s.scene.id, close: c, cuts, ...(one && { who: [one.id] }) })}>{NEAR[c]}</Button>)}</div>
     <p class="hint">Sets the camera for the whole scene. When somebody walks elsewhere later, press it again.</p></div>;
 }
 function EaseRow({ keys, onChange }: { keys: { frame: number; ease: Ease }[]; onChange: (e: Ease) => void }) {
