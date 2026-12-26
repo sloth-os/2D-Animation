@@ -2,7 +2,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Headless } from '../server/headless.ts';
 import { checkFilm } from '../src/engine/check.ts';
 import { figureAt, heldAt, holderOf, isBusy } from '../src/engine/hold.ts';
@@ -71,6 +71,36 @@ it('is saved, copied with its scene, and keeps its time at another frame rate', 
   const bad = sanitize({ ...JSON.parse(JSON.stringify(h.store.project)), scenes: [{ layers: [{ content: { type: 'shape' }, held: { grip: ['x'], turn: 'spin', keys: [{ frame: -4, by: 7, hand: 'foot', way: 'up' }] } }] }] }).scenes[0].layers[0].held!; expect(bad).toEqual({ grip: [0.5, 0.5], turn: 'level', keys: [{ frame: 0, over: 0, by: null, hand: 'right', way: 'front' }] });
   // Without its figure nobody holds it, and it lies where it lay.
   await t('delete_layer', { scene: 1, layer: 'Ann' }); expect(middle('Box', 50)).toEqual([560, 480]); expect(checkFilm(h.store.project).some((i) => /Nobody holds "Box"/.test(i.text))).toBe(true); h.store.undo();
+});
+
+describe('walking up to things', () => {
+  const xs = (name: string) => layer(name).transform.x.keys.map((k) => [k.frame, Math.round(k.value)]), acts = (name: string) => (layer(name).content as { acts: { frame: number; act: string }[] }).acts.map((a) => [a.frame, a.act]);
+  const still = () => h.store.update('Stand still', (d) => { for (const [name, x] of [['Ann', 400], ['Bob', 760]] as const) { const l = d.scenes[0].layers.find((q) => q.name === name)!; l.transform.x = { value: x, keys: [] }; l.transform.scaleX = { value: Math.abs(l.transform.scaleX.value), keys: [] }; if (l.content.type === 'puppet') l.content.acts = [{ frame: 0, act: 'breathe', strength: 1, speed: 1 }]; } }); beforeEach(still); afterEach(still);
+  it('goes to a thing that is too far away, is there in time, and takes it without a jump', async () => {
+    await t('update_layer', { scene: 1, layer: 'Box', x: 1050, y: 730 }); const r = await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 4, by: 'Ann', walks: 'taker', takes: 0.6 }] }); expect(r.warnings).toBeUndefined(); expect(r.holds[0].at).toBe(4);
+    const [[from, was], [to, x]] = xs('Ann'); expect(was).toBe(400); expect(x).toBeGreaterThan(700); expect(x).toBeLessThan(1050); expect(to).toBeLessThanOrEqual(4 * 24 - 14); expect(from).toBeGreaterThanOrEqual(0); expect(acts('Ann')).toEqual([[0, 'breathe'], [from, expect.stringMatching(/walk|run/)], [to, 'breathe']].filter(([f], i) => i || f !== from));
+    expect(heldAt(h.store.project, scene(), layer('Box'), 97)!.miss).toBeLessThan(3); let most = 0; for (let f = 80; f < 143; f++) most = Math.max(most, far(middle('Box', f), middle('Box', f - 1))); expect(most).toBeLessThan(60);
+    // One undo takes back the walk and the hold together.
+    h.store.undo(); expect(xs('Ann')).toEqual([]); expect(layer('Box').held).toBeUndefined();
+  });
+  it('stays where it stands when it can reach the thing', async () => { await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 2, by: 'Ann', walks: 'taker' }] }); expect(xs('Ann')).toEqual([]); });
+  it('brings a thing to somebody, or is visited for it, and goes where it is put down', async () => {
+    await t('update_layer', { scene: 1, layer: 'Bob', x: 1100 }); const r = await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', hand: 'left' }, { at: 2.6, by: 'Bob', walks: 'giver' }, { at: 5.4, by: 'nobody', to_x: 720, to_y: 730, walks: 'giver', takes: 0.5 }] }); expect(r.warnings).toBeUndefined();
+    expect(xs('Ann').at(-1)![1]).toBeGreaterThan(600); expect(xs('Bob')[0][1]).toBe(1100); expect(xs('Bob')[0][0]).toBeGreaterThanOrEqual(Math.round(2.6 * 24)); expect(xs('Bob').at(-1)![1]).toBeLessThan(1000); expect(middle('Box', 143)).toEqual([720, 730]); still();
+    await t('update_layer', { scene: 1, layer: 'Bob', x: 1100 }); await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', hand: 'left' }, { at: 3, by: 'Bob', walks: 'taker' }] }); expect(xs('Ann')).toEqual([]); expect(xs('Bob').at(-1)![1]).toBeLessThan(900);
+  });
+  it('takes it later when there is no time, moves what follows, and says so', async () => {
+    await t('update_layer', { scene: 1, layer: 'Box', x: 1050, y: 730 }); const r = await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0.5, by: 'Ann', walks: 'taker', takes: 0.4 }, { at: 0.8, by: 'Ann', way: 'high' }] }); expect(r.warnings[0]).toMatch(/Ann.*before/); expect(r.holds[0].at).toBeGreaterThan(1); expect(r.holds[1].at).toBeGreaterThan(r.holds[0].at);
+    await t('update_layer', { scene: 1, layer: 'Box', x: 90000 }); expect((await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 1, by: 'Ann', walks: 'taker' }] })).warnings.join(' ')).toMatch(/too late/); still(); expect((await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Ann', walks: 'taker' }] })).warnings.join(' ')).toMatch(/from the start/);
+  });
+  it('sets out after its last way, and what comes later starts from the new place', async () => {
+    await t('animate', { scene: 1, layer: 'Ann', keys: [{ at: 0, x: 300, ease: 'linear' }, { at: 1, x: 400 }, { at: 5, x: 400, ease: 'linear' }, { at: 5.8, x: 500 }] }); await t('update_layer', { scene: 1, layer: 'Box', x: 1050, y: 730 }); await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 4, by: 'Ann', walks: 'taker' }] });
+    const all = xs('Ann'), there = all.find(([f]) => f > 24 && f < 96 && f !== all[2][0])!; expect(all[2][0]).toBeGreaterThanOrEqual(24); expect(all.find(([f]) => f === 120)![1]).toBe(there[1]); expect(all.at(-1)).toEqual([139, 500]);
+  });
+  it('turns to it: a drawing from the side is flipped, and a character of the library too', async () => {
+    await t('add_character', { name: 'Wim', species: 'person' }); await t('place_character', { scene: 1, character: 'Wim', x: 900, y: 770, facing: 'right' }); await t('update_layer', { scene: 1, layer: 'Box', x: 420, y: 730 }); const r = await t('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 4, by: 'Wim', walks: 'taker', takes: 0.6 }] }); expect(r.warnings).toBeUndefined();
+    const l = layer('Wim'), sx = (f: number) => Math.sign(layerMatrix(h.store.project, scene(), l, f)[0]); expect([sx(0), sx(90)]).toEqual([1, -1]); expect(l.transform.x.keys.at(-1)!.value).toBeGreaterThan(420); expect((l.content as { actions: { action: string }[] }).actions.map((a) => a.action)).toEqual(['idle', 'walk', 'idle']); expect(heldAt(h.store.project, scene(), layer('Box'), 97)!.miss).toBeLessThan(3); await t('delete_layer', { scene: 1, layer: 'Wim' });
+  });
 });
 
 describe('the characters of the library', () => {

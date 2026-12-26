@@ -1,8 +1,8 @@
 import type { Draft } from 'immer';
 import { sample, setKey, setValue } from '../engine/anim.ts';
 import { cutOut } from '../engine/cutout.ts';
-
-import { dist, JOINTS, LIMBS, tall, type Dab, type Joint, type Point, type Rig } from '../engine/rig/bones.ts';
+import { pace } from '../engine/go.ts';
+import { JOINTS, LIMBS, type Dab, type Joint, type Point, type Rig } from '../engine/rig/bones.ts';
 import { LOOK_LIMITS, MOODS, PLAIN, type FaceKey, type Look, type Mood } from '../engine/rig/look.ts';
 import { ACTS, type PoseKey } from '../engine/rig/move.ts';
 import { BONES } from '../engine/rig/parts.ts';
@@ -27,9 +27,6 @@ const says = (r: Rig) => ({ kind: r.kind, facing: r.facing, sure: r.sure, joints
 async function lookForFace(h: Parameters<Tool['run']>[1], scene: string, layer: Layer): Promise<Puppet> {
   const c = puppetOf(layer), rig = withFace(c.rig, await (h.rigging ?? fail('Pictures cannot be read here.')).pixels(c.assetId)); h.store.update(`Look for the face of ${layer.name}`, (d) => { const l = inLayer(d, scene, layer.id).content; if (l.type === 'puppet') l.rig = rig as Draft<Rig>; }); return puppetOf(findLayer(findScene(h.store.project, scene), layer.id));
 }
-
-/** The way a puppet walks: how far it gets in a second at its usual pace, in pixels of the film. */
-export function pace(c: Puppet, act: string, scale: number) { const J = c.rig.joints, leg = (dist(J.leftHip, J.leftFoot) + dist(J.rightHip, J.rightFoot)) / 2, run = act === 'run', k = (c.width / c.rig.size[0]) * scale; return Math.max(20, Math.min(leg, tall(c.rig) * 0.5) * k * (run ? (0.62 * 1.45) / 0.4 : (0.42 * 0.95) / 0.6)); }
 
 export const puppetTools: Tool[] = [
   tool({

@@ -3,6 +3,7 @@ import { anim, clamp, sample, setKey } from '../engine/anim.ts';
 import { checkFilm } from '../engine/check.ts';
 import { cutOut } from '../engine/cutout.ts';
 import { newCharacter, newClip, newLayer, newScene, newShape, newText, uid } from '../engine/defaults.ts';
+import { face } from '../engine/go.ts';
 import { filmLength, overlap, spans } from '../engine/film.ts';
 import { mouthFromAudio, mouthFromText, speechSeconds } from '../engine/lipsync.ts';
 import { isCued } from '../engine/motion/cues.ts';
@@ -568,13 +569,6 @@ export const filmTools: Tool[] = [
   }),
 ];
 
-/** Turn a puppet around at a frame with a hold key on its horizontal scale. */
-function face(layer: Draft<Layer>, base: 'left' | 'right', facing: 'left' | 'right', frame: number) {
-  const x = layer.transform.scaleX, size = Math.abs(sample(x, frame)) || 1;
-  if (!x.keys.length) setKey(x, layer.start, x.value, 'hold');
-  for (const k of x.keys) if (k.frame < frame) k.ease = 'hold';
-  setKey(x, frame, facing === base ? size : -size, 'hold');
-}
 export function mediaLayer(p: Project, m: Project['assets'][number], a: { x?: number; y?: number; width?: number; height?: number; fill_picture?: boolean } = {}): Layer {
   const w = m.width || 640, h = m.height || 360, fit = a.fill_picture ? Math.max(p.width / w, p.height / h) : Math.min(1, (p.width * 0.8) / w, (p.height * 0.8) / h), k = a.width ? a.width / w : a.height ? a.height / h : fit;
   const size = { width: a.width ?? Math.round(w * k), height: a.height ?? Math.round(h * k) };

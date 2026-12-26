@@ -118,7 +118,8 @@ function kept(b: Body, k: HoldKey, act: Body, high: number): Point {
 }
 
 /** How far figures go down is worked out once for each time a thing changes hands. */
-const needs = new WeakMap<Scene, { project: Project; of: Map<string, number> }>();
+type Need = { down: number; /** How far its hands are from it even so. */ short: number };
+const needs = new WeakMap<Scene, { project: Project; of: Map<string, Need> }>();
 /** Works out one moment of a scene: every figure once, and everything it holds. */
 class Moment {
   private bodies = new Map<string, Body>(); private posed = new Map<string, Body>(); project: Project; scene: Scene; frame: number;
@@ -160,18 +161,18 @@ class Moment {
   /** How far a figure bends down now: as far as the moment asks for at which a thing changes hands, and evenly on the way there and back. */
   private stoop(layer: Layer, tasks: Task[]): number {
     const f = this.at(layer); let most = 0; for (const { item, k, prev, next, w, has } of tasks) {
-      const into = comes(k, prev), over = next?.over ?? 0; if (!goesOn(prev, k)) { const near = f < k.frame ? w : into && has ? soft(1 - (f - k.frame) / into) : 0; if (near > 0.001) most = Math.max(most, near * this.need(layer, item, k.frame)); }
-      if (next && !goesOn(k, next)) { const near = f >= next.frame ? w : over ? soft(1 - (next.frame - f) / over) : 0; if (near > 0.001) most = Math.max(most, near * this.need(layer, item, next.frame)); }
+      const into = comes(k, prev), over = next?.over ?? 0; if (!goesOn(prev, k)) { const near = f < k.frame ? w : into && has ? soft(1 - (f - k.frame) / into) : 0; if (near > 0.001) most = Math.max(most, near * this.need(layer, item, k.frame).down); }
+      if (next && !goesOn(k, next)) { const near = f >= next.frame ? w : over ? soft(1 - (next.frame - f) / over) : 0; if (near > 0.001) most = Math.max(most, near * this.need(layer, item, next.frame).down); }
     } return most;
   }
   /** How far down it has to go for a thing at the frame at which it takes it or gives it away: as little as will do. */
-  private need(layer: Layer, item: Layer, frame: number): number {
+  need(layer: Layer, item: Layer, frame: number): Need {
     const kept = Object.isFrozen(this.scene) && Object.isFrozen(this.project), all = kept ? needs.get(this.scene) : undefined, key = `${layer.id} ${item.id} ${frame}`; if (all?.project === this.project && all.of.has(key)) return all.of.get(key)!;
-    const mo = new Moment(this.project, this.scene, frame), tasks = mo.tasks(layer), t = tasks.filter((x) => x.item.id === item.id).at(-1); let best = 0; if (t) {
+    const mo = new Moment(this.project, this.scene, frame), tasks = mo.tasks(layer), t = tasks.filter((x) => x.item.id === item.id).at(-1); let best = 0, least = 0; if (t) {
       const goals = mo.goals(t, layer), short = (s: number) => { const b = s ? plain(this.project, layer, frame, tasks, s) : mo.body(layer), back = invert(b.out); return Math.max(...goals.map(([l, to]) => { const p = apply(back, ...to); return Math.max(0, b.mouthed ? dist(b.actor!.to(p).mouth, p) : dist(shoulder(b, l), p) - armLength(b, l) * 1.02) * sizeOf(b.out); })); };
-      let least = short(0); if (least >= 0.5) { for (let i = 1; i <= 10 && least >= 0.5; i++) { const m = short(i / 10); if (m < least - 0.5) { best = i / 10; least = m; } } if (least < 0.5) { let lo = best - 0.1, hi = best; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (short(m) < 0.5) hi = m; else lo = m; } best = hi; } }
+      least = short(0); if (least >= 0.5) { for (let i = 1; i <= 10 && least >= 0.5; i++) { const m = short(i / 10); if (m < least - 0.5) { best = i / 10; least = m; } } if (least < 0.5) { let lo = best - 0.1, hi = best; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (short(m) < 0.5) hi = m; else lo = m; } best = hi; } }
     }
-    if (kept) { const to = all?.project === this.project ? all : { project: this.project, of: new Map<string, number>() }; to.of.set(key, best); needs.set(this.scene, to); } return best;
+    if (kept) { const to = all?.project === this.project ? all : { project: this.project, of: new Map<string, Need>() }; to.of.set(key, { down: best, short: least }); needs.set(this.scene, to); } return { down: best, short: least };
   }
   /** The figure with its arms at what it holds. */
   pose(layer: Layer): Body {
@@ -223,9 +224,14 @@ export function busyWith(project: Project, scene: Scene, layer: Layer, frame: nu
   if (!f.mouthed) for (const l of ['leftArm', 'rightArm'] as const) arms[name(l)] = [f.bones[boneOf(l, 1)].to, palmNow(f, l)]; return { arms, stoop: f.stoop ?? 0, nod: f.nod ?? [0, 0], holds: f.holds.map((h) => ({ arm: h.limb && name(h.limb), before: h.side === 'before', over: !!h.over, draw: () => draw(h.item) })) };
 }
 /** The hand of a figure that is nearest to us at a frame, and is free. What is raised or held out is seen best in the one farther off. */
-export function freeHand(project: Project, scene: Scene, layer: Layer, frame: number, item?: string, way: Carry = 'front'): Side {
-  const mo = new Moment(project, scene, frame), b = mo.body(layer), taken = mo.tasks(layer).filter((t) => t.has && t.item.id !== item).map((t) => t.k.hand), limb = (['rightArm', 'leftArm'] as const).filter((l) => !b.rig.behind.includes(l) && !b.rig.still.includes(l)), side: Side = (limb.length === 1 && way !== 'high' && way !== 'out' ? limb[0] : mainArm(b.rig)) === limbOf(b, 'left') ? 'left' : 'right', other: Side = side === 'left' ? 'right' : 'left'; const free = (s: Side) => !taken.includes(s) && !b.rig.still.includes(limbOf(b, s)); return !free(side) && free(other) ? other : side;
+export const freeHand = (...now: Parameters<typeof freeHands>): Side => freeHands(...now)[0];
+/** Both hands of a figure, the better one first, and only those that are free. When none is, the one that would be best. */
+export function freeHands(project: Project, scene: Scene, layer: Layer, frame: number, item?: string, way: Carry = 'front'): Side[] {
+  const mo = new Moment(project, scene, frame), b = mo.body(layer), taken = mo.tasks(layer).filter((t) => t.has && t.item.id !== item).map((t) => t.k.hand), limb = (['rightArm', 'leftArm'] as const).filter((l) => !b.rig.behind.includes(l) && !b.rig.still.includes(l)), side: Side = (limb.length === 1 && way !== 'high' && way !== 'out' ? limb[0] : mainArm(b.rig)) === limbOf(b, 'left') ? 'left' : 'right', other: Side = side === 'left' ? 'right' : 'left'; const free = (s: Side) => !taken.includes(s) && !b.rig.still.includes(limbOf(b, s)); const all = [side, other].filter(free); return all.length ? all : [side];
 }
+
+/** What it costs a figure to take a thing or give it away at the frame of one of its keys: how far it bends, and how far its hands still are from it. */
+export const strain = (project: Project, scene: Scene, layer: Layer, item: Layer, frame: number): Need => new Moment(project, scene, frame).need(layer, scene.layers.find((l) => l.id === item.id) ?? item, frame);
 
 /** How a thing is held when nobody says: a lantern by its ring, a mug by its handle, and what is not known in the middle. */
 export function usual(l: Layer): Held & { both?: boolean } { const own = l.content.type === 'prop' ? PROPS[l.content.kind]?.held : undefined; return { grip: own?.grip ?? [0.5, 0.5], turn: own?.turn ?? 'level', keys: [], ...(own?.both && { both: true }) }; }

@@ -17,6 +17,13 @@ export function stage(d: Director) {
       let x = place.x; const keys: Cue[] = []; for (const q of cues) if (q.move_to_x != null) { keys.push({ at: q.at, x, ease: 'linear' }, { at: (q.at as number) + (q.move_seconds as number), x: q.move_to_x }); x = q.move_to_x; } if (keys.length) await t('animate', { scene: s, layer: shade, keys });
       await t('place_set', { scene: s, set, name: set, ...place }); await t('direct_puppet', { scene: s, layer: set, cues });
     },
+    /** Lets each shade go where its figure goes, and sounds its steps, after the studio has sent figures on their way. */
+    async shades(s: string) {
+      const p = d.h.store.project, all = p.scenes.find((q) => q.id === s)!; for (const l of all.layers.filter((q) => q.content.type === 'puppet' && q.transform.x.keys.length)) {
+        await t('animate', { scene: s, layer: `Shade of ${l.name}`, keys: l.transform.x.keys.map((k) => ({ at: k.frame / p.fps, x: k.value, ease: k.ease })) });
+        for (const [i, k] of l.transform.x.keys.entries()) { const b = l.transform.x.keys[i + 1]; if (b && Math.abs(b.value - k.value) > 1) await t('add_sound', { scene: s, effect: 'footsteps', at: k.frame / p.fps, volume: 0.3, seconds: (b.frame - k.frame) / p.fps }); }
+      }
+    },
     camera: (s: string, keys: [number, number, number, number][]) => t('animate', { scene: s, layer: 'camera', keys: keys.map(([at, x, y, zoom]) => ({ at, x, y, zoom, ease: 'inOut' })) }),
     sound: (s: string, effect: string, at: number, volume = 0.5, seconds?: number) => t('add_sound', { scene: s, effect, at, volume, ...(seconds && { seconds }) }),
     /** Only what plays stays in the film. Then single frames, or the video. */
