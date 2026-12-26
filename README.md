@@ -161,6 +161,14 @@ node films/cast/hands.ts --render hands.mp4
 
 [How to use it, how it works and where it falls short](docs/HOLDING.md).
 
+### A camera that follows
+
+![The camera shows the whole place, finds Roise with the present, sees Roise off, and frames the two when the present is handed over](docs/camera.webp)
+
+`follow_with_camera`, or **Follow** in the camera's panel, works out the camera of a scene. It frames whoever walks, speaks, or takes something, stays still while they stay, and moves once when they go on. It never shows the edge of the scenery. Open **Follow that present** under **Films** to take it apart.
+
+[How to use it, how it works and where it falls short](docs/CAMERA.md).
+
 ### Light on flat drawings: The Long Red Scarf
 
 ![Pictures from the film](docs/christmas.webp)
@@ -274,7 +282,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 184 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 191 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.
@@ -288,4 +296,4 @@ The end-to-end test spends a little money each time. It takes the keys and model
 
 Not tested, for want of accounts or devices: a hosted or local language model writing a whole film or looking at one in a review, Finder and Explorer on the asset folder, Safari, Firefox, a phone, a pen and a microphone.
 
-More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [moving one drawing](docs/RIGGING.md), [character sets](docs/SETS.md), [hands that hold things](docs/HOLDING.md), [from pose to pose](docs/BETWEEN.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).
+More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [moving one drawing](docs/RIGGING.md), [character sets](docs/SETS.md), [hands that hold things](docs/HOLDING.md), [a camera that follows](docs/CAMERA.md), [from pose to pose](docs/BETWEEN.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).

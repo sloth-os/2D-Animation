@@ -64,7 +64,7 @@ Read [hold.ts](../src/engine/hold.ts), and [go.ts](../src/engine/go.ts) for the 
 
 ## Where it falls short
 
-- **The way is a straight line.** A figure walks past others and through furniture that stands between it and the object, and it does not go up or down the picture. The camera does not follow it by itself, and neither does a shade that was drawn under its feet.
+- **The way is a straight line.** A figure walks past others and through furniture that stands between it and the object, and it does not go up or down the picture. A shade that was drawn under its feet does not follow by itself. The camera does, when you [ask it to](CAMERA.md).
 - **A drawn figure squats more than it kneels.** Its legs get shorter and wider, and no knee touches the ground. Small creases can show at the collar.
 - **Ready-made characters are seen from one side.** What the far hand holds low is hidden by the body, so the near hand is taken unless you say otherwise.
 - **The fingers do not close round it.** A set shows a fist or a flat hand before it, and a single drawing its own hand.

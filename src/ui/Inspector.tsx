@@ -2,6 +2,8 @@ import type { Draft } from 'immer';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sample } from '../engine/anim.ts';
 import { checkFilm } from '../engine/check.ts';
+import { CLOSENESS, type Closeness } from '../engine/follow.ts';
+import { canHold } from '../engine/hold.ts';
 import { FONTS } from '../engine/render.ts';
 import { PROPS } from '../engine/props.ts';
 import { ACTIONS, EASES, EXPRESSIONS, TRANSFORM_PROPS, TRANSITIONS, type AudioClip, type Content, type Ease, type Layer } from '../engine/types.ts';
@@ -45,9 +47,18 @@ function CameraPanel() {
   return <section><h3>Camera</h3>
     <Check label="Show the camera’s frame" hint="See the whole set, and drag the frame to aim it" value={s.ui.showCamera} onChange={(v) => s.set({ showCamera: v })} />
     <div class="two">{row('x', 'Looks at x')}{row('y', 'Looks at y')}</div><div class="two">{row('zoom', 'Zoom', { step: 0.05, min: 0.05, max: 20, digits: 2 })}{row('rotation', 'Tilt', { suffix: '°' })}</div><div class="two">{row('shake', 'Shake', { min: 0, max: 400 })}</div>
+    <FollowRow />
     <EaseRow keys={(['x', 'y', 'zoom', 'rotation', 'shake'] as const).flatMap((k) => c[k].keys)} onChange={(ease) => editScene('Change ease', (d) => { for (const k of ['x', 'y', 'zoom', 'rotation', 'shake'] as const) for (const q of d.camera[k].keys) if (q.frame === f) q.ease = ease; })} />
     <div class="row-buttons"><Button onClick={() => void tool('animate', { scene: s.scene.id, layer: 'camera', keys: [{ at: 0, zoom: 1 }, { at: s.scene.duration / s.project.fps, zoom: 1.2 }] })}>Slow push in</Button><Button onClick={() => { const p = s.project; void tool('animate', { scene: s.scene.id, layer: 'camera', keys: [{ at: 0, x: p.width * 0.44, zoom: 1.12 }, { at: s.scene.duration / p.fps, x: p.width * 0.56, zoom: 1.12 }] }); }}>Pan across</Button><Button onClick={() => editScene('Reset camera', (d) => { const p = s.project; d.camera = { x: { value: p.width / 2, keys: [] }, y: { value: p.height / 2, keys: [] }, zoom: { value: 1, keys: [] }, rotation: { value: 0, keys: [] }, shake: { value: 0, keys: [] } }; })}>Reset</Button></div>
   </section>;
+}
+const NEAR: Record<Closeness, string> = { wide: 'From afar', medium: 'Whole figures', close: 'Close' };
+/** The camera follows whoever does something, or one figure. Pressing it again works it out anew. */
+function FollowRow() {
+  const s = useStudio(), [who, setWho] = useState(''), all = s.scene.layers.filter(canHold); if (!all.length) return null; const one = all.find((l) => l.id === who);
+  return <div class="follow"><Select label="Follow" value={one?.id ?? ''} options={[{ id: '', name: 'Whoever does something' }, ...all.map((l) => ({ id: l.id, name: l.name }))]} onChange={setWho} />
+    <div class="row-buttons">{CLOSENESS.map((c) => <Button key={c} onClick={() => void tool('follow_with_camera', { scene: s.scene.id, close: c, ...(one && { who: [one.id] }) })}>{NEAR[c]}</Button>)}</div>
+    <p class="hint">Sets the camera for the whole scene. When somebody walks elsewhere later, press it again.</p></div>;
 }
 function EaseRow({ keys, onChange }: { keys: { frame: number; ease: Ease }[]; onChange: (e: Ease) => void }) {
   const here = keys.find((k) => k.frame === studio.ui.frame);
