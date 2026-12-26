@@ -70,6 +70,7 @@ input[type=range] { accent-color: var(--accent); min-width: 0; } input[type=chec
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: end; }
 .title { display: flex; gap: 5px; align-items: flex-end; } .title .field { flex: 1; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; } .row-buttons .field { flex: 1; min-width: 100px; }
+.follow { display: grid; gap: 8px; margin: 10px 0; } .follow .hint { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; } .chips button { background: var(--raised); border: 1px solid transparent; border-radius: 99px; padding: 4px 11px; min-height: 28px; font-size: 13px; } .chips button:hover { background: var(--hover); } .chips button.on { background: #24383d; border-color: var(--mint); color: var(--mint); }
 .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
 .issues { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 13px; } .issues li { padding: 7px 9px; background: var(--raised); border-radius: 7px; } .issues .error { background: #452430; } .issues .warning { background: #43361f; }

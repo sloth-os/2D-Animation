@@ -52,7 +52,7 @@ function CameraPanel() {
     <div class="row-buttons"><Button onClick={() => void tool('animate', { scene: s.scene.id, layer: 'camera', keys: [{ at: 0, zoom: 1 }, { at: s.scene.duration / s.project.fps, zoom: 1.2 }] })}>Slow push in</Button><Button onClick={() => { const p = s.project; void tool('animate', { scene: s.scene.id, layer: 'camera', keys: [{ at: 0, x: p.width * 0.44, zoom: 1.12 }, { at: s.scene.duration / p.fps, x: p.width * 0.56, zoom: 1.12 }] }); }}>Pan across</Button><Button onClick={() => editScene('Reset camera', (d) => { const p = s.project; d.camera = { x: { value: p.width / 2, keys: [] }, y: { value: p.height / 2, keys: [] }, zoom: { value: 1, keys: [] }, rotation: { value: 0, keys: [] }, shake: { value: 0, keys: [] } }; })}>Reset</Button></div>
   </section>;
 }
-const NEAR: Record<Closeness, string> = { wide: 'From afar', medium: 'Whole figures', close: 'Close' };
+const NEAR: Record<Closeness, string> = { wide: 'Far', medium: 'Middle', close: 'Close' };
 /** The camera follows whoever does something, or one figure. Pressing it again works it out anew. */
 function FollowRow() {
   const s = useStudio(), [who, setWho] = useState(''), all = s.scene.layers.filter(canHold); if (!all.length) return null; const one = all.find((l) => l.id === who);

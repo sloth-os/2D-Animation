@@ -8,7 +8,7 @@ In [this film](../films/cast/watch.ts) the script says who does what, and how ne
 
 ## Use it
 
-In the editor, click **Camera** in the timeline, or press **C**. In the panel on the right, pick whom to **Follow**, and press **From afar**, **Whole figures** or **Close**. The camera of the whole scene is worked out at once. **Undo** takes it back.
+In the editor, click **Camera** in the timeline, or press **C**. In the panel on the right, pick whom to **Follow**, and press **Far**, **Middle** or **Close**. The camera of the whole scene is worked out at once. **Undo** takes it back.
 
 For tools and scripts:
 
