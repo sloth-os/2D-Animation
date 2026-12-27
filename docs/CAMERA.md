@@ -10,6 +10,14 @@ It can also cut from one view to the next, as an edited film does. In [this scen
 
 ![The place, Roise speaks, Sammy answers, Sammy takes the candy cane, both when Roise has it, and Roise again](camera-cuts.webp)
 
+## A second cut of a whole tale
+
+[The Town Musicians of Bremen](../films/bremen/film.ts) was made with one slow camera for each scene. [This script](../films/bremen/cut.ts) gives the same film a camera that cuts. The voices, the acting and the timing stay as they were. The rules chose about nine views in ten. The title and the concert keep their old camera, and a list of eight views in the script holds what a person chose: a rooster who fears the soup, or the window that the donkey looks through.
+
+![A rooster on a fence, a donkey at a lit window, a cat with shining eyes, a robber, the witch he thinks of, and a rooster on a roof](bremen-cuts.webp)
+
+Under **Films**, open the tale and its new cut to compare them.
+
 ## Use it
 
 In the editor, click **Camera** in the timeline, or press **C**. In the panel on the right, pick whom to **Follow**, and press **Far**, **Middle** or **Close**. Above that, choose whether it moves from one view to the next, or cuts. The camera of the whole scene is worked out at once. **Undo** takes it back.
@@ -43,20 +51,23 @@ The answer lists where the camera stays, from when until when, and on whom.
 ### When it cuts
 
 - **It opens with the place**, so that everybody knows where they are.
-- **Whoever speaks is shown from near.** Lines count, and so does a figure without lines that is directed to talk. In a line of more than five and a half seconds it looks at the listener once.
+- **Whoever speaks is shown from near.** Lines count, and so do a bark or a crow. A figure without lines that is directed to talk counts while nobody has a voice. In a line of more than five and a half seconds it looks at the listener once.
+- **While a storyteller speaks**, it goes to whom the words name. For “The cat curled up by the warm ashes. The rooster flew up to the beams.” it shows the cat, and then the rooster. It cuts where the voice rests between the sentences.
+- **Whoever turns up in the middle of a scene**, as in a thought or a dream, is looked at for almost three seconds.
 - **When something is taken or handed over**, it shows the hands, the thing and whoever is part of it. After that comes the face of the one who has it now.
-- **When somebody walks**, it shows the whole way at once.
+- **When somebody walks**, it shows the whole way at once. Where all walk on the same way for six seconds or more, it goes along with them.
 - **A cut has to be worth it.** Two views that are nearly the same become one, because a small jump looks like a mistake. No view is shorter than 1.3 seconds.
-- **Nobody is cut in two.** It tries some fifty places for the camera and takes one where the others are in the picture with their heads, or not at all. Where there is none, it shows both.
+- **Nobody is cut in two.** It tries some fifty places for the camera and takes one where the others are in the picture with their heads, or not at all. Where there is none, it shows the one who matters with whoever stands beside.
 - **Words in the place stay whole.** While a title, a chart or code stands in the scenery, it shows all of it. Text that is fixed to the picture is not touched by the camera at all.
 - **During a view** the camera creeps nearer by a few percent. A layer with motion blur is not smeared across a cut.
 
-It takes less than a tenth of a second for a scene, runs on the device, and costs nothing.
+It takes about a tenth of a second for a scene, runs on the device, and costs nothing.
 
 ## Where it falls short
 
 - **It does not notice changes.** When somebody walks elsewhere later, press the button again. That replaces what was changed by hand in the same stretch.
 - **It cuts by rules, and not by taste.** It does not hold a view for suspense or show a detail on purpose. Name a stretch and a figure for that, or move the keys.
+- **It finds a name only as it is written.** “He” or “the grey one” leads it nowhere.
 - **Figures close together leave no single view.** Then both stay in the picture while they talk.
 - **It follows figures only.** For a rolling ball or a car, set the camera by hand.
 - **It does not know the story.** A silent look that matters is not followed unless you name the figure.

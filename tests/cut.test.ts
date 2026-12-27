@@ -1,10 +1,14 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
 import { Headless } from '../server/headless.ts';
 import { sample } from '../src/engine/anim.ts';
+import { named, saidAt } from '../src/engine/cut.ts';
+import { sanitize } from '../src/engine/sanitize.ts';
 import { layerCorners } from '../src/engine/render.ts';
+import { recut, type Cameras } from '../src/sample.ts';
+import { unpackFilm } from '../src/storage/package.ts';
 import { allTools, runTool } from '../src/tools/registry.ts';
 
 let h: Headless; const run = (name: string, args: Record<string, unknown> = {}) => runTool(allTools, name, args, h), t = async (name: string, args: Record<string, unknown> = {}) => { const r = await run(name, args); if (r.isError) throw new Error(`${name}: ${r.text}`); return JSON.parse(r.text); };
@@ -42,3 +46,29 @@ it('does not smear a cut', async () => {
   await talk(); const r = await cuts(), f = Math.round(r[1].from * 24), plain = (await h.renderFrame(0, f, 640)).data; h.store.update('Blur', (d) => { for (const l of d.scenes[0].layers) if (l.name === 'Wall') l.shutter = 0.5; }); expect((await h.renderFrame(0, f, 640)).data === plain).toBe(true);
 });
 it('leaves a title whole', async () => { await talk(); await t('add_text', { scene: 1, text: 'A title', x: 640, y: 120, start: 4.2, end: 7, pinned: false }); const r = await cuts(); expect(at(r, 5.5).on).toBe('the whole place'); expect(at(r, 8).on).toEqual(['Ann']); });
+
+it('finds out whom a storyteller speaks of', () => {
+  const all = ['Donkey', 'Dog', 'Cat', 'Rooster', 'Robber', 'Second robber'].map((n) => ({ of: n, names: [n] })), who = (text: string) => named(text, all).map((q) => q.of);
+  expect(who('The donkey and the dog lay down. The cat settled in the branches, and the rooster flew up.')).toEqual([['Donkey', 'Dog'], ['Cat'], ['Rooster']]);
+  expect(who('The dog jumped onto the donkey.')).toEqual([['Dog']]); expect(who('The robbers ran.')).toEqual([]); expect(who('Then the second robber woke.')).toEqual([['Second robber']]); expect(who('The cat purred. The cat slept.')).toEqual([['Cat']]);
+  // Four seconds of talk with a rest of one second after the first sentence: the second begins after the rest, not in the middle of the line.
+  const text = 'It was a dark and quiet night. The cat listened.', mouth = Array.from({ length: 60 }, (_, i) => ({ t: i / 15, open: i / 15 >= 1.6 && i / 15 < 2.6 ? 0 : 0.6, round: 0 })), i = text.indexOf('The cat'); expect(saidAt(text, i, 4, mouth)).toBeGreaterThan(2.55); expect(saidAt(text, i, 4, mouth)).toBeLessThan(2.8); expect(saidAt(text, i, 4, [])).toBeGreaterThan(2.4); expect(saidAt(text, i, 4, [])).toBeLessThan(3);
+});
+it('goes to whom the storyteller names', async () => {
+  await t('add_dialogue', { scene: 1, at: 2, seconds: 8, text: 'Once there were two who lived in a house together. Ann loved the morning. But Bob loved the night, and he never slept.' });
+  const r = await cuts(); expect(r.map((q) => String(q.on)).filter((q) => q === 'Ann' || q === 'Bob')).toEqual(['Ann', 'Bob']); expect(r.find((q) => String(q.on) === 'Ann')!.from).toBeGreaterThan(4.5);
+});
+it('looks at a figure that turns up, and lets a voice go before a silent mouth', async () => {
+  await t('direct_character', { scene: 1, character: 'Bob', cues: [{ at: 0, action: 'talk' }] }); await t('add_dialogue', { scene: 1, character: 'Ann', at: 2.2, seconds: 8, text: 'In that house lives a witch, and she looks at everybody.' });
+  await t('add_character', { name: 'Witch', species: 'person' }); await t('place_character', { scene: 1, character: 'Witch', name: 'Witch', x: 640, y: 400, scale: 0.5, start: 5, end: 9 }); const r = await cuts(); expect(at(r, 3.5).on).toEqual(['Ann']); expect(at(r, 6).on).toEqual(['Witch']); expect(at(r, 9).on).toContain('Ann');
+});
+it('shows whoever barks or crows', async () => { await t('add_sound', { scene: 1, effect: 'dog', character: 'Bob', at: 6, seconds: 1.5 }); expect(at(await cuts(), 6.6).on).toEqual(['Bob']); });
+it('goes along when all walk the same way for long', async () => {
+  for (const [name, x] of [['Ann', 200], ['Bob', 420]] as const) await t('animate', { scene: 1, layer: name, keys: [{ at: 0, x, ease: 'linear' }, { at: 12, x: x + 560 }] }); const r = await cuts(); expect(r).toHaveLength(1); expect(view(280).x - view(4).x).toBeGreaterThan(100); expect(view(100).zoom).toBeGreaterThan(1.1); for (let f = 0; f < LONG; f += 6) for (const n of ['Ann', 'Bob']) expect(share(n, f)).toBeGreaterThan(0.98);
+});
+it('puts other cameras on a film, and leaves the rest as it is', async () => {
+  await talk(); const old = structuredClone(h.store.project); await cuts(); const other = { name: 'Another cut', cameras: { [scene().id]: scene().camera } }, now = recut(old, other); expect(now.name).toBe('Another cut'); expect(now.scenes[0].camera.x.keys).toEqual(scene().camera.x.keys); expect(now.scenes[0].layers).toEqual(sanitize(old).scenes[0].layers); expect(now.audio).toEqual(sanitize(old).audio); expect(old.scenes[0].camera.x.keys).toHaveLength(0);
+});
+it('has a camera for the new cut of the sample tale in every scene it names', async () => {
+  const film = unpackFilm(new Uint8Array(await readFile('public/films/bremen.2dfilm'))).project, other = JSON.parse(await readFile('public/films/bremen-cuts.json', 'utf8')) as Cameras; expect(Object.keys(other.cameras)).toHaveLength(17); for (const id of Object.keys(other.cameras)) expect(film.scenes.some((s) => s.id === id)).toBe(true);
+});

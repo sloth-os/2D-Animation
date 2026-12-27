@@ -1,6 +1,7 @@
 import { uid } from './engine/defaults.ts';
 import { sanitize } from './engine/sanitize.ts';
-import type { Project } from './engine/types.ts';
+import type { Project, Scene } from './engine/types.ts';
+import { packFilm, unpackFilm } from './storage/package.ts';
 
 /** The sample films. Each is fetched when it is opened, and works offline once the page has loaded. */
 export const SAMPLES = {
@@ -19,6 +20,7 @@ export async function sampleFilm(id: SampleId = 'story'): Promise<Project> { ret
 /** Whole films with their pictures and recorded voices. They are large, so each is not kept for offline use until it is opened once. */
 export const BIG_SAMPLES = [
   { file: 'bremen.2dfilm', name: 'The Town Musicians of Bremen', about: 'A whole tale with generated voices, music and sets. Fetched from the web', icon: 'crew' },
+  { file: 'bremen.2dfilm', cameras: 'bremen-cuts.json', name: 'The Town Musicians of Bremen, new cut', about: 'The same tale, and the camera cuts to whoever speaks. Fetched from the web', icon: 'crew' },
   { file: 'puppets.2dfilm', name: 'Three still drawings', about: 'One drawing a figure, brought to life with a skeleton. Fetched from the web', icon: 'image' },
   { file: 'sammy.2dfilm', name: 'One set of Sammy', about: 'Three scenes from views, heads and hands that were drawn once. Fetched from the web', icon: 'crew' },
   { file: 'both.2dfilm', name: 'Two sets, one evening', about: 'Sammy and Roise together, each from one set. Fetched from the web', icon: 'crew' },
@@ -29,11 +31,16 @@ export const BIG_SAMPLES = [
   { file: 'talk.2dfilm', name: 'The last candy cane', about: 'Sammy and Roise talk, and the camera cuts from one to the other by itself. Fetched from the web', icon: 'crew' },
   { file: 'snowflake.2dfilm', name: 'The Snowflake', about: 'Eight key poses, each bent into the next. Fetched from the web', icon: 'image' },
 ] as const;
-export async function bigSample(name: string, tell: (note: string) => void): Promise<File> {
+/** Another cut of a film: other cameras for its scenes, and nothing else. So the voices and pictures need to be there only once. */
+export interface Cameras { name: string; cameras: Record<string, Scene['camera']> }
+export const recut = (project: Project, { name, cameras }: Cameras): Project => sanitize({ ...project, name, scenes: project.scenes.map((s) => ({ ...s, camera: cameras[s.id] ?? s.camera })) });
+
+export async function bigSample({ file, cameras }: { file: string; cameras?: string }, tell: (note: string) => void): Promise<File> {
   tell('Fetching the film…');
-  const r = await fetch(`./films/${name}`).catch(() => null);
   // A large download can also break off half way.
-  const film = r?.ok ? await r.blob().catch(() => null) : null;
-  if (!film) throw new Error('This film is fetched from the web, and it could not be reached just now. Try again in a moment.');
-  return new File([film], name);
+  const [film, other] = await Promise.all([file, cameras].map(async (name) => { const r = name ? await fetch(`./films/${name}`).catch(() => null) : null; return r?.ok ? r.blob().catch(() => null) : null; }));
+  if (!film || (cameras && !other)) throw new Error('This film is fetched from the web, and it could not be reached just now. Try again in a moment.');
+  if (!other) return new File([film], file);
+  const { project, material } = unpackFilm(new Uint8Array(await film.arrayBuffer()));
+  return new File([packFilm(recut(project, JSON.parse(await other.text()) as Cameras), material) as Uint8Array<ArrayBuffer>], cameras!.replace(/json$/, '2dfilm'));
 }

@@ -104,6 +104,8 @@ node films/bremen/film.ts --render bremen.mp4
 
 The script writes each scene in story order. Lines follow one another, and what the characters do hangs on the lines, so the film keeps its timing whatever voice speaks. The generated voices, pictures and music are in [films/bremen/material](films/bremen/material) with their models, prompts and prices, so building the film again costs nothing. After a change to a line or a set, `--make` makes only what changed, through the mm-gateway in `MM_GATEWAY_URL` and `MM_GATEWAY_KEY`. The **Film material** workflow does the same on GitHub with the `ci` environment. It costs money, so it only runs when somebody starts it.
 
+[A second cut](films/bremen/cut.ts) of the same film has a camera that cuts to whoever speaks, and to whom the storyteller names. Open **The Town Musicians of Bremen, new cut** to compare, or run `node films/bremen/cut.ts --render cut.mp4`.
+
 ### Animate with drawings
 
 [The Last Bamboo](films/pandas/STORY.md) is a five-minute fight of two pandas in the way of drawn action films. No video model takes part. An image model draws the key poses, each one from the pose before, so the place and the fighters stay the same. All movement comes from the studio:
@@ -165,7 +167,7 @@ node films/cast/hands.ts --render hands.mp4
 
 ![The camera shows the whole place, finds Roise with the present, sees Roise off, and frames the two when the present is handed over](docs/camera.webp)
 
-`follow_with_camera`, or **Follow** in the camera's panel, works out the camera of a scene. It frames whoever walks, speaks, or takes something, stays still while they stay, and moves once when they go on. It can also cut, as an edited film does: near for whoever speaks, both when something changes hands, the whole way when somebody walks. It never shows the edge of the scenery. Open **Follow that present** or **The last candy cane** under **Films** to take it apart.
+`follow_with_camera`, or **Follow** in the camera's panel, works out the camera of a scene. It frames whoever walks, speaks, or takes something, stays still while they stay, and moves once when they go on. It can also cut, as an edited film does: near for whoever speaks or is named by the storyteller, both when something changes hands, the whole way when somebody walks. It never shows the edge of the scenery. Open **Follow that present** or **The last candy cane** under **Films** to take it apart.
 
 [How to use it, how it works and where it falls short](docs/CAMERA.md).
 
@@ -282,7 +284,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 199 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 206 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.
