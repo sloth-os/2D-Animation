@@ -96,17 +96,21 @@ How it works:
 
 1. The picture goes on a sheet of 1000 by 1000 dots with a ruler on it. Some models name a place in dots and some in thousandths, and mix-ups are a [known trap](https://arxiv.org/abs/2606.04282). On this sheet both are the same number. A grid with numbers helped most general models to [name a place](https://arxiv.org/abs/2509.11548), though one that was trained for it got worse.
 2. Only names that a line really says are kept, because the camera listens for the words. “Lit windows” becomes “Window”. Words for one place are joined: “Window, Light”.
-3. Each thing is looked at once more from near, and its frame is drawn anew. If it is not there, the numbers may have come with the height first, and that place is tried. What cannot be found again is left out and named, so that you can frame it yourself.
+3. Each thing is looked at once more from near, with the lines that speak of it. The model first says what it sees and what the film means, and then whether they are the same. The frame is drawn anew. If it is not there, the numbers may have come with the height first, and that place is tried. What cannot be found again is left out and named, so that you can frame it yourself.
 4. Names that you gave stay as they are. So do things with a layer of their own.
 
 A picture in which it finds four things is five questions with one picture each, at the price of your model. When a scene has no line yet, it names what stands out.
+
+**Tried with a real model:** Qwen3.8 Max searched the 12 painted sets of “The Town Musicians of Bremen” for about $0.11, counted at $2 and $6 for a million tokens in and out. It found everything that was framed by hand and spoken of. The frames of the house and the sacks were 93 to 96% the same as those by hand, the door and the window 72 to 91%. It also found a mill, a candle and the coals in the fire. In three looks out of five it took the moon for “a light, far away”, and the camera would have shown it, so look at the frames. To repeat this, start the workflow “Painted details”, or run [films/find.ts](../films/find.ts), which stops before a budget.
+
+Qwen thinks long before each answer unless it is told not to, and those words are paid for. The studio tells it not to when it only looks.
 
 ## Where it falls short
 
 - **It does not notice changes.** When somebody walks elsewhere later, press the button again. That replaces what was changed by hand in the same stretch.
 - **It cuts by rules, and not by taste.** It does not hold a view for suspense. Name a stretch and a figure for that, or move the keys.
 - **It finds a name only as it is written.** “He” or “the grey one” leads it nowhere, and neither does “sweets” for a cake. It knows an added s or es, and no other plural. Write other forms as further names.
-- **It does not find out by itself what a picture shows.** You name it, or a model does when you ask. A model can miss a thing or take one for another, so look at the frames. Its search was tested with a stand-in that finds colours, not yet with a hosted model.
+- **It does not find out by itself what a picture shows.** You name it, or a model does when you ask. A model can miss a thing or take one for another, so look at the frames.
 - **Figures close together leave no single view.** Then both stay in the picture while they talk.
 - **It follows figures only.** It looks at things, but does not go along with them. For a rolling ball or a car, set the camera by hand.
 - **It does not know the story.** A silent look that matters is not followed unless you name the figure.
