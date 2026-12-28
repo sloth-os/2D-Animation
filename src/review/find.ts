@@ -100,13 +100,14 @@ export async function findDetails(project: Project, assetId: string, sight: Sigh
   }
   let done = 1; const total = all.length + 1, sure = new Map<(typeof all)[number], Box>(); o.onProgress?.(done, total);
   await each(all, 3, async (t) => { const b = await closer(t.names[0], t.box); if (b) sure.set(t, b); else unsure.push(t.names[0]); o.onProgress?.(++done, total); });
+  // It says first what it sees and what is meant: a model that has to put both into words decides better whether they are the same.
   /** Look at one thing large. When it is not where it was said to be, the numbers may have come with the height first. */
   async function closer(name: string, told: Box): Promise<Box | null> {
     const at = [told, turned(told)].filter((q, i, both) => fits(q, whole.right, whole.bottom) && (!i || same(q, both[0]) < 0.3)); let looks = 0;
     for (const place of at) {
       let near = within(whole.back(within(place, whole.right, whole.bottom))), room = 2;
       while (looks++ < 3) {
-        const part = around(near, room), sheet = await ruled(sight.kit, seen!, part), r = await ask(`${RULER}\nIt shows an enlarged part of a picture. Is this in it, plainly to be seen: ${JSON.stringify(name)}? It may be beside the middle.${meant(name, lines)}\nReply with JSON: {"there":true,${PLACE}}, or {"there":false} if it is not in it or you cannot tell.`, sheet.picture), box = r?.there === true ? readBox(r) : null;
+        const part = around(near, room), sheet = await ruled(sight.kit, seen!, part), r = await ask(`${RULER}\nIt shows an enlarged part of a picture. Is this in it, plainly to be seen: ${JSON.stringify(name)}? It may be beside the middle.${meant(name, lines)}\nReply with JSON: {"seen":"what you see there, in a few words","meant":"what the film means, in a few words","same":true,"there":true,${PLACE}}, or {"there":false} if it is not in it, is not what is meant, or you cannot tell.`, sheet.picture), box = r?.there === true && r.same !== false ? readBox(r) : null;
         if (!box || !fits(box, sheet.right, sheet.bottom)) break; const b = within(box, sheet.right, sheet.bottom); near = within(sheet.back(b));
         // It goes on beyond this part: step back and look again.
         const cut = (b.l < 12 && part.l > 0.001) || (b.t < 12 && part.t > 0.001) || (b.r > sheet.right - 12 && part.r < 0.999) || (b.b > sheet.bottom - 12 && part.b < 0.999); if (!cut || looks >= 3) return near.r - near.l > 0.85 && near.b - near.t > 0.85 ? null : near; room *= 1.6;
