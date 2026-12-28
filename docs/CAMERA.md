@@ -70,7 +70,7 @@ The answer lists where the camera stays, from when until when, and on whom.
 ![Roise speaks, the candy cane, a donkey looks into a lit window, the cake on the robbers’ table, sacks at the mill](camera-details.webp)
 
 - **An object goes by the name of its layer.** Call it what the lines call it. Several layers with the same name and a number are one thing: Coin, Coin 2 and Coin 3 are the coins.
-- **What is painted into a picture needs a name.** Click the picture. Under **What is in the picture** drag over the window and write “Window”. Several names are parted by commas: “Window, Light”. The names belong to the picture, so they count in every scene that shows it. For tools and scripts:
+- **What is painted into a picture needs a name.** Click the picture. Under **What is in the picture** drag closely around the window and write “Window”. When the frame is much larger than the thing, the camera cannot come nearer and stays with the speaker. Several names are parted by commas: “Window, Light”. The names belong to the picture, so they count in every scene that shows it. For tools and scripts:
 
   ```json
   {"tool": "name_details", "scene": 8, "layer": "Set", "at": 6, "details": [{"name": "Window, Light", "x": 1500, "y": 520, "width": 210, "height": 250}]}
