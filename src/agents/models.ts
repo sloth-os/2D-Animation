@@ -44,9 +44,11 @@ export async function connect(s: BrainSettings): Promise<Connected> {
   const models = createModels({ identity: { attribution: null } });
   if (s.brain === 'local' || s.brain === 'relay') {
     if (s.brain === 'local' && !/^https?:\/\//.test(s.baseUrl)) throw new Error('Enter the address of the model server in Settings.');
+    // Qwen thinks long before every answer unless it is told not to, and those words are paid for too.
+    const thinks = /qwen-?[3-9]/i.test(s.model);
     const model: Model<'openai-completions'> = {
-      id: s.model, name: s.model, api: 'openai-completions', provider: s.brain, baseUrl: base(s), reasoning: false, input: s.images ? ['text', 'image'] : ['text'],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 128000, maxTokens: 8192, compat: { supportsDeveloperRole: false, supportsStore: false, supportsReasoningEffort: false, maxTokensField: 'max_tokens' },
+      id: s.model, name: s.model, api: 'openai-completions', provider: s.brain, baseUrl: base(s), reasoning: thinks, input: s.images ? ['text', 'image'] : ['text'],
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 128000, maxTokens: 8192, compat: { supportsDeveloperRole: false, supportsStore: false, supportsReasoningEffort: false, maxTokensField: 'max_tokens', ...(thinks ? { thinkingFormat: 'qwen' as const } : {}) },
     };
     models.setProvider(createProvider({ id: s.brain, name: s.brain, baseUrl: model.baseUrl, auth: { apiKey: { name: 'key', resolve: async () => ({ auth: { apiKey: s.key || 'none' } }) } }, models: [model], api: openAICompletionsApi() }));
     return { model: model as Model<Api>, stream: models.streamSimple.bind(models) as StreamFn, sees: s.images };

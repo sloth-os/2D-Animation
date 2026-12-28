@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, listModels } from '../src/agents/models.ts';
 import { Team } from '../src/agents/team.ts';
+import { askModel } from '../src/review/look.ts';
 import { allTools } from '../src/tools/registry.ts';
 import { host } from './help.ts';
 
@@ -31,3 +32,9 @@ it('runs the crew on a local model over the OpenAI chat API', async () => {
   expect(asked[0].tools.map((t: any) => t.function.name)).toContain('delegate'); expect(asked[0].messages[0].role).toBe('system'); expect(asked[1].messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'c1' });
 });
 it('says so when nothing is chosen', async () => { await expect(connect({ brain: 'local', model: '', key: '', baseUrl: base, images: false })).rejects.toThrow(/Choose a model/); });
+it('tells a model that thinks by itself to answer at once when it only looks at a picture', async () => {
+  for (const [model, off] of [['qwen3.8-max', false], ['small-model', undefined]] as const) {
+    await askModel(await connect({ brain: 'local', model, key: '', baseUrl: base, images: true }))('Look.', 'What is it?', [{ data: 'AA==', mimeType: 'image/jpeg' }]);
+    expect(asked.at(-1).enable_thinking).toBe(off);
+  }
+});

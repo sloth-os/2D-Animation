@@ -1,0 +1,32 @@
+name: Painted details
+# Lets the real model under VISION_MODEL look for what is painted in a film, and compares it with the frames made by hand.
+# It costs a little, so it only runs when somebody starts it.
+on:
+  workflow_dispatch:
+    inputs:
+      film: { description: "The film", required: true, default: public/films/bremen.2dfilm }
+      truth: { description: "Frames made by hand", default: public/films/bremen-cuts.json }
+      sets: { description: "Only these pictures, with commas", default: "" }
+      budget: { description: "Stop before this many dollars", default: "0.1" }
+concurrency: { group: details }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Look
+        env:
+          LLM_API_KEY: ${{ secrets.VISION_MODEL_API_KEY }}
+          LLM_BASE_URL: ${{ vars.VISION_MODEL_BASE_URL }}
+          LLM_MODEL: ${{ vars.VISION_MODEL }}
+          FILM: ${{ inputs.film }}
+          TRUTH: ${{ inputs.truth }}
+          SETS: ${{ inputs.sets }}
+          BUDGET: ${{ inputs.budget }}
+        run: node films/find.ts --film "$FILM" ${TRUTH:+--truth "$TRUTH"} ${SETS:+--sets "$SETS"} --budget "$BUDGET"
