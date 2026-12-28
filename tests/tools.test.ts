@@ -97,6 +97,13 @@ describe('the tools', () => {
     await ok('add_prop', { scene: 1, kind: 'ground', top: 560 }); expect(said()).not.toMatch(/open water/);
     await ok('place_character', { scene: 1, character: 'Miso', x: 200, y: 634 }); await ok('add_prop', { scene: 1, kind: 'lantern', x: 240, y: 560 }); await ok('hold_object', { scene: 1, layer: 'Lantern', cues: [{ at: 0, by: 'Miso', way: 'mouth', takes: 0 }] }); expect(said()).toMatch(/too big for "Miso"/);
   });
+  it('keep feet on the ground, in the boat and in the picture', async () => {
+    const { ok, store } = host(); await ok('update_scene', { scene: 1, seconds: 4, note: 'x' }); await ok('add_character', { name: 'Ben' }); const said = () => checkFilm(store.project).map((i) => i.text).join(' ');
+    await ok('add_prop', { scene: 1, kind: 'ground', name: 'Quay', top: 500, depth: 0.6 }); await ok('place_character', { scene: 1, character: 'Ben', x: 300, y: 634 }); expect(said()).not.toMatch(/feet/);
+    await ok('animate', { scene: 1, layer: 'camera', keys: [{ at: 0, zoom: 1 }, { at: 3, zoom: 1.3 }] }); expect(said()).toMatch(/Give "Quay" depth 0/); await ok('update_layer', { scene: 1, layer: 'Quay', depth: 0 }); expect(said()).not.toMatch(/lifts the feet/);
+    await ok('add_prop', { scene: 1, kind: 'chair', x: 900, y: 640 }); await ok('place_character', { scene: 1, character: 'Ben', name: 'Sitter', x: 900, action: 'sit' }); expect(said()).toMatch(/feet of "Sitter" are \d+ px below the picture/);
+    await ok('add_prop', { scene: 1, kind: 'open_boat', x: 500, y: 560 }); await ok('place_character', { scene: 1, character: 'Ben', name: 'Sailor', x: 500 }); expect(said()).not.toMatch(/above the side/); await ok('animate', { scene: 1, layer: 'Sailor', keys: [{ at: 0, y: 600 }, { at: 2, y: 545 }] }); expect(said()).toMatch(/feet of "Sailor" show above the side/);
+  });
   it('make a film loud without crackling, whatever peaks in it', async () => {
     const rate = 48000, peaky = { sampleRate: rate, channels: [Float32Array.from({ length: rate * 4 }, (_, i) => (i % 12000 < 200 ? 0.9 : 0.05) * Math.sin(i * 0.06))] }, { h, ok, store } = host(); h.mix = async (film = store.project) => mixdown(film, () => peaky);
     await ok('update_scene', { scene: 1, seconds: 4 }); await ok('add_sound', { scene: 1, effect: 'rain', at: 0, seconds: 4, volume: 0.5 }); store.update('x', (d) => { d.audio[0].source = { type: 'asset', assetId: 'a' }; });

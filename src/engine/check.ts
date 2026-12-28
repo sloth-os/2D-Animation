@@ -4,12 +4,16 @@ import { canHold, shortArms } from './hold.ts';
 import { blockProblem, cueProblem } from './motion/block.ts';
 import { isCued } from './motion/cues.ts';
 import { PROPS } from './props.ts';
-import { isShown, layerCorners } from './render.ts';
+import { isShown, layerCorners, layerMatrix } from './render.ts';
 import { ACTS } from './rig/move.ts';
-import type { Project, Scene } from './types.ts';
+import type { Layer, Project, Scene } from './types.ts';
 
 export interface Issue { level: 'problem' | 'note'; scene?: string; text: string }
 
+/** Where in the picture the point lies that a layer stands on. */
+function layerMatrixPoint(project: Project, scene: Scene, layer: Layer, frame: number): [number, number] | null {
+  const m = layerMatrix(project, scene, layer, frame); return [m[4], m[5]];
+}
 /** The camera looks over the edge of the set: past the sky, the wall, the sea or the ground, which go from side to side. */
 export function pastTheSet(project: Project, scene: Scene): string | null {
   const step = Math.max(1, Math.round(project.fps / 4)); let first = -1, last = -1, worst = 0, where = '';
@@ -89,11 +93,22 @@ export function checkFilm(project: Project): Issue[] {
       if (c.type === 'character' && l.transform.rotation.keys.length) {
         let from = -1; for (let f = l.start; f < Math.min(l.end ?? scene.duration, scene.duration); f++) { const turn = Math.abs(((sample(l.transform.rotation, f) + 180) % 360 + 360) % 360 - 180); if (turn < 60) { from = -1; continue; } if (from < 0) from = f; if (f - from > fps * 0.3) { add('note', `"${l.name}" is turned over by ${Math.round(turn)} degrees at ${at(f)}. Unless a tumble is meant, keep rotation within 10 degrees: facing turns a figure round.`); break; } }
       }
+      if (c.type === 'character') {
+        // Ground that lies deeper than the feet slides away under them when the camera moves.
+        const floor = scene.layers.findLast((o) => o.visible && o.content.type === 'prop' && ['ground', 'beach', 'snowfield', 'desert'].includes(o.content.kind)), moves = (['x', 'y', 'zoom'] as const).some((k) => { const v = scene.camera[k].keys.map((q) => q.value); return v.length > 1 && Math.max(...v) - Math.min(...v) > (k === 'zoom' ? 0.15 : 60); });
+        if (floor && moves && Math.abs(l.depth) < 0.3 && Math.abs(floor.depth - l.depth) > 0.25) add('note', `"${l.name}" walks at depth ${l.depth} on "${floor.name}" at depth ${floor.depth}, so the camera’s move lifts the feet off it. Give "${floor.name}" depth ${l.depth}.`);
+        const stay = Math.min(scene.duration - 1, Math.max(l.start, 0) + fps * 3), feet = layerMatrixPoint(project, scene, l, stay); if (feet && feet[0] > 0 && feet[0] < project.width && sample(scene.camera.zoom, stay) < 1.6 && isShown(l, stay) && feet[1] > project.height + 6 && c.actions.some((q) => q.action === 'sit' || q.action === 'kneel') ) add('note', `The feet of "${l.name}" are ${Math.round(feet[1] - project.height)} px below the picture at ${at(stay)}. Move the figure and its seat up, or let the camera stay further away.`);
+      }
       const who = c.type === 'character' ? project.characters.find((x) => x.id === c.characterId) : null; if (c.type !== 'character' || who?.look.species !== 'person') continue;
       const f = (n: number) => Math.min(scene.duration - 1, Math.max(l.start, n)), near = (n: number, kinds: (o: typeof l) => boolean, wide: number) => scene.layers.some((o) => { if (o === l || !o.visible || !kinds(o)) return false; const q = layerCorners(project, scene, o, n, true), x = sample(l.transform.x, n), y = sample(l.transform.y, n); return !!q && x > Math.min(...q.map((v) => v[0])) - wide && x < Math.max(...q.map((v) => v[0])) + wide && y > Math.min(...q.map((v) => v[1])) && y < Math.max(...q.map((v) => v[1])) + 60; });
       if (near(f(0), (o) => o.content.type === 'prop' && o.content.kind === 'boat', -20)) add('note', `"${l.name}" stands on a sailing boat that is too small for people. Take open_boat, and put the figure behind it.`);
       const begin = f(0), here = { x: sample(l.transform.x, begin), y: sample(l.transform.y, begin) }, things = (kind: string) => scene.layers.flatMap((o, i) => { if (!o.visible || o.content.type !== 'prop' || o.content.kind !== kind) return []; const q = layerCorners(project, scene, o, begin, true)!, xs = q.map((v) => v[0]), ys = q.map((v) => v[1]); return [{ o, i, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), foot: Math.max(...ys) }]; });
-      const boat = things('open_boat').find((b) => here.x > b.left && here.x < b.right && here.y > b.top - 20 && here.y < b.foot + 40); if (boat && scene.layers.indexOf(l) > boat.i) add('note', `"${l.name}" stands in front of "${boat.o.name}" and not in it. Set behind to "${boat.o.name}" and y to about ${Math.round(boat.top + (boat.foot - boat.top) * 0.69)}.`);
+      const boat = things('open_boat').find((b) => here.x > b.left && here.x < b.right && here.y > b.top - 20 && here.y < b.foot + 40); const deck = boat && Math.round(boat.top + (boat.foot - boat.top) * 0.69);
+      if (boat && scene.layers.indexOf(l) > boat.i) add('note', `"${l.name}" stands in front of "${boat.o.name}" and not in it. Set behind to "${boat.o.name}" and y to about ${deck}.`);
+      else if (boat) for (let n = begin; n < Math.min(l.end ?? scene.duration, scene.duration); n += Math.round(fps / 4)) {
+        const y = sample(l.transform.y, n), q = layerCorners(project, scene, boat.o, n, true)!, middle = q.reduce((a, v) => a + v[1], 0) / 4; if (y >= middle + 5) continue;
+        add('note', `The feet of "${l.name}" show above the side of "${boat.o.name}" at ${at(n)}. Keep them lower: y about ${deck}, and move both up and down together.`); break;
+      }
       const seat = c.actions.find((a) => a.action === 'sit' && a.frame < scene.duration), chair = seat && things('chair').find((b) => here.x > b.left - 40 && here.x < b.right + 40); if (chair && Math.abs(here.y - chair.foot) > 18) add('note', `"${l.name}" does not sit on "${chair.o.name}": set y to ${Math.round(chair.foot)}, where the chair’s feet are, and x to ${Math.round((chair.left + chair.right) / 2)}.`);
       if (seat && !near(f(seat.frame), (o) => !(o.content.type === 'prop' && (PROPS[o.content.kind]?.size[0] ?? 0) >= 1600) && o.content.type !== 'character', 40) && !scene.layers.some((o) => ['image', 'video'].includes(o.content.type))) add('note', `"${l.name}" sits on nothing from ${at(seat.frame)} on. Put a chair, a rock or a bed there, or use kneel.`);
     }
