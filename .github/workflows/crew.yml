@@ -44,7 +44,7 @@ jobs:
       - name: Try the voices
         if: inputs.voices
         run: |
-          said=$(curl -s -X POST http://localhost:8000/v1/audio -H "Authorization: Bearer $MM_GATEWAY_KEY" -H 'content-type: application/json' -d '{"input":"Hello there.","voice":"gentle_man"}')
+          said=$(curl -s -X POST http://localhost:8000/v1/audio -H "Authorization: Bearer $MM_GATEWAY_KEY" -H 'content-type: application/json' -d '{"input":[{"type":"text","text":"Hello there."}],"parameters":{"voice":"gentle_man"}}')
           for i in $(seq 30); do
             case "$(jq -r '.status // "refused"' <<< "$said")" in completed|succeeded) echo "The voices speak."; exit 0;; failed|refused|cancelled) break;; esac
             sleep 1; said=$(curl -s "http://localhost:8000/v1/audio/$(jq -r .id <<< "$said")" -H "Authorization: Bearer $MM_GATEWAY_KEY")
