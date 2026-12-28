@@ -51,7 +51,7 @@ const began = Date.now();
 // Only lines to be spoken, as [{ "voice": "storyteller", "text": "..." }]: no model is asked.
 if (value('lines')) for (const l of JSON.parse(value('lines')!) as { voice: string; text: string }[]) {
   const use = async (name: string, a: Record<string, unknown>) => JSON.parse((await allTools.find((t) => t.name === name)!.run(a as never, h as never)).text);
-  const { id } = await use('add_dialogue', { scene: '1', text: l.text, at: 0 }); console.log(l.voice, l.text, JSON.stringify(await use('generate_speech', { line: id, voice: l.voice }))); lines++;
+  const { sound: id } = await use('add_dialogue', { scene: '1', text: l.text, at: 0 }); console.log(l.voice, l.text, JSON.stringify(await use('generate_speech', { line: id, voice: l.voice }))); lines++;
 } else if (value('ask')) await team.ask(value('ask')!);
 else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices, art: 'offline', pause: false });
 const film = h.store.project, bytes = packFilm(film, h.material); await writeFile(out, bytes);
