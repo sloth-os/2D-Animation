@@ -32,6 +32,11 @@ describe('mm-gateway client', () => {
     expect(asset.provenance).toMatchObject({ origin: 'gateway', model: 'stand-in', taskId: 't1', prompt: expect.stringContaining('harbour') }); expect(layer.content).toMatchObject({ type: 'image', assetId: asset.id });
     const post = seen.find((s) => s.path === 'POST /v1/images')!; expect(post.auth).toBe('Bearer k'); expect(post.key).toMatch(/^job/); expect(JSON.stringify(post.body)).toContain('gouache');
   });
+  it('uses the model that is set for the kind when a request names none, and stops asking a service that keeps failing', async () => {
+    const h = host(undefined, client()); h.h.prefers = { image: 'house-model' }; seen.length = 0; const asked = () => seen.filter((s) => s.path === 'POST /v1/images').map((s) => s.body.model);
+    await h.ok('generate_image', { prompt: 'x' }); await h.ok('generate_image', { prompt: 'x', model: 'default' }); await h.ok('generate_image', { prompt: 'x', model: 'other' }); expect(asked()).toEqual(['house-model', 'house-model', 'other']);
+    fail = true; try { for (let i = 0; i < 4; i++) expect((await h.run('generate_image', { prompt: 'x' })).text).toMatch(/could not make it/); expect((await h.run('generate_image', { prompt: 'x' })).text).toMatch(/Do not try again/); expect(asked()).toHaveLength(7); } finally { fail = false; }
+  });
   it('knows a picture by its first bytes, and asks for no provider mark when told so', async () => {
     const jpeg = await client().download({ uri: `data:image/png;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]).toString('base64')}` }); expect(jpeg.type).toBe('image/jpeg');
     expect((await client().download({ uri: PNG })).type).toBe('image/png');

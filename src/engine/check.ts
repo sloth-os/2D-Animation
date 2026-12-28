@@ -3,11 +3,27 @@ import { spans } from './film.ts';
 import { canHold, shortArms } from './hold.ts';
 import { blockProblem, cueProblem } from './motion/block.ts';
 import { isCued } from './motion/cues.ts';
+import { PROPS } from './props.ts';
 import { isShown, layerCorners } from './render.ts';
 import { ACTS } from './rig/move.ts';
-import type { Project } from './types.ts';
+import type { Project, Scene } from './types.ts';
 
 export interface Issue { level: 'problem' | 'note'; scene?: string; text: string }
+
+/** The camera looks over the edge of the set: past the sky, the wall, the sea or the ground, which go from side to side. */
+export function pastTheSet(project: Project, scene: Scene): string | null {
+  const step = Math.max(1, Math.round(project.fps / 4)); let first = -1, last = -1, worst = 0, where = '';
+  scene.layers.forEach((l, i) => {
+    const c = l.content; if (!l.visible || l.pinned || c.type !== 'prop' || PROPS[c.kind]?.group !== 'scenery' || PROPS[c.kind].size[0] < 1600 || c.width < project.width) return;
+    for (let f = 0; f < scene.duration; f += step) {
+      const q = isShown(l, f) ? layerCorners(project, scene, l, f) : null; if (!q) continue;
+      // How far each side lies inside the picture. Only what stands behind everything has to reach up and down too.
+      const gaps = { left: Math.max(q[0][0], q[3][0]), right: project.width - Math.min(q[1][0], q[2][0]), ...(i === 0 && { top: Math.max(q[0][1], q[1][1]), bottom: project.height - Math.min(q[2][1], q[3][1]) }) };
+      for (const [side, gap] of Object.entries(gaps)) if (gap > 4) { first = first < 0 ? f : Math.min(first, f); last = Math.max(last, f); if (gap > worst) { worst = gap; where = `${side} edge of "${l.name}"`; } }
+    }
+  });
+  return first < 0 ? null : `The camera looks past the ${where} between ${(first / project.fps).toFixed(1)}s and ${(last / project.fps).toFixed(1)}s, by up to ${Math.round(worst)} px. Keep its x and y nearer to the middle there.`;
+}
 
 /** What a careful assistant editor would point out before the film is exported. */
 export function checkFilm(project: Project): Issue[] {
@@ -54,6 +70,7 @@ export function checkFilm(project: Project): Issue[] {
         if (spill && spill > project.width * 0.03) add('note', `"${layer.name}" reaches about ${Math.round(spill)} px outside the picture.`);
       }
     }
+    const past = pastTheSet(project, scene); if (past) add('note', past);
     // People whose heads cover each other for a while. For an embrace that is meant, so it is only a note.
     const people = scene.layers.flatMap((l) => { const who = l.content.type === 'character' ? project.characters.find((x) => x.id === (l.content as { characterId: string }).characterId) : null; return who?.look.species === 'person' ? [l] : []; });
     people.forEach((a, i) => { for (const b of people.slice(i + 1)) {

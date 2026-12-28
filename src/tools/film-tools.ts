@@ -206,7 +206,7 @@ export const filmTools: Tool[] = [
     name: 'list_library', title: 'List the offline library', readOnly: true, description: 'List what the studio can draw and play with no network: scenery, objects, weather and action effects for add_prop, moving backgrounds for motion graphics, sound effects and music moods for add_sound, and character actions, expressions and looks. For charts, diagrams, code, formulas, app screens, icons, themes and ready-made scenes see list_motion.', parameters: S.obj({}),
     run: () => {
       const props: Record<string, unknown> = {};
-      for (const [k, p] of Object.entries(PROPS)) (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts, ...(p.edge && { top: 'yes' }), ...(p.light && { light: 'yes' }) } as never;
+      for (const [k, p] of Object.entries(PROPS)) (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts, ...(p.edge && { top: 'yes' }), ...(p.light && { light: 'yes' }), ...(p.note && { note: p.note }) } as never;
       return json({ props, sound_effects: Object.fromEntries(Object.entries(SFX).map(([k, v]) => [k, { seconds: v.seconds, loops: !!v.loop }])), music_moods: Object.keys(MOODS), actions: ACTIONS, expressions: EXPRESSIONS, species: SPECIES, stances: STANCES, builds: BUILDS, hair_styles: HAIR_STYLES, accessories: ACCESSORIES, transitions: TRANSITIONS, eases: EASES, character_height: 'An adult is about 400 px tall at scale 1, a child about 310. x, y is the point on the ground between the feet.' });
     },
   }),
@@ -350,6 +350,8 @@ export const filmTools: Tool[] = [
       const laid = a.top == null ? null : edgeAt(a.kind, a.top, p) ?? fail(`${def.label} fills its whole box, so it has no top. ${OPEN}`);
       const layer = newLayer(def.label, { type: 'prop', kind: a.kind, width: laid?.width ?? a.width ?? w * k, height: laid?.height ?? a.height ?? h * k, colors: a.colors ?? [], seed: a.seed ?? 1, speed: a.speed ?? 1 }, a.x ?? p.width / 2, laid?.y ?? a.y ?? p.height / 2);
       if (a.light && layer.content.type === 'prop') layer.content.light = lit(a.light, def, p.fps);
+      // A dark border and the weather belong to the picture, not to the set: a moving camera must not find their edge.
+      if (full && (a.kind === 'vignette' || def.group === 'weather')) layer.pinned = true;
       return insert(store, s.id, layer, a, `Add ${def.label}`);
     },
   }),
@@ -462,7 +464,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'update_layer', title: 'Change a layer', description: 'Change a layer: place, size, visibility, timing, depth, order, or its contents (text, colours, shape; for charts, diagrams, code, formulas, plots and screens use change_block). x, y, scale, rotation and opacity here set a still value and remove any animation of that property; use animate to move it over time.',
-    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.color('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Prop colours'), facing: S.one(['left', 'right']), light: S.list(S.obj({ at: AT, on: S.bool() }, ['at', 'on']), 'For a lantern, lamp, campfire or lighthouse: when its light goes on and out. One that is out from the start and lit at 6 s: [{"at":0,"on":false},{"at":6,"on":true}]'), top: S.num('For sea, ground, hills, beach and desert: how many pixels from the top of the picture their upper edge lies. They fill everything below it') }, ['scene', 'layer']),
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, speed: S.num('For scenery, objects and weather: how fast it moves by itself, 0 is still', 0, 20), visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.color('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Prop colours'), facing: S.one(['left', 'right']), light: S.list(S.obj({ at: AT, on: S.bool() }, ['at', 'on']), 'For a lantern, lamp, campfire or lighthouse: when its light goes on and out. One that is out from the start and lit at 6 s: [{"at":0,"on":false},{"at":6,"on":true}]'), top: S.num('For sea, ground, hills, beach and desert: how many pixels from the top of the picture their upper edge lies. They fill everything below it') }, ['scene', 'layer']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer), below = a.behind ? findLayer(s, a.behind).id : null;
       const laid = a.top == null ? null : (layer.content.type === 'prop' && edgeAt(layer.content.kind, a.top, p)) || fail(`"${layer.name}" has no upper edge to place. ${OPEN}`);
@@ -479,7 +481,7 @@ export const filmTools: Tool[] = [
         if (a.width != null && 'width' in c) c.width = a.width; if (a.height != null && 'height' in c) c.height = a.height;
         if (c.type === 'text') { if (a.text != null) c.text = a.text; if (a.size != null) c.size = a.size; if (a.color != null) c.color = a.color; }
         if (c.type === 'shape' && a.color != null) c.fill = a.color; if ((c.type === 'number' || c.type === 'icon' || c.type === 'formula') && a.color != null) c.color = a.color; if ((c.type === 'number' || c.type === 'formula' || c.type === 'code') && a.size != null) c.size = a.size;
-        if (c.type === 'prop' && a.colors) c.colors = a.colors; if (light && c.type === 'prop') c.light = light;
+        if (c.type === 'prop' && a.colors) c.colors = a.colors; if (light && c.type === 'prop') c.light = light; if (c.type === 'prop' && a.speed != null) c.speed = a.speed;
         if (c.type === 'character' && a.facing) c.facing = a.facing;
         const i = x.layers.indexOf(l);
         if (below || a.move) {

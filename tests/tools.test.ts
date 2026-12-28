@@ -67,6 +67,14 @@ describe('the tools', () => {
     const [one, two] = store.project.scenes; expect(two.layers.map((l) => l.name)).toEqual(['Sea', 'lamp', 'Sailing boat', 'Nell']); expect(two.background).toBe('#223344'); expect(two.layers[2].transform.x).toEqual({ value: 100, keys: [] }); expect((two.layers[1].content as any).light).toEqual([{ frame: 0, on: false }]); expect(new Set([...one.layers, ...two.layers].map((l) => l.id)).size).toBe(9);
     expect((await run('copy_set', { from: 1, to: 1 })).text).toMatch(/two different/);
   });
+  it('keep the camera on the set, the weather on the picture, and say what belongs to a thing', async () => {
+    const { ok, store } = host(); await ok('update_scene', { scene: 1, seconds: 4, note: 'x' }); await ok('add_prop', { scene: 1, kind: 'sky', depth: 0.9 }); await ok('add_prop', { scene: 1, kind: 'ground', name: 'quay', top: 560 }); await ok('add_prop', { scene: 1, kind: 'rain' }); await ok('add_prop', { scene: 1, kind: 'vignette', depth: 0.5 });
+    const edge = () => checkFilm(store.project).find((i) => /past the/.test(i.text))?.text; expect(edge()).toBeUndefined();
+    expect(store.project.scenes[0].layers.map((l) => l.pinned)).toEqual([false, false, true, true]);
+    await ok('animate', { scene: 1, layer: 'camera', keys: [{ at: 0, x: 640 }, { at: 1, x: 640 }, { at: 3, x: 1300 }] }); expect(edge()).toMatch(/past the right edge of "quay" between [12]\.\ds and [34]\.\ds/);
+    await ok('update_layer', { scene: 1, layer: 'Rain', speed: 3 }); expect(store.project.scenes[0].layers[2].content).toMatchObject({ speed: 3 });
+    const { props } = await ok('list_library', {}); expect(props.object.lighthouse.note).toMatch(/own turning beam/); expect(props.object.open_boat.note).toMatch(/behind/);
+  });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
 });
 

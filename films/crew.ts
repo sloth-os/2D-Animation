@@ -39,6 +39,7 @@ brain.stream = async (model, context, options) => {
 
 const voices = args.includes('--voices');
 const h = await Headless.open(out, voices ? { url: env.MM_GATEWAY_URL ?? 'http://localhost:8000', key: env.MM_GATEWAY_KEY ?? '' } : undefined), shown = new Set<number>();
+if (env.VOICE_MODEL) h.prefers = { audio: env.VOICE_MODEL };
 if (value('from')) { const { unpackFilm } = await import('../src/storage/package.ts'), { project, material } = unpackFilm(new Uint8Array(await readFile(value('from')!))); h.material = material; h.store.load(project); }
 const team: Team = new Team({ brain, host: h, tools: allTools, approve: async (a) => {
   // Only voices are paid for here. A line costs less than a cent; a whole one is counted.

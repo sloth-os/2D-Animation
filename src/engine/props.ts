@@ -17,6 +17,8 @@ export interface PropDef {
   /** What each colour paints, in order. */
   parts: string[];
   draw: (d: Draw) => void;
+  /** What whoever stages a scene has to know about it. */
+  note?: string;
   /** Scenery that does not fill its box: how far down its upper edge lies, from 0 to 1. */
   edge?: number;
   /** It gives light, which can go out and be lit. */
@@ -31,6 +33,8 @@ const LINE = '#2a2433';
 const line = (ctx: Ctx, width = 3.5, color = LINE) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(); };
 const disc = (ctx: Ctx, x: number, y: number, rx: number, ry = rx) => { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, TAU); };
 const box = (ctx: Ctx, x: number, y: number, w: number, h: number, r = 0) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+/** From 0, black, to 1, white. */
+const brightness = (color: string) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(color); return m ? (parseInt(m[1], 16) * 0.3 + parseInt(m[2], 16) * 0.59 + parseInt(m[3], 16) * 0.11) / 255 : 1; };
 const poly = (ctx: Ctx, points: number[]) => { ctx.beginPath(); for (let i = 0; i < points.length; i += 2) i ? ctx.lineTo(points[i], points[i + 1]) : ctx.moveTo(points[i], points[i + 1]); ctx.closePath(); };
 const fill = (ctx: Ctx, color: string, outlined = false, width = 3.5) => { ctx.fillStyle = color; ctx.fill(); if (outlined) line(ctx, width); };
 
@@ -200,7 +204,18 @@ export const PROPS: Record<string, PropDef> = {
     box(ctx, -w * 0.08, h * 0.17, w * 0.17, h * 0.33, 6); fill(ctx, c[2], true); disc(ctx, w * 0.055, h * 0.34, 4); fill(ctx, '#ffd166');
     for (const x of [-0.29, 0.16]) { box(ctx, w * x, h * 0.03, w * 0.14, h * 0.15, 4); fill(ctx, c[3], true); ctx.beginPath(); ctx.moveTo(w * (x + 0.07), h * 0.03); ctx.lineTo(w * (x + 0.07), h * 0.18); line(ctx, 3); }
   }),
+  open_boat: def('object', 'Open boat', [760, 210], ['hull', 'stripe', 'rim'], ['#8a4b32', '#fbf7ef', '#5d3a28'], ({ ctx, w, h, c, t }) => {
+    ctx.save(); ctx.translate(0, Math.sin(t * 1.3) * 4);
+    const side = (top: number, low: number) => { ctx.beginPath(); ctx.moveTo(-w * 0.47, -h * 0.3 + top); ctx.quadraticCurveTo(0, h * 0.02 + top, w * 0.49, -h * 0.46 + top); ctx.quadraticCurveTo(w * 0.42, h * 0.2, w * 0.3, low); ctx.lineTo(-w * 0.36, low); ctx.quadraticCurveTo(-w * 0.45, h * 0.2, -w * 0.47, -h * 0.3 + top); ctx.closePath(); };
+    side(0, h * 0.46); fill(ctx, c[0], true); ctx.save(); ctx.clip();
+    for (const [y, wide, color] of [[0.1, 0.13, c[1]], [0.24, 0.02, shade(c[0], -0.25)], [0.36, 0.02, shade(c[0], -0.25)]] as const) { ctx.beginPath(); ctx.moveTo(-w / 2, h * (y - 0.24)); ctx.quadraticCurveTo(0, h * (y + 0.08), w / 2, h * (y - 0.36)); line(ctx, h * wide, color); }
+    // Water laps at its foot.
+    ctx.beginPath(); for (let x = -w / 2; x <= w / 2; x += 12) ctx.lineTo(x, h * 0.38 + Math.sin(x * 0.035 + t * 2) * 5); line(ctx, 5, '#e8f6fbb0'); ctx.lineTo(w / 2, h / 2); ctx.lineTo(-w / 2, h / 2); ctx.closePath(); ctx.fillStyle = '#12344d8c'; ctx.fill();
+    ctx.restore(); ctx.beginPath(); ctx.moveTo(-w * 0.475, -h * 0.3); ctx.quadraticCurveTo(0, h * 0.02, w * 0.495, -h * 0.46); line(ctx, 17); ctx.beginPath(); ctx.moveTo(-w * 0.475, -h * 0.3); ctx.quadraticCurveTo(0, h * 0.02, w * 0.495, -h * 0.46); line(ctx, 10, c[2]); ctx.restore();
+  }),
   lighthouse: def('object', 'Lighthouse', [220, 420], ['tower', 'stripes', 'light'], ['#fbf7ef', '#d1495b', '#ffe08a'], ({ ctx, w, h, c, t, on }) => {
+    // A lamp shines bright, whatever dark colour somebody gives it.
+    if (brightness(c[2]) < 0.55) c = [c[0], c[1], '#ffe08a'];
     const a = Math.sin(t * 0.9) * 0.5; ctx.save(); ctx.globalAlpha = on; ctx.translate(0, -h * 0.37); const glow = ctx.createLinearGradient(0, 0, h * 1.7, 0); stop(glow, 0, `${shade(c[2], 0)}8c`); stop(glow, 1, `${shade(c[2], 0)}00`); ctx.fillStyle = glow;
     for (const s of [0, Math.PI]) { ctx.save(); ctx.rotate(a + s); poly(ctx, [0, -8, h * 1.7, -h * 0.22, h * 1.7, h * 0.22, 0, 8]); ctx.fill(); ctx.restore(); } ctx.restore();
     const half = (k: number) => w * lerp(0.17, 0.3, k), y = (k: number) => lerp(-h * 0.28, h / 2, k);
@@ -278,6 +293,11 @@ export const PROPS: Record<string, PropDef> = {
 };
 for (const [kind, edge] of Object.entries({ sea: 0.6, ground: 0.76, hills: 0.52, beach: 0.5, desert: 0.6 })) PROPS[kind].edge = edge;
 for (const kind of ['lantern', 'lamp', 'campfire', 'lighthouse']) PROPS[kind].light = true;
+PROPS.lighthouse.note = 'It has its own turning beam and its own glow: draw no second one, and let light say when it shines.';
+PROPS.lantern.note = PROPS.lamp.note = PROPS.campfire.note = 'It glows by itself: draw no glow around it.';
+PROPS.open_boat.note = 'A boat big enough for people, seen from the side, bow to the right. Whoever is in it stands at its x, with y = the boat’s y + 40, and behind it (behind: the boat’s layer), so that its side hides the legs.';
+PROPS.boat.note = 'A small sailing boat for far away. People stand in open_boat.';
+PROPS.beams.note = 'A paper background for motion graphics that covers everything behind it. It is no light.';
 /** How far a light is on. Before its first change it was the other way round, and a change takes a third of a second. */
 export function lightAt(light: { frame: number; on: boolean }[] | undefined, frame: number, fps: number): number {
   if (!light?.length) return 1; let i = -1; while (i + 1 < light.length && light[i + 1].frame <= frame) i++;

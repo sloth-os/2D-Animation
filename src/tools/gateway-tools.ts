@@ -7,6 +7,8 @@ import { S } from './schema.ts';
 export interface GatewayHost extends ToolHost {
   gateway(): GatewayClient | null;
   jobs: JobQueue;
+  /** Models to use when a request names none. Else the gateway chooses. */
+  prefers?: Partial<Record<Job['kind'], string>>;
   /** An asset as a data URI, to use as a reference. */
   assetUri(id: string): Promise<string>;
 }
@@ -24,7 +26,10 @@ function answer(job: Job, assets: Asset[]) {
 }
 async function generate(h: GatewayHost, a: any, input: Pick<Job, 'kind' | 'title' | 'prompt' | 'request' | 'place'>) {
   connected(h);
-  if (a.model) input.request.model = a.model;
+  // A crew that is told "failed" tries every voice and every model, and pays for the thinking each time.
+  const lately = [...h.jobs.jobs].sort((a, b) => b.createdAt - a.createdAt).filter((j) => j.kind === input.kind).slice(0, 4), broken = lately.length === 4 && lately.every((j) => j.state === 'failed') && !lately.some((j) => j.costUsd);
+  if (broken && !a.model) throw new ToolError(`The last four of these failed, so the service does not work now. Do not try again. ${input.kind === 'audio' ? 'Leave the lines without a voice and turn captions on: that is no fault of the film.' : 'Use the offline library.'}`);
+  const model = a.model && !/^(default|auto)$/i.test(a.model) ? a.model : h.prefers?.[input.kind]; if (model) input.request.model = model;
   if (a.max_cost_usd) input.request.routing = { ...input.request.routing, max_cost_usd: a.max_cost_usd };
   const job = h.jobs.add(input), done = await h.jobs.settled(job.id, (a.wait_seconds ?? 45) * 1000, h.signal);
   return answer(done, h.store.project.assets);

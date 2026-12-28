@@ -163,6 +163,7 @@ export class Headless implements GatewayHost {
     return { ...(await this.add(new TextEncoder().encode(v.svg), { name, kind: 'image', mime: 'image/svg+xml', provenance: { ...old.provenance } })), shapes: v.shapes };
   };
   gateway() { return this.client; }
+  prefers: GatewayHost['prefers'];
   async assetUri(id: string) {
     const a = this.store.project.assets.find((x) => x.id === id), bytes = a && this.material.get(id);
     if (!a || !bytes) throw new Error(`There is no material "${id}".`);
