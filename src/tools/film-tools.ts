@@ -323,12 +323,12 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'add_prop', title: 'Add scenery, an object, weather or an action effect', description: 'Add something from the offline library (see list_library): scenery fills the picture, objects stand where you put them, weather moves by itself, and action effects (focus_lines, impact, shockwave, aura, debris, dust, slash…) begin when their layer starts. impact_frame and negative redraw everything under them, for one to three frames of a blow. Give far scenery a depth such as 0.6 so a camera move gets parallax. For objects y is the middle, so an object h px tall stands on the ground at y = ground - h/2.',
+    name: 'add_prop', title: 'Add scenery, an object, weather or an action effect', description: 'Add something from the offline library (see list_library): scenery fills the picture by itself (leave out x, y, width and height), objects stand where you put them, weather moves by itself, and action effects (focus_lines, impact, shockwave, aura, debris, dust, slash…) begin when their layer starts. impact_frame and negative redraw everything under them, for one to three frames of a blow. Give far scenery a depth such as 0.6 so a camera move gets parallax. For objects y is the middle, so an object h px tall stands on the ground at y = ground - h/2.',
     parameters: S.obj({ scene: SCENE, kind: S.one(Object.keys(PROPS)), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Colours for the parts in list_library order; "" keeps the default'), speed: S.num('How fast it moves by itself, 0 is still', 0, 20), seed: S.int('Another number gives another arrangement', 0) }, ['scene', 'kind']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), def = PROPS[a.kind], full = def.size[0] >= 1600;
-      // Scenery is a quarter larger than the picture, so a moving camera does not find its edge.
-      const cover = Math.max(p.width / def.size[0], p.height / def.size[1]) * 1.25, [w, h] = full ? [def.size[0] * cover, def.size[1] * cover] : def.size, k = a.width ? a.width / w : a.height ? a.height / h : 1;
+      // A strip of sea or ground still goes from side to side. Scenery is a quarter larger than the picture, so a moving camera does not find its edge.
+      const cover = Math.max(p.width / def.size[0], p.height / def.size[1]) * 1.25, [w, h] = full ? [def.size[0] * cover, def.size[1] * cover] : def.size, k = a.width ? a.width / w : a.height && !full ? a.height / h : 1;
       const layer = newLayer(def.label, { type: 'prop', kind: a.kind, width: a.width ?? w * k, height: a.height ?? h * k, colors: a.colors ?? [], seed: a.seed ?? 1, speed: a.speed ?? 1 }, a.x ?? p.width / 2, a.y ?? p.height / 2);
       return insert(store, s.id, layer, a, `Add ${def.label}`);
     },

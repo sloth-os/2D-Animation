@@ -25,6 +25,10 @@ describe('the tools', () => {
     const { run } = host();
     for (const [name, args, say] of [['add_prop', { scene: 'Moon', kind: 'sunset' }, /no scene "Moon"/], ['add_prop', { scene: 1, kind: 'dragon' }, /dragon|kind/], ['add_scene', { name: 'x', seconds: 'long' }, /seconds/], ['add_prop', { scene: 1, kind: 'sunset', colors: ['sunset orange'] }, /must be a colour such as #ffb703 or @accent/], ['nope', {}, /no tool/], ['generate_image', { prompt: 'x' }, /not connected/]] as const) { const r = await run(name, args); expect(r.isError, name).toBe(true); expect(r.text).toMatch(say); }
   });
+  it('keep a strip of sea as wide as the picture', async () => {
+    const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sea', height: 320, y: 560 }); await ok('add_prop', { scene: 1, kind: 'lantern', height: 95 }); const [sea, lamp] = store.project.scenes[0].layers.map((l) => l.content as { width: number; height: number });
+    expect(sea.width).toBeGreaterThanOrEqual(store.project.width); expect(sea.height).toBe(320); expect(lamp.width).toBeCloseTo(55);
+  });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
 });
 
