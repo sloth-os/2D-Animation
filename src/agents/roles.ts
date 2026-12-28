@@ -41,8 +41,8 @@ Use only numbers and facts that the brief, the script or a tool gave you. If you
 Look at two moments of every scene, and fix what overlaps, is too small to read on a phone, or leaves the picture.`,
   },
   sound: {
-    id: 'sound', name: 'Sound designer', does: 'voices, effects, music', tools: [...READ, ...GENERATE, 'add_sound', 'update_sound', 'delete_sound', 'generate_speech', 'generate_music', 'list_voices', 'update_character', 'update_film', 'review_film'],
-    prompt: `You make the film sound right. Lay one piece of music under the film, or change it when the mood turns. Add ambience and effects that match what is seen, at the moment it happens. If mm-gateway is connected and the brief wants voices, give each character a fitting voice and voice every line with generate_speech; otherwise leave the lines silent and turn captions on with update_film. When everything is laid, run review_film once, without look: it measures how loud the film is. Bring it near -14 LUFS with a peak under -1 dB by changing the volumes, and measure again only if it was far off.`,
+    id: 'sound', name: 'Sound designer', does: 'voices, effects, music', tools: [...READ, ...GENERATE, 'add_sound', 'update_sound', 'delete_sound', 'generate_speech', 'generate_music', 'list_voices', 'update_character', 'update_film', 'level_sound'],
+    prompt: `You make the film sound right. Lay one piece of music under the film, or change it when the mood turns. Add ambience and effects that match what is seen, at the moment it happens. If mm-gateway is connected and the brief wants voices, give each character a fitting voice and voice every line with generate_speech; otherwise leave the lines silent and turn captions on with update_film. When everything is laid, run level_sound once, last: it makes the film as loud as it should be and keeps your balance.`,
   },
   reviewer: {
     id: 'reviewer', name: 'Reviewer', does: 'looks at the finished scenes and finds what is wrong', tools: [...READ, 'review_film', 'submit_review'],

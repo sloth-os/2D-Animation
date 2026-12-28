@@ -1,3 +1,4 @@
+import { loudness, truePeak } from '../review/loudness.ts';
 import type { Sight } from '../review/find.ts';
 import type { Draft } from 'immer';
 import { anim, clamp, sample, setKey } from '../engine/anim.ts';
@@ -16,7 +17,7 @@ import { simplify } from '../engine/strokes.ts';
 import { makeSfx, MOODS, SFX } from '../engine/synth.ts';
 import {
   ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, HAIR_STYLES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSITIONS,
-  type Action, type Character, type Ease, type Expression, type Layer, type Look, type Project, type Scene, type TransitionType,
+  type Action, type Character, type Ease, type Expression, type Layer, type Look, type Pcm, type Project, type Scene, type TransitionType,
 } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
 import type { VectorOptions } from '../engine/vectorize.ts';
@@ -32,6 +33,8 @@ export interface ToolHost {
   /** Draw a frame of a scene as a PNG or JPEG. */
   renderFrame?(sceneIndex: number, frame: number, width: number): Promise<ToolImage>;
   signal?: AbortSignal;
+  /** The whole sound of the film as it will be heard. */
+  mix?(): Promise<Pcm | null>;
   /** Go through the finished picture and sound of the film, or of some frames of it, frame by frame. */
   review?(o: { from?: number; to?: number; look: boolean }): Promise<ToolResult>;
   /** Paint a picture of the material anew, as a new piece of material with see-through parts. The painter may say which part to keep. */
@@ -542,6 +545,25 @@ export const filmTools: Tool[] = [
         if ((a.text != null || a.seconds != null) && c.track === 'dialogue' && c.source.type === 'silent') c.mouth = mouthFromText(c.text, c.duration / p.fps);
       });
       return json({ ok: true });
+    },
+  }),
+  tool({
+    name: 'level_sound', title: 'Level the sound', description: 'Measure how loud the whole film is and turn all its sounds up or down together, so that the balance between them stays. It aims at a loudness for online players, and leaves room at the loudest moment. Do this last, once.',
+    parameters: S.obj({ loudness: S.num('LUFS. -14 suits online players and is the default, -23 television', -40, -8) }),
+    run: async (a, { store, mix }) => {
+      const p = store.project; if (!mix) return fail('The sound cannot be measured here.'); const want = a.loudness ?? -14, round = (v: number) => Math.round(v * 10) / 10;
+      const hear = async () => { const pcm = await mix(); if (!pcm) return null; let top = 0, at = 0; for (const c of pcm.channels) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > top) { top = v; at = i / pcm.sampleRate; } } return { loud: loudness(pcm), peak: truePeak(pcm), at: round(at) }; };
+      const was = await hear(); if (!was || !Number.isFinite(was.loud) || was.loud < -65) return fail('Nothing can be heard in this film yet.');
+      // The loudest moment stays a decibel under the top, or it would crackle.
+      // The mix gives way at the top, so what is far too loud needs more than one turn.
+      let now = was, k = 1; const before = new Map(p.audio.map((c) => [c.id, c.volume]));
+      for (let go = 0; go < 4; go++) {
+        const gain = Math.min(want - now.loud, -1.2 - now.peak); if (Math.abs(gain) <= 0.3) break; k *= 10 ** (gain / 20);
+        store.update('Level the sound', (d) => { for (const c of d.audio) c.volume = Math.min(4, Math.round(before.get(c.id)! * k * 1000) / 1000); }, 'level'); now = (await hear())!;
+      }
+      const short = want - now.loud, starts = spans(p), from = (c: (typeof p.audio)[number]) => ((c.sceneId ? starts[p.scenes.findIndex((s) => s.id === c.sceneId)]?.start ?? 0 : 0) + c.start) / p.fps;
+      const loud = p.audio.filter((c) => c.source.type !== 'silent' && from(c) <= now.at + 0.05 && from(c) + c.duration / p.fps >= now.at).sort((x, y) => from(y) - from(x))[0];
+      return json({ was: { loudness: round(was.loud), peak: round(was.peak) }, now: { loudness: round(now.loud), peak: round(now.peak) }, changed_by_db: k === 1 ? 0 : round(20 * Math.log10(k)), ...(short > 2 && { note: `It stays ${round(short)} dB quieter, because the loudest moment at ${now.at} s leaves no room. ${loud && p.audio.length > 1 ? `Turn down "${loud.name}" (${loud.id}, now at ${loud.volume}), which peaks there, and level once more.` : ''}` }) });
     },
   }),
   tool({

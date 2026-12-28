@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allTools } from '../src/tools/registry.ts';
 import { checkFilm } from '../src/engine/check.ts';
+import { mixdown } from '../src/engine/mix.ts';
 import { lightAt } from '../src/engine/props.ts';
 import { SFX } from '../src/engine/synth.ts';
 import { filmLength } from '../src/engine/film.ts';
@@ -52,6 +53,12 @@ describe('the tools', () => {
     const said = () => checkFilm(store.project).filter((i) => /in front of each other/.test(i.text)).map((i) => i.text); expect(said()).toEqual([]);
     await ok('direct_character', { scene: 1, character: 'Tom', cues: [{ at: 0, action: 'walk', move_to_x: 620 }, { at: 3, action: 'talk' }] }); expect(said()[0]).toMatch(/"Nell" and "Tom".* from 2\.\d+s|"Nell" and "Tom".* from 3/);
     await ok('direct_character', { scene: 1, character: 'Tom', cues: [{ at: 0, action: 'walk', move_to_x: 520 }, { at: 3, action: 'talk' }] }); expect(said()).toEqual([]);
+  });
+  it('level the whole sound in one step, and keep its balance', async () => {
+    const { h, ok, run, store } = host(); h.mix = async () => (store.project.audio.length ? mixdown(store.project, () => null) : null); expect((await run('level_sound')).text).toMatch(/Nothing can be heard/);
+    await ok('update_scene', { scene: 1, seconds: 6 }); await ok('add_sound', { scene: 1, effect: 'waves', seconds: 6, loop: true, volume: 0.02 }); await ok('add_sound', { music: 'calm', volume: 0.05 });
+    const r = await ok('level_sound'), [a, b] = store.project.audio.map((c) => c.volume); expect(r.was.loudness).toBeLessThan(-25); expect(r.now.peak).toBeLessThan(-0.9); expect(Math.abs(r.now.loudness + 14) < 0.6 || !!r.note).toBe(true); expect(a / b).toBeCloseTo(0.4, 1);
+    expect((await ok('level_sound')).changed_by_db).toBe(0); expect((await ok('level_sound', { loudness: -23 })).now.loudness).toBeCloseTo(-23, 0);
   });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
 });

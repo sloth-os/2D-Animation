@@ -312,6 +312,7 @@ export class Studio implements GatewayHost {
     if (swaps.length) { this.store.update('Update from the asset folder', (d) => { for (const { old, fresh } of swaps) swapAsset(d, old, fresh); }); this.note(swaps.length === 1 ? `"${swaps[0].fresh.name}" is up to date everywhere.` : `${swaps.length} files are up to date everywhere.`, 'info', { label: 'Undo', run: () => this.store.undo() }); }
     await this.lookForNewer();
   }
+  mix: NonNullable<GatewayHost['mix']> = async () => { const p = this.project; if (!p.audio.length) return null; await this.media.load(p); return mixdown(p, this.media.sound); };
   review: NonNullable<GatewayHost['review']> = async (o) => {
     const p = this.project; if (this.desk.busy) throw new Error('A review is running already.'); await this.media.load(p); this.stop(); const [{ openFilm }, { reviewForAgent }] = await Promise.all([import('./review/browser.ts'), import('./review/tool.ts')]);
     return reviewForAgent(openFilm(p, this.media, o.to === undefined ? undefined : { from: o.from ?? 0, to: o.to }), { project: o.to === undefined ? p : undefined, look: o.look });

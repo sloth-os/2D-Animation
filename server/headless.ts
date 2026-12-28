@@ -131,6 +131,7 @@ export class Headless implements GatewayHost {
   }
   /** The film, ready to be reviewed: drawn afresh, with nothing exported. */
   async source(range?: { from: number; to: number }): Promise<Source> { return filmSource(this.store.project, await nodeKit(), { resources: this.resources, sound: (id) => this.sounds.get(id) ?? null, seek: (f) => this.seek(f) }, range); }
+  mix: NonNullable<GatewayHost['mix']> = async () => (this.store.project.audio.length ? mixdown(this.store.project, (id) => this.sounds.get(id) ?? null) : null);
   review: NonNullable<GatewayHost['review']> = async (o) => reviewForAgent(await this.source(o.to === undefined ? undefined : { from: o.from ?? 0, to: o.to }), { project: o.to === undefined ? this.store.project : undefined, look: o.look });
   private kit: Kit | null = null;
   /** The pictures of the material, for a model that looks at them. */
