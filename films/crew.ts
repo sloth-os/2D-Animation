@@ -3,7 +3,7 @@
  *   node films/crew.ts --idea "..." --seconds 12 --budget 0.2 --out crew.2dfilm
  *   node films/crew.ts --from crew.2dfilm --ask "Let the boat come closer" --budget 0.1 --out crew.2dfilm
  * With --voices it speaks its lines through mm-gateway at MM_GATEWAY_URL, with MM_GATEWAY_KEY. With --paint a picture model there paints the places,
- * and with --draw it draws the characters too. --sheets only has characters drawn, and asks no language model.
+ * and with --draw it draws the characters and things too. --sheets only has characters drawn, and --things only things; neither asks a language model.
  * Needs LLM_BASE_URL, LLM_MODEL and LLM_API_KEY. It costs money, and stops before the budget is reached: what is made by then is kept.
  */
 import { readFile, writeFile } from 'node:fs/promises';
@@ -38,7 +38,7 @@ brain.stream = async (model, context, options) => {
   return stream;
 };
 
-const voices = args.includes('--voices'), draw = args.includes('--draw'), sheets = value('sheets'), paint = draw || !!sheets || args.includes('--paint');
+const voices = args.includes('--voices'), draw = args.includes('--draw'), sheets = value('sheets'), things = value('things'), paint = draw || !!sheets || !!things || args.includes('--paint');
 let painted = 0;
 const h = await Headless.open(out, voices || paint ? { url: env.MM_GATEWAY_URL ?? 'http://localhost:8000', key: env.MM_GATEWAY_KEY ?? '' } : undefined), shown = new Set<number>();
 h.prefers = { ...(env.VOICE_MODEL && { audio: env.VOICE_MODEL }), ...(env.PICTURE_MODEL && { image: env.PICTURE_MODEL }) };
@@ -46,6 +46,7 @@ if (value('from')) { const { unpackFilm } = await import('../src/storage/package
 const team: Team = new Team({ brain, host: h, tools: allTools, approve: async (a) => {
   // A painting costs five cents at most, and a film of this length needs no more than eight.
   if (paint && /character drawn/i.test(a.title)) { if (painted >= 20 || spent + held + 0.15 > budget) return false; spent += 0.12; painted += 2; console.log(`    figure: ${JSON.stringify(a.args).slice(0, 900)}`); return true; }
+  if (paint && /things drawn/i.test(a.title)) { if (painted >= 24 || spent + held + 0.1 > budget) return false; spent += 0.1; painted += 2; console.log(`    things: ${JSON.stringify(a.args).slice(0, 900)}`); return true; }
   if (paint && /picture/i.test(a.title)) { if (painted >= 8 || spent + held + 0.05 > budget) return false; spent += 0.05; painted++; console.log(`    painting ${painted}: ${JSON.stringify(a.args).slice(0, 1500)}`); return true; }
   // Only voices are paid for besides. A line costs less than a cent; a whole one is counted.
   if (!voices || !/voice/i.test(a.title) || spent + held + 0.01 > budget) return false; spent += 0.01; lines++; return true;
@@ -62,6 +63,12 @@ if (value('lines')) for (const l of JSON.parse(value('lines')!) as { voice: stri
   const use = async (name: string, a: Record<string, unknown>) => JSON.parse((await allTools.find((t) => t.name === name)!.run(a as never, h as never)).text), { place, style, cast } = JSON.parse(sheets) as { place: string; style?: string; cast: Record<string, string>[] };
   if (style) await use('update_film', { style }); const made = await use('generate_image', { prompt: place, name: 'Place', scene: '1', width: 1920, height: 1080, watermark: false, wait_seconds: 240 }); spent += 0.05; painted++; console.log(JSON.stringify(made));
   await Promise.all(cast.map(async ({ head, body, ...c }, i) => { try { await use('add_character', { ...c, description: `${head}; ${body}` }); spent += 0.12; painted += 2; console.log(JSON.stringify(await use('draw_character', { character: c.name, head, body, like: made.made[0].asset }))); await use('place_character', { scene: '1', character: c.name, x: 300 + i * 340, y: 640 }); } catch (e) { console.log(`  FAILED ${c.name}: ${(e as Error).message}`); } }));
+} else if (things) {
+  // Only things, beside a picture whose style they share: { "like": "data:image/jpeg;base64,...", "style": "...", "things": [{ "kind": "gift", "name": "present", "colors": ["#e8d8a0"], "look": "..." }] }.
+  const use = async (name: string, a: Record<string, unknown>) => JSON.parse((await allTools.find((t) => t.name === name)!.run(a as never, h as never)).text), { like, style, things: list } = JSON.parse(things) as { like: string; style?: string; things: { kind: string; name?: string; colors?: string[]; look?: string }[] };
+  if (style) await use('update_film', { style }); const { id } = await h.add(new Uint8Array(Buffer.from(like.split(',')[1], 'base64')), { name: 'Place', kind: 'image', mime: 'image/jpeg', provenance: { origin: 'imported' } } as never);
+  for (const [i, t] of list.entries()) await use('add_prop', { scene: '1', kind: t.kind, name: t.name ?? t.kind, x: 100 + (i % 6) * 210, y: 200 + Math.floor(i / 6) * 330, ...(t.colors && { colors: t.colors }) });
+  try { const r = await use('draw_things', { like: id, looks: list.filter((t) => t.look).map(({ kind, look }) => ({ kind, look })) }); spent += r.cost_usd || 0.05 * r.sheets.length; painted += r.sheets.length; console.log(JSON.stringify(r)); } catch (e) { console.log(`  FAILED ${(e as Error).message}`); }
 } else if (value('ask')) await team.ask(value('ask')!);
 else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices, art: paint ? 'generated' : 'offline', figures: draw, pause: false });
 // Paintings come as large files without need: a good JPEG is a tenth of that. What is cut out keeps its clear parts as WebP.

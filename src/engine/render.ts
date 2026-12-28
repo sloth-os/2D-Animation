@@ -9,6 +9,7 @@ import { drawIcon } from './motion/icon.ts';
 import { lookFor, mix, paint, themed } from './motion/theme.ts';
 import { FONTS } from './fonts.ts';
 import { drawProp, lightAt, PROPS } from './props.ts';
+import { drawnThing, drawThing } from './things.ts';
 import { bendAt, drawBend } from './between/bend.ts';
 import type { Point, Rig } from './rig/bones.ts';
 import { busyWith, figureAt, heldAt, holderOf, isBusy } from './hold.ts';
@@ -260,7 +261,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
     case 'shape': drawShape(ctx, c, p.draw); break;
     case 'icon': drawIcon(ctx, c.name, 0, 0, c.width, c.height, c.color || lookFor(project, project.scenes[sceneIndex]).accent, c.strokeWidth, p.draw); break;
     case 'text': drawText(ctx, c, seconds); break;
-    case 'prop': drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, (PROPS[c.kind]?.own ? own : frame) / project.fps * c.speed, (x) => paint(project.theme, x), lightAt(c.light, frame, project.fps)); break;
+    case 'prop': { const thing = drawnThing(project, c), tint = (x: string) => paint(project.theme, x); if (thing && drawThing(ctx, thing, c, (id, across) => res.image(id, across), { t: (frame / project.fps) * c.speed, on: lightAt(c.light, frame, project.fps), seed: c.seed, tint })) break; drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, (PROPS[c.kind]?.own ? own : frame) / project.fps * c.speed, tint, lightAt(c.light, frame, project.fps)); break; }
     case 'image': {
       const turn = bendAt(c, own); if (turn && drawBend(ctx, turn, (id) => res.image(id) as never, (image, w, h) => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }, (w, h) => res.createCanvas(w, h))) break;
       const q = poseAt(c, own), t = ctx.getTransform?.(), image = res.image(q.assetId, t && q.width * Math.hypot(t.a, t.b));

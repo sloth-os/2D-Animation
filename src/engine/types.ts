@@ -1,5 +1,6 @@
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
 import type { Drawn } from './drawn.ts';
+import type { DrawnThing } from './things.ts';
 import type { Detail } from './details.ts';
 import type { Bend } from './between/bend.ts';
 import type { Held } from './hold.ts';
@@ -336,6 +337,8 @@ export interface Project {
   motions?: Copied[];
   /** Figures drawn once as views, heads and hands, for puppets to play with. */
   sets?: CastSet[];
+  /** Things of the prop box that have been drawn for this film. */
+  things?: DrawnThing[];
   /** Colours and letters for the whole film. A colour written as @accent follows it. */
   theme?: Theme;
 }

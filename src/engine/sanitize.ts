@@ -5,6 +5,7 @@ import { anim, clamp } from './anim.ts';
 import { BLOCKS, DEFAULT_LOOK, newCamera, newProject, newScene, newTransform, uid } from './defaults.ts';
 import { THEMES } from './motion/theme.ts';
 import { PROPS } from './props.ts';
+import { drawable, type DrawnThing, type ThingPart } from './things.ts';
 import { JOINTS, LIMBS, type Face, type Point, type Rig } from './rig/bones.ts';
 import { LOOK_KEYS, LOOK_LIMITS, PLAIN, type FaceKey, type Look } from './rig/look.ts';
 import { RECORDED, type Motion as Copied, type PoseKey } from './rig/move.ts';
@@ -155,6 +156,11 @@ const character = (v: unknown): Character => {
   if (typeof o.voice === 'string' && o.voice) c.voice = o.voice.slice(0, 128);
   return c;
 };
+/** A thing without its picture, or of a kind that cannot be drawn, is left out. */
+function thing(v: unknown): DrawnThing | null {
+  const o = obj(v), kind = str(o.kind, '', 40), part = (x: unknown): ThingPart | null => { const q = obj(x), b = list(q.box), id = str(q.assetId, '', 64); return id ? { assetId: id, box: [num(b[0], -0.5, -5, 5), num(b[1], -0.5, -5, 5), num(b[2], 1, 0.01, 10), num(b[3], 1, 0.01, 10)] } : null; }, look = part(o.look), lit = part(o.lit);
+  return look && Object.hasOwn(PROPS, kind) && drawable(kind) ? { kind, colors: list(o.colors, 8).map((c) => color(c, '')), look, ...(lit && drawable(kind)!.lit && { lit }) } : null;
+}
 const asset = (v: unknown): Asset | null => {
   const o = obj(v), p = obj(o.provenance), id = str(o.id, '', 64);
   if (!/^[\w-]+$/.test(id)) return null;
@@ -180,6 +186,6 @@ export function sanitize(input: unknown): Project {
   return newProject({
     ...base, id: str(o.id, '', 64) || uid('prj'), name: str(o.name, 'Untitled film', 200), captions: bool(o.captions, false), script: str(o.script, '', 200000), style: str(o.style, '', 8000),
     characters: unique(list(o.characters, 200).map(character), 'chr'), scenes: scenes.length ? scenes.map((s) => ({ ...s, layers: unique(s.layers, 'lay') })) : [newScene(base, { name: 'Scene 1' })],
-    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}), ...(list(o.motions).length ? { motions: list(o.motions, 200).map(copied).filter((m) => m !== null) } : {}), ...(list(o.sets).length ? { sets: list(o.sets, 100).map(castSet).filter((s) => s !== null) } : {}),
+    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}), ...(list(o.things).length ? { things: list(o.things, 200).map(thing).filter((t) => t !== null) } : {}), ...(list(o.motions).length ? { motions: list(o.motions, 200).map(copied).filter((m) => m !== null) } : {}), ...(list(o.sets).length ? { sets: list(o.sets, 100).map(castSet).filter((s) => s !== null) } : {}),
   });
 }

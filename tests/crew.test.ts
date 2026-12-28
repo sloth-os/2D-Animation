@@ -83,6 +83,15 @@ describe('the crew', () => {
     }, undefined, 60, true);
     await team.makeFilm({ idea: 'Nell waits', seconds: 3, style: '', voices: false, art: 'generated', figures: true, pause: false }); expect(asked).toHaveLength(2); expect(asked[0]).toContain('Nell'); expect(asked[0]).not.toContain('Rex'); expect(asked[1]).toContain('not drawn yet');
   });
+  it('has the things drawn when the scenes are staged, and asks the person, but no model', async () => {
+    const asked: Approval[] = []; const { team, store } = crew((c) => {
+      const all = text(c); if (tools(c).includes('submit_review')) return say(call('submit_review', { approved: true, issues: [] })); if (last(c).role !== 'user') return say('Done.'); expect(tools(c)).not.toContain('draw_things');
+      if (all.includes('Write this film')) return say(call('update_scene', { scene: '1', name: 'Quay', note: 'A chair waits', seconds: 3 }));
+      if (all.includes('wants painted places')) { const a = newAsset({ name: 'Quay', kind: 'image', mime: 'image/png', size: 9, width: 1920, height: 1080, provenance: { origin: 'gateway' } }); store.update('Paint', (d) => { d.assets.push(a); d.scenes[0].layers.unshift(mediaLayer(store.project, a, { fill_picture: true }) as never); }); }
+      if (all.includes('Stage scene')) return say(call('add_prop', { scene: '1', kind: 'chair', name: 'Chair' })); return say('Done.');
+    }, async (a) => { asked.push(a); return false; }, 60, true);
+    await team.makeFilm({ idea: 'A chair waits', seconds: 3, style: '', voices: false, art: 'generated', figures: true, pause: false }); expect(asked[0]).toMatchObject({ title: 'Have the things drawn', args: { things: 'Chair' } }); expect(store.project.scenes[0].layers.some((l) => l.name === 'Chair')).toBe(true);
+  });
   it('mends numbers that are no JSON, and leaves words alone', () => {
     const c = { arguments: {}, argumentsError: 'Unexpected number\n\nReceived arguments:\n{"depth": 00.5, "x": -007, "y": 100, "z": 1.005, "text": "00.5 and \\"007\\""}' }; mendArguments(c);
     expect(c).toEqual({ arguments: { depth: 0.5, x: -7, y: 100, z: 1.005, text: '00.5 and "007"' } }); const bad = { arguments: {}, argumentsError: 'no\n\nReceived arguments:\n{"a":' }; mendArguments(bad); expect(bad.argumentsError).toBeDefined();

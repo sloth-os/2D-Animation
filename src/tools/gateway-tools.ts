@@ -4,6 +4,9 @@ import type { Job, JobQueue } from '../gateway/jobs.ts';
 import { findCharacter, findScene, ToolError, type Tool, type ToolHost } from './film-tools.ts';
 import { upright } from '../engine/animal.ts';
 import { makeDrawn, sheetPrompts } from '../pose/drawing.ts';
+import { makeThings, planSheets, thingsPrompt, type Wanted } from '../pose/things.ts';
+import { colorsOf, DRAWABLE, drawable, thingKey, undrawn } from '../engine/things.ts';
+import { PROPS } from '../engine/props.ts';
 import { S } from './schema.ts';
 
 export interface GatewayHost extends ToolHost {
@@ -43,6 +46,14 @@ async function dressed(h: GatewayHost, id: string, heads: string, parts: string)
   try { const { drawn, notes } = await makeDrawn({ rigging: h.rigging, repaint: (a, n, f) => h.repaint!(a, n, f as never) }, c.name, c.look, { heads, parts }); h.store.update(`Put drawings on ${c.name}`, (d) => { d.characters.find((x) => x.id === id)!.drawn = drawn; }); return { drawn: c.name, ...(notes.length && { look_at: notes }), next: `Look at "${c.name}" in a scene. It is placed and directed as before.` }; }
   catch (e) { throw e instanceof ToolError ? e : Object.assign(new ToolError(`${(e as Error).message}`), { sheet: (e as { sheet?: string }).sheet }); }
 }
+/** Cuts a sheet of things apart, and shows them in the film from now on. */
+async function furnished(h: GatewayHost, sheet: string, all: Wanted[]) {
+  if (!h.rigging || !h.repaint) throw new ToolError('Pictures cannot be cut apart here.');
+  try {
+    const { things, notes } = await makeThings({ rigging: h.rigging, repaint: (a, n, f) => h.repaint!(a, n, f as never) }, sheet, all), fresh = new Set(things.map(thingKey));
+    h.store.update('Put drawings on things', (d) => { d.things = [...(d.things ?? []).filter((t) => !fresh.has(thingKey(t))), ...things]; }); return { drawn: things.map((t) => PROPS[t.kind].label), notes };
+  } catch (e) { throw e instanceof ToolError ? e : new ToolError((e as Error).message); }
+}
 /** Style notes go into every picture so that the film looks like one film. */
 export const styled = (prompt: string, style: string) => (style ? `${prompt}\n\nVisual style for the whole film: ${style}` : prompt);
 
@@ -79,6 +90,34 @@ export const gatewayTools: Tool<GatewayHost>[] = [
       const p = h.store.project, c = findCharacter(p, a.character), find = (ref: string) => p.assets.find((x) => x.kind === 'image' && (x.id === ref || x.name.toLowerCase() === ref.toLowerCase()))?.id ?? (() => { throw new ToolError(`There is no picture "${ref}".`); })();
       if (!a.heads && !a.parts) { h.store.update(`Built-in look for ${c.name}`, (d) => { delete d.characters.find((x) => x.id === c.id)!.drawn; }); return json({ ok: true, look: 'built in' }); } if (!a.heads || !a.parts) throw new ToolError('Give both sheets.'); if (!upright(c.look)) throw new ToolError(`"${c.name}" goes on four legs. Only upright characters can be drawn this way.`);
       return json(await dressed(h, c.id, find(a.heads), find(a.parts)));
+    },
+  }),
+  tool({
+    name: 'draw_things', title: 'Have the things drawn', spends: true, description: `Have mm-gateway draw the things that stand about in the film, up to eight in one picture, in the style of its places and people. They are cut apart and take the place of the library’s own in every scene, also where one is added later: they are still held, sat on, lit and put out as before. Do it when the scenes are staged. It works for ${Object.keys(DRAWABLE).join(', ')}.`,
+    parameters: S.obj({ like: S.str('Asset id or name of a picture whose drawing style they share, best a painted place of the film'), looks: S.list(S.obj({ kind: S.str('Such as gift'), look: S.str('Its material, colours and marks in a few words') }, ['kind', 'look']), 'What single things look like, where their colours do not say it'), ...COMMON }, ['like']),
+    run: async (a, h) => {
+      connected(h); const p = h.store.project, style = p.assets.find((x) => x.id === a.like || x.name.toLowerCase() === a.like.toLowerCase()); if (!style || style.kind !== 'image') throw new ToolError(`There is no picture "${a.like}".`); if (!h.rigging || !h.repaint) throw new ToolError('Pictures cannot be cut apart here.');
+      const todo = undrawn(p).map((t): Wanted => ({ kind: t.kind, colors: t.colors, look: a.looks?.find((q: { kind: string }) => q.kind === t.kind)?.look })); if (!todo.length) return json({ ok: true, note: 'Nothing in the film is left to draw.' }); let cost = 0; const drawn: string[] = [], notes: string[] = [], sheets: string[] = [];
+      await Promise.all(planSheets(todo).map(async (all) => {
+        const prompt = thingsPrompt(all, p.style), title = 'Things of the film';
+        // A sheet that cannot be cut apart is drawn once more.
+        for (let left = 1; ; left--) {
+          const r = JSON.parse((await generate(h, { ...a, wait_seconds: a.wait_seconds ?? 240 }, { kind: 'image', title, prompt, request: { input: [{ type: 'image', uri: await h.assetUri(style.id) }, { type: 'text', text: prompt }], parameters: { dimensions: { width: 1920, height: 1080 }, output_count: 1, watermark: false } } })).text); if (r.state !== 'done') throw new ToolError(`"${title}" is still being drawn. Wait for it with get_generation, and then call dress_things with the finished sheet and these drawings: ${JSON.stringify(all.map(({ kind, colors, lit }) => ({ kind, colors, lit })))}`);
+          cost += r.cost_usd ?? 0; sheets.push(r.made[0].asset); try { const q = await furnished(h, r.made[0].asset, all); drawn.push(...q.drawn); notes.push(...q.notes); return; } catch (e) { if (!left) throw e; }
+        }
+      }));
+      return json({ drawn, ...(notes.length && { look_at: notes }), sheets, cost_usd: cost, next: 'Look at them in a scene.' });
+    },
+  }),
+  tool({
+    name: 'dress_things', title: 'Put drawings on things', description: 'Put a sheet of drawings that is in the film’s material on the things of the film, for nothing. They stand apart on one plain bright backdrop and are named in the order they are read, row by row. What gives light has two: first out, then lit; for a campfire its wood and its flame. Without a sheet, the kinds named, or all, get their built-in look back.',
+    parameters: S.obj({ sheet: S.str('Asset id or name'), drawings: S.list(S.obj({ kind: S.one(Object.keys(DRAWABLE)), lit: S.bool('With its light on'), colors: S.list(S.str(), 'Colours of the thing in the film that it stands for. By default those it has there') }, ['kind'])) }),
+    run: async (a, h) => {
+      const p = h.store.project, kinds: { kind: string; lit?: boolean; colors?: string[] }[] = a.drawings ?? [];
+      if (!a.sheet) { h.store.update('Built-in look for things', (d) => { const rest = (d.things ?? []).filter((t) => kinds.length && !kinds.some((k) => k.kind === t.kind)); if (rest.length) d.things = rest; else delete d.things; }); return json({ ok: true, look: 'built in' }); }
+      const sheet = p.assets.find((x) => x.kind === 'image' && (x.id === a.sheet || x.name.toLowerCase() === a.sheet.toLowerCase())); if (!sheet) throw new ToolError(`There is no picture "${a.sheet}".`); if (!kinds.length) throw new ToolError('Name the drawings on the sheet, in the order they are read.');
+      const there = p.scenes.flatMap((s) => s.layers).flatMap((l) => (l.content.type === 'prop' && drawable(l.content.kind) ? [l.content] : [])), key = (kind: string) => (kind === 'lamp' ? 'street_lamp' : kind);
+      const q = await furnished(h, sheet.id, kinds.map(({ kind, lit, colors }) => ({ kind, colors: colorsOf({ kind, colors: colors ?? there.find((c) => key(c.kind) === kind)?.colors ?? [] }), ...(drawable(kind)!.lit && { lit: !!lit }) }))); return json({ drawn: q.drawn, ...(q.notes.length && { look_at: q.notes }), next: 'Look at them in a scene.' });
     },
   }),
   tool({

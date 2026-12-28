@@ -17,9 +17,9 @@ export function hasBackdrop({ data, width, height }: Pixels): boolean { let soli
 export function isPlain(p: Pixels): boolean { const [r, g, b] = backdrop(p); let near = 0, n = 0; const see = (x: number, y: number) => { const i = (y * p.width + x) * 4; n++; if (Math.hypot(p.data[i] - r, p.data[i + 1] - g, p.data[i + 2] - b) < 60) near++; }; for (let x = 0; x < p.width; x += 3) { see(x, 0); see(x, p.height - 1); } for (let y = 0; y < p.height; y += 3) { see(0, y); see(p.width - 1, y); } return near > n * 0.72; }
 
 /** The figures that stand apart from each other in a cut-out picture, from left to right, as the numbers of their dots. Crumbs go with the nearest one. */
-export function figures({ data, width: w, height: h }: Pixels): number[][] {
+export function figures({ data, width: w, height: h }: Pixels, least = 0.2): number[][] {
   const inside = new Uint8Array(w * h); for (let i = 0; i < inside.length; i++) inside[i] = data[i * 4 + 3] > 40 ? 1 : 0;
-  const all = pieces(inside, w, h).sort((a, b) => b.length - a.length), large = all.filter((q) => q.length > all[0].length * 0.2).map((dots) => { let l = w, r = 0, t = h, b = 0; for (const i of dots) { const x = i % w, y = (i / w) | 0; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return { dots: [...dots], l, r, t, b }; });
+  const all = pieces(inside, w, h).sort((a, b) => b.length - a.length), large = all.filter((q) => q.length > all[0].length * least).map((dots) => { let l = w, r = 0, t = h, b = 0; for (const i of dots) { const x = i % w, y = (i / w) | 0; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return { dots: [...dots], l, r, t, b }; });
   for (const crumb of all.slice(large.length)) { const x = crumb[0] % w, y = (crumb[0] / w) | 0, away = (f: (typeof large)[number]) => Math.hypot(Math.max(f.l - x, 0, x - f.r), Math.max(f.t - y, 0, y - f.b)); const near = large.reduce((a, b) => (away(b) < away(a) ? b : a)); if (away(near) < h * 0.08) for (const i of crumb) near.dots.push(i); }
   return large.sort((a, b) => a.l + a.r - b.l - b.r).map((f) => f.dots);
 }

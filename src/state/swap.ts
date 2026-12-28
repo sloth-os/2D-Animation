@@ -5,7 +5,7 @@ import { drawnParts, type Drawn, type DrawnPart } from '../engine/drawn.ts';
 import type { Asset, Project } from '../engine/types.ts';
 
 /** Does anything in the film show or play this material? */
-export const isUsed = (p: Project, id: string) => JSON.stringify([p.scenes, p.audio, p.characters, p.sets]).includes(`"${id}"`);
+export const isUsed = (p: Project, id: string) => JSON.stringify([p.scenes, p.audio, p.characters, p.sets, p.things]).includes(`"${id}"`);
 
 /** The same skeleton in a drawing of another size. */
 function scaleRig(r: Rig, w: number, h: number) {
@@ -25,7 +25,7 @@ export function swapAsset(d: Draft<Project>, old: Asset, fresh: Asset) {
     if (o.assetId === old.id) { if (o.type === 'puppet' && fresh.width && fresh.height) scaleRig(o.rig as Rig, fresh.width, fresh.height); o.assetId = fresh.id; if (Math.abs(shape - 1) > 0.01 && typeof o.height === 'number' && typeof o.width === 'number') o.height = Math.round(o.height * shape); }
     for (const k in o) walk(o[k]);
   };
-  walk(d.scenes);
+  walk(d.scenes); walk(d.things);
   for (const q of (d.sets ?? []).flatMap((s): (View | Piece)[] => [...(s.views as View[]), ...(s.pieces as Piece[])])) if (q.assetId === old.id) {
     q.assetId = fresh.id; if (!fresh.width || !fresh.height) continue; const k = fresh.width / q.rig.size[0], to = (p: Point): Point => [p[0] * k, p[1] * k]; if (Math.abs(k - 1) < 1e-6) continue; scaleRig(q.rig, fresh.width, fresh.height); q.scale /= k;
     if ('ground' in q) { q.ground = to(q.ground); if (q.neck) q.neck.at = to(q.neck.at); for (const w of Object.values(q.wrists ?? {})) { w.at = to(w.at); w.wide *= k; } for (const l of Object.values(q.limbs ?? {})) l.to = to(l.to); } else { q.at = to(q.at); q.size = [fresh.width, fresh.height]; }

@@ -11,7 +11,8 @@ on:
       lines: { description: "Only speak these lines, as [{\"voice\":\"storyteller\",\"text\":\"...\"}]", default: "" }
       voices: { description: "Speak the lines", type: boolean, default: false }
       paint: { description: "Let the picture model under IMAGE_MODEL paint the places (needs voices)", type: boolean, default: false }
-      draw: { description: "Let it draw the characters too (needs voices)", type: boolean, default: false }
+      draw: { description: "Let it draw the characters and things too (needs voices)", type: boolean, default: false }
+      things: { description: "Only have things drawn: {\"like\":\"data:image/jpeg;base64,...\",\"things\":[{\"kind\":...}]}", default: "" }
       sheets: { description: "Only have characters drawn: {\"place\":\"...\",\"cast\":[{\"name\":...}]}", default: "" }
 concurrency: { group: crew }
 permissions: { contents: read, packages: read }
@@ -37,7 +38,7 @@ jobs:
           MINIMAX_TTS_API_KEY: ${{ secrets.MINIMAX_TTS_API_KEY }}
           MINIMAX_TTS_BASE_URL: ${{ vars.MINIMAX_TTS_BASE_URL }}
           MINIMAX_TTS_MODEL: ${{ vars.MINIMAX_TTS_MODEL }}
-          PAINT: ${{ inputs.paint || inputs.draw || inputs.sheets != '' }}
+          PAINT: ${{ inputs.paint || inputs.draw || inputs.sheets != '' || inputs.things != '' }}
           ARK_IMAGE_API_KEY: ${{ secrets.IMAGE_MODEL_API_KEY }}
           ARK_IMAGE_BASE_URL: ${{ vars.IMAGE_MODEL_BASE_URL }}
           ARK_IMAGE_MODEL: ${{ vars.IMAGE_MODEL }}
@@ -77,5 +78,6 @@ jobs:
           PAINT: ${{ inputs.paint }}
           DRAW: ${{ inputs.draw }}
           SHEETS: ${{ inputs.sheets }}
-          PICTURE_MODEL: ${{ (inputs.paint || inputs.draw || inputs.sheets != '') && vars.IMAGE_MODEL || '' }}
-        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) $([ "$PAINT" = true ] && echo --paint) $([ "$DRAW" = true ] && echo --draw) ${SHEETS:+--sheets "$SHEETS"} ${LINES:+--lines "$LINES"} --out crew.2dfilm --print
+          THINGS: ${{ inputs.things }}
+          PICTURE_MODEL: ${{ (inputs.paint || inputs.draw || inputs.sheets != '' || inputs.things != '') && vars.IMAGE_MODEL || '' }}
+        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) $([ "$PAINT" = true ] && echo --paint) $([ "$DRAW" = true ] && echo --draw) ${SHEETS:+--sheets "$SHEETS"} ${THINGS:+--things "$THINGS"} ${LINES:+--lines "$LINES"} --out crew.2dfilm --print

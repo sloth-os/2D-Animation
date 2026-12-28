@@ -1,3 +1,5 @@
+import { PROPS } from '../engine/props.ts';
+import { undrawn } from '../engine/things.ts';
 import { upright } from '../engine/animal.ts';
 import { checkFilm } from '../engine/check.ts';
 import { Agent, type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
@@ -218,8 +220,10 @@ ${TOGETHER}`, tools);
         const s = told(id); if (!s) continue; const before = ids.slice(0, i).flatMap((q) => told(q)?.where ?? []);
         await this.job('layout', `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${b.art === 'generated' ? `\n${ON_PAINT}` : ''}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
       }
+      // Everything that stands about is known now, and is drawn while people learn to act with it.
+      const things = this.drawThings();
       await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s) await this.job('animator', `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
-      await this.mend(ids);
+      await things; await this.mend(ids);
       }
 
       await this.enter(3, b.pause);
@@ -242,7 +246,7 @@ ${TOGETHER}`, tools);
         await each([...Map.groupBy([...jobs], ([key]) => key.slice(key.indexOf(' ') + 1)).values()], AT_ONCE, async (list) => { for (const [key, issues] of list) { const [who] = key.split(' '), scene = key.slice(who.length + 1); await this.job(who as Exclude<RoleId, 'director'>, `Fix these faults in ${scene ? `scene ${scene}` : 'the film'}. Change nothing else.\n${issues.map((i) => `- ${i.problem} Fix: ${i.fix}`).join('\n')}`); } });
       }
       // A repair can break something else, and nobody looks after the last one.
-      if (kind === 'story') await this.mend(mine().map((q) => q.id), 1);
+      if (kind === 'story') { await this.drawThings(); await this.mend(mine().map((q) => q.id), 1); }
       this.stage = STAGES.length;
       this.log({ who: 'director', kind: 'stage', text: 'The film is ready to watch', state: 'done' });
     });
@@ -286,6 +290,13 @@ ${TOGETHER}`, tools);
     await this.enter(2, b.pause);
     await this.job('motion', `Build this video from its script, scene by scene, in order. ${KINDS[kind].write}\n${brief}${keep}\nGive a scene’s spoken words in say, or with add_dialogue when they must land at exact moments, and time the cues to them. The script:\n${film().script.slice(0, 20000)}`);
     if (!mine().length) throw new Error('The motion designer made no scenes. Try again, or choose a stronger model in Settings.');
+  }
+  /** Has what stands about in the film drawn like its people. No model has to think about it: which things there are, the film knows. */
+  private async drawThings() {
+    const p = this.o.host.store.project, like = p.assets.find((a) => a.kind === 'image' && a.provenance.origin === 'gateway'), tool = this.o.tools.find((t) => t.name === 'draw_things'); if (!this.wants?.figures || !this.o.host.gateway() || !tool || !like || !undrawn(p).length) return;
+    const args = { like: like.id }, estimate = await this.o.estimate?.(tool.name, args).catch(() => undefined), stopped = new Promise<boolean>((resolve) => this.stopper.signal.addEventListener('abort', () => resolve(false), { once: true }));
+    if (!(await Promise.race([this.o.approve({ id: this.next++, who: 'designer', title: tool.title, args: { ...args, things: undrawn(p).map((t) => PROPS[t.kind].label).join(', ') }, estimate }), stopped]))) return;
+    const { id } = this.log({ who: 'designer', kind: 'tool', text: tool.title, detail: undrawn(p).map((t) => PROPS[t.kind].label).join(', '), state: 'working' }), r = await runTool(this.o.tools, tool.name, args, withSignal(this.o.host, this.stopper.signal)); this.edit(id, { state: r.isError ? 'failed' : 'done', ...(r.isError && { detail: r.text }) });
   }
   stop() { this.stopper.abort(); for (const a of this.live) a.abort(); }
 }

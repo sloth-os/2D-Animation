@@ -151,7 +151,9 @@ node films/cast/both.ts --render both.mp4
 
 [How to make a set, what it saves and where it falls short](docs/SETS.md).
 
-**Characters of the cast can be drawn too**, for two pictures each: eight heads with different faces, and a body with an arm and a leg. The studio cuts them apart and lays them on the bones of the built-in puppet, so they walk, sit, hold things and speak in every scene like any other character, and nothing has to be drawn again. An agent does it with `draw_character`, or with `dress_character` from sheets that you have. When the crew makes a film, tick **Have the characters drawn too**. It works for people, robots and animals that go upright.
+**Characters of the cast can be drawn too**, for two pictures each: eight heads with different faces, and a body with an arm and a leg. The studio cuts them apart and lays them on the bones of the built-in puppet, so they walk, sit, hold things and speak in every scene like any other character, and nothing has to be drawn again. An agent does it with `draw_character`, or with `dress_character` from sheets that you have. When the crew makes a film, tick **Have the characters and things drawn too**. It works for people, robots and animals that go upright.
+
+**Things can be drawn too**: chairs, tables, beds, presents, lamps, lanterns, campfires, rocks, trees, houses and more, up to eight in one picture. The studio cuts them apart and fits each into the place of the built-in one, in every scene. So people still hold them and sit on them, a lamp still goes out and on, since it is drawn both ways, and a drawn flame still burns on its wood. An agent does it with `draw_things`, or with `dress_things` from a sheet that you have. The crew does it by itself once the scenes are staged.
 
 ### Hands that hold things
 
@@ -247,7 +249,7 @@ For a client that starts its own servers, on a film file and with no browser:
 
 Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
 
-There are 74 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
+There are 76 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
 
 Render a film file to video without a browser (needs `ffmpeg`):
 
@@ -288,7 +290,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 257 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 262 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.

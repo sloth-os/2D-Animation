@@ -164,7 +164,7 @@ function MakeFilm({ onClose }: { onClose: () => void }) {
     {s.project.scenes.some((x) => x.layers.length) && <Check label="Start a new film" hint="Otherwise the crew adds scenes after yours" value={fresh} onChange={setFresh} />}
     <Check label="Stop after each stage so I can look" value={pause} onChange={setPause} />
     {kind === 'story' && <Check label="Generate backgrounds with mm-gateway" hint={on ? 'Can cost money' : 'mm-gateway is not connected'} value={art && on} onChange={setArt} />}
-    {kind === 'story' && art && on && <Check label="Have the characters drawn too" hint="Two pictures for each one" value={figures} onChange={setFigures} />}
+    {kind === 'story' && art && on && <Check label="Have the characters and things drawn too" hint="Two pictures for each character, and one for up to eight things" value={figures} onChange={setFigures} />}
     <Check label="Voice the lines with mm-gateway" hint={on ? 'Can cost money' : 'mm-gateway is not connected. The lines get captions instead.'} value={voices && on} onChange={setVoices} />
     {!ready && <p class="hint bad">The crew needs a language model first. <button type="button" class="link" onClick={() => s.set({ dialog: 'settings' })}>Choose one in Settings</button></p>}
     <p class="hint">Undo takes back the whole run. {BRAINS[s.settings.brain.brain].needsKey ? 'Your provider charges for the words the crew reads and writes.' : ''}</p>
