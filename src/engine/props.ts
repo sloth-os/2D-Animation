@@ -298,10 +298,12 @@ export const PROPS: Record<string, PropDef> = {
   ...ACTION,
 };
 for (const [kind, edge] of Object.entries({ sea: 0.6, ground: 0.76, hills: 0.52, beach: 0.5, desert: 0.6 })) PROPS[kind].edge = edge;
-for (const kind of ['lantern', 'lamp', 'floor_lamp', 'campfire', 'lighthouse']) PROPS[kind].light = true;
+// Models read "lamp" as a lamp for a room. Older films keep the short name.
+PROPS.street_lamp = { ...PROPS.lamp };
+for (const kind of ['lantern', 'lamp', 'street_lamp', 'floor_lamp', 'campfire', 'lighthouse']) PROPS[kind].light = true;
 PROPS.lighthouse.note = 'It has its own turning beam and its own glow: draw no second one, and let light say when it shines.';
 PROPS.lantern.note = PROPS.campfire.note = 'It glows by itself: draw no glow around it.';
-PROPS.lamp.note = 'A street lamp, for outside: in a room take floor_lamp. It glows by itself: draw no glow around it.';
+PROPS.lamp.note = PROPS.street_lamp.note = 'A street lamp, for outside: in a room take floor_lamp. It glows by itself: draw no glow around it.';
 PROPS.floor_lamp.note = 'For a room; it stands on the floor. It glows by itself: draw no glow around it.';
 PROPS.open_boat.note = 'A boat big enough for people, seen from the side, bow to the right. Whoever is in it stands at its x, with y = the boat’s y + 40, and behind it (behind: the boat’s layer), so that its side hides the legs.';
 PROPS.calendar.note = 'It hangs on a wall, at the height of a face.';

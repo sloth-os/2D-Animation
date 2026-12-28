@@ -7,6 +7,7 @@ import { Headless } from '../server/headless.ts';
 import { drawLimb, HEADS, headFor } from '../src/engine/drawn.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
 import { checkFilm } from '../src/engine/check.ts';
+import { hasHead } from '../src/pose/drawing.ts';
 import { allTools } from '../src/tools/registry.ts';
 
 const GREEN = '#00ff00', INK = '#2a2433';
@@ -49,3 +50,14 @@ it('bends an arm softly, with the hand where it has to be', () => {
   expect(at(163, 120)[2]).toBeGreaterThan(200); expect(at(100, 75)[0]).toBeGreaterThan(200); expect(at(140, 120)[0]).toBeGreaterThan(200); expect(at(60, 60)[3]).toBe(0); expect(at(100, 160)[3]).toBe(0);
 });
 it('says what is wrong with a sheet that cannot be used', async () => { const { use } = await cast(); await expect(use('dress_character', { character: 'Juna', heads: 'parts', parts: 'parts' })).rejects.toThrow(/holds 3 drawings that stand apart, and it needs 8/); }, 40_000);
+it('names an empty beginning, a seat in the air, and a rock that is not sat on', async () => {
+  const { h, use } = await cast(), says = () => checkFilm(h.store.project).map((i) => i.text).join('\n'); await use('update_scene', { scene: 1, seconds: 8 });
+  await use('place_character', { scene: 1, character: 'Juna', x: -400, y: 634, action: 'walk' }); await use('direct_character', { scene: 1, character: 'Juna', cues: [{ at: 0, action: 'walk', move_to_x: 700, move_seconds: 8 }] }); expect(says()).toMatch(/Nobody is in the picture until [2-4]\.\ds/);
+  await use('delete_layer', { scene: 1, layer: 'Juna' }); await use('place_character', { scene: 1, character: 'Juna', x: 600, y: 634, action: 'sit' }); expect(says()).not.toMatch(/Nobody is/); expect(says()).toMatch(/"Juna" sits on nothing/);
+  await use('delete_layer', { scene: 1, layer: 'Juna' }); await use('add_prop', { scene: 1, kind: 'rock', name: 'Rock', x: 620, y: 620, scale: 1.4 }); await use('place_character', { scene: 1, character: 'Juna', x: 600, y: 500, action: 'sit' }); expect(says()).not.toMatch(/sits on nothing|does not sit on/);
+  await use('update_layer', { scene: 1, layer: 'Juna', y: 580 }); expect(says()).toMatch(/"Juna" does not sit on "Rock"/);
+}, 40_000);
+it('notices a body that was drawn with its head', () => {
+  const paint = (rows: [number, string][]) => { const c = createCanvas(80, 100), g = c.getContext('2d'); let y = 0; for (const [n, fill] of rows) { g.fillStyle = fill; g.fillRect(0, y, 80, n); y += n; } return g.getImageData(0, 0, 80, 100) as never; }, head = paint([[100, '#8a5a3b']]);
+  expect(hasHead(paint([[30, '#8a5a3b'], [70, '#3f6b45']]), head)).toBe(true); expect(hasHead(paint([[100, '#3f6b45']]), head)).toBe(false); expect(hasHead(paint([[100, '#8a5a3b']]), head)).toBe(false);
+});

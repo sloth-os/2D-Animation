@@ -151,7 +151,7 @@ const character = (v: unknown): Character => {
   if (l.beard === true) c.look.beard = true;
   const w = obj(o.drawn), part = (v: unknown): DrawnPart | null => { const q = obj(v), two = (x: unknown, d: number, lo: number, hi: number): [number, number] => { const l = Array.isArray(x) ? x : []; return [num(l[0], d, lo, hi), num(l[1], d, lo, hi)]; }; const assetId = str(q.assetId, '', 64); return assetId ? { assetId, size: two(q.size, 100, 1, 20000), at: two(q.at, 0, -20000, 40000), scale: two(q.scale, 1, 1e-4, 100) } : null; };
   const h = obj(w.heads), heads = Object.fromEntries(HEADS.flatMap((n) => { const q = part(h[n]); return q ? [[n, q]] : []; })) as Partial<Drawn['heads']>, [body, arm, leg, farArm, farLeg] = [w.body, w.arm, w.leg, w.farArm, w.farLeg].map(part);
-  if (heads.calm && body && arm && leg) c.drawn = { heads: heads as Drawn['heads'], body, arm, leg, farArm: farArm ?? arm, farLeg: farLeg ?? leg, ...(typeof w.neck === 'number' && { neck: num(w.neck, 20, 1, 200) }) };
+  if (heads.calm && body && arm && leg) c.drawn = { heads: heads as Drawn['heads'], body, arm, leg, farArm: farArm ?? arm, farLeg: farLeg ?? leg, ...(typeof w.neck === 'number' && { neck: num(w.neck, 20, 1, 200) }), ...(w.nape === true && { nape: true }) };
   if (typeof o.voice === 'string' && o.voice) c.voice = o.voice.slice(0, 128);
   return c;
 };

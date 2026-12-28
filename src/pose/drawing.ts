@@ -30,7 +30,7 @@ export async function makeDrawn(b: Bench, name: string, look: Look, sheets: { he
   const part = (c: Cut, at: [number, number], scale: [number, number]): DrawnPart => ({ assetId: c.id, size: [c.pixels.width, c.pixels.height], at: [clean(at[0]), clean(at[1])], scale: [clean(scale[0]), clean(scale[1])] });
 
   const faces = await read(sheets.heads, HEADS.length, 'heads', 'heads'), limbs = await read(sheets.parts, 3, 'parts', 'body, arm and leg');
-  const heads = {} as Drawn['heads']; let size = 0, narrow = false, face: Pixels | null = null;
+  const heads = {} as Drawn['heads']; let size = 0, narrow = false, nape = false, broadNeck = 0, face: Pixels | null = null;
   for (const [i, n] of HEADS.entries()) {
     // All heads of a sheet are one size. The broad part between ears and neck tells how large it is.
     const c = await cut(sheets.heads, faces, i, `head ${n.replace('_', ' ')}`), skull = broadest(c, 0.3, 0.85), before = span(c, 0.86, 0.91); size ||= 122 / skull; face ??= c.pixels;
@@ -39,8 +39,8 @@ export async function makeDrawn(b: Bench, name: string, look: Look, sheets: { he
     const { l, r, top, low } = c.rows, unit = 1 / (size * bones.head); let jaw = low, thin = low; for (let y = Math.round(top + (low - top) * 0.6); y < low - 2 * unit; y++) if (l[y] >= 0 && r[y] - l[y] <= r[thin] - l[thin] + (thin === low ? 1e9 : 0)) thin = y;
     // Where it is thinnest, up to where it is as broad as a head again. Under that a neck can widen.
     if (r[thin] - l[thin] < skull * 0.84) { jaw = thin; while (jaw > top + (low - top) * 0.55 && r[jaw - 1] - l[jaw - 1] < skull * 0.84) jaw--; } const neck = low - jaw > 4 * unit, mid = neck ? (l[(jaw + low) >> 1] + r[(jaw + low) >> 1]) / 2 : before.x, half = (neck ? r[(jaw + low) >> 1] - l[(jaw + low) >> 1] : before.wide) * 0.38;
-    narrow ||= neck; let foot = low; for (let x = Math.round(mid - half); x <= mid + half; x++) { let y = low; while (y > top && !(c.pixels.data[(y * c.pixels.width + x) * 4 + 3] > 110)) y--; if (y > jaw && y > top + (low - top) * 0.8) foot = Math.min(foot, y); }
-    heads[n] = part(c, [mid, neck ? Math.min(foot - 10 * unit, jaw + 26 * unit) : foot - 28 * unit], [size, size]);
+    narrow ||= neck; /* A neck of fur is broad and cut off aslant. One like a robot's is a thin peg. */ nape ||= neck && before.wide > skull * 0.5; if (nape) broadNeck ||= before.wide * size * bones.head * 0.4; let foot = low; for (let x = Math.round(mid - half); x <= mid + half; x++) { let y = low; while (y > top && !(c.pixels.data[(y * c.pixels.width + x) * 4 + 3] > 110)) y--; if (y > jaw && y > top + (low - top) * 0.8) foot = Math.min(foot, y); }
+    heads[n] = part(c, [mid, neck ? Math.min(foot - 10 * unit, jaw + (nape ? 19 : 26) * unit) : foot - 28 * unit], [size, size]);
     if (Math.abs(skull * size - 122) > 22) notes.push(`The head "${n}" has another size than the others.`);
   }
   // Which is which: the body is the widest for its height, and the leg has a foot that sticks out.
@@ -51,7 +51,7 @@ export async function makeDrawn(b: Bench, name: string, look: Look, sheets: { he
   const limb = (c: Cut, over: number, length: number, past: number, most: number): DrawnPart => { const k = (over + length + past) / (c.rows.low - c.rows.top + 1), { x, wide } = span(c, 0.1, 0.55); return part(c, [x, c.rows.top + over / k], [clamp(k, 0, most / wide), k]); };
   const near = { arm: limb(arm, 12, bones.arm, 15, 40 * bones.wide), leg: limb(leg, 14, bones.leg, 11, 38 * bones.wide) };
   const far = { arm: (await cut(sheets.parts, limbs, rest[0], 'far arm', 0.84)).id, leg: (await cut(sheets.parts, limbs, rest[1], 'far leg', 0.84)).id };
-  return { drawn: { heads, body: part(body, [(hip.x + broad.x) / 2, body.rows.top + (bones.trunk + 6) / by], [bx, by]), ...near, farArm: { ...structuredClone(near.arm), assetId: far.arm }, farLeg: { ...structuredClone(near.leg), assetId: far.leg }, ...(narrow && { neck: clean((span(body, 0.01, 0.04).wide * bx) / 2) }) }, notes };
+  return { drawn: { heads, body: part(body, [(hip.x + broad.x) / 2, body.rows.top + (bones.trunk + 6) / by], [bx, by]), ...near, farArm: { ...structuredClone(near.arm), assetId: far.arm }, farLeg: { ...structuredClone(near.leg), assetId: far.leg }, ...(narrow && { neck: clean(clamp(Math.max(broadNeck, (span(body, 0.01, 0.04).wide * bx) / 2), 8, 30 * bones.wide)) }), ...(narrow && nape && { nape }) }, notes };
 }
 
 /** What a picture model is asked for, so that the sheets can be cut apart and fitted. */

@@ -40,7 +40,7 @@ describe('the tools', () => {
     expect((await run('add_prop', { scene: 1, kind: 'sky', top: 100 })).text).toMatch(/no top/);
   });
   it('put a light out and light it again', async () => {
-    const { ok, run, store } = host(); for (const kind of ['lantern', 'lamp', 'campfire', 'lighthouse']) {
+    const { ok, run, store } = host(); for (const kind of ['lantern', 'street_lamp', 'floor_lamp', 'campfire', 'lighthouse']) {
       const { layer } = await ok('add_prop', { scene: 1, kind, light: [{ at: 0, on: false }, { at: 2, on: true }] }), p = store.project, c = context(p.width, p.height);
       const bright = (f: number) => { c.fillStyle = '#101020'; c.fillRect(0, 0, p.width, p.height); renderScene(c, { ...p, scenes: [{ ...p.scenes[0], background: '#101020' }] }, 0, f, nothing, {}); const d = c.getImageData(0, 0, p.width, p.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1]; return n; };
       const out = bright(10), lit = bright(80), again = (await ok('get_scene', { scene: 1 })).layers.at(-1); expect(lit, kind).toBeGreaterThan(out * 1.01); expect(JSON.stringify(again)).toContain('"on":false'); await ok('update_layer', { scene: 1, layer, light: [{ at: 0, on: true }] }); await ok('delete_layer', { scene: 1, layer });
