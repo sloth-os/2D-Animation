@@ -7,7 +7,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { detailsCommand } from '../server/details-command.ts';
 import { readConfig } from '../server/config.ts';
 import { Headless } from '../server/headless.ts';
-import { addDetails, asSaid, findDetails, readBox, spokenBefore, wanted } from '../src/review/find.ts';
+import { addDetails, answered, asSaid, findDetails, readBox, spokenBefore, wanted } from '../src/review/find.ts';
 import type { Ask } from '../src/review/look.ts';
 import { allTools, runTool } from '../src/tools/registry.ts';
 
@@ -68,4 +68,12 @@ it('names the details of a film file through a model server, and saves them', as
   const server = createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; const q = JSON.parse(body), user = q.messages.at(-1).content as { type: string; text?: string; image_url?: { url: string } }[]; seen.push(q.model); const a = await m.ask(q.messages[0].content, user.find((c) => c.type === 'text')!.text!, [{ data: user.find((c) => c.type === 'image_url')!.image_url!.url.split(',')[1], mimeType: 'image/jpeg' }]); res.writeHead(200, { 'content-type': 'text/event-stream' }); res.end(`data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', model: q.model, choices: [{ index: 0, delta: { role: 'assistant', content: a.text }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`); });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done)); try { await detailsCommand([file], readConfig({ LLM_BASE_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`, LLM_MODEL: 'eyes' })); } finally { server.close(); }
   expect(seen).toEqual(['eyes', 'eyes', 'eyes']); const again = await Headless.open(file); expect(again.store.project.assets[0].details!.map((d) => d.name)).toEqual(['Window', 'Door']); await expect(detailsCommand([file], readConfig({}))).rejects.toThrow('LLM_BASE_URL');
+});
+it('takes the last answer of a model that thinks aloud', () => {
+  expect(answered('Perhaps {"things":[{"names":["moon"]}]}? No, the moon is not said. ```json\n{"things":[{"names":["window"],"bbox":[1,2,3,4]}]}\n```').things[0].names).toEqual(['window']);
+  expect(answered('A box like {"left":1}? {"there":false} It is {gone}.')).toEqual({ there: false }); expect(answered('Nothing.')).toBeNull();
+});
+it('tells the close look what the film means by a name', async () => {
+  await says('I can see a lamp, far away! The door is shut.'); const m = model({ things: [{ names: ['lamp'], of: 'lamp' }, { names: ['door'], of: 'door' }] }); await findDetails(h.store.project, wall, h.sight, { ask: m.ask });
+  expect(m.asked[0]).toContain('far away or somewhere else'); expect(m.asked.slice(1).every((q) => q.includes('I can see a lamp, far away!'))).toBe(true); expect(m.asked.slice(1).length).toBeGreaterThan(1);
 });
