@@ -190,7 +190,10 @@ ${TOGETHER}`, tools);
       await this.enter(4, b.pause);
       for (let round = 0; round < 2; round++) {
         let review: Review | null = null;
-        await this.work(this.specialist('reviewer', (r) => { review = r; }), `Review the film. ${brief}`);
+        const reviewer = this.specialist('reviewer', (r) => { review = r; });
+        await this.work(reviewer, `Review the film. ${brief}${b.voices ? '' : '\nNo voices are wanted: captions stand in for them, and lines without a voice are no fault.'}`);
+        // Some models write their verdict as a long text, and stop before they give it.
+        if (!review) await this.work(reviewer, 'Now call submit_review with what you found, and write nothing else.');
         const r = review as Review | null;
         if (!r || r.approved || !r.issues.length) break;
         const ours = (ref: string) => mine().some((s) => s.id === ref || s.name === ref || String(film().scenes.indexOf(s) + 1) === ref);

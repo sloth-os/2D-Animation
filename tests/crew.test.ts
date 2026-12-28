@@ -38,6 +38,13 @@ describe('the crew', () => {
     await team.makeFilm({ idea: 'Mina is late', seconds: 6, style: '', voices: false, art: 'offline', pause: false });
     expect(team.entries.filter((e) => e.kind === 'error')).toEqual([]); expect(store.project.scenes.map((s) => [s.name, s.layers.length])).toEqual([['Kitchen', 2], ['Street', 2]]); expect(reviews).toBe(2); expect(fixes).toHaveLength(1); expect(store.past).toHaveLength(1);
   });
+  it('asks a reviewer who only talks for the verdict', async () => {
+    let asked = 0, reviews = 0; const { team } = crew((c) => {
+      if (tools(c).includes('submit_review')) return text(c).includes('Now call submit_review') ? (reviews++, say(call('submit_review', { approved: true, issues: [] }))) : (asked++, say('I found several things. First of all'));
+      return last(c).role !== 'user' ? say('Done.') : text(c).includes('Write this film') ? say(call('update_scene', { scene: '1', name: 'Quay', note: 'Nell waits', seconds: 3 })) : say('Nothing to add.');
+    });
+    await team.makeFilm({ idea: 'Nell waits', seconds: 3, style: '', voices: false, art: 'offline', pause: false }); expect([asked, reviews]).toEqual([1, 1]);
+  });
   it('gives each fault to whoever can mend it', async () => {
     let reviews = 0; const fixes: string[][] = [];
     const { team } = crew((c) => {

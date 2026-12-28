@@ -26,6 +26,11 @@ describe('what can be counted in the picture', () => {
     const other: Paint = (x, y, f) => (f === 50 ? [200, (x * 7) % 255, 20] : smooth(x, y, f)), r = watch(other); expect(kinds(r)).toEqual(['glitch:blocker']); expect(r.findings[0].at).toBeCloseTo(50 / FPS, 2); expect(r.shots).toEqual([0]);
     const part: Paint = (x, y, f) => (x > 60 && x < 130 && y > 20 && y < 80 && f !== 60 ? [230, 210, 60] : smooth(x, y, 0)); expect(kinds(watch(part))).toEqual(['glitch:issue']);
   });
+  it('knows a hop from a fault', () => {
+    // A striped figure that comes down by a few dots for one frame, as at the lowest point of a jump.
+    const hop: Paint = (x, y, f) => { const v = y - (f === 60 ? 2 : 0); return x > 50 && x < 150 && v > 20 && v < 110 ? ((v >> 2) + (x >> 3)) % 2 ? [240, 220, 60] : [40, 30, 90] : smooth(x, y, 0); }; expect(kinds(watch(hop)).filter((k) => k.startsWith('glitch'))).toEqual([]);
+    const gone: Paint = (x, y, f) => (f === 60 ? smooth(x, y, 0) : hop(x, y, 0)); expect(kinds(watch(gone))).toContain('glitch:issue');
+  });
   it('counts shots, and keeps still for a held picture', () => {
     const two = watch((x, y, f) => (f < 48 ? smooth(x, y, f) : [220, 60 + (x + f) % 60, 40])); expect(two.shots).toHaveLength(2); expect(two.shots[1]).toBeCloseTo(2, 1); expect(two.findings).toEqual([]);
     expect(kinds(watch((x, y) => smooth(x, y, 0), 6))).toEqual(['freeze:note']);

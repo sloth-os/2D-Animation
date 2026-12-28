@@ -54,6 +54,16 @@ export function checkFilm(project: Project): Issue[] {
         if (spill && spill > project.width * 0.03) add('note', `"${layer.name}" reaches about ${Math.round(spill)} px outside the picture.`);
       }
     }
+    // People whose heads cover each other for a while. For an embrace that is meant, so it is only a note.
+    const people = scene.layers.flatMap((l) => { const who = l.content.type === 'character' ? project.characters.find((x) => x.id === (l.content as { characterId: string }).characterId) : null; return who?.look.species === 'person' ? [l] : []; });
+    people.forEach((a, i) => { for (const b of people.slice(i + 1)) {
+      const step = Math.max(1, Math.round(fps / 4)); let from = -1, long = 0, first = -1, least = 0;
+      for (let f = 0; f < scene.duration; f += step) {
+        const v = (l: typeof a, k: 'x' | 'y' | 'scaleY') => sample(l.transform[k], f), size = (Math.abs(v(a, 'scaleY')) + Math.abs(v(b, 'scaleY'))) / 2, near = isShown(a, f) && isShown(b, f) && Math.abs(v(a, 'x') - v(b, 'x')) < 115 * size && Math.abs(v(a, 'y') - v(b, 'y')) < 90 * size;
+        if (!near) { from = -1; continue; } if (from < 0) from = f; if (f - from > long) { long = f - from; first = from; least = Math.ceil((160 * size) / 10) * 10; }
+      }
+      if (long >= fps * 1.5) add('note', `"${a.name}" and "${b.name}" stand in front of each other from ${at(first)} on, so their faces overlap. Keep about ${least} px between their x.`);
+    } });
     for (const prop of ['x', 'y', 'zoom'] as const) if (scene.camera[prop].keys.some((k) => k.frame > scene.duration)) { add('note', 'The camera has keys after the scene ends.'); break; }
   });
   const lines = project.audio.filter((c) => c.track === 'dialogue');

@@ -49,17 +49,27 @@ export class Watcher {
     if (fine) for (const side of ['bottom', 'top', 'left', 'right'] as const) { const worst = smear(fine.grey, fine.width, fine.height, side); if (worst > 0.6) { const run = this.smears.findLast((r) => r.side === side); if (run && at - run.to < 1.1) { run.to = at; run.worst = Math.max(run.worst, worst); } else this.smears.push({ from: at, to: at, side, worst }); } }
   }
 
+  /** How far a block still differs when it may have moved by up to three dots. */
+  private shifted(from: Uint8Array, to: Uint8Array, bx: number, by: number): number {
+    let best = Infinity; const x0 = bx * BLOCK, y0 = by * BLOCK;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      if ((!dx && !dy) || x0 + dx < 0 || y0 + dy < 0 || x0 + dx + BLOCK > this.w || y0 + dy + BLOCK > this.h) continue; let sum = 0;
+      for (let y = y0; y < y0 + BLOCK && sum < best; y++) for (let x = x0; x < x0 + BLOCK; x++) sum += Math.abs(to[y * this.w + x] - from[(y + dy) * this.w + x + dx]); best = Math.min(best, sum);
+    } return best;
+  }
+
   /** Did part of the picture go away and come back as it was, all within three frames? */
   private glitch(k: number) {
-    const p = this.past, next = p.at(-1)!, last = p.at(-2)!, first = p[p.length - 1 - k], prev = p[p.length - 2 - k]; let bad = 0, brighter = 0, going = 0;
+    const p = this.past, next = p.at(-1)!, last = p.at(-2)!, first = p[p.length - 1 - k], prev = p[p.length - 2 - k]; let bad = 0, brighter = 0, going = 0, hops = 0;
     for (let by = 0; by < this.down; by++) for (let bx = 0; bx < this.across; bx++) {
       let into = 0, out = 0, across = 0, more = 0;
       for (let y = by * BLOCK; y < (by + 1) * BLOCK; y++) for (let i = y * this.w + bx * BLOCK, e = i + BLOCK; i < e; i++) { const a = prev.grey[i], b = first.grey[i], c = last.grey[i], d = next.grey[i]; into += Math.abs(a - b); out += Math.abs(c - d); across += Math.abs(a - d); more += b - a; }
-      const size = BLOCK * BLOCK; if (into > 14 * size && out > 14 * size && across < 0.22 * Math.min(into, out)) { bad++; brighter += Math.sign(more); } else if (across > 7 * size) going++;
+      const size = BLOCK * BLOCK; if (into > 14 * size && out > 14 * size && across < 0.22 * Math.min(into, out)) { bad++; brighter += Math.sign(more); if (this.shifted(prev.grey, first.grey, bx, by) < into * 0.4) hops++; } else if (across > 7 * size) going++;
     }
     const share = bad / (this.across * this.down);
     // In a fast move or a cut the rest of the picture changes too, and that is no fault.
-    if (share >= 0.05 && going < bad * 0.5) this.glitches.push({ at: first.at, frames: k, share, light: Math.abs(brighter) > bad * 0.8 ? Math.sign(brighter) : 0 });
+    // Who hops or nods touches the ground for one frame: the same picture, a few dots away.
+    if (share >= 0.05 && going < bad * 0.5 && hops < bad * 0.6) this.glitches.push({ at: first.at, frames: k, share, light: Math.abs(brighter) > bad * 0.8 ? Math.sign(brighter) : 0 });
   }
 
   done(): { findings: Finding[]; shots: number[]; busy: Busy[] } {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allTools } from '../src/tools/registry.ts';
+import { checkFilm } from '../src/engine/check.ts';
 import { lightAt } from '../src/engine/props.ts';
 import { SFX } from '../src/engine/synth.ts';
 import { filmLength } from '../src/engine/film.ts';
@@ -45,6 +46,12 @@ describe('the tools', () => {
     }
     expect((await run('add_prop', { scene: 1, kind: 'table', light: [{ at: 0, on: false }] })).text).toMatch(/gives no light/);
     expect([0, 23, 24, 32, 40].map((f) => Math.round(lightAt([{ frame: 24, on: true }], f, 24) * 10) / 10)).toEqual([0, 0, 0.1, 1, 1]); expect(lightAt(undefined, 5, 24)).toBe(1); expect(lightAt([{ frame: 0, on: true }], 0, 24)).toBe(1);
+  });
+  it('say when people stand in front of each other', async () => {
+    const { ok, store } = host(); await ok('update_scene', { scene: 1, seconds: 6 }); await ok('add_character', { name: 'Nell' }); await ok('add_character', { name: 'Tom' }); await ok('place_character', { scene: 1, character: 'Nell', x: 700 }); await ok('place_character', { scene: 1, character: 'Tom', x: 0 });
+    const said = () => checkFilm(store.project).filter((i) => /in front of each other/.test(i.text)).map((i) => i.text); expect(said()).toEqual([]);
+    await ok('direct_character', { scene: 1, character: 'Tom', cues: [{ at: 0, action: 'walk', move_to_x: 620 }, { at: 3, action: 'talk' }] }); expect(said()[0]).toMatch(/"Nell" and "Tom".* from 2\.\d+s|"Nell" and "Tom".* from 3/);
+    await ok('direct_character', { scene: 1, character: 'Tom', cues: [{ at: 0, action: 'walk', move_to_x: 520 }, { at: 3, action: 'talk' }] }); expect(said()).toEqual([]);
   });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
 });
