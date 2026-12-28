@@ -45,6 +45,14 @@ it('puts a drawn lamp out and lights it, and lets a drawn flame burn on its wood
   // It gives light round itself, and it moves.
   expect(near(await dot(10, 400, 160), [255, 255, 255])).toBe(false); expect(near(await dot(80, 400, 160), [255, 255, 255])).toBe(true); const at = async (f: number) => (await h.renderFrame(0, f, 1280)).data; expect(await at(10)).not.toBe(await at(13));
 }, 40_000);
+it('takes light on the backdrop away with the outline of the lamp that is out, and refuses what the edge cuts off', async () => {
+  const { h, use, add, dot } = await film(); await use('add_prop', { scene: 1, kind: 'floor_lamp', name: 'Lamp', x: 400, y: 400, scale: 1.5 });
+  const lamp = (x: number, shade: string): [string, number, number, number, number][] => [[shade, x, 100, 200, 160], ['#6b4a36', x + 90, 260, 20, 540], ['#6b4a36', x + 40, 790, 120, 20]];
+  await add(blocks([...lamp(100, '#803030'), ['#b8e040', 560, 60, 280, 240], ...lamp(600, '#ffb040')]), 'glow'); expect((await use('dress_things', { sheet: 'glow', drawings: [{ kind: 'floor_lamp' }, { kind: 'floor_lamp', lit: true }] })).drawn).toEqual(['Floor lamp']);
+  // Beside the shade there is only soft light, and no light that was cut out along with it.
+  const { look, lit } = h.store.project.things![0]; expect(Math.abs(look.box[2] - lit!.box[2])).toBeLessThan(0.05); expect(near(await dot(10, 400, 212), [255, 176, 64])).toBe(true); const [r, , b] = await dot(10, 400 + 90, 212); expect(r - b).toBeLessThan(110);
+  await add(blocks([['#c03048', 700, 500, 60, 580], ['#3050c0', 700, 800, 480, 50]]), 'cut'); await expect(use('dress_things', { sheet: 'cut', drawings: [{ kind: 'chair' }] })).rejects.toThrow(/edge of the sheet cuts off the chair/);
+}, 40_000);
 it('plans sheets, keeps what is lit beside what is out, and asks in words', () => {
   const t = (kind: string, ...colors: string[]) => ({ kind, colors }), sheets = planSheets([t('rock', '#8d8f9c'), t('gift', '#e8d8a0', '#c0392b'), t('chair', '#8a5a3b', '#d9a05b'), t('campfire', '#f77f00', '#ffd166', '#6d4c41'), t('lantern', '#3a2a1a', '#ffd27a', '#ffb347'), t('floor_lamp', '#d9573f', '#ffe08a', '#6b4a36'), t('pine', '#2f7d5b', '#6b4a33')]);
   expect(sheets.map((s) => s.length)).toEqual([5, 4, 1]); for (const s of sheets) s.forEach((q, i) => { if (q.lit) expect(s[i - 1]).toMatchObject({ kind: q.kind, lit: false }); });
