@@ -1,5 +1,7 @@
 import { sample } from './anim.ts';
 import { spans } from './film.ts';
+import { upright } from './animal.ts';
+import { seatHeight } from './character.ts';
 import { canHold, shortArms } from './hold.ts';
 import { blockProblem, cueProblem } from './motion/block.ts';
 import { isCued } from './motion/cues.ts';
@@ -77,6 +79,11 @@ export function checkFilm(project: Project): Issue[] {
     const past = pastTheSet(project, scene); if (past) add('note', past);
     for (const l of scene.layers) {
       const c = l.content; if (!l.visible) continue;
+      // A lamp has a glow and a beam of its own. A second one, drawn beside it, never turns with it.
+      if ((c.type === 'drawing' || c.type === 'shape') && /\b(beam|beams|ray|rays|glow|light|lamplight)\b/i.test(l.name.replaceAll('_', ' '))) {
+        const lamp = scene.layers.find((o) => o.visible && o.content.type === 'prop' && PROPS[o.content.kind]?.light && (o.content.kind === 'lighthouse' || layerCorners(project, scene, o, Math.min(l.start, scene.duration - 1), true)!.some((v) => Math.hypot(v[0] - sample(l.transform.x, l.start), v[1] - sample(l.transform.y, l.start)) < 260)));
+        if (lamp) add('note', `"${l.name}" draws a second light beside "${lamp.name}", which shines by itself. Delete "${l.name}".`);
+      }
       // The moment a light comes on is what everybody waits for.
       if (c.type === 'prop' && c.light) for (const k of c.light) if (k.on && k.frame > 0 && l.start + k.frame < scene.duration) {
         const f = Math.min(scene.duration - 1, l.start + k.frame + Math.round(fps / 2)), q = layerCorners(project, scene, l, f); if (!q) continue;
@@ -99,7 +106,7 @@ export function checkFilm(project: Project): Issue[] {
         if (floor && moves && Math.abs(l.depth) < 0.3 && Math.abs(floor.depth - l.depth) > 0.25) add('note', `"${l.name}" walks at depth ${l.depth} on "${floor.name}" at depth ${floor.depth}, so the camera’s move lifts the feet off it. Give "${floor.name}" depth ${l.depth}.`);
         const stay = Math.min(scene.duration - 1, Math.max(l.start, 0) + fps * 3), feet = layerMatrixPoint(project, scene, l, stay); if (feet && feet[0] > 0 && feet[0] < project.width && sample(scene.camera.zoom, stay) < 1.6 && isShown(l, stay) && feet[1] > project.height + 6 && c.actions.some((q) => q.action === 'sit' || q.action === 'kneel') ) add('note', `The feet of "${l.name}" are ${Math.round(feet[1] - project.height)} px below the picture at ${at(stay)}. Move the figure and its seat up, or let the camera stay further away.`);
       }
-      const who = c.type === 'character' ? project.characters.find((x) => x.id === c.characterId) : null; if (c.type !== 'character' || who?.look.species !== 'person') continue;
+      const who = c.type === 'character' ? project.characters.find((x) => x.id === c.characterId) : null; if (c.type !== 'character' || !who || !upright(who.look)) continue;
       const f = (n: number) => Math.min(scene.duration - 1, Math.max(l.start, n)), near = (n: number, kinds: (o: typeof l) => boolean, wide: number) => scene.layers.some((o) => { if (o === l || !o.visible || !kinds(o)) return false; const q = layerCorners(project, scene, o, n, true), x = sample(l.transform.x, n), y = sample(l.transform.y, n); return !!q && x > Math.min(...q.map((v) => v[0])) - wide && x < Math.max(...q.map((v) => v[0])) + wide && y > Math.min(...q.map((v) => v[1])) && y < Math.max(...q.map((v) => v[1])) + 60; });
       if (near(f(0), (o) => o.content.type === 'prop' && o.content.kind === 'boat', -20)) add('note', `"${l.name}" stands on a sailing boat that is too small for people. Take open_boat, and put the figure behind it.`);
       const begin = f(0), here = { x: sample(l.transform.x, begin), y: sample(l.transform.y, begin) }, things = (kind: string) => scene.layers.flatMap((o, i) => { if (!o.visible || o.content.type !== 'prop' || o.content.kind !== kind) return []; const q = layerCorners(project, scene, o, begin, true)!, xs = q.map((v) => v[0]), ys = q.map((v) => v[1]); return [{ o, i, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), foot: Math.max(...ys) }]; });
@@ -109,11 +116,14 @@ export function checkFilm(project: Project): Issue[] {
         const y = sample(l.transform.y, n), q = layerCorners(project, scene, boat.o, n, true)!, middle = q.reduce((a, v) => a + v[1], 0) / 4; if (y >= middle + 5) continue;
         add('note', `The feet of "${l.name}" show above the side of "${boat.o.name}" at ${at(n)}. Keep them lower: y about ${deck}, and move both up and down together.`); break;
       }
-      const seat = c.actions.find((a) => a.action === 'sit' && a.frame < scene.duration), chair = seat && things('chair').find((b) => here.x > b.left - 40 && here.x < b.right + 40); if (chair && Math.abs(here.y - chair.foot) > 18) add('note', `"${l.name}" does not sit on "${chair.o.name}": set y to ${Math.round(chair.foot)}, where the chair’s feet are, and x to ${Math.round((chair.left + chair.right) / 2)}.`);
+      const seat = c.actions.find((a) => a.action === 'sit' && a.frame < scene.duration), chair = seat && things('chair').find((b) => here.x > b.left - 40 && here.x < b.right + 40), right = chair && Math.round(chair.top + (chair.foot - chair.top) * 0.52 + seatHeight(who.look) * Math.abs(sample(l.transform.scaleY, begin))); if (chair && right && Math.abs(here.y - right) > 18) add('note', `"${l.name}" does not sit on "${chair.o.name}": set y to ${right} and x to ${Math.round((chair.left + chair.right) / 2)}.`);
+      // Whoever gets up from a chair comes down to the floor, or hangs in the air.
+      const up = chair && right && chair.foot - right > 18 ? c.actions.find((a) => a.frame > seat!.frame && a.action !== 'sit' && a.frame < scene.duration - fps / 2) : undefined, landed = up && Math.min(scene.duration - 1, up.frame + Math.round(fps * 0.8));
+      if (chair && up && landed && chair.foot - sample(l.transform.y, landed) > 18) add('note', `"${l.name}" gets up at ${at(up.frame)} but stays as high as the seat, above the floor. Give that cue move_to_y ${Math.round(chair.foot)}, with move_seconds 0.3.`);
       if (seat && !near(f(seat.frame), (o) => !(o.content.type === 'prop' && (PROPS[o.content.kind]?.size[0] ?? 0) >= 1600) && o.content.type !== 'character', 40) && !scene.layers.some((o) => ['image', 'video'].includes(o.content.type))) add('note', `"${l.name}" sits on nothing from ${at(seat.frame)} on. Put a chair, a rock or a bed there, or use kneel.`);
     }
     // People whose heads cover each other for a while. For an embrace that is meant, so it is only a note.
-    const people = scene.layers.flatMap((l) => { const who = l.content.type === 'character' ? project.characters.find((x) => x.id === (l.content as { characterId: string }).characterId) : null; return who?.look.species === 'person' ? [l] : []; });
+    const people = scene.layers.flatMap((l) => { const who = l.content.type === 'character' ? project.characters.find((x) => x.id === (l.content as { characterId: string }).characterId) : null; return who && upright(who.look) ? [l] : []; });
     people.forEach((a, i) => { for (const b of people.slice(i + 1)) {
       const step = Math.max(1, Math.round(fps / 4)); let from = -1, long = 0, first = -1, least = 0;
       for (let f = 0; f < scene.duration; f += step) {

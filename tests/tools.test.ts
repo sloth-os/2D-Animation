@@ -94,6 +94,7 @@ describe('the tools', () => {
     await ok('update_layer', { scene: 1, layer: 'Sitter', y: 560 }); await ok('update_layer', { scene: 1, layer: 'Sailor', move: 'front' }); expect(said()).toMatch(/does not sit on "Chair": set y to 635/); expect(said()).toMatch(/in front of "Open boat" and not in it/);
     await ok('animate', { scene: 1, layer: 'Sailor', keys: [{ at: 1, rotation: 0 }, { at: 1.5, rotation: -160 }, { at: 3, rotation: -160 }] }); expect(said()).toMatch(/turned over/);
     await ok('add_prop', { scene: 1, kind: 'lighthouse', x: 1100, y: 400, light: [{ at: 0, on: true }, { at: 2, on: false }] }); expect(said()).toMatch(/open water/); await ok('animate', { scene: 1, layer: 'Lighthouse', keys: [{ at: 2, opacity: 1 }, { at: 3, opacity: 0 }] }); expect(said()).toMatch(/fades away with its light/);
+    await ok('add_shape', { scene: 1, shape: 'rect', name: 'lighthouse_beam', x: 900, y: 200, width: 600, height: 40 }); expect(said()).toMatch(/second light beside "Lighthouse"/); await ok('delete_layer', { scene: 1, layer: 'lighthouse_beam' }); expect(said()).not.toMatch(/second light/);
     await ok('add_prop', { scene: 1, kind: 'ground', top: 560 }); expect(said()).not.toMatch(/open water/);
     await ok('place_character', { scene: 1, character: 'Miso', x: 200, y: 634 }); await ok('add_prop', { scene: 1, kind: 'lantern', x: 240, y: 560 }); await ok('hold_object', { scene: 1, layer: 'Lantern', cues: [{ at: 0, by: 'Miso', way: 'mouth', takes: 0 }] }); expect(said()).toMatch(/too big for "Miso"/);
   });
@@ -103,6 +104,12 @@ describe('the tools', () => {
     await ok('animate', { scene: 1, layer: 'camera', keys: [{ at: 0, zoom: 1 }, { at: 3, zoom: 1.3 }] }); expect(said()).toMatch(/Give "Quay" depth 0/); await ok('update_layer', { scene: 1, layer: 'Quay', depth: 0 }); expect(said()).not.toMatch(/lifts the feet/);
     await ok('add_prop', { scene: 1, kind: 'chair', x: 900, y: 640 }); await ok('place_character', { scene: 1, character: 'Ben', name: 'Sitter', x: 900, action: 'sit' }); expect(said()).toMatch(/feet of "Sitter" are \d+ px below the picture/);
     await ok('add_prop', { scene: 1, kind: 'open_boat', x: 500, y: 560 }); await ok('place_character', { scene: 1, character: 'Ben', name: 'Sailor', x: 500 }); expect(said()).not.toMatch(/above the side/); await ok('animate', { scene: 1, layer: 'Sailor', keys: [{ at: 0, y: 600 }, { at: 2, y: 545 }] }); expect(said()).toMatch(/feet of "Sailor" show above the side/);
+  });
+  it('sit small figures as high as the seat, and bring them down when they get up', async () => {
+    const { ok, store } = host(); await ok('update_scene', { scene: 1, seconds: 4, note: 'x' }); await ok('add_character', { name: 'Pim', species: 'robot', build: 'child' }); await ok('add_prop', { scene: 1, kind: 'chair', x: 600, y: 540 }); const said = () => checkFilm(store.project).map((i) => i.text).join(' ');
+    const { placed } = await ok('place_character', { scene: 1, character: 'Pim', x: 610, action: 'sit' }); expect(placed).toMatch(/Pim sits on "Chair"/); expect(store.project.scenes[0].layers[1].transform.y.value).toBeLessThan(610); expect(said()).not.toMatch(/sit|seat/);
+    await ok('direct_character', { scene: 1, character: 'Pim', cues: [{ at: 0, action: 'sit' }, { at: 2, action: 'cheer' }] }); expect(said()).toMatch(/gets up at 2\.0s but stays as high as the seat.*move_to_y 635/);
+    await ok('direct_character', { scene: 1, character: 'Pim', cues: [{ at: 0, action: 'sit' }, { at: 2, action: 'cheer', move_to_y: 635, move_seconds: 0.3 }] }); expect(said()).not.toMatch(/gets up/);
   });
   it('make a film loud without crackling, whatever peaks in it', async () => {
     const rate = 48000, peaky = { sampleRate: rate, channels: [Float32Array.from({ length: rate * 4 }, (_, i) => (i % 12000 < 200 ? 0.9 : 0.05) * Math.sin(i * 0.06))] }, { h, ok, store } = host(); h.mix = async (film = store.project) => mixdown(film, () => peaky);

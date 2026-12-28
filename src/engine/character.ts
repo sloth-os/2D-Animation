@@ -158,6 +158,8 @@ function acting(perf: Pick<Performance, 'look' | 'actions' | 'fps' | 'frame'>, s
 }
 const times = (a: M, b: M): M => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]], turned = (r: number): M => [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0];
 /** The feet decide how high the hips are: the lower one always stands on the ground, and `lift` is what takes the puppet off it. */
+/** How high a sitting figure's seat is above its feet, at scale 1. */
+export const seatHeight = (look: Look) => 91 * (BUILD[look.build].leg * BUILD[look.build].scale) / (BUILD.adult.leg * BUILD.adult.scale);
 function groundOf(p: Pose, b: (typeof BUILD)[Build]) { const thigh = LEG * b.leg, shin = SHIN * b.leg, low = (l: [number, number]) => Math.cos(l[0]) * thigh + Math.cos(l[0] + l[1]) * shin; return Math.max(low(p.legNear), low(p.legFar)) + 9; }
 /** The parts of a puppet that hold things, on its trunk, and the way from there to its anchor. An animal has only its mouth. */
 export interface Actor { out: M; mouth: P; /** How high the top of its head is, with its hat. */ crown: number; arms: Record<'near' | 'far', [P, P, P]> | null; /** For an animal: where its neck starts, and where its mouth comes to when the neck stretches. */ neck: P; to: (goal: P) => { nod: P; mouth: P } }

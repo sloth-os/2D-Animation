@@ -20,6 +20,8 @@ const FRAME: Partial<Record<Species, Frame>> = {
 };
 const SIZE: Record<Build, number> = { adult: 1, child: 0.72, elder: 0.97, big: 1.18 };
 export const onFours = (look: Look) => look.stance === 'fours' && !!FRAME[look.species];
+/** People, robots, and animals that go upright: they sit on chairs and stand in boats. */
+export const upright = (look: Look) => look.species !== 'rooster' && !onFours(look);
 /** Whether this puppet is drawn here and not as an upright one. */
 export const isAnimal = (look: Look) => look.species === 'rooster' || onFours(look);
 

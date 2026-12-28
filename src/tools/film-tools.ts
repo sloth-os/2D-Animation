@@ -1,3 +1,5 @@
+import { seatHeight } from '../engine/character.ts';
+import { upright } from '../engine/animal.ts';
 import { loudness, truePeak } from '../review/loudness.ts';
 import type { Sight } from '../review/find.ts';
 import type { Draft } from 'immer';
@@ -304,10 +306,10 @@ export const filmTools: Tool[] = [
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), c = findCharacter(p, a.character), notes: string[] = [];
       // On a chair and in a boat there is one right place, so the studio finds it.
-      if (c.look.species === 'person') {
+      if (upright(c.look)) {
         const x = a.x ?? p.width / 2, things = s.layers.flatMap((l) => (l.content.type === 'prop' && l.visible ? [{ l, kind: l.content.kind, x: sample(l.transform.x, l.start), y: sample(l.transform.y, l.start), k: Math.abs(sample(l.transform.scaleY, l.start)), w: l.content.width, h: l.content.height }] : []));
         const chair = a.action === 'sit' ? things.find((t) => t.kind === 'chair' && Math.abs(t.x - x) < 120 * t.k) : undefined, boat = things.find((t) => t.kind === 'open_boat' && Math.abs(t.x - x) < t.w * t.k * 0.4);
-        if (chair) { a = { ...a, x: chair.x, y: Math.round(chair.y + (chair.h * chair.k) / 2) }; notes.push(`${c.name} sits on "${chair.l.name}": x ${a.x}, y ${a.y}.`); }
+        if (chair) { a = { ...a, x: chair.x, y: Math.round(chair.y + chair.h * chair.k * 0.02 + seatHeight(c.look) * (a.scale ?? 1)) }; notes.push(`${c.name} sits on "${chair.l.name}": x ${a.x}, y ${a.y}.`); }
         else if (boat && !a.behind) { a = { ...a, y: Math.round(boat.y + 40 * boat.k), behind: boat.l.id }; notes.push(`${c.name} stands in "${boat.l.name}", behind its side: y ${a.y}.`); }
       }
       const done = insert(store, s.id, newLayer(c.name, { type: 'character', characterId: c.id, facing: a.facing ?? 'right', actions: [{ frame: 0, action: a.action ?? 'idle' }], expressions: [{ frame: 0, expression: a.expression ?? 'neutral' }] }, a.x ?? p.width / 2, a.y ?? p.height * 0.88), a, `Place ${c.name}`);
