@@ -264,9 +264,12 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.beginPath(); ctx.roundRect(-62 * w, shoulderY, 46, 78, 16); ctx.fillStyle = look.accessoryColor; ctx.fill();
     ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
   }
-  const face = () => { ctx.save(); ctx.translate(3, -TORSO + 2); ctx.rotate(p.headTilt - p.lean * 0.6); ctx.scale(b.head, b.head); if (!art || !drawPart(ctx, art, art.head)) head(ctx, look, f, blob); ctx.restore(); };
+  const face = () => { ctx.save(); ctx.translate(3, -TORSO + 2); ctx.rotate(p.headTilt - p.lean * 0.6); ctx.scale(b.head, b.head);
+    // Fur that hangs down behind the neck is rounded into it, where the drawing ends in a corner.
+    if (art?.drawn.mane) { const n = (art.drawn.neck ?? 30) / b.head, jaw = -15 / b.head; ctx.beginPath(); ctx.moveTo(-400, -700); ctx.lineTo(400, -700); ctx.lineTo(400, 70); ctx.lineTo(-n, 70); ctx.lineTo(-n, jaw + 15); ctx.bezierCurveTo(-n - 4, jaw - 16, -n - 26, jaw - 26, -n - 60, jaw - 62); ctx.lineTo(-400, jaw - 62); ctx.closePath(); ctx.clip(); }
+    if (!art || !drawPart(ctx, art, art.head)) head(ctx, look, f, blob); ctx.restore(); };
   // A drawn neck goes down into the collar.
-  if (art) { ctx.save(); ctx.beginPath(); const slim = art.drawn.neck; const top = -TORSO - 6; if (slim) { ctx.moveTo(-400, top - 700); ctx.lineTo(400, top - 700); const chin = art.drawn.nape ? 18 : 6; ctx.lineTo(400, top + chin); ctx.lineTo(slim, top + chin); ctx.lineTo(slim, top + 60); ctx.lineTo(-slim, top + 60); ctx.lineTo(-slim, top); const back = art.drawn.nape ? 50 * b.head : 0; if (back) ctx.quadraticCurveTo(-slim - 34 * b.head, top - 4, -66 * b.head, top - back); ctx.lineTo(-400, top - back); ctx.closePath(); } else { ctx.rect(-400, -TORSO - 700, 800, 706); ctx.rect(-36 * w, -TORSO + 5, 72 * w, 60); } ctx.clip(); face(); ctx.restore(); }
+  if (art) { ctx.save(); ctx.beginPath(); const slim = art.drawn.neck; const top = -TORSO - 6; if (slim) { ctx.moveTo(-400, top - 700); ctx.lineTo(400, top - 700); const chin = art.drawn.nape ? 18 : 6; ctx.lineTo(400, top + chin); ctx.lineTo(slim, top + chin); ctx.lineTo(slim, top + 60); ctx.lineTo(-slim, top + 60); ctx.lineTo(-slim, top); const back = art.drawn.nape && !art.drawn.mane ? 50 * b.head : 0; if (back) ctx.quadraticCurveTo(-slim - 34 * b.head, top - 4, -66 * b.head, top - back); ctx.lineTo(-400, top - back); ctx.closePath(); } else { ctx.rect(-400, -TORSO - 700, 800, 706); ctx.rect(-36 * w, -TORSO + 5, 72 * w, 60); } ctx.clip(); face(); ctx.restore(); }
   const body = !!art && drawPart(ctx, art, art.drawn.body);
   if (!body) {
   ctx.beginPath();

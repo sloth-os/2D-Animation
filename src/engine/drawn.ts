@@ -12,7 +12,7 @@ export interface DrawnPart {
   /** Pixels of the drawing that lie on the bone: the neck, the shoulder or the hip. */ at: [number, number];
   /** Units of the puppet for a pixel, across and along. */ scale: [number, number];
 }
-export interface Drawn { heads: Partial<Record<HeadName, DrawnPart>> & { calm: DrawnPart }; body: DrawnPart; arm: DrawnPart; leg: DrawnPart; /** The same limbs a little darker, for the far side. */ farArm: DrawnPart; farLeg: DrawnPart; /** Half the width of the collar, when a narrow neck goes into it. */ neck?: number; /** The neck widens again below, towards shoulders that are not there. */ nape?: boolean }
+export interface Drawn { heads: Partial<Record<HeadName, DrawnPart>> & { calm: DrawnPart }; body: DrawnPart; arm: DrawnPart; leg: DrawnPart; /** The same limbs a little darker, for the far side. */ farArm: DrawnPart; farLeg: DrawnPart; /** Half the width of the collar, when a narrow neck goes into it. */ neck?: number; /** The neck widens again below, towards shoulders that are not there. */ nape?: boolean; /** Fur hangs down behind the neck. */ mane?: boolean }
 export const drawnParts = (d: Drawn): DrawnPart[] => [...Object.values(d.heads), d.body, d.arm, d.leg, d.farArm, d.farLeg];
 /** Drawings and the pictures they are kept in. */
 export interface Art { drawn: Drawn; image: (assetId: string) => CanvasImageSource | null }
