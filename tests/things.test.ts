@@ -52,6 +52,7 @@ it('takes light on the backdrop away with the outline of the lamp that is out, a
   // Beside the shade there is only soft light, and no light that was cut out along with it.
   const { look, lit } = h.store.project.things![0]; expect(Math.abs(look.box[2] - lit!.box[2])).toBeLessThan(0.05); expect(near(await dot(10, 400, 212), [255, 176, 64])).toBe(true); const [r, , b] = await dot(10, 400 + 90, 212); expect(r - b).toBeLessThan(110);
   await add(blocks([['#c03048', 700, 500, 60, 580], ['#3050c0', 700, 800, 480, 50]]), 'cut'); await expect(use('dress_things', { sheet: 'cut', drawings: [{ kind: 'chair' }] })).rejects.toThrow(/edge of the sheet cuts off the chair/);
+  await add(blocks([['#c03048', 700, 200, 60, 600], ['#3050c0', 700, 500, 480, 50], ['#a0b020', 660, 300, 40, 300]]), 'fades'); await expect(use('dress_things', { sheet: 'fades', drawings: [{ kind: 'chair' }] })).rejects.toThrow(/green of the backdrop runs into the chair/);
 }, 40_000);
 it('plans sheets, keeps what is lit beside what is out, and asks in words', () => {
   const t = (kind: string, ...colors: string[]) => ({ kind, colors }), sheets = planSheets([t('rock', '#8d8f9c'), t('gift', '#e8d8a0', '#c0392b'), t('chair', '#8a5a3b', '#d9a05b'), t('campfire', '#f77f00', '#ffd166', '#6d4c41'), t('lantern', '#3a2a1a', '#ffd27a', '#ffb347'), t('floor_lamp', '#d9573f', '#ffe08a', '#6b4a36'), t('pine', '#2f7d5b', '#6b4a33')]);
