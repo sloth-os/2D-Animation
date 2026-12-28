@@ -1,3 +1,4 @@
+import { upright } from '../engine/animal.ts';
 import { checkFilm } from '../engine/check.ts';
 import { Agent, type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import type { Usage } from '@earendil-works/pi-ai';
@@ -7,7 +8,7 @@ import { runTool } from '../tools/registry.ts';
 import { S } from '../tools/schema.ts';
 import type { Store } from '../state/store.ts';
 import type { Connected } from './models.ts';
-import { DIRECTOR, filmFacts, KINDS, ON_GATEWAY, ON_PICTURES, ROLES, TOGETHER, type Kind, type RoleId } from './roles.ts';
+import { DIRECTOR, filmFacts, KINDS, ON_GATEWAY, BY_HAND, ON_PICTURES, ROLES, TOGETHER, type Kind, type RoleId } from './roles.ts';
 
 export interface Entry {
   id: number; who: RoleId | 'person'; kind: 'say' | 'tool' | 'stage' | 'error'; text: string;
@@ -25,7 +26,7 @@ export interface TeamOptions {
   onChange: () => void;
 }
 export interface Review { approved: boolean; issues: { scene: string; problem: string; fix: string; /** Whose work it is. */ craft?: 'picture' | 'acting' | 'sound' }[] }
-export interface FilmBrief { kind?: Kind; idea: string; seconds: number; style: string; voices: boolean; art: 'offline' | 'generated'; pause: boolean }
+export interface FilmBrief { kind?: Kind; idea: string; seconds: number; style: string; voices: boolean; art: 'offline' | 'generated'; /** Have the characters drawn too. Needs generated art. */ figures?: boolean; pause: boolean }
 export const STAGES = ['Write', 'Design', 'Stage and animate', 'Sound', 'Review'] as const;
 
 const MAX_TURNS = 40, AT_ONCE = 3;
@@ -44,7 +45,7 @@ export class Team {
   cost = 0; tokens = 0;
   private director: Agent | null = null;
   /** What the person wants made for the film under way. */
-  private wants: Pick<FilmBrief, 'art' | 'voices'> | null = null;
+  private wants: Pick<FilmBrief, 'art' | 'voices' | 'figures'> | null = null;
   private delegate: AgentTool<any> | null = null;
   private live = new Set<Agent>();
   private stopper = new AbortController();
@@ -72,8 +73,8 @@ export class Team {
   private pictures() { return (this.wants ? this.wants.art === 'generated' : true) && !!this.o.host.gateway() || this.o.host.store.project.assets.some((a) => a.kind === 'image' || a.kind === 'video'); }
   /** What is of use now. Every tool goes along with every question, so those that could do nothing only cost time and money, and lead a small model astray. */
   private useful(): Tool<GatewayHost>[] {
-    const w = this.wants, made = !this.o.host.gateway() ? [] : !w ? ON_GATEWAY : [...(w.art === 'generated' ? ['generate_image', 'list_models', 'estimate_cost', 'get_generation'] : []), ...(w.voices ? ['generate_speech', 'list_voices', 'get_generation'] : [])];
-    const without = [...ON_GATEWAY.filter((t) => !made.includes(t)), ...(this.pictures() ? [] : ON_PICTURES)];
+    const w = this.wants, made = !this.o.host.gateway() ? [] : !w ? ON_GATEWAY : [...(w.art === 'generated' ? ['generate_image', ...(w.figures ? ['draw_character'] : []), 'list_models', 'estimate_cost', 'get_generation'] : []), ...(w.voices ? ['generate_speech', 'list_voices', 'get_generation'] : [])];
+    const without = [...ON_GATEWAY.filter((t) => !made.includes(t)), ...(this.pictures() ? (w?.figures ? BY_HAND : []) : ON_PICTURES)];
     return this.o.tools.filter((t) => !without.includes(t.name) || t.external);
   }
   private agent(who: RoleId, prompt: string, tools: AgentTool<any>[]): Agent {
@@ -172,7 +173,7 @@ ${TOGETHER}`, tools);
 
   /** The production line: idea in, finished film out. */
   async makeFilm(b: FilmBrief) {
-    if (this.busy) return; this.wants = { art: b.art, voices: b.voices };
+    if (this.busy) return; this.wants = { art: b.art, voices: b.voices, figures: b.figures };
     try { await this.produce(b); } finally { this.wants = null; }
   }
   private async produce(b: FilmBrief) {
@@ -198,6 +199,11 @@ ${TOGETHER}`, tools);
         // A painting that hangs nowhere is built over by the next one with library scenery.
         const loose = () => film().assets.filter((a) => a.kind === 'image' && a.provenance.origin === 'gateway' && !film().scenes.some((s) => s.layers.some((l) => l.content.type === 'image' && l.content.assetId === a.id)));
         if (loose().length) await this.job('designer', `These paintings are made, and are in no scene yet: ${loose().map((a) => `"${a.name}" (id ${a.id})`).join(', ')}. Put each into the first scene that shows its place, with add_media and fill_picture true, and do nothing else. The scenes: ${mine().map((s) => `"${s.name}" (id ${s.id}): ${s.note}`).join(' | ')}`);
+      }
+      if (b.art === 'generated' && b.figures) {
+        // The style of the places is there to be followed, and nobody is staged before everybody looks as they will.
+        const like = () => film().assets.find((a) => a.kind === 'image' && a.provenance.origin === 'gateway'), plain = () => film().characters.filter((c) => !c.drawn && upright(c.look) && (!had.size || !film().scenes.some((s) => had.has(s.id) && s.layers.some((l) => l.content.type === 'character' && l.content.characterId === c.id))));
+        for (let i = 0; i < 2 && like() && plain().length; i++) await this.job('designer', `${i ? 'Some characters are not drawn yet. Look at what went wrong before, and try once more. ' : ''}Have these characters drawn with draw_character, once each, all of them in one answer, with like "${like()!.id}": ${plain().map((c) => `"${c.name}" (id ${c.id}), a ${c.look.species}, build ${c.look.build}, colours so far ${c.look.skin} for the body, ${c.look.top} above and ${c.look.bottom} below: ${c.description}`).join(' | ')}. ${FIGURES} The story: ${b.idea}`);
       }
       if (b.art === 'generated') roomToMove(store, mine().map((s) => s.id));
 
@@ -286,6 +292,7 @@ ${TOGETHER}`, tools);
 
 /** How places are painted, so that drawn figures can walk about in them. */
 const PAINT = `The person wants painted places. Make a list of the places first: one painting for each place with generate_image, not one for each scene. Give every call its scene: the first one that shows the place; the layout artist takes it over into the others, and makes it night there with colour and light. All of them in one answer, width 1920, height 1080, watermark false. Each prompt begins with the hour, such as evening after sunset, and describes only the place: what it is, its light and colours, what stands where, and the marks of the story that belong to it, such as a calendar on the wall. It always says: a wide picture-book background, clean simple shapes with thin dark outlines, calm and a little paler than the figures will be, seen straight from the side at eye level; the floor or the ground is one even, empty strip over the whole lower third, where people will walk; the middle is free; no people, no animals, no writing; nothing important within a tenth of any edge. Keep out of the painting what somebody in the story picks up, sits on, switches on, warms up at or gives away: that comes from the library. Name these things in the prompt as absent, for example “no lamp, no chair”, and never ask for lamplight when a lamp goes on or off.`;
+const FIGURES = `Describe each from head to foot in one or two sentences that a stranger could draw from: what it is and how old it looks, its fur, skin or metal with the colour, ears or whatever is on its head, its face, and every piece of clothing with its colour. A robot’s face is a screen with eyes and a mouth on it. Give each a shape and colours of its own, so that they are told apart from afar, and that stand out against the places. Say nothing of what it does, holds or feels, or where it is. Then write in two sentences what you did, and change nothing else.`;
 const ON_PAINT = `The place is painted, or comes along from another scene with copy_set. Look at it before you put anything in, and add no sky, wall, room, ground or other scenery over it. People stand on its floor: their feet are in the lower quarter of the picture, not above where its floor begins. Add only what somebody uses, and weather; what the painting shows already is not added again. The library’s things and people have their usual size: make them fit the painted door, table or trees with scale, everybody by the same amount. For the same place by night, put a shape over the whole painting with add_shape, fill #3a4a86, set blend to multiply with update_layer, and leave the people and lamps in front of it. When a lamp goes out or on in the scene, the dark comes and goes in the same moment. For an evening do the same with fill #8a86b0, unless the painting shows it already.`;
 /** Some models write numbers like 00.5. That is no JSON, and one refused call makes them send empty ones from then on. */
 export function mendArguments(call: { arguments: unknown; argumentsError?: string }) {

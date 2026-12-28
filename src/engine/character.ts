@@ -1,5 +1,6 @@
 import { clamp, lerp, shade, TAU } from './anim.ts';
 import { animalBounds, drawAnimal, isAnimal, mixStand, muzzle, standOf, type Stand } from './animal.ts';
+import { drawLimb, drawPart, headFor, type Art, type DrawnPart } from './drawn.ts';
 import type { Action, Build, Ctx, Expression, Look } from './types.ts';
 
 /**
@@ -137,6 +138,8 @@ export interface Busy {
 export interface Performance {
   busy?: Busy | null;
   look: Look; facing: 'left' | 'right'; frame: number; fps: number;
+  /** Drawn by somebody: heads, a body and limbs that lie on the bones. Not for four-legged animals. */
+  art?: Art | null;
   actions: { frame: number; action: Action }[];
   expressions: { frame: number; expression: Expression }[];
   /** Mouth shape from the dialogue being spoken, if any. */
@@ -160,6 +163,8 @@ const times = (a: M, b: M): M => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] 
 /** The feet decide how high the hips are: the lower one always stands on the ground, and `lift` is what takes the puppet off it. */
 /** How high a sitting figure's seat is above its feet, at scale 1. */
 export const seatHeight = (look: Look) => 91 * (BUILD[look.build].leg * BUILD[look.build].scale) / (BUILD.adult.leg * BUILD.adult.scale);
+/** How long the bones of an upright figure are, before its build scales it as a whole. */
+export const boneSizes = (look: Look) => ({ trunk: TORSO, arm: ARM + FOREARM, leg: (LEG + SHIN) * BUILD[look.build].leg, wide: BUILD[look.build].wide });
 function groundOf(p: Pose, b: (typeof BUILD)[Build]) { const thigh = LEG * b.leg, shin = SHIN * b.leg, low = (l: [number, number]) => Math.cos(l[0]) * thigh + Math.cos(l[0] + l[1]) * shin; return Math.max(low(p.legNear), low(p.legFar)) + 9; }
 /** The parts of a puppet that hold things, on its trunk, and the way from there to its anchor. An animal has only its mouth. */
 export interface Actor { out: M; mouth: P; /** How high the top of its head is, with its hat. */ crown: number; arms: Record<'near' | 'far', [P, P, P]> | null; /** For an animal: where its neck starts, and where its mouth comes to when the neck stretches. */ neck: P; to: (goal: P) => { nod: P; mouth: P } }
@@ -191,11 +196,12 @@ export function drawCharacter(ctx: Ctx, perf: Performance) {
     ctx.restore(); return;
   }
   ctx.scale(b.scale, b.scale);
-  drawBody(ctx, perf.look, pose, face, b, busy);
+  const art = perf.art && { ...perf.art, head: headFor(perf.art.drawn, { expression: e.k < 0.5 ? e.before.expression : e.now.expression, open: perf.mouth?.open ?? 0, shut: a.now.action === 'sleep' || (blink < 0.13 && ['neutral', 'worried'].includes(e.now.expression)) }) };
+  drawBody(ctx, perf.look, pose, face, b, busy, art);
   ctx.restore();
 }
 
-function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build], busy?: Busy | null) {
+function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build], busy?: Busy | null, art?: (Art & { head: DrawnPart }) | null) {
   const animal = look.species !== 'person', robot = look.species === 'robot';
   const thigh = LEG * b.leg, shin = SHIN * b.leg, w = b.wide;
   const ground = groundOf(p, b);
@@ -216,6 +222,7 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
   };
   const blob = ellipse(ctx);
   const leg = (pose: [number, number], far: boolean) => {
+    if (art) { const x0 = far ? -9 * w : 9 * w, knee: P = [x0 + Math.sin(pose[0]) * thigh, -4 + Math.cos(pose[0]) * thigh], turn = pose[0] + pose[1]; if (drawLimb(ctx, art, far ? art.drawn.farLeg : art.drawn.leg, [x0, -4], knee, [knee[0] + Math.sin(turn) * shin, knee[1] + Math.cos(turn) * shin], clamp(turn, -1.2, 0.9) * 0.75)) return; }
     const tint = far ? -0.18 : 0;
     const [x, y, angle] = limb(far ? -9 * w : 9 * w, -4, pose[0], pose[1], thigh, shin, 25,
       shade(look.bottom, tint), shade(robot ? look.skin : look.bottom, tint));
@@ -225,7 +232,8 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.restore();
   };
   const shoulderY = -TORSO + 16;
-  const arm = (pose: [number, number], far: boolean) => {
+  const arm = (pose: [number, number], far: boolean, only?: number) => {
+    if (art) { const held = busy?.arms[far ? 'far' : 'near'], root: P = [far ? -27 * w : 25 * w, shoulderY], elbow: P = held?.[0] ?? [root[0] + Math.sin(pose[0]) * ARM, root[1] + Math.cos(pose[0]) * ARM], hand: P = held?.[1] ?? [elbow[0] + Math.sin(pose[0] + pose[1]) * FOREARM, elbow[1] + Math.cos(pose[0] + pose[1]) * FOREARM]; if (drawLimb(ctx, art, far ? art.drawn.farArm : art.drawn.arm, root, elbow, hand, undefined, only)) return; }
     const tint = far ? -0.18 : 0;
     const [x, y] = limb(far ? -27 * w : 25 * w, shoulderY, pose[0], pose[1], ARM, FOREARM, 20,
       shade(look.top, tint), shade(look.skin, tint), busy?.arms[far ? 'far' : 'near']);
@@ -240,18 +248,20 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
   ctx.save();
   ctx.rotate(p.lean);
   ctx.scale(1 + p.squash * 0.6, 1 - p.squash);
-  if (animal && !robot && look.species !== 'rooster') tail(ctx, look, p);
-  if (look.accessory === 'cape') {
+  if (animal && !robot && !art && look.species !== 'rooster') tail(ctx, look, p);
+  if (look.accessory === 'cape' && !art) {
     ctx.beginPath(); ctx.moveTo(-24 * w, shoulderY - 8);
     ctx.quadraticCurveTo(-82 * w - Math.abs(p.legNear[0]) * 40, -20, -70 * w - Math.abs(p.legNear[0]) * 46, 62);
     ctx.lineTo(10, 40); ctx.lineTo(20 * w, shoulderY - 8); ctx.closePath();
     ctx.fillStyle = look.accessoryColor; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
   }
   held('far'); arm(p.armFar, true);
-  if (look.accessory === 'backpack') {
+  if (look.accessory === 'backpack' && !art) {
     ctx.beginPath(); ctx.roundRect(-62 * w, shoulderY, 46, 78, 16); ctx.fillStyle = look.accessoryColor; ctx.fill();
     ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
   }
+  const body = !!art && drawPart(ctx, art, art.drawn.body);
+  if (!body) {
   ctx.beginPath();
   if (robot) ctx.roundRect(-36 * w, -TORSO, 72 * w, TORSO + 8, 12);
   else {
@@ -267,21 +277,22 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.beginPath(); ctx.moveTo(-20, -28); ctx.lineTo(20, -28); ctx.moveTo(-20, -18); ctx.lineTo(20, -18);
     ctx.strokeStyle = shade(look.top, -0.35); ctx.lineWidth = 4; ctx.stroke();
   }
+  }
 
   const over = !!busy?.holds.some((h) => h.over); if (over) { held(null); arm(p.armNear, false); }
   ctx.save();
   ctx.translate(3, -TORSO + 2);
   ctx.rotate(p.headTilt - p.lean * 0.6);
   ctx.scale(b.head, b.head);
-  head(ctx, look, f, blob);
+  if (!art || !drawPart(ctx, art, art.head)) head(ctx, look, f, blob);
   ctx.restore();
-  if (look.accessory === 'scarf') {
+  if (look.accessory === 'scarf' && !art) {
     ctx.beginPath(); ctx.roundRect(-34, -TORSO - 8, 70, 22, 11); ctx.fillStyle = look.accessoryColor; ctx.fill();
     ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
     ctx.beginPath(); ctx.roundRect(-30, -TORSO + 6, 19, 52, 8); ctx.fill(); ctx.stroke();
   }
   // What the far hand has before the body comes round to the front, with the hand that holds it.
-  if (busy?.holds.some((h) => h.arm === 'far' && h.before)) { held('far', true); const at = busy.arms.far?.[1]; if (at) blob(at[0], at[1], 12, 12, shade(look.skin, -0.18)); }
+  if (busy?.holds.some((h) => h.arm === 'far' && h.before)) { held('far', true); const at = busy.arms.far?.[1]; if (art) arm(p.armFar, true, -12); else if (at) blob(at[0], at[1], 12, 12, shade(look.skin, -0.18)); }
   if (!over) { held(null); held('near'); arm(p.armNear, false); }
   ctx.restore();
 }

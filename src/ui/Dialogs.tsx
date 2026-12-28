@@ -150,11 +150,11 @@ function AssetFolder() {
 }
 
 function MakeFilm({ onClose }: { onClose: () => void }) {
-  const s = useStudio(), [kind, setKind] = useState<FilmKind>('story'), [idea, setIdea] = useState(''), [seconds, setSeconds] = useState(30), [style, setStyle] = useState(''), [voices, setVoices] = useState(false), [art, setArt] = useState(false), [pause, setPause] = useState(true), [fresh, setFresh] = useState(s.project.scenes.some((x) => x.layers.length)), on = s.gatewayState.status === 'on', ready = !!s.settings.brain.model;
+  const s = useStudio(), [kind, setKind] = useState<FilmKind>('story'), [idea, setIdea] = useState(''), [seconds, setSeconds] = useState(30), [style, setStyle] = useState(''), [voices, setVoices] = useState(false), [art, setArt] = useState(false), [figures, setFigures] = useState(false), [pause, setPause] = useState(true), [fresh, setFresh] = useState(s.project.scenes.some((x) => x.layers.length)), on = s.gatewayState.status === 'on', ready = !!s.settings.brain.model;
   const go = async () => {
     try {
       if (fresh) await s.newFilm({ name: idea.split(/[.\n]/)[0].slice(0, 50) || 'New film' });
-      const crew = await s.crew(); s.set({ dialog: null, right: 'crew' }); await crew.makeFilm({ kind, idea: idea.trim(), seconds, style: style.trim(), voices: voices && on, art: art && on ? 'generated' : 'offline', pause });
+      const crew = await s.crew(); s.set({ dialog: null, right: 'crew' }); await crew.makeFilm({ kind, idea: idea.trim(), seconds, style: style.trim(), voices: voices && on, art: art && on ? 'generated' : 'offline', figures: kind === 'story' && art && on && figures, pause });
     } catch (error) { s.note(error instanceof Error ? error.message : String(error), 'error'); }
   };
   return <Dialog title="Make a film with the crew" onClose={onClose} footer={<Button icon="film" kind="primary" disabled={!idea.trim() || !ready} onClick={go}>Start</Button>}>
@@ -164,6 +164,7 @@ function MakeFilm({ onClose }: { onClose: () => void }) {
     {s.project.scenes.some((x) => x.layers.length) && <Check label="Start a new film" hint="Otherwise the crew adds scenes after yours" value={fresh} onChange={setFresh} />}
     <Check label="Stop after each stage so I can look" value={pause} onChange={setPause} />
     {kind === 'story' && <Check label="Generate backgrounds with mm-gateway" hint={on ? 'Can cost money' : 'mm-gateway is not connected'} value={art && on} onChange={setArt} />}
+    {kind === 'story' && art && on && <Check label="Have the characters drawn too" hint="Two pictures for each one" value={figures} onChange={setFigures} />}
     <Check label="Voice the lines with mm-gateway" hint={on ? 'Can cost money' : 'mm-gateway is not connected. The lines get captions instead.'} value={voices && on} onChange={setVoices} />
     {!ready && <p class="hint bad">The crew needs a language model first. <button type="button" class="link" onClick={() => s.set({ dialog: 'settings' })}>Choose one in Settings</button></p>}
     <p class="hint">Undo takes back the whole run. {BRAINS[s.settings.brain.brain].needsKey ? 'Your provider charges for the words the crew reads and writes.' : ''}</p>

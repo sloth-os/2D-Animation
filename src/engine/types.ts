@@ -1,4 +1,5 @@
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
+import type { Drawn } from './drawn.ts';
 import type { Detail } from './details.ts';
 import type { Bend } from './between/bend.ts';
 import type { Held } from './hold.ts';
@@ -113,6 +114,8 @@ export interface Character {
   name: string;
   description: string;
   look: Look;
+  /** Drawings that lie on the puppet instead of its built-in look. */
+  drawn?: Drawn;
   /** A gateway voice id for generated speech. */
   voice?: string;
 }

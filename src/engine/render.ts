@@ -289,7 +289,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       const character = project.characters.find((x) => x.id === c.characterId);
       if (!character) break;
       drawCharacter(ctx, {
-        look: character.look, facing: c.facing, frame, fps: project.fps, actions: c.actions, expressions: c.expressions,
+        look: character.look, art: character.drawn ? { drawn: character.drawn, image: (id) => res.image(id) } : null, facing: c.facing, frame, fps: project.fps, actions: c.actions, expressions: c.expressions,
         mouth: mouthAt(project, sceneIndex, character.id, frame), seed: hash(character.id) % 10, busy: busyWith(project, project.scenes[sceneIndex], layer, frame, inHand(ctx, project, sceneIndex, layer, frame, res, options)),
       });
       break;

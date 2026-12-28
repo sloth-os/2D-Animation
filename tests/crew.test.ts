@@ -73,6 +73,16 @@ describe('the crew', () => {
     // It has room to follow somebody, and a camera that goes further is noticed.
     expect(pastTheSet(p, p.scenes[0])).toBeNull(); store.update('Pan', (d) => { d.scenes[0].camera.x.value = 1300; }); expect(pastTheSet(store.project, store.project.scenes[0])).toMatch(/right edge of "Quay"/);
   });
+  it('has the characters drawn after the places, once each, and tries a second time', async () => {
+    const asked: string[] = []; const { team, store } = crew((c) => {
+      const t = tools(c), all = text(c); if (t.includes('submit_review')) return say(call('submit_review', { approved: true, issues: [] })); if (last(c).role !== 'user') return say('Done.');
+      if (all.includes('Write this film')) return say([call('add_character', { name: 'Nell' }), call('add_character', { name: 'Rex', species: 'dog', stance: 'fours' }), call('update_scene', { scene: '1', name: 'Quay', note: 'Nell waits', seconds: 3 })]);
+      if (all.includes('wants painted places')) { const a = newAsset({ name: 'Quay', kind: 'image', mime: 'image/png', size: 9, width: 1920, height: 1080, provenance: { origin: 'gateway' } }); store.update('Paint', (d) => { d.assets.push(a); d.scenes[0].layers.unshift(mediaLayer(store.project, a, { fill_picture: true }) as never); }); }
+      if (all.includes('Have these characters drawn')) { expect(t).toContain('draw_character'); expect(t).not.toContain('make_set'); asked.push(all.slice(all.indexOf('Have these characters') - 120)); const part = { assetId: 'x', size: [9, 9], at: [0, 0], scale: [1, 1] }; if (asked.length === 2) store.update('Drawn', (d) => { d.characters[0].drawn = { heads: { calm: part }, body: part, arm: part, leg: part, farArm: part, farLeg: part } as never; }); }
+      return say('Done.');
+    }, undefined, 60, true);
+    await team.makeFilm({ idea: 'Nell waits', seconds: 3, style: '', voices: false, art: 'generated', figures: true, pause: false }); expect(asked).toHaveLength(2); expect(asked[0]).toContain('Nell'); expect(asked[0]).not.toContain('Rex'); expect(asked[1]).toContain('not drawn yet');
+  });
   it('mends numbers that are no JSON, and leaves words alone', () => {
     const c = { arguments: {}, argumentsError: 'Unexpected number\n\nReceived arguments:\n{"depth": 00.5, "x": -007, "y": 100, "z": 1.005, "text": "00.5 and \\"007\\""}' }; mendArguments(c);
     expect(c).toEqual({ arguments: { depth: 0.5, x: -7, y: 100, z: 1.005, text: '00.5 and "007"' } }); const bad = { arguments: {}, argumentsError: 'no\n\nReceived arguments:\n{"a":' }; mendArguments(bad); expect(bad.argumentsError).toBeDefined();

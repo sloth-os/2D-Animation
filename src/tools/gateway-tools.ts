@@ -2,6 +2,8 @@ import type { Asset } from '../engine/types.ts';
 import type { GatewayClient, GenerationRequest, Modality } from '../gateway/client.ts';
 import type { Job, JobQueue } from '../gateway/jobs.ts';
 import { findCharacter, findScene, ToolError, type Tool, type ToolHost } from './film-tools.ts';
+import { upright } from '../engine/animal.ts';
+import { makeDrawn, sheetPrompts } from '../pose/drawing.ts';
 import { S } from './schema.ts';
 
 export interface GatewayHost extends ToolHost {
@@ -34,6 +36,13 @@ async function generate(h: GatewayHost, a: any, input: Pick<Job, 'kind' | 'title
   const job = h.jobs.add(input), done = await h.jobs.settled(job.id, (a.wait_seconds ?? 45) * 1000, h.signal);
   return answer(done, h.store.project.assets);
 }
+const json = (v: unknown) => ({ text: JSON.stringify(v) });
+/** Cuts two sheets apart and lays the drawings on a character. */
+async function dressed(h: GatewayHost, id: string, heads: string, parts: string) {
+  const c = h.store.project.characters.find((x) => x.id === id)!; if (!h.rigging || !h.repaint) throw new ToolError('Pictures cannot be cut apart here.');
+  try { const { drawn, notes } = await makeDrawn({ rigging: h.rigging, repaint: (a, n, f) => h.repaint!(a, n, f as never) }, c.name, c.look, { heads, parts }); h.store.update(`Put drawings on ${c.name}`, (d) => { d.characters.find((x) => x.id === id)!.drawn = drawn; }); return { drawn: c.name, ...(notes.length && { look_at: notes }), next: `Look at "${c.name}" in a scene. It is placed and directed as before.` }; }
+  catch (e) { throw e instanceof ToolError ? e : new ToolError(`${(e as Error).message}`); }
+}
 /** Style notes go into every picture so that the film looks like one film. */
 export const styled = (prompt: string, style: string) => (style ? `${prompt}\n\nVisual style for the whole film: ${style}` : prompt);
 
@@ -48,6 +57,26 @@ export const gatewayTools: Tool<GatewayHost>[] = [
         kind: 'image', title: a.name ?? a.prompt.slice(0, 40), prompt: a.prompt, place: scene ? { type: 'scene', sceneId: scene.id, fill: a.fill_picture ?? !a.transparent } : undefined,
         request: { input: [...refs.map((uri) => ({ type: 'image' as const, uri })), { type: 'text', text: styled(a.prompt, p.style) }], parameters: { dimensions: { width: a.width ?? p.width, height: a.height ?? p.height }, output_count: 1, ...(a.transparent && { background: 'transparent', file_format: 'png' }), ...(a.seed != null && { seed: a.seed }), ...(a.watermark != null && { watermark: a.watermark }) } },
       });
+    },
+  }),
+  tool({
+    name: 'draw_character', title: 'Have a character drawn', spends: true, description: 'Have mm-gateway draw a character of the cast, in two pictures: eight heads with different faces, and a body with an arm and a leg. They are cut apart and laid on the character’s bones, so it looks drawn in every scene, and still does all actions, sits, holds things and speaks as before. Its build stays, so set that first, with colours that fit. Once for each character is enough. Not for four-legged animals.',
+    parameters: S.obj({ character: S.str('Name or id'), description: S.str('What it looks like from head to foot, in one or two sentences: fur, skin or metal, face, ears, and every piece of clothing with its colour. No action, no place, no feelings'), like: S.str('Asset id of a picture whose drawing style it shares, best a painted place of the film'), ...COMMON }, ['character', 'description', 'like']),
+    run: async (a, h) => {
+      connected(h); const p = h.store.project, c = findCharacter(p, a.character), style = p.assets.find((x) => x.id === a.like || x.name.toLowerCase() === a.like.toLowerCase()); if (!upright(c.look)) throw new ToolError(`"${c.name}" goes on four legs. Only upright characters can be drawn this way.`); if (!style || style.kind !== 'image') throw new ToolError(`There is no picture "${a.like}".`);
+      const rigging = h.rigging, repaint = h.repaint; if (!rigging || !repaint) throw new ToolError('Pictures cannot be cut apart here.'); const say = sheetPrompts({ name: c.name, description: a.description, look: c.look }, p.style), cost: number[] = [];
+      const sheet = async (title: string, prompt: string, refs: string[]) => { const r = JSON.parse((await generate(h, { ...a, wait_seconds: a.wait_seconds ?? 240 }, { kind: 'image', title, prompt, request: { input: [...(await Promise.all(refs.map((id) => h.assetUri(id)))).map((uri) => ({ type: 'image' as const, uri })), { type: 'text', text: prompt }], parameters: { dimensions: { width: 1920, height: 1080 }, output_count: 1, watermark: false } } })).text); if (r.state !== 'done') throw new ToolError(`"${title}" is still being drawn. Wait for it with get_generation, and then call dress_character with the finished sheets.`); cost.push(r.cost_usd ?? 0); return r.made[0].asset as string; };
+      const heads = await sheet(`${c.name}, heads`, say.heads, [style.id]), parts = await sheet(`${c.name}, body and limbs`, say.parts, [style.id, heads]), did = await dressed(h, c.id, heads, parts);
+      return json({ ...did, sheets: { heads, parts }, cost_usd: cost.reduce((x, y) => x + y, 0) });
+    },
+  }),
+  tool({
+    name: 'dress_character', title: 'Put drawings on a character', description: 'Put two sheets of drawings that are in the film’s material on a character of the cast, for nothing. On one plain bright backdrop each. Heads: two rows of four, looking three-quarters to the right: calm, calm and speaking, happy, happy and speaking, sad, sad and speaking, surprised, eyes shut. Parts: body without head and limbs, one arm hanging down, one leg with its foot to the right. Without sheets the character gets its built-in look back.',
+    parameters: S.obj({ character: S.str('Name or id'), heads: S.str('Asset id or name of the sheet of heads'), parts: S.str('Asset id or name of the sheet with body, arm and leg') }, ['character']),
+    run: async (a, h) => {
+      const p = h.store.project, c = findCharacter(p, a.character), find = (ref: string) => p.assets.find((x) => x.kind === 'image' && (x.id === ref || x.name.toLowerCase() === ref.toLowerCase()))?.id ?? (() => { throw new ToolError(`There is no picture "${ref}".`); })();
+      if (!a.heads && !a.parts) { h.store.update(`Built-in look for ${c.name}`, (d) => { delete d.characters.find((x) => x.id === c.id)!.drawn; }); return json({ ok: true, look: 'built in' }); } if (!a.heads || !a.parts) throw new ToolError('Give both sheets.'); if (!upright(c.look)) throw new ToolError(`"${c.name}" goes on four legs. Only upright characters can be drawn this way.`);
+      return json(await dressed(h, c.id, find(a.heads), find(a.parts)));
     },
   }),
   tool({
