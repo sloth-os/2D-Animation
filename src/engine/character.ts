@@ -80,6 +80,10 @@ export function poseOf(action: Action, t: number): Pose {
     case 'sit':
       p.legNear = [1.5, -1.5]; p.legFar = [1.36, -1.42]; p.armNear = [0.5, 0.75]; p.armFar = [0.42, 0.7];
       p.squash = breath * 0.01; break;
+    // One knee on the ground, that shin behind.
+    case 'kneel':
+      p.legNear = [1.5, -1.5]; p.legFar = [-0.05, -1.48]; p.armNear = [0.35, 0.6]; p.armFar = [0.3, 0.55]; p.lean = 0.08;
+      p.squash = breath * 0.01; break;
     case 'sad':
       p.lean = 0.16; p.headTilt = 0.3 + breath * 0.02; p.armNear = [0.02, 0.06]; p.armFar = [-0.02, 0.04]; break;
     case 'sleep': p.lying = 1; p.squash = s(t * 1.4) * 0.025; p.armNear = [-0.15, 0.1]; p.armFar = [0, 0]; break;

@@ -75,7 +75,7 @@ export type Language = (typeof LANGUAGES)[number];
 export interface Formula { width: number; ascent: number; descent: number; marks: { shape: string; x: number; y: number; sx: number; sy: number; color: string }[] }
 
 export const ACTIONS = [
-  'idle', 'walk', 'run', 'jump', 'wave', 'talk', 'point', 'think', 'cheer', 'dance', 'sit', 'sad', 'sleep', 'reach', 'kick',
+  'idle', 'walk', 'run', 'jump', 'wave', 'talk', 'point', 'think', 'cheer', 'dance', 'sit', 'sad', 'sleep', 'reach', 'kick', 'kneel',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'worried', 'sleepy', 'love'] as const;

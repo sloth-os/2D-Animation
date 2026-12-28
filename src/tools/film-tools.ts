@@ -35,7 +35,7 @@ export interface ToolHost {
   renderFrame?(sceneIndex: number, frame: number, width: number): Promise<ToolImage>;
   signal?: AbortSignal;
   /** The whole sound of the film as it will be heard. */
-  mix?(): Promise<Pcm | null>;
+  mix?(film?: Project): Promise<Pcm | null>;
   /** Go through the finished picture and sound of the film, or of some frames of it, frame by frame. */
   review?(o: { from?: number; to?: number; look: boolean }): Promise<ToolResult>;
   /** Paint a picture of the material anew, as a new piece of material with see-through parts. The painter may say which part to keep. */
@@ -263,13 +263,14 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'copy_set', title: 'Take over the set of another scene', description: 'Copy the place of one scene into another: its scenery, objects, lights, weather and paper colour, without the people, the words and what somebody carries. So a place that comes back looks the same. What the scene has already stays in front of it.',
+    name: 'copy_set', title: 'Take over the set of another scene', description: 'Copy the place of one scene into another: its scenery, objects, lights, weather and paper colour, without the people, the words and what somebody carries. So a place that comes back looks the same. A light that has gone out by the end of an earlier scene stays out. What the scene has already stays in front of it.',
     parameters: S.obj({ from: S.ref('The scene that shows the place'), to: S.ref('The scene that needs it') }, ['from', 'to']),
     run: (a, { store }) => {
       const p = store.project, from = findScene(p, a.from), to = findScene(p, a.to); if (from.id === to.id) fail('Give two different scenes.');
-      const set = from.layers.filter((l) => !(canHold(l) as boolean) && !l.pinned && l.content.type !== 'text' && !l.held?.keys.length); if (!set.length) fail(`"${from.name}" has no set yet.`);
-      // Everything stands still as it was at the start: what happened there belongs to that scene.
-      const still = set.map((l) => { const c = structuredClone(l) as Draft<Layer>; c.id = uid('lay'); c.start = 0; c.end = null; for (const k of Object.keys(c.transform) as (keyof typeof c.transform)[]) c.transform[k] = anim(sample(l.transform[k], l.start)); delete c.held; if (c.content.type === 'prop' && c.content.light) c.content.light = [{ frame: 0, on: c.content.light[0].frame <= 0 ? c.content.light[0].on : !c.content.light[0].on }]; return c; });
+      const set = from.layers.filter((l) => !(canHold(l) as boolean) && (!l.pinned || l.content.type === 'prop') && l.content.type !== 'text' && !l.held?.keys.length); if (!set.length) fail(`"${from.name}" has no set yet.`);
+      // Everything stands still as it was at the start: what happened there belongs to that scene. But a light that went out is still out afterwards.
+      const later = p.scenes.indexOf(to) > p.scenes.indexOf(from), burns = (light: { frame: number; on: boolean }[]) => (later ? light[light.length - 1].on : light[0].frame <= 0 ? light[0].on : !light[0].on);
+      const still = set.map((l) => { const c = structuredClone(l) as Draft<Layer>; c.id = uid('lay'); c.start = 0; c.end = null; for (const k of Object.keys(c.transform) as (keyof typeof c.transform)[]) c.transform[k] = anim(sample(l.transform[k], l.start)); delete c.held; if (c.content.type === 'prop' && c.content.light) c.content.light = [{ frame: 0, on: burns(c.content.light) }]; return c; });
       store.update(`Take over the set of ${from.name}`, (d) => { const x = inScene(d, to.id); for (const c of still) if (x.layers.some((l) => l.name === c.name)) c.name = freeName(x as Scene, c.name); x.background = from.background; x.layers.unshift(...still); });
       return json({ copied: still.map((l) => l.name), left_out: from.layers.filter((l) => !set.includes(l)).map((l) => l.name) });
     },
@@ -563,22 +564,32 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'level_sound', title: 'Level the sound', description: 'Measure how loud the whole film is and turn all its sounds up or down together, so that the balance between them stays. It aims at a loudness for online players, and leaves room at the loudest moment. Do this last, once.',
+    name: 'level_sound', title: 'Level the sound', description: 'Measure how loud the whole film is and turn all its sounds up or down together, so that the balance between them stays. Before that it turns down what drowns a spoken line. It aims at a loudness for online players, and leaves room at the loudest moment. Do this last, once.',
     parameters: S.obj({ loudness: S.num('LUFS. -14 suits online players and is the default, -23 television', -40, -8) }),
     run: async (a, { store, mix }) => {
       const p = store.project; if (!mix) return fail('The sound cannot be measured here.'); const want = a.loudness ?? -14, round = (v: number) => Math.round(v * 10) / 10;
       const hear = async () => { const pcm = await mix(); if (!pcm) return null; let top = 0, at = 0; for (const c of pcm.channels) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > top) { top = v; at = i / pcm.sampleRate; } } return { loud: loudness(pcm), peak: truePeak(pcm), at: round(at) }; };
       const was = await hear(); if (!was || !Number.isFinite(was.loud) || was.loud < -65) return fail('Nothing can be heard in this film yet.');
+      // Every word has to be understood: what else sounds in a scene stays 9 dB under the voices there.
+      const words = await mix({ ...p, audio: p.audio.filter((c) => c.track === 'dialogue') }), rest = words && await mix({ ...p, audio: p.audio.map((c) => (c.track === 'dialogue' ? { ...c, volume: 0 } : c)) }), cleared: string[] = [];
+      if (words && rest) {
+        const first = spans(p), power = (m: Pcm, a: number, b: number) => { let e = 1e-9; for (const c of m.channels) for (let i = Math.max(0, Math.floor(a * m.sampleRate)); i < Math.min(c.length, b * m.sampleRate); i++) e += c[i] * c[i]; return e; }, down = new Map<string, number>();
+        for (const c of p.audio) if (c.track === 'dialogue' && c.source.type !== 'silent' && c.sceneId) {
+          const s = (first[p.scenes.findIndex((x) => x.id === c.sceneId)].start + c.start) / p.fps, e = s + c.duration / p.fps, over = 10 * Math.log10(power(words, s, e) / power(rest, s, e));
+          if (over < 8.5) { down.set(c.sceneId, Math.min(down.get(c.sceneId) ?? 1, 10 ** (Math.max(-18, over - 9) / 20))); cleared.push(c.text.slice(0, 40)); }
+        }
+        if (down.size) store.update('Make room for the voices', (d) => { for (const c of d.audio) { const k = c.track !== 'dialogue' && c.sceneId ? down.get(c.sceneId) : undefined; if (k) c.volume = Math.round(c.volume * k * 1000) / 1000; } }, 'level');
+      }
       // The loudest moment stays a decibel under the top, or it would crackle.
       // The mix gives way at the top, so what is far too loud needs more than one turn.
-      let now = was, k = 1; const before = new Map(p.audio.map((c) => [c.id, c.volume]));
+      let now = cleared.length ? (await hear())! : was, k = 1; const before = new Map(store.project.audio.map((c) => [c.id, c.volume]));
       for (let go = 0; go < 4; go++) {
         const gain = Math.min(want - now.loud, -1.2 - now.peak); if (Math.abs(gain) <= 0.3) break; k *= 10 ** (gain / 20);
         store.update('Level the sound', (d) => { for (const c of d.audio) c.volume = Math.min(4, Math.round(before.get(c.id)! * k * 1000) / 1000); }, 'level'); now = (await hear())!;
       }
       const short = want - now.loud, starts = spans(p), from = (c: (typeof p.audio)[number]) => ((c.sceneId ? starts[p.scenes.findIndex((s) => s.id === c.sceneId)]?.start ?? 0 : 0) + c.start) / p.fps;
       const loud = p.audio.filter((c) => c.source.type !== 'silent' && from(c) <= now.at + 0.05 && from(c) + c.duration / p.fps >= now.at).sort((x, y) => from(y) - from(x))[0];
-      return json({ was: { loudness: round(was.loud), peak: round(was.peak) }, now: { loudness: round(now.loud), peak: round(now.peak) }, changed_by_db: k === 1 ? 0 : round(20 * Math.log10(k)), ...(short > 2 && { note: `It stays ${round(short)} dB quieter, because the loudest moment at ${now.at} s leaves no room. ${loud && p.audio.length > 1 ? `Turn down "${loud.name}" (${loud.id}, now at ${loud.volume}), which peaks there, and level once more.` : ''}` }) });
+      return json({ was: { loudness: round(was.loud), peak: round(was.peak) }, now: { loudness: round(now.loud), peak: round(now.peak) }, changed_by_db: k === 1 ? 0 : round(20 * Math.log10(k)), ...(cleared.length && { quieter_around: cleared }), ...(short > 2 && { note: `It stays ${round(short)} dB quieter, because the loudest moment at ${now.at} s leaves no room. ${loud && p.audio.length > 1 ? `Turn down "${loud.name}" (${loud.id}, now at ${loud.volume}), which peaks there, and level once more.` : ''}` }) });
     },
   }),
   tool({

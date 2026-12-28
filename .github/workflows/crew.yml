@@ -8,6 +8,7 @@ on:
       seconds: { description: "How long it is", default: "12" }
       style: { description: "How it looks", default: "" }
       budget: { description: "Stop before this many dollars", default: "0.2" }
+      lines: { description: "Only speak these lines, as [{\"voice\":\"storyteller\",\"text\":\"...\"}]", default: "" }
       voices: { description: "Speak the lines", type: boolean, default: false }
 concurrency: { group: crew }
 permissions: { contents: read, packages: read }
@@ -61,6 +62,7 @@ jobs:
           STYLE: ${{ inputs.style }}
           BUDGET: ${{ inputs.budget }}
           VOICES: ${{ inputs.voices }}
+          LINES: ${{ inputs.lines }}
           MM_GATEWAY_URL: http://localhost:8000
           VOICE_MODEL: ${{ vars.MINIMAX_TTS_MODEL }}
-        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) --out crew.2dfilm --print
+        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) ${LINES:+--lines "$LINES"} --out crew.2dfilm --print

@@ -66,7 +66,7 @@ export function standOf(action: Action, t: number): Stand {
     case 'reach': p.pitch = -0.78; p.feet[1] = [0.85, 1.35]; p.feet[3] = [0.95, 1.25]; p.head = [0, -6]; p.tilt = -0.06; p.wing = 0.4; break;
     // The front feet stay and both hind feet shoot out behind.
     case 'kick': { const k = (t * 1.1) % 1, up = s(clamp((k - 0.15) / 0.6, 0, 1) * Math.PI); p.pitch = up * 0.42; p.rear = up; p.feet[0] = [-1.35 * up, 0.95 * up]; p.feet[2] = [-1.5 * up, 1.1 * up]; p.head = [-4 * up, 26 * up]; p.tilt = 0.15 * up; p.tail = up; p.wing = up; break; }
-    case 'sit': p.fold = 1; p.pitch = -0.52; p.head = [-6, breath * 1.5]; p.tail = s(t * 1.7) * 0.3; break;
+    case 'kneel': case 'sit': p.fold = 1; p.pitch = -0.52; p.head = [-6, breath * 1.5]; p.tail = s(t * 1.7) * 0.3; break;
     case 'sad': p.head = [6, 30]; p.tilt = 0.24 + breath * 0.02; p.tail = -0.9; break;
     case 'sleep': p.sleep = 1; p.squash = s(t * 1.4) * 0.04; p.tail = -0.3; break;
   }

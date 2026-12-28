@@ -28,6 +28,7 @@ export function mixdown(project: Project, lookup: AudioLookup, from = 0, to = fi
   const all = spans(project);
   const placed = project.audio.flatMap((clip) => { const at = clipStart(project, clip, all); return at === null ? [] : [{ clip, at }]; });
   const speech = placed.filter((p) => p.clip.track === 'dialogue' && p.clip.source.type !== 'silent').map((p) => [p.at / fps, (p.at + p.clip.duration) / fps]);
+  // Music, and noises that go on such as rain, give way while somebody speaks.
   const duck = (t: number) => {
     let k = 0;
     for (const [a, b] of speech) k = Math.max(k, clamp(Math.min((t - a + 0.25) / 0.25, (b + 0.4 - t) / 0.4), 0, 1));
@@ -38,13 +39,13 @@ export function mixdown(project: Project, lookup: AudioLookup, from = 0, to = fi
     if (!pcm || !pcm.channels[0]?.length) continue;
     const start = Math.round(((at - from) / fps) * RATE), length = Math.round((clip.duration / fps) * RATE);
     const l = pcm.channels[0], r = pcm.channels[1] ?? l, ratio = pcm.sampleRate / RATE, skip = clip.offset * pcm.sampleRate;
-    const fadeIn = (clip.fadeIn / fps) * RATE, fadeOut = (clip.fadeOut / fps) * RATE, music = clip.track === 'music' && speech.length > 0;
+    const fadeIn = (clip.fadeIn / fps) * RATE, fadeOut = (clip.fadeOut / fps) * RATE, under = speech.length > 0 && (clip.track === 'music' || (clip.loop && clip.track !== 'dialogue'));
     let gain = 1;
     for (let i = Math.max(0, -start); i < length && start + i < n; i++) {
       let pos = skip + i * ratio;
       if (clip.loop) pos %= l.length; else if (pos >= l.length - 1) break;
       const a = Math.floor(pos), k = pos - a, b = a + 1 < l.length ? a + 1 : clip.loop ? 0 : a;
-      if (music && (i & 255) === 0 || i === Math.max(0, -start)) gain = clip.volume * (music ? duck(from / fps + (start + i) / RATE) : 1);
+      if (under && (i & 255) === 0 || i === Math.max(0, -start)) gain = clip.volume * (under ? duck(from / fps + (start + i) / RATE) : 1);
       let v = gain;
       if (i < fadeIn) v *= i / fadeIn;
       if (length - i < fadeOut) v *= (length - i) / fadeOut;

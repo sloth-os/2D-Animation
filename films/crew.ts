@@ -48,10 +48,16 @@ const team: Team = new Team({ brain, host: h, tools: allTools, approve: async (a
   for (const e of team?.entries ?? []) if (!shown.has(e.id) && (e.kind === 'stage' || e.kind === 'error' || (e.kind === 'tool' && e.state === 'failed'))) { shown.add(e.id); console.log(e.kind === 'stage' ? `== ${e.text}` : `  FAILED ${e.who}, ${e.text}: ${e.detail ?? ''}`); }
 } });
 const began = Date.now();
-if (value('ask')) await team.ask(value('ask')!);
+// Only lines to be spoken, as [{ "voice": "storyteller", "text": "..." }]: no model is asked.
+if (value('lines')) for (const l of JSON.parse(value('lines')!) as { voice: string; text: string }[]) {
+  const use = async (name: string, a: Record<string, unknown>) => JSON.parse((await allTools.find((t) => t.name === name)!.run(a as never, h as never)).text);
+  const { id } = await use('add_dialogue', { scene: '1', text: l.text, at: 0 }); console.log(l.voice, l.text, JSON.stringify(await use('generate_speech', { line: id, voice: l.voice }))); lines++;
+} else if (value('ask')) await team.ask(value('ask')!);
 else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices, art: 'offline', pause: false });
 const film = h.store.project, bytes = packFilm(film, h.material); await writeFile(out, bytes);
 console.log(`${film.scenes.length} scenes, ${film.characters.length} characters, ${film.audio.length} sounds. ${asked} questions and ${lines} spoken lines in ${Math.round((Date.now() - began) / 1000)} s: ${told.input} tokens new, ${told.again} again, ${told.output} written, $${spent.toFixed(3)}.`);
 // A film without pictures of its own is small enough for a log, where it can be taken from.
 if (args.includes('--print')) for (const [i, part] of (Buffer.from(bytes).toString('base64').match(/.{1,4000}/g) ?? []).entries()) console.log(`FILM ${i} ${part}`);
+// A log takes its time: whoever leaves before it is written loses the end of the film.
+await new Promise<void>((done) => process.stdout.write('\n', () => done()));
 process.exit(team.entries.some((e) => e.kind === 'error') ? 1 : 0);

@@ -71,6 +71,19 @@ export function checkFilm(project: Project): Issue[] {
       }
     }
     const past = pastTheSet(project, scene); if (past) add('note', past);
+    for (const l of scene.layers) {
+      const c = l.content; if (!l.visible) continue;
+      // The moment a light comes on is what everybody waits for.
+      if (c.type === 'prop' && c.light) for (const k of c.light) if (k.on && k.frame > 0 && l.start + k.frame < scene.duration) {
+        const f = Math.min(scene.duration - 1, l.start + k.frame + Math.round(fps / 2)), q = layerCorners(project, scene, l, f); if (!q) continue;
+        const down = c.kind === 'campfire' ? 0.6 : c.kind === 'lantern' ? 0.5 : 0.13, x = (q[0][0] + q[1][0]) / 2 + ((q[3][0] + q[2][0]) - (q[0][0] + q[1][0])) / 2 * down, y = (q[0][1] + q[1][1]) / 2 + ((q[3][1] + q[2][1]) - (q[0][1] + q[1][1])) / 2 * down;
+        if (x < 0 || y < 12 || x > project.width || y > project.height) { add('note', `"${l.name}" lights up at ${at(l.start + k.frame)} while its lamp is outside the picture. Frame it so that the light can be seen.`); break; }
+      }
+      const who = c.type === 'character' ? project.characters.find((x) => x.id === c.characterId) : null; if (c.type !== 'character' || who?.look.species !== 'person') continue;
+      const f = (n: number) => Math.min(scene.duration - 1, Math.max(l.start, n)), near = (n: number, kinds: (o: typeof l) => boolean, wide: number) => scene.layers.some((o) => { if (o === l || !o.visible || !kinds(o)) return false; const q = layerCorners(project, scene, o, n, true), x = sample(l.transform.x, n), y = sample(l.transform.y, n); return !!q && x > Math.min(...q.map((v) => v[0])) - wide && x < Math.max(...q.map((v) => v[0])) + wide && y > Math.min(...q.map((v) => v[1])) && y < Math.max(...q.map((v) => v[1])) + 60; });
+      if (near(f(0), (o) => o.content.type === 'prop' && o.content.kind === 'boat', -20)) add('note', `"${l.name}" stands on a sailing boat that is too small for people. Take open_boat, and put the figure behind it.`);
+      const seat = c.actions.find((a) => a.action === 'sit' && a.frame < scene.duration); if (seat && !near(f(seat.frame), (o) => !(o.content.type === 'prop' && (PROPS[o.content.kind]?.size[0] ?? 0) >= 1600) && o.content.type !== 'character', 40) && !scene.layers.some((o) => ['image', 'video'].includes(o.content.type))) add('note', `"${l.name}" sits on nothing from ${at(seat.frame)} on. Put a chair, a rock or a bed there, or use kneel.`);
+    }
     // People whose heads cover each other for a while. For an embrace that is meant, so it is only a note.
     const people = scene.layers.flatMap((l) => { const who = l.content.type === 'character' ? project.characters.find((x) => x.id === (l.content as { characterId: string }).characterId) : null; return who?.look.species === 'person' ? [l] : []; });
     people.forEach((a, i) => { for (const b of people.slice(i + 1)) {

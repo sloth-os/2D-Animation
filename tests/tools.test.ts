@@ -60,11 +60,11 @@ describe('the tools', () => {
     const r = await ok('level_sound'), [a, b] = store.project.audio.map((c) => c.volume); expect(r.was.loudness).toBeLessThan(-25); expect(r.now.peak).toBeLessThan(-0.9); expect(Math.abs(r.now.loudness + 14) < 0.6 || !!r.note).toBe(true); expect(a / b).toBeCloseTo(0.4, 1);
     expect((await ok('level_sound')).changed_by_db).toBe(0); expect((await ok('level_sound', { loudness: -23 })).now.loudness).toBeCloseTo(-23, 0);
   });
-  it('take a set over into another scene, as it was at the start and without the people', async () => {
+  it('take a set over into another scene, as it was at the start, with its lamps as they were left, and without the people', async () => {
     const { ok, run, store } = host(); await ok('update_scene', { scene: 1, name: 'Quay', seconds: 4, background: '#223344', note: 'Nell waits' }); await ok('add_scene', { name: 'Quay later', seconds: 3 }); await ok('add_character', { name: 'Nell' });
     await ok('add_prop', { scene: 1, kind: 'sea', top: 400 }); await ok('add_prop', { scene: 1, kind: 'lantern', name: 'lamp', light: [{ at: 2, on: true }] }); await ok('add_prop', { scene: 1, kind: 'boat', x: 100 }); await ok('animate', { scene: 1, layer: 'Sailing boat', keys: [{ at: 0, x: 100 }, { at: 3, x: 900 }] }); await ok('place_character', { scene: 1, character: 'Nell' }); await ok('add_text', { scene: 1, text: 'One' });
     await ok('place_character', { scene: 2, character: 'Nell' }); const r = await ok('copy_set', { from: 'Quay', to: 'Quay later' }); expect(r.copied).toEqual(['Sea', 'lamp', 'Sailing boat']); expect(r.left_out).toEqual(['Nell', 'One']);
-    const [one, two] = store.project.scenes; expect(two.layers.map((l) => l.name)).toEqual(['Sea', 'lamp', 'Sailing boat', 'Nell']); expect(two.background).toBe('#223344'); expect(two.layers[2].transform.x).toEqual({ value: 100, keys: [] }); expect((two.layers[1].content as any).light).toEqual([{ frame: 0, on: false }]); expect(new Set([...one.layers, ...two.layers].map((l) => l.id)).size).toBe(9);
+    const [one, two] = store.project.scenes; expect(two.layers.map((l) => l.name)).toEqual(['Sea', 'lamp', 'Sailing boat', 'Nell']); expect(two.background).toBe('#223344'); expect(two.layers[2].transform.x).toEqual({ value: 100, keys: [] }); expect((two.layers[1].content as any).light).toEqual([{ frame: 0, on: true }]); expect(new Set([...one.layers, ...two.layers].map((l) => l.id)).size).toBe(9);
     expect((await run('copy_set', { from: 1, to: 1 })).text).toMatch(/two different/);
   });
   it('keep the camera on the set, the weather on the picture, and say what belongs to a thing', async () => {
@@ -74,6 +74,22 @@ describe('the tools', () => {
     await ok('animate', { scene: 1, layer: 'camera', keys: [{ at: 0, x: 640 }, { at: 1, x: 640 }, { at: 3, x: 1300 }] }); expect(edge()).toMatch(/past the right edge of "quay" between [12]\.\ds and [34]\.\ds/);
     await ok('update_layer', { scene: 1, layer: 'Rain', speed: 3 }); expect(store.project.scenes[0].layers[2].content).toMatchObject({ speed: 3 });
     const { props } = await ok('list_library', {}); expect(props.object.lighthouse.note).toMatch(/own turning beam/); expect(props.object.open_boat.note).toMatch(/behind/);
+  });
+  it('say when a lamp lights unseen, somebody sits on nothing or stands on a toy boat, and keep a light out in the next scene', async () => {
+    const { ok, store } = host(); await ok('update_scene', { scene: 1, seconds: 4, note: 'x' }); await ok('add_character', { name: 'Ben' }); await ok('add_scene', { name: 'Next', seconds: 4 }); await ok('update_scene', { scene: 2, note: 'y' }); await ok('add_scene', { name: 'Third', seconds: 4 });
+    await ok('add_prop', { scene: 1, kind: 'lighthouse', x: 900, y: 60, light: [{ at: 0, on: false }, { at: 2, on: true }] }); await ok('place_character', { scene: 1, character: 'Ben', x: 300, y: 634, action: 'sit' });
+    const said = () => checkFilm(store.project).map((i) => i.text).join(' '); expect(said()).toMatch(/lights up at 2\.0s while its lamp is outside/); expect(said()).toMatch(/"Ben" sits on nothing/);
+    await ok('update_layer', { scene: 1, layer: 'Lighthouse', y: 400, light: [{ at: 0, on: true }, { at: 2, on: false }] }); await ok('direct_character', { scene: 1, character: 'Ben', cues: [{ at: 0, action: 'kneel' }] }); expect(said()).not.toMatch(/outside the picture|on nothing/);
+    await ok('add_prop', { scene: 1, kind: 'boat', x: 300, y: 560 }); expect(said()).toMatch(/too small for people/); await ok('delete_layer', { scene: 1, layer: 'Sailing boat' }); await ok('add_prop', { scene: 1, kind: 'chair', x: 300, y: 540 });
+    await ok('direct_character', { scene: 1, character: 'Ben', cues: [{ at: 0, action: 'sit' }] }); expect(said()).not.toMatch(/on nothing/);
+    await ok('add_prop', { scene: 1, kind: 'rain' }); const r = await ok('copy_set', { from: 1, to: 2 }); expect(r.copied).toContain('Rain'); expect(store.project.scenes[1].layers[0].content).toMatchObject({ light: [{ frame: 0, on: false }] });
+  });
+  it('make room for a voice that the rain drowns', async () => {
+    const { h, ok, store } = host(), hum = { sampleRate: 48000, channels: [Float32Array.from({ length: 96000 }, (_, i) => 0.1 * Math.sin(i * 0.05))] };
+    h.mix = async (film = store.project) => mixdown(film, (id) => (id === 'voice' ? hum : null)); await ok('update_scene', { scene: 1, seconds: 4 });
+    const line = await ok('add_dialogue', { scene: 1, text: 'Where is the light?', at: 1, seconds: 2 }); store.update('Record', (d) => { d.audio[0].source = { type: 'asset', assetId: 'voice' }; });
+    const rain = await ok('add_sound', { scene: 1, effect: 'rain', at: 0, seconds: 4, loop: true, volume: 1 }), volume = (id: string) => store.project.audio.find((c) => c.id === id)!.volume;
+    const r = await ok('level_sound'); expect(r.quieter_around).toEqual(['Where is the light?']); expect(volume(rain.sound) / volume(line.sound)).toBeLessThan(0.8); expect((await ok('level_sound')).quieter_around).toBeUndefined();
   });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
 });
