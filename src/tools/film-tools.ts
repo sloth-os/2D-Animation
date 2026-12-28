@@ -540,7 +540,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'list_assets', title: 'List the material', readOnly: true, description: 'List imported, recorded and generated pictures, sounds and videos in this film, with where each came from.', parameters: S.obj({}),
-    run: (_a, { store }) => json(store.project.assets.map((m) => ({ id: m.id, name: m.name, kind: m.kind, size: m.width ? [m.width, m.height] : undefined, seconds: m.seconds, origin: m.provenance.origin, prompt: m.provenance.prompt, model: m.provenance.model }))),
+    run: (_a, { store }) => json(store.project.assets.map((m) => ({ id: m.id, name: m.name, kind: m.kind, size: m.width ? [m.width, m.height] : undefined, seconds: m.seconds, details: m.details?.map((d) => d.name), origin: m.provenance.origin, prompt: m.provenance.prompt, model: m.provenance.model }))),
   }),
   tool({
     name: 'look', title: 'Look at the picture', readOnly: true, description: 'See the finished picture of a scene at one or more times (up to 6). Use it to check composition, overlaps and expressions after you change something.', parameters: S.obj({ scene: SCENE, at: S.list(S.num(undefined, 0), 'Seconds from the start of the scene', 1), width: S.int('Picture width in pixels', 160, 1280) }, ['scene', 'at']),

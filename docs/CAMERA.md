@@ -12,7 +12,7 @@ It can also cut from one view to the next, as an edited film does. In [this scen
 
 ## A second cut of a whole tale
 
-[The Town Musicians of Bremen](../films/bremen/film.ts) was made with one slow camera for each scene. [This script](../films/bremen/cut.ts) gives the same film a camera that cuts. The voices, the acting and the timing stay as they were. The rules chose about nine views in ten. The title and the concert keep their old camera, and a list of eight views in the script holds what a person chose: a rooster who fears the soup, or the window that the donkey looks through.
+[The Town Musicians of Bremen](../films/bremen/film.ts) was made with one slow camera for each scene. [This script](../films/bremen/cut.ts) gives the same film a camera that cuts. The voices, the acting and the timing stay as they were. The script names what is painted in ten of the sets. The rules chose about nine views in ten, with the sacks, the lit window and the cake among them. The title and the concert keep their old camera, and a list of eight views in the script holds what a person chose, like the rooster who fears the soup.
 
 ![A rooster on a fence, a donkey at a lit window, a cat with shining eyes, a robber, the witch he thinks of, and a rooster on a roof](bremen-cuts.webp)
 
@@ -33,6 +33,7 @@ For tools and scripts:
 - `who` names figures. Without it, the camera follows whoever does something at the time.
 - `close` is `wide`, `medium` or `close`.
 - `cuts` lets it jump from view to view. It is good for talk.
+- `details` looks at the things that the lines speak of when it cuts. That is on unless you say no.
 - `from` and `until` limit it to a part of the scene. What the camera does before and after stays.
 - `open_wide` begins with a view of the whole place. A whole scene begins that way unless you say no.
 
@@ -53,6 +54,7 @@ The answer lists where the camera stays, from when until when, and on whom.
 - **It opens with the place**, so that everybody knows where they are.
 - **Whoever speaks is shown from near.** Lines count, and so do a bark or a crow. A figure without lines that is directed to talk counts while nobody has a voice. In a line of more than five and a half seconds it looks at the listener once.
 - **While a storyteller speaks**, it goes to whom the words name. For “The cat curled up by the warm ashes. The rooster flew up to the beams.” it shows the cat, and then the rooster. It cuts where the voice rests between the sentences.
+- **A thing that a line speaks of** gets a look of about two seconds, once in a scene. First comes the speaker, and afterwards the speaker again. More about this [below](#details).
 - **Whoever turns up in the middle of a scene**, as in a thought or a dream, is looked at for almost three seconds.
 - **When something is taken or handed over**, it shows the hands, the thing and whoever is part of it. After that comes the face of the one who has it now.
 - **When somebody walks**, it shows the whole way at once. Where all walk on the same way for six seconds or more, it goes along with them.
@@ -61,15 +63,33 @@ The answer lists where the camera stays, from when until when, and on whom.
 - **Words in the place stay whole.** While a title, a chart or code stands in the scenery, it shows all of it. Text that is fixed to the picture is not touched by the camera at all.
 - **During a view** the camera creeps nearer by a few percent. A layer with motion blur is not smeared across a cut.
 
+### Details
+
+“There is only one candy cane left.” At these words the camera shows the candy cane.
+
+![Roise speaks, the candy cane, a donkey looks into a lit window, the cake on the robbers’ table, sacks at the mill](camera-details.webp)
+
+- **An object goes by the name of its layer.** Call it what the lines call it. Several layers with the same name and a number are one thing: Coin, Coin 2 and Coin 3 are the coins.
+- **What is painted into a picture needs a name.** Click the picture. Under **What is in the picture** drag over the window and write “Window”. Several names are parted by commas: “Window, Light”. The names belong to the picture, so they count in every scene that shows it. For tools and scripts:
+
+  ```json
+  {"tool": "name_details", "scene": 8, "layer": "Set", "at": 6, "details": [{"name": "Window, Light", "x": 1500, "y": 520, "width": 210, "height": 250}]}
+  ```
+
+- **It shows only what can be seen.** It leaves out what lies behind somebody, outside the picture, or fills so much of it that it is seen anyway.
+- **People go first.** While somebody walks or hands something over, it stays with them. With a storyteller, whoever is named in the same breath goes first, and a thing beside them is seen with them.
+- **A prop or picture that turns up by itself** gets a look as well when nobody is talking.
+
 It takes about a tenth of a second for a scene, runs on the device, and costs nothing.
 
 ## Where it falls short
 
 - **It does not notice changes.** When somebody walks elsewhere later, press the button again. That replaces what was changed by hand in the same stretch.
-- **It cuts by rules, and not by taste.** It does not hold a view for suspense or show a detail on purpose. Name a stretch and a figure for that, or move the keys.
-- **It finds a name only as it is written.** “He” or “the grey one” leads it nowhere.
+- **It cuts by rules, and not by taste.** It does not hold a view for suspense. Name a stretch and a figure for that, or move the keys.
+- **It finds a name only as it is written.** “He” or “the grey one” leads it nowhere, and neither does “sweets” for a cake. It knows an added s or es, and no other plural. Write other forms as further names.
+- **It does not find out what a picture shows.** Somebody has to name it, you or an agent that looks at the picture.
 - **Figures close together leave no single view.** Then both stay in the picture while they talk.
-- **It follows figures only.** For a rolling ball or a car, set the camera by hand.
+- **It follows figures only.** It looks at things, but does not go along with them. For a rolling ball or a car, set the camera by hand.
 - **It does not know the story.** A silent look that matters is not followed unless you name the figure.
 - **There is little room in a small place.** A picture that is as wide as the film leaves no room for a pan until the camera goes nearer.
 - **Pictures get softer when it goes near.** At `close` a drawing is shown up to 2.4 times as large, and up to about 3 times when it cuts.

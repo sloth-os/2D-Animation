@@ -14,7 +14,7 @@ function scaleRig(r: Rig, w: number, h: number) {
 }
 /** Put a new version of some material wherever the old one was, in one step. What it is placed as keeps its width; a new shape changes the height. */
 export function swapAsset(d: Draft<Project>, old: Asset, fresh: Asset) {
-  const at = d.assets.findIndex((a) => a.id === old.id); if (at < 0) d.assets.push(fresh); else d.assets[at] = fresh;
+  if (old.details && !fresh.details) fresh = { ...fresh, details: old.details }; const at = d.assets.findIndex((a) => a.id === old.id); if (at < 0) d.assets.push(fresh); else d.assets[at] = fresh;
   const shape = old.width && old.height && fresh.width && fresh.height ? (fresh.height / fresh.width) / (old.height / old.width) : 1;
   const walk = (v: unknown) => {
     if (!v || typeof v !== 'object') return;

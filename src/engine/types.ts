@@ -1,4 +1,5 @@
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
+import type { Detail } from './details.ts';
 import type { Bend } from './between/bend.ts';
 import type { Held } from './hold.ts';
 import type { Rig } from './rig/bones.ts';
@@ -308,6 +309,8 @@ export interface Asset {
   seconds?: number;
   createdAt: string;
   provenance: Provenance;
+  /** What can be seen in the picture, by name. */
+  details?: Detail[];
 }
 
 export interface Project {

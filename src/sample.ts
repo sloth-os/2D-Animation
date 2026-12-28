@@ -1,4 +1,5 @@
 import { uid } from './engine/defaults.ts';
+import type { Detail } from './engine/details.ts';
 import { sanitize } from './engine/sanitize.ts';
 import type { Project, Scene } from './engine/types.ts';
 import { packFilm, unpackFilm } from './storage/package.ts';
@@ -31,9 +32,9 @@ export const BIG_SAMPLES = [
   { file: 'talk.2dfilm', name: 'The last candy cane', about: 'Sammy and Roise talk, and the camera cuts from one to the other by itself. Fetched from the web', icon: 'crew' },
   { file: 'snowflake.2dfilm', name: 'The Snowflake', about: 'Eight key poses, each bent into the next. Fetched from the web', icon: 'image' },
 ] as const;
-/** Another cut of a film: other cameras for its scenes, and nothing else. So the voices and pictures need to be there only once. */
-export interface Cameras { name: string; cameras: Record<string, Scene['camera']> }
-export const recut = (project: Project, { name, cameras }: Cameras): Project => sanitize({ ...project, name, scenes: project.scenes.map((s) => ({ ...s, camera: cameras[s.id] ?? s.camera })) });
+/** Another cut of a film: other cameras for its scenes, names for what is painted in its pictures, and nothing else. So the voices and pictures need to be there only once. */
+export interface Cameras { name: string; cameras: Record<string, Scene['camera']>; details?: Record<string, Detail[]> }
+export const recut = (project: Project, { name, cameras, details = {} }: Cameras): Project => sanitize({ ...project, name, assets: project.assets.map((a) => (details[a.id] ? { ...a, details: details[a.id] } : a)), scenes: project.scenes.map((s) => ({ ...s, camera: cameras[s.id] ?? s.camera })) });
 
 export async function bigSample({ file, cameras }: { file: string; cameras?: string }, tell: (note: string) => void): Promise<File> {
   tell('Fetching the film…');
