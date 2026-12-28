@@ -76,7 +76,7 @@ const PLACE = '"bbox":[left, top, right, bottom], four whole numbers on the rule
 /** Some models think aloud and write drafts on the way: the last answer counts. */
 export function answered(text: string): any { let best: any = null, first: any = null; for (let i = text.indexOf('{'); i >= 0; i = text.indexOf('{', i + 1)) { const j = readJson(text.slice(i)); if (!j) break; first ??= j; if (Array.isArray(j.things) || typeof j.there === 'boolean') best = j; } return best ?? first; }
 /** A name alone can fit the wrong thing: the moon is a light too, but not the one that somebody sees far away. */
-const meant = (name: string, lines: string[]) => { const said = lines.filter((l) => spoken(l, [name]).length).slice(0, 3).map((l) => JSON.stringify(l.slice(0, 300))); return said.length ? ` The film says: ${said.join(' ')} Only the very thing that is meant there counts. Another thing that the same word would fit does not, and nothing does when the film says that it is gone, far away or somewhere else.` : ''; };
+const meant = (names: string[], lines: string[]) => { const said = lines.filter((l) => spoken(l, names).length).slice(0, 3).map((l) => JSON.stringify(l.slice(0, 300))); return said.length ? ` The film says: ${said.join(' ')} It counts when somebody who hears that and looks at the picture would take it for the thing that is meant. Another thing that the same word would fit does not count, and nothing does when the film says that it is gone, far away or somewhere else.` : ''; };
 
 /** What a model is asked about a whole picture. */
 export function question(lines: string[], taken: string[]): string {
@@ -99,15 +99,15 @@ export async function findDetails(project: Project, assetId: string, sight: Sigh
     if (!names.length) continue; const box = readBox(t); if (!box) { unsure.push(names[0]); continue; } const twin = all.find((q) => same(q.box, box) > 0.8); if (twin) { for (const n of names) if (!twin.names.includes(n)) twin.names.push(n); } else if (all.length < MOST) all.push({ names, box }); for (const n of names) taken.add(n);
   }
   let done = 1; const total = all.length + 1, sure = new Map<(typeof all)[number], Box>(); o.onProgress?.(done, total);
-  await each(all, 3, async (t) => { const b = await closer(t.names[0], t.box); if (b) sure.set(t, b); else unsure.push(t.names[0]); o.onProgress?.(++done, total); });
+  await each(all, 3, async (t) => { const b = await closer(t.names, t.box); if (b) sure.set(t, b); else unsure.push(t.names[0]); o.onProgress?.(++done, total); });
   // It says first what it sees and what is meant: a model that has to put both into words decides better whether they are the same.
   /** Look at one thing large. When it is not where it was said to be, the numbers may have come with the height first. */
-  async function closer(name: string, told: Box): Promise<Box | null> {
+  async function closer(names: string[], told: Box): Promise<Box | null> {
     const at = [told, turned(told)].filter((q, i, both) => fits(q, whole.right, whole.bottom) && (!i || same(q, both[0]) < 0.3)); let looks = 0;
     for (const place of at) {
       let near = within(whole.back(within(place, whole.right, whole.bottom))), room = 2;
       while (looks++ < 3) {
-        const part = around(near, room), sheet = await ruled(sight.kit, seen!, part), r = await ask(`${RULER}\nIt shows an enlarged part of a picture. Is this in it, plainly to be seen: ${JSON.stringify(name)}? It may be beside the middle.${meant(name, lines)}\nReply with JSON: {"seen":"what you see there, in a few words","meant":"what the film means, in a few words","same":true,"there":true,${PLACE}}, or {"there":false} if it is not in it, is not what is meant, or you cannot tell.`, sheet.picture), box = r?.there === true && r.same !== false ? readBox(r) : null;
+        const part = around(near, room), sheet = await ruled(sight.kit, seen!, part), r = await ask(`${RULER}\nIt shows an enlarged part of a picture. Is this in it, plainly to be seen: ${names.map((n) => JSON.stringify(n)).join(' or ')}? It may be beside the middle.${meant(names, lines)}\nReply with JSON: {"seen":"what you see there, in a few words","meant":"what the film means, in a few words","same":true,"there":true,${PLACE}}, or {"there":false} if it is not in it, is not what is meant, or you cannot tell.`, sheet.picture), box = r?.there === true && r.same !== false ? readBox(r) : null;
         if (!box || !fits(box, sheet.right, sheet.bottom)) break; const b = within(box, sheet.right, sheet.bottom); near = within(sheet.back(b));
         // It goes on beyond this part: step back and look again.
         const cut = (b.l < 12 && part.l > 0.001) || (b.t < 12 && part.t > 0.001) || (b.r > sheet.right - 12 && part.r < 0.999) || (b.b > sheet.bottom - 12 && part.b < 0.999); if (!cut || looks >= 3) return near.r - near.l > 0.85 && near.b - near.t > 0.85 ? null : near; room *= 1.6;

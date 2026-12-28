@@ -26,7 +26,7 @@ const ask: Ask = async (system, text, pictures, signal) => {
   waiting++; const t = Date.now();
   try {
     const r = await plain(system, text, pictures, signal), cost = r.cost || KEEP; asked++; spent += cost;
-    console.log(`  ${/to be seen: ("[^"]*")/.exec(text)?.[1] ?? 'the whole picture'} -> ${r.text.replace(/\s+/g, ' ').slice(0, 1200)}  [${((Date.now() - t) / 1000).toFixed(1)} s, $${cost.toFixed(4)}]`);
+    console.log(`  ${/to be seen: ("[^?]*")/.exec(text)?.[1] ?? 'the whole picture'} -> ${r.text.replace(/\s+/g, ' ').slice(0, 1200)}  [${((Date.now() - t) / 1000).toFixed(1)} s, $${cost.toFixed(4)}]`);
     return r;
   } catch (e) { spent += KEEP; throw e; } finally { waiting--; }
 };
