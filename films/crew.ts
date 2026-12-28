@@ -1,0 +1,51 @@
+/**
+ * Lets the AI crew make a film from a few sentences, with a real model, and writes down every step.
+ *   node films/crew.ts --idea "..." --seconds 12 --budget 0.2 --out crew.2dfilm
+ *   node films/crew.ts --from crew.2dfilm --ask "Let the boat come closer" --budget 0.1 --out crew.2dfilm
+ * Needs LLM_BASE_URL, LLM_MODEL and LLM_API_KEY. It costs money, and stops before the budget is reached: what is made by then is kept.
+ */
+import { readFile, writeFile } from 'node:fs/promises';
+import { connect } from '../src/agents/models.ts';
+import { Team } from '../src/agents/team.ts';
+import { packFilm } from '../src/storage/package.ts';
+import { allTools } from '../src/tools/registry.ts';
+import { Headless } from '../server/headless.ts';
+
+const args = process.argv.slice(2), value = (n: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined), env = process.env;
+const budget = Number(value('budget') ?? 0.1), out = value('out') ?? 'crew.2dfilm';
+/** Dollars for a million tokens: new words, words that the service has just read, and words it writes. */
+const into = Number(env.LLM_PRICE_IN || 2), again = Number(env.LLM_PRICE_AGAIN || into / 5), writes = Number(env.LLM_PRICE_OUT || 6);
+
+const brain = await connect({ brain: 'local', baseUrl: env.LLM_BASE_URL ?? '', key: env.LLM_API_KEY ?? '', model: env.LLM_MODEL ?? '', images: true });
+brain.model.cost = { input: into, output: writes, cacheRead: again, cacheWrite: into }; brain.model.maxTokens = 3000;
+let spent = 0, held = 0, asked = 0, told = { input: 0, again: 0, output: 0 };
+const plain = brain.stream;
+brain.stream = async (model, context, options) => {
+  // The longest answer and everything that is sent, at the full price: this much has to be left.
+  const most = ((JSON.stringify(context, (k, v) => (k === 'data' ? '' : v)).length / 3) * into + 3000 * writes) / 1e6;
+  if (spent + held + most > budget) throw new Error('The budget is used up.');
+  held += most; const t = Date.now(); let stream;
+  try { stream = await plain(model, context, { ...options, maxTokens: 3000 }); } catch (e) { held -= most; throw e; }
+  void stream.result().then((m) => {
+    const u = m.usage, cost = u?.cost?.total || most / 2; spent += cost; asked++; if (u) { told.input += u.input; told.again += u.cacheRead; told.output += u.output; }
+    const words = m.content.filter((c) => c.type === 'text').map((c) => (c as { text: string }).text).join(' ').replace(/\s+/g, ' ').trim();
+    console.log(`[${((Date.now() - t) / 1000).toFixed(0)} s, ${u?.input ?? '?'} new + ${u?.cacheRead ?? '?'} again -> ${u?.output ?? '?'}, $${spent.toFixed(3)}]${words ? ` ${words.slice(0, 700)}` : ''}`);
+    for (const c of m.content) if (c.type === 'toolCall') console.log(`    ${c.name} ${JSON.stringify(c.arguments).slice(0, 900)}`);
+    if (m.stopReason === 'error') console.log(`    ! ${m.errorMessage}`);
+  }, () => { spent += most / 2; }).finally(() => { held -= most; });
+  return stream;
+};
+
+const h = await Headless.open(out), shown = new Set<number>();
+if (value('from')) { const { unpackFilm } = await import('../src/storage/package.ts'), { project, material } = unpackFilm(new Uint8Array(await readFile(value('from')!))); h.material = material; h.store.load(project); }
+const team: Team = new Team({ brain, host: h, tools: allTools, approve: async () => false, onChange: () => {
+  for (const e of team?.entries ?? []) if (!shown.has(e.id) && (e.kind === 'stage' || e.kind === 'error' || (e.kind === 'tool' && e.state === 'failed'))) { shown.add(e.id); console.log(e.kind === 'stage' ? `== ${e.text}` : `  FAILED ${e.who}, ${e.text}: ${e.detail ?? ''}`); }
+} });
+const began = Date.now();
+if (value('ask')) await team.ask(value('ask')!);
+else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices: false, art: 'offline', pause: false });
+const film = h.store.project, bytes = packFilm(film, h.material); await writeFile(out, bytes);
+console.log(`${film.scenes.length} scenes, ${film.characters.length} characters, ${film.audio.length} sounds. ${asked} questions in ${Math.round((Date.now() - began) / 1000)} s: ${told.input} tokens new, ${told.again} again, ${told.output} written, $${spent.toFixed(3)}.`);
+// A film without pictures of its own is small enough for a log, where it can be taken from.
+if (args.includes('--print')) for (const [i, part] of (Buffer.from(bytes).toString('base64').match(/.{1,4000}/g) ?? []).entries()) console.log(`FILM ${i} ${part}`);
+process.exit(team.entries.some((e) => e.kind === 'error') ? 1 : 0);

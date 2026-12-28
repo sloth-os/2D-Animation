@@ -13,7 +13,7 @@ export const BRAINS: Record<Brain, { label: string; hint: string; needsKey: bool
   relay: { label: 'This studio’s server', hint: 'The server holds the key (LLM_BASE_URL, LLM_API_KEY), so the browser never sees it.', needsKey: false },
 };
 export interface BrainSettings { brain: Brain; model: string; key: string; baseUrl: string; images: boolean }
-export interface Connected { model: Model<Api>; stream: StreamFn; sees: boolean }
+export interface Connected { model: Model<Api>; stream: StreamFn; sees: boolean; /** How long the crew's agents think before they act. */ thinking?: 'off' | 'low' }
 
 async function hosted(brain: Brain): Promise<Provider> {
   // Loaded when chosen, so a film editor who never uses agents downloads none of this.
@@ -51,7 +51,7 @@ export async function connect(s: BrainSettings): Promise<Connected> {
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 128000, maxTokens: 8192, compat: { supportsDeveloperRole: false, supportsStore: false, supportsReasoningEffort: false, maxTokensField: 'max_tokens', ...(thinks ? { thinkingFormat: 'qwen' as const } : {}) },
     };
     models.setProvider(createProvider({ id: s.brain, name: s.brain, baseUrl: model.baseUrl, auth: { apiKey: { name: 'key', resolve: async () => ({ auth: { apiKey: s.key || 'none' } }) } }, models: [model], api: openAICompletionsApi() }));
-    return { model: model as Model<Api>, stream: models.streamSimple.bind(models) as StreamFn, sees: s.images };
+    return { model: model as Model<Api>, stream: models.streamSimple.bind(models) as StreamFn, sees: s.images, thinking: 'off' };
   }
   if (!s.key) throw new Error(`Enter your ${BRAINS[s.brain].label} key in Settings.`);
   models.setProvider(await hosted(s.brain));

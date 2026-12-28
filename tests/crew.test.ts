@@ -2,13 +2,13 @@ import { createModels } from '@earendil-works/pi-ai';
 import { fauxAssistantMessage as say, fauxProvider, fauxToolCall as call, type FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux';
 import { describe, expect, it } from 'vitest';
 import { Team, type Approval } from '../src/agents/team.ts';
-import { ROLES } from '../src/agents/roles.ts';
+import { ON_GATEWAY, ON_PICTURES, ROLES } from '../src/agents/roles.ts';
 import { allTools } from '../src/tools/registry.ts';
 import { host } from './help.ts';
 
 /** A scripted model: it answers from what it is asked, so the crew's own logic is what gets tested. */
-function crew(reply: FauxResponseFactory, approve: (a: Approval) => Promise<boolean> = async () => true, times = 60) {
-  const h = host(), faux = fauxProvider(), models = createModels(); models.setProvider(faux.provider); faux.setResponses(Array(times).fill(reply));
+function crew(reply: FauxResponseFactory, approve: (a: Approval) => Promise<boolean> = async () => true, times = 60, connected = false) {
+  const h = host(undefined, connected ? ({} as never) : null), faux = fauxProvider(), models = createModels(); models.setProvider(faux.provider); faux.setResponses(Array(times).fill(reply));
   const team = new Team({ brain: { model: faux.getModel(), stream: models.streamSimple.bind(models) as never, sees: false }, host: h.h, tools: allTools, approve, onChange: () => {} });
   return { ...h, team, faux };
 }
@@ -52,13 +52,19 @@ describe('the crew', () => {
     expect(team.entries.filter((e) => e.kind === 'error')).toEqual([]); expect(seen).toEqual(['script', 'look', 'build']); expect(store.project.theme?.name).toBe('mint'); expect(store.project.scenes.map((s) => s.layers.map((l) => l.content.type))).toEqual([['text', 'chart']]); expect(store.past).toHaveLength(1);
   });
   it('asks before spending, and a no is final', async () => {
-    const asked: string[] = []; const { team, jobs } = crew((c) => (last(c).role === 'user' ? say(call('generate_image', { prompt: 'a harbour' })) : say('Understood.')), async (a) => { asked.push(a.title); return false; });
+    const asked: string[] = []; const { team, jobs } = crew((c) => (last(c).role === 'user' ? say(call('generate_image', { prompt: 'a harbour' })) : say('Understood.')), async (a) => { asked.push(a.title); return false; }, 60, true);
     await team.ask('Paint a harbour'); expect(asked).toEqual(['Generate a picture']); expect(jobs.jobs).toHaveLength(0); expect(team.entries.find((e) => e.kind === 'tool')?.state).toBe('failed');
   });
-  it('stops, even while it waits for a yes', async () => { const { team } = crew(() => say(call('generate_image', { prompt: 'x' })), () => new Promise(() => {})); const run = team.ask('Paint'); await new Promise((r) => setTimeout(r, 50)); team.stop(); await run; expect(team.busy).toBe(false); expect(team.entries.at(-1)!.text).toMatch(/Stopped/); });
+  it('stops, even while it waits for a yes', async () => { const { team } = crew(() => say(call('generate_image', { prompt: 'x' })), () => new Promise(() => {}), 60, true); const run = team.ask('Paint'); await new Promise((r) => setTimeout(r, 50)); team.stop(); await run; expect(team.busy).toBe(false); expect(team.entries.at(-1)!.text).toMatch(/Stopped/); });
   it('pauses between stages when asked, and can end there', async () => {
     const { team } = crew((c) => (last(c).role !== 'user' ? say('Done.') : text(c).includes('Write this film') ? say(call('update_scene', { scene: '1', name: 'A', note: 'x' })) : say('ok')));
     const run = team.makeFilm({ idea: 'x', seconds: 5, style: '', voices: false, art: 'offline', pause: true }); while (!team.waiting) await new Promise((r) => setTimeout(r, 5)); expect(team.waiting.stage).toBe('Design'); team.waiting.go(false); await run; expect(team.stage).toBe(0); expect(team.busy).toBe(false);
+  });
+  it('is given only the tools that can do something', async () => {
+    const seen: string[][] = [], look: FauxResponseFactory = (c) => { seen.push(tools(c)); return say('Hello.'); };
+    await crew(look).team.ask('Hi'); await crew(look, undefined, 60, true).team.ask('Hi');
+    for (const t of ['rig_picture', 'generate_image']) { expect(seen[0]).not.toContain(t); expect(seen[1]).toContain(t); } expect(seen[0]).toContain('hold_object'); expect(seen[0]).toContain('delegate');
+    const all = allTools.map((t) => t.name); for (const t of [...ON_PICTURES, ...ON_GATEWAY]) expect(all).toContain(t);
   });
   it('says what went wrong when the model fails', async () => { const { team } = crew(() => say('', { stopReason: 'error', errorMessage: '401 invalid api key' })); await team.ask('Hi'); expect(team.entries.at(-1)).toMatchObject({ kind: 'error', text: expect.stringMatching(/did not accept the key/) }); });
 });

@@ -1,0 +1,32 @@
+name: AI crew
+# Lets the AI crew make a film from a few sentences with the real model under VISION_MODEL. The log shows every step, and the film at its end.
+# It costs money, so it only runs when somebody starts it.
+on:
+  workflow_dispatch:
+    inputs:
+      idea: { description: "What the film is about", required: true }
+      seconds: { description: "How long it is", default: "12" }
+      style: { description: "How it looks", default: "" }
+      budget: { description: "Stop before this many dollars", default: "0.2" }
+concurrency: { group: crew }
+permissions: { contents: read }
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Make the film
+        env:
+          LLM_API_KEY: ${{ secrets.VISION_MODEL_API_KEY }}
+          LLM_BASE_URL: ${{ vars.VISION_MODEL_BASE_URL }}
+          LLM_MODEL: ${{ vars.VISION_MODEL }}
+          IDEA: ${{ inputs.idea }}
+          SECONDS_LONG: ${{ inputs.seconds }}
+          STYLE: ${{ inputs.style }}
+          BUDGET: ${{ inputs.budget }}
+        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" --out crew.2dfilm --print
