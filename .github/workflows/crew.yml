@@ -8,8 +8,9 @@ on:
       seconds: { description: "How long it is", default: "12" }
       style: { description: "How it looks", default: "" }
       budget: { description: "Stop before this many dollars", default: "0.2" }
+      voices: { description: "Speak the lines", type: boolean, default: false }
 concurrency: { group: crew }
-permissions: { contents: read }
+permissions: { contents: read, packages: read }
 jobs:
   make:
     runs-on: ubuntu-latest
@@ -20,6 +21,25 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - run: sudo apt-get install -yq ffmpeg > /dev/null
+        if: inputs.voices
+      - uses: docker/login-action@v4
+        if: inputs.voices
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Start mm-gateway for the voices
+        if: inputs.voices
+        env:
+          MINIMAX_TTS_API_KEY: ${{ secrets.MINIMAX_TTS_API_KEY }}
+          MINIMAX_TTS_BASE_URL: ${{ vars.MINIMAX_TTS_BASE_URL }}
+          MINIMAX_TTS_MODEL: ${{ vars.MINIMAX_TTS_MODEL }}
+        run: |
+          set -euo pipefail
+          docker pull -q ghcr.io/sloth-os/mm-gateway:latest && docker tag ghcr.io/sloth-os/mm-gateway:latest mm-gateway || docker build -q -t mm-gateway https://github.com/sloth-os/mm-gateway.git
+          # The key between the two is made up for this run.
+          export GATEWAY_API_KEY="$(openssl rand -hex 24)"; echo "::add-mask::$GATEWAY_API_KEY"; echo "MM_GATEWAY_KEY=$GATEWAY_API_KEY" >> "$GITHUB_ENV"
+          docker run -d --name mm-gateway -p 127.0.0.1:8000:8000 -v "$PWD/films:/films:ro" -e GATEWAY_API_KEY -e MINIMAX_TTS_API_KEY -e MINIMAX_TTS_BASE_URL -e MINIMAX_TTS_MODEL mm-gateway python /films/gateway.py > /dev/null
+          for i in $(seq 60); do if curl -fs http://localhost:8000/health; then exit 0; fi; sleep 1; done
+          echo "mm-gateway did not start"; docker logs --tail 40 mm-gateway; exit 1
       - name: Make the film
         env:
           LLM_API_KEY: ${{ secrets.VISION_MODEL_API_KEY }}
@@ -29,4 +49,6 @@ jobs:
           SECONDS_LONG: ${{ inputs.seconds }}
           STYLE: ${{ inputs.style }}
           BUDGET: ${{ inputs.budget }}
-        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" --out crew.2dfilm --print
+          VOICES: ${{ inputs.voices }}
+          MM_GATEWAY_URL: http://localhost:8000
+        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) --out crew.2dfilm --print

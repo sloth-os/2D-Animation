@@ -45,6 +45,17 @@ describe('the crew', () => {
     });
     await team.makeFilm({ idea: 'Nell waits', seconds: 3, style: '', voices: false, art: 'offline', pause: false }); expect([asked, reviews]).toEqual([1, 1]);
   });
+  it('casts the voices before anybody is staged, stages place after place, and offers no pictures', async () => {
+    const order: string[] = []; const { team, store } = crew((c) => {
+      const t = tools(c), all = text(c); if (t.includes('submit_review')) return say(call('submit_review', { approved: true, issues: [] })); if (last(c).role !== 'user') return say('Done.');
+      if (all.includes('Write this film')) return say([call('update_scene', { scene: '1', name: 'Quay', note: 'Nell waits', seconds: 3 }), call('add_dialogue', { scene: '1', at: 0.2, text: 'Where are they now?' }), call('add_dialogue', { scene: '1', at: 1, text: 'Out at sea, all of them.' }), call('add_scene', { name: 'Quay at night', note: 'Nell waits', seconds: 2 })]);
+      const job = ['Cast the voices', 'Stage scene', 'Animate scene', 'Do the sound'].find((q) => all.includes(q)); if (job) order.push(job.startsWith('Stage') ? `stage${all.includes('copy_set first') ? ' with a set to take over' : ''}` : job);
+      expect(t).not.toContain('generate_image'); expect(t).not.toContain('rig_picture'); if (job === 'Cast the voices') expect(t).toContain('generate_speech'); return say('Done.');
+    }, undefined, 60, true);
+    await team.makeFilm({ idea: 'Nell waits', seconds: 5, style: '', voices: true, art: 'offline', pause: false }); expect(team.entries.filter((e) => e.kind === 'error')).toEqual([]);
+    expect(order).toEqual(['Cast the voices', 'stage', 'stage with a set to take over', 'Animate scene', 'Animate scene', 'Do the sound']);
+    const [a, b] = store.project.audio, s = store.project.scenes[0]; expect(b.start).toBeGreaterThan(a.start + a.duration); expect(s.duration).toBeGreaterThan(b.start + b.duration);
+  });
   it('gives each fault to whoever can mend it', async () => {
     let reviews = 0; const fixes: string[][] = [];
     const { team } = crew((c) => {

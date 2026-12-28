@@ -12,5 +12,14 @@
   "master": "English_CaptivatingStoryteller",
   "sammy": "English_Gentle-voiced_man",
   "roise": "English_PlayfulGirl",
-  "pip": "English_LovelyGirl"
+  "pip": "English_LovelyGirl",
+  "storyteller": "English_CaptivatingStoryteller",
+  "wise_old_lady": "English_Wiselady",
+  "playful_girl": "English_PlayfulGirl",
+  "lovely_girl": "English_LovelyGirl",
+  "gentle_man": "English_Gentle-voiced_man",
+  "deep_voiced_man": "English_ManWithDeepVoice",
+  "jovial_man": "English_Jovialman",
+  "bossy_man": "English_BossyLeader",
+  "comedian": "English_Comedian"
 }

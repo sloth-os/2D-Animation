@@ -60,6 +60,13 @@ describe('the tools', () => {
     const r = await ok('level_sound'), [a, b] = store.project.audio.map((c) => c.volume); expect(r.was.loudness).toBeLessThan(-25); expect(r.now.peak).toBeLessThan(-0.9); expect(Math.abs(r.now.loudness + 14) < 0.6 || !!r.note).toBe(true); expect(a / b).toBeCloseTo(0.4, 1);
     expect((await ok('level_sound')).changed_by_db).toBe(0); expect((await ok('level_sound', { loudness: -23 })).now.loudness).toBeCloseTo(-23, 0);
   });
+  it('take a set over into another scene, as it was at the start and without the people', async () => {
+    const { ok, run, store } = host(); await ok('update_scene', { scene: 1, name: 'Quay', seconds: 4, background: '#223344', note: 'Nell waits' }); await ok('add_scene', { name: 'Quay later', seconds: 3 }); await ok('add_character', { name: 'Nell' });
+    await ok('add_prop', { scene: 1, kind: 'sea', top: 400 }); await ok('add_prop', { scene: 1, kind: 'lantern', name: 'lamp', light: [{ at: 2, on: true }] }); await ok('add_prop', { scene: 1, kind: 'boat', x: 100 }); await ok('animate', { scene: 1, layer: 'Sailing boat', keys: [{ at: 0, x: 100 }, { at: 3, x: 900 }] }); await ok('place_character', { scene: 1, character: 'Nell' }); await ok('add_text', { scene: 1, text: 'One' });
+    await ok('place_character', { scene: 2, character: 'Nell' }); const r = await ok('copy_set', { from: 'Quay', to: 'Quay later' }); expect(r.copied).toEqual(['Sea', 'lamp', 'Sailing boat']); expect(r.left_out).toEqual(['Nell', 'One']);
+    const [one, two] = store.project.scenes; expect(two.layers.map((l) => l.name)).toEqual(['Sea', 'lamp', 'Sailing boat', 'Nell']); expect(two.background).toBe('#223344'); expect(two.layers[2].transform.x).toEqual({ value: 100, keys: [] }); expect((two.layers[1].content as any).light).toEqual([{ frame: 0, on: false }]); expect(new Set([...one.layers, ...two.layers].map((l) => l.id)).size).toBe(9);
+    expect((await run('copy_set', { from: 1, to: 1 })).text).toMatch(/two different/);
+  });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
 });
 

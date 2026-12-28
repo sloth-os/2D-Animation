@@ -4,6 +4,7 @@ import type { Tool } from '../tools/film-tools.ts';
 import type { GatewayHost } from '../tools/gateway-tools.ts';
 import { runTool } from '../tools/registry.ts';
 import { S } from '../tools/schema.ts';
+import type { Store } from '../state/store.ts';
 import type { Connected } from './models.ts';
 import { DIRECTOR, filmFacts, KINDS, ON_GATEWAY, ON_PICTURES, ROLES, TOGETHER, type Kind, type RoleId } from './roles.ts';
 
@@ -41,6 +42,8 @@ export class Team {
   waiting: { stage: string; go: (ok: boolean) => void } | null = null;
   cost = 0; tokens = 0;
   private director: Agent | null = null;
+  /** What the person wants made for the film under way. */
+  private wants: Pick<FilmBrief, 'art' | 'voices'> | null = null;
   private delegate: AgentTool<any> | null = null;
   private live = new Set<Agent>();
   private stopper = new AbortController();
@@ -65,10 +68,11 @@ export class Team {
     }));
   }
   /** Pictures are in the film, or could be made for it. */
-  private pictures() { return !!this.o.host.gateway() || this.o.host.store.project.assets.some((a) => a.kind === 'image' || a.kind === 'video'); }
+  private pictures() { return (this.wants ? this.wants.art === 'generated' : true) && !!this.o.host.gateway() || this.o.host.store.project.assets.some((a) => a.kind === 'image' || a.kind === 'video'); }
   /** What is of use now. Every tool goes along with every question, so those that could do nothing only cost time and money, and lead a small model astray. */
   private useful(): Tool<GatewayHost>[] {
-    const without = [...(this.o.host.gateway() ? [] : ON_GATEWAY), ...(this.pictures() ? [] : ON_PICTURES)];
+    const w = this.wants, made = !this.o.host.gateway() ? [] : !w ? ON_GATEWAY : [...(w.art === 'generated' ? ['generate_image', 'list_models', 'estimate_cost', 'get_generation'] : []), ...(w.voices ? ['generate_speech', 'list_voices', 'get_generation'] : [])];
+    const without = [...ON_GATEWAY.filter((t) => !made.includes(t)), ...(this.pictures() ? [] : ON_PICTURES)];
     return this.o.tools.filter((t) => !without.includes(t.name) || t.external);
   }
   private agent(who: RoleId, prompt: string, tools: AgentTool<any>[]): Agent {
@@ -156,7 +160,10 @@ ${TOGETHER}`, tools);
 
   /** The production line: idea in, finished film out. */
   async makeFilm(b: FilmBrief) {
-    if (this.busy) return;
+    if (this.busy) return; this.wants = { art: b.art, voices: b.voices };
+    try { await this.produce(b); } finally { this.wants = null; }
+  }
+  private async produce(b: FilmBrief) {
     this.log({ who: 'person', kind: 'say', text: b.idea });
     await this.run(`Make a film: ${b.idea.slice(0, 40)}`, async () => {
       const store = this.o.host.store, film = () => store.project, brief = `The idea: ${b.idea}\nLength: about ${b.seconds} seconds in all.${b.style ? `\nStyle: ${b.style}` : ''}`;
@@ -174,18 +181,22 @@ ${TOGETHER}`, tools);
       await this.enter(1, b.pause);
       await this.work(this.specialist('designer'), `Design the look of the new scenes: ${mine().map((s) => `"${s.name}"`).join(', ')}.\n${brief}\n${b.art === 'generated' ? 'The person wants generated art: make a background for each place with generate_image, put into its scene.' : 'Use only the offline library: do not generate pictures.'} Set the style notes and refine the characters. Staging comes next, by someone else.`);
 
+      // Voices first: people move to the words, and a voice is never as long as it was guessed to be.
+      const spoken = b.voices && !!this.o.host.gateway() && film().audio.some((c) => c.track === 'dialogue');
+      if (spoken) { await this.work(this.specialist('sound'), 'Cast the voices now, and lay no sounds or music yet: those come at the end. Read list_voices, give every character a fitting voice with update_character, no two alike, and then voice every line in the film with generate_speech, all of them in one answer. A line without a character is the narrator’s: name one voice for all of those.'); spaceLines(store); }
+
       await this.enter(2, b.pause);
-      await each(mine().map((s) => s.id), AT_ONCE, async (id) => {
-        const s = film().scenes.find((x) => x.id === id);
-        if (!s) return;
-        const where = `scene "${s.name}" (id ${id})`;
-        await this.work(this.specialist('layout'), `Stage ${where}. Work only on this scene. Its note: ${s.note}`);
-        await this.work(this.specialist('animator'), `Animate ${where}. Work only on this scene. Its note: ${s.note}`);
-      });
+      const ids = mine().map((s) => s.id), told = (id: string) => { const s = film().scenes.find((x) => x.id === id); return s && { where: `scene "${s.name}" (id ${id})`, note: s.note }; };
+      // One after the other, so that a place that comes back looks as it did before.
+      for (const [i, id] of ids.entries()) {
+        const s = told(id); if (!s) continue; const before = ids.slice(0, i).flatMap((q) => told(q)?.where ?? []);
+        await this.work(this.specialist('layout'), `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
+      }
+      await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s) await this.work(this.specialist('animator'), `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
       }
 
       await this.enter(3, b.pause);
-      await this.work(this.specialist('sound'), `Do the sound for the film.\n${brief}\n${b.voices ? 'The person wants spoken voices from mm-gateway.' : 'No generated voices or music: use the offline library, and turn captions on if anyone speaks.'}`);
+      await this.work(this.specialist('sound'), `Do the sound for the film.\n${brief}\n${b.voices ? 'The person wants spoken voices from mm-gateway. Lines that have a voice already keep it: voice only what is still silent.' : 'No generated voices or music: use the offline library, and turn captions on if anyone speaks.'}`);
 
       await this.enter(4, b.pause);
       for (let round = 0; round < 2; round++) {
@@ -240,6 +251,13 @@ ${TOGETHER}`, tools);
     if (!mine().length) throw new Error('The motion designer made no scenes. Try again, or choose a stronger model in Settings.');
   }
   stop() { this.stopper.abort(); for (const a of this.live) a.abort(); }
+}
+
+/** Lines that grew into each other when they got their voices move apart, and the scene grows with them. */
+export function spaceLines(store: Store) {
+  const p = store.project, gap = Math.round(p.fps * 0.3), moved = new Map<string, number>(), ends = new Map<string, number>();
+  for (const s of p.scenes) { let free = 0; for (const c of p.audio.filter((q) => q.track === 'dialogue' && q.sceneId === s.id).toSorted((a, b) => a.start - b.start)) { const at = Math.max(c.start, free); if (at !== c.start) moved.set(c.id, at); free = at + c.duration + gap; } if (free) ends.set(s.id, free + Math.round(p.fps * 0.5)); }
+  if (moved.size || p.scenes.some((s) => (ends.get(s.id) ?? 0) > s.duration)) store.update('Space the lines', (d) => { for (const c of d.audio) if (moved.has(c.id)) c.start = moved.get(c.id)!; for (const s of d.scenes) s.duration = Math.max(s.duration, ends.get(s.id) ?? 0); });
 }
 
 class Stopped extends Error {}

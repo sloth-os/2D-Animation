@@ -10,6 +10,7 @@ import { filmLength, overlap, spans } from '../engine/film.ts';
 import { mouthFromAudio, mouthFromText, speechSeconds } from '../engine/lipsync.ts';
 import { isCued } from '../engine/motion/cues.ts';
 import { newMotion } from '../engine/motion/enter.ts';
+import { canHold } from '../engine/hold.ts';
 import { lookFor } from '../engine/motion/theme.ts';
 import { edgeAt, PROPS, type PropDef } from '../engine/props.ts';
 import { layerCorners } from '../engine/render.ts';
@@ -259,6 +260,18 @@ export const filmTools: Tool[] = [
         for (const c of store.project.audio) if (c.sceneId === s.id) d.audio.push({ ...structuredClone(c), id: uid('aud'), sceneId: copy.id });
       });
       return json({ scene: copy.name, id: copy.id });
+    },
+  }),
+  tool({
+    name: 'copy_set', title: 'Take over the set of another scene', description: 'Copy the place of one scene into another: its scenery, objects, lights, weather and paper colour, without the people, the words and what somebody carries. So a place that comes back looks the same. What the scene has already stays in front of it.',
+    parameters: S.obj({ from: S.ref('The scene that shows the place'), to: S.ref('The scene that needs it') }, ['from', 'to']),
+    run: (a, { store }) => {
+      const p = store.project, from = findScene(p, a.from), to = findScene(p, a.to); if (from.id === to.id) fail('Give two different scenes.');
+      const set = from.layers.filter((l) => !(canHold(l) as boolean) && !l.pinned && l.content.type !== 'text' && !l.held?.keys.length); if (!set.length) fail(`"${from.name}" has no set yet.`);
+      // Everything stands still as it was at the start: what happened there belongs to that scene.
+      const still = set.map((l) => { const c = structuredClone(l) as Draft<Layer>; c.id = uid('lay'); c.start = 0; c.end = null; for (const k of Object.keys(c.transform) as (keyof typeof c.transform)[]) c.transform[k] = anim(sample(l.transform[k], l.start)); delete c.held; if (c.content.type === 'prop' && c.content.light) c.content.light = [{ frame: 0, on: c.content.light[0].frame <= 0 ? c.content.light[0].on : !c.content.light[0].on }]; return c; });
+      store.update(`Take over the set of ${from.name}`, (d) => { const x = inScene(d, to.id); for (const c of still) if (x.layers.some((l) => l.name === c.name)) c.name = freeName(x as Scene, c.name); x.background = from.background; x.layers.unshift(...still); });
+      return json({ copied: still.map((l) => l.name), left_out: from.layers.filter((l) => !set.includes(l)).map((l) => l.name) });
     },
   }),
   tool({
