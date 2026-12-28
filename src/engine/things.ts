@@ -29,6 +29,8 @@ export const DRAWABLE: Record<string, Drawable> = {
   fence: { say: 'a straight piece of a low fence seen from the front', box: ALL },
   mug: { say: 'a mug seen from the side, its handle at the RIGHT', box: [-0.46, -0.36, 0.46, 0.47] },
   book: { say: 'an open book seen from the front, standing upright, its pages blank', box: [-0.5, -0.45, 0.5, 0.5] },
+  letter: { say: 'the back of ONE closed envelope, seen flat from the front, one and a half times as wide as high, its flap closed with a round wax seal, with no writing on it', box: [-0.48, -0.46, 0.48, 0.46] },
+  basket: { say: 'a round wicker basket seen from the side, filled with loaves of bread, with one high arched handle to carry it by at its very top', box: [-0.46, -0.33, 0.46, 0.48] },
   candy_cane: { say: 'a candy cane, upright, its hook bent to the LEFT', box: [-0.36, -0.5, 0.36, 0.47] },
   umbrella: { say: 'an open umbrella, upright, seen from the side, its thin handle straight down from the middle', box: [-0.47, -0.47, 0.47, 0.48] },
   tree: { say: 'a whole broad-leaved tree with its trunk, without ground', box: ALL }, pine: { say: 'a whole pine tree with a short trunk, without ground', box: ALL }, bush: { say: 'a round bush without ground', box: ALL },

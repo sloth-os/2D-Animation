@@ -12,20 +12,25 @@ on:
       voices: { description: "Speak the lines", type: boolean, default: false }
       paint: { description: "Let the picture model under IMAGE_MODEL paint the places (needs voices)", type: boolean, default: false }
       draw: { description: "Let it draw the characters and things too (needs voices)", type: boolean, default: false }
+      from: { description: "Go on with the film of this earlier run, by its number", default: "" }
+      ask: { description: "What to change in that film. Without it, the crew does what was left to do", default: "" }
       things: { description: "Only have things drawn: {\"like\":\"data:image/jpeg;base64,...\",\"things\":[{\"kind\":...}]}", default: "" }
       sheets: { description: "Only have characters drawn: {\"place\":\"...\",\"cast\":[{\"name\":...}]}", default: "" }
 concurrency: { group: crew }
-permissions: { contents: read, packages: read }
+permissions: { contents: read, packages: read, actions: read }
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     environment: ci
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - uses: actions/download-artifact@v7
+        if: inputs.from != ''
+        with: { name: film, path: earlier, run-id: "${{ inputs.from }}", github-token: "${{ secrets.GITHUB_TOKEN }}" }
       # The mirror hangs now and then.
       - run: for i in 1 2 3; do timeout 90 sudo apt-get install -yq ffmpeg > /dev/null && exit 0; done; exit 1
         if: inputs.voices
@@ -79,5 +84,11 @@ jobs:
           DRAW: ${{ inputs.draw }}
           SHEETS: ${{ inputs.sheets }}
           THINGS: ${{ inputs.things }}
+          FROM: ${{ inputs.from }}
+          ASK: ${{ inputs.ask }}
           PICTURE_MODEL: ${{ (inputs.paint || inputs.draw || inputs.sheets != '' || inputs.things != '') && vars.IMAGE_MODEL || '' }}
-        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) $([ "$PAINT" = true ] && echo --paint) $([ "$DRAW" = true ] && echo --draw) ${SHEETS:+--sheets "$SHEETS"} ${THINGS:+--things "$THINGS"} ${LINES:+--lines "$LINES"} --out crew.2dfilm --print
+        run: node films/crew.ts ${FROM:+--from earlier/crew.2dfilm --go-on} ${ASK:+--ask "$ASK"} --minutes 75 --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) $([ "$PAINT" = true ] && echo --paint) $([ "$DRAW" = true ] && echo --draw) ${SHEETS:+--sheets "$SHEETS"} ${THINGS:+--things "$THINGS"} ${LINES:+--lines "$LINES"} --out crew.2dfilm --print
+      # Kept for a while, so that a later run can go on with it.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: film, path: crew.2dfilm, retention-days: 14, if-no-files-found: ignore }

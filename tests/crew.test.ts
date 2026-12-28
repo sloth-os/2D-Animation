@@ -92,6 +92,12 @@ describe('the crew', () => {
     }, async (a) => { asked.push(a); return false; }, 60, true);
     await team.makeFilm({ idea: 'A chair waits', seconds: 3, style: '', voices: false, art: 'generated', figures: true, pause: false }); expect(asked[0]).toMatchObject({ title: 'Have the things drawn', args: { things: 'Chair' } }); expect(store.project.scenes[0].layers.some((l) => l.name === 'Chair')).toBe(true);
   });
+  it('goes on where a crew had to stop, and leaves alone what is done', async () => {
+    const asked: string[] = []; const { team, store } = crew((c) => { const all = text(c); if (tools(c).includes('submit_review')) return say(call('submit_review', { approved: true, issues: [] })); if (last(c).role === 'user') asked.push(['Write this film', 'Design the look', 'Stage scene \\"One', 'Stage scene \\"Two', 'Animate scene \\"One', 'Animate scene \\"Two', 'Do the sound'].find((q) => all.includes(q)) ?? '?'); return say('Done.'); });
+    await allTools.find((t) => t.name === 'update_scene')!.run({ scene: '1', name: 'One', note: 'Nell goes', seconds: 3 } as never, { store } as never); await allTools.find((t) => t.name === 'add_scene')!.run({ name: 'Two', note: 'Nell waits', seconds: 3 } as never, { store } as never);
+    await allTools.find((t) => t.name === 'add_prop')!.run({ scene: '1', kind: 'chair', x: 200 } as never, { store } as never); store.update('Goes', (d) => { d.scenes[0].layers[0].transform.x.keys = [{ frame: 0, value: 0, ease: 'linear' }, { frame: 20, value: 90, ease: 'linear' }] as never; });
+    await team.makeFilm({ idea: 'Nell', seconds: 6, style: '', voices: false, art: 'offline', goOn: true, pause: false }); expect(asked.filter((q) => q !== '?')).toEqual(['Stage scene \\"Two', 'Animate scene \\"Two', 'Do the sound']);
+  });
   it('mends numbers that are no JSON, and leaves words alone', () => {
     const c = { arguments: {}, argumentsError: 'Unexpected number\n\nReceived arguments:\n{"depth": 00.5, "x": -007, "y": 100, "z": 1.005, "text": "00.5 and \\"007\\""}' }; mendArguments(c);
     expect(c).toEqual({ arguments: { depth: 0.5, x: -7, y: 100, z: 1.005, text: '00.5 and "007"' } }); const bad = { arguments: {}, argumentsError: 'no\n\nReceived arguments:\n{"a":' }; mendArguments(bad); expect(bad.argumentsError).toBeDefined();

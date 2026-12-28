@@ -1,5 +1,6 @@
 import { PROPS } from '../engine/props.ts';
 import { undrawn } from '../engine/things.ts';
+import type { Project } from '../engine/types.ts';
 import { upright } from '../engine/animal.ts';
 import { checkFilm } from '../engine/check.ts';
 import { Agent, type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
@@ -28,7 +29,7 @@ export interface TeamOptions {
   onChange: () => void;
 }
 export interface Review { approved: boolean; issues: { scene: string; problem: string; fix: string; /** Whose work it is. */ craft?: 'picture' | 'acting' | 'sound' }[] }
-export interface FilmBrief { kind?: Kind; idea: string; seconds: number; style: string; voices: boolean; art: 'offline' | 'generated'; /** Have the characters drawn too. Needs generated art. */ figures?: boolean; pause: boolean }
+export interface FilmBrief { kind?: Kind; idea: string; seconds: number; style: string; voices: boolean; art: 'offline' | 'generated'; /** Have the characters drawn too. Needs generated art. */ figures?: boolean; /** Go on with the film that is there, where a crew had to stop: whatever is done stays. */ goOn?: boolean; pause: boolean }
 export const STAGES = ['Write', 'Design', 'Stage and animate', 'Sound', 'Review'] as const;
 
 const MAX_TURNS = 40, AT_ONCE = 3;
@@ -182,19 +183,20 @@ ${TOGETHER}`, tools);
     this.log({ who: 'person', kind: 'say', text: b.idea });
     await this.run(`Make a film: ${b.idea.slice(0, 40)}`, async () => {
       const store = this.o.host.store, film = () => store.project, brief = `The idea: ${b.idea}\nLength: about ${b.seconds} seconds in all.${b.style ? `\nStyle: ${b.style}` : ''}`;
-      const had = new Set(film().scenes.filter((s) => s.layers.length || s.note).map((s) => s.id));
+      const had = new Set(b.goOn ? [] : film().scenes.filter((s) => s.layers.length || s.note).map((s) => s.id));
       const mine = () => film().scenes.filter((s) => !had.has(s.id) && (s.note || s.layers.length));
       const keep = had.size ? `\nThe film already has ${had.size} scene(s) that belong to the person. Leave them as they are and add the new scenes after them.` : '';
 
       const kind = b.kind ?? 'story';
       if (kind !== 'story') await this.motion(kind, b, brief, keep, mine);
       else {
-      await this.enter(0, b.pause);
+      if (!b.goOn) { await this.enter(0, b.pause);
       await this.job('writer', `Write this film and set it up.\n${brief}${keep}`);
       if (!mine().length) throw new Error('The writer made no scenes. Try again, or choose a stronger model in Settings: the crew needs one that is good at using tools.');
 
       await this.enter(1, b.pause);
       await this.job('designer', `Design the look of the new scenes: ${mine().map((s) => `"${s.name}"`).join(', ')}.\n${brief}\n${b.art === 'generated' ? PAINT : 'Use only the offline library: do not generate pictures.'} Set the style notes and refine the characters. Staging comes next, by someone else.`);
+      }
       // Nobody stages in front of a painting that is still being made.
       if (b.art === 'generated') await Promise.all(this.o.host.jobs.jobs.filter((j) => j.kind === 'image').map((j) => this.o.host.jobs.settled(j.id, 240_000, this.stopper.signal).catch(() => null)));
       if (b.art === 'generated') {
@@ -210,19 +212,19 @@ ${TOGETHER}`, tools);
       if (b.art === 'generated') roomToMove(store, mine().map((s) => s.id));
 
       // Voices first: people move to the words, and a voice is never as long as it was guessed to be.
-      const spoken = b.voices && !!this.o.host.gateway() && film().audio.some((c) => c.track === 'dialogue');
+      const spoken = b.voices && !!this.o.host.gateway() && film().audio.some((c) => c.track === 'dialogue' && c.source.type !== 'asset');
       if (spoken) { await this.job('sound', 'Cast the voices now, and lay no sounds or music yet: those come at the end. Read list_voices, give every character a fitting voice with update_character, no two alike, and then voice every line in the film with generate_speech, all of them in one answer. A line without a character is the narrator’s: name one voice for all of those.'); spaceLines(store); }
 
       await this.enter(2, b.pause);
       const ids = mine().map((s) => s.id), told = (id: string) => { const s = film().scenes.find((x) => x.id === id); return s && { where: `scene "${s.name}" (id ${id})`, note: s.note }; };
       // One after the other, so that a place that comes back looks as it did before.
       for (const [i, id] of ids.entries()) {
-        const s = told(id); if (!s) continue; const before = ids.slice(0, i).flatMap((q) => told(q)?.where ?? []);
+        const s = told(id); if (!s || (b.goOn && isStaged(film(), id))) continue; const before = ids.slice(0, i).flatMap((q) => told(q)?.where ?? []);
         await this.job('layout', `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${b.art === 'generated' ? `\n${ON_PAINT}` : ''}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
       }
       // Everything that stands about is known now, and is drawn while people learn to act with it.
       const things = this.drawThings();
-      await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s) await this.job('animator', `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
+      await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s && !(b.goOn && isActed(film(), id))) await this.job('animator', `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
       await things; await this.mend(ids);
       }
 
@@ -301,6 +303,10 @@ ${TOGETHER}`, tools);
   stop() { this.stopper.abort(); for (const a of this.live) a.abort(); }
 }
 
+/** Whether somebody or something stands in a scene already, besides its painting. */
+const isStaged = (p: Project, id: string) => !!p.scenes.find((s) => s.id === id)?.layers.some((l) => l.content.type !== 'image');
+/** Whether somebody does more in a scene than stand in it. */
+const isActed = (p: Project, id: string) => !!p.scenes.find((s) => s.id === id)?.layers.some((l) => l.transform.x.keys.length > 1 || (l.content.type === 'character' && (l.content.actions.length > 1 || l.content.expressions.length > 1)));
 /** How places are painted, so that drawn figures can walk about in them. */
 const PAINT = `The person wants painted places. Make a list of the places first: one painting for each place with generate_image, not one for each scene. Give every call its scene: the first one that shows the place; the layout artist takes it over into the others, and makes it night there with colour and light. All of them in one answer, width 1920, height 1080, watermark false. Each prompt begins with the hour, such as evening after sunset, and describes only the place: what it is, its light and colours, what stands where, and the marks of the story that belong to it, such as a calendar on the wall. It always says: a wide picture-book background, clean simple shapes with thin dark outlines, calm and a little paler than the figures will be, seen straight from the side at eye level; the floor or the ground is one even, empty strip over the whole lower third, where people will walk; the middle is free; no people, no animals, no writing; nothing important within a tenth of any edge. Keep out of the painting what somebody in the story picks up, sits on, switches on, warms up at or gives away: that comes from the library. Name these things in the prompt as absent, for example “no lamp, no chair”, and never ask for lamplight when a lamp goes on or off.`;
 const FIGURES = `Say in head and in body what a stranger could draw it from: fur, skin or metal with the colour, how the face and the ears are, how the body is built, and every piece of clothing with its colour. Hands have the colour of the head. A robot’s face is a screen with eyes and a mouth on it. Give each a shape and colours of its own, so that they are told apart from afar, and that stand out against the places. Say nothing of what it does, holds or feels, or where it is. Then write in two sentences what you did, and change nothing else.`;

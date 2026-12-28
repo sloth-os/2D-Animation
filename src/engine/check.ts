@@ -11,9 +11,9 @@ import { ACTS } from './rig/move.ts';
 import type { Layer, Project, Scene } from './types.ts';
 
 /** Things that need something under them, or a hand. */
-const STANDS = new Set(['book', 'gift', 'mug', 'table', 'chair', 'bed', 'rock', 'campfire', 'candy_cane', 'lantern', 'umbrella', 'fence', 'car']);
+const STANDS = new Set(['book', 'gift', 'mug', 'table', 'chair', 'bed', 'rock', 'campfire', 'candy_cane', 'lantern', 'umbrella', 'fence', 'car', 'basket']);
 /** Things that a viewer knows again. */
-const SAME = ['gift', 'lantern', 'lighthouse', 'open_boat', 'house', 'castle', 'car', 'umbrella', 'book', 'chair', 'table', 'bed', 'rocket', 'mug', 'calendar'];
+const SAME = ['gift', 'lantern', 'lighthouse', 'open_boat', 'house', 'castle', 'car', 'umbrella', 'book', 'chair', 'table', 'bed', 'rocket', 'mug', 'calendar', 'letter', 'basket'];
 export interface Issue { level: 'problem' | 'note'; scene?: string; text: string }
 
 /** Where in the picture the point lies that a layer stands on. */

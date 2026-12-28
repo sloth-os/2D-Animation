@@ -2,6 +2,8 @@
  * Lets the AI crew make a film from a few sentences, with a real model, and writes down every step.
  *   node films/crew.ts --idea "..." --seconds 12 --budget 0.2 --out crew.2dfilm
  *   node films/crew.ts --from crew.2dfilm --ask "Let the boat come closer" --budget 0.1 --out crew.2dfilm
+ *   node films/crew.ts --from crew.2dfilm --go-on --idea "..." --budget 1 --out crew.2dfilm    where a crew had to stop, with what is left to do
+ * After --minutes it stops and keeps what is made.
  * With --voices it speaks its lines through mm-gateway at MM_GATEWAY_URL, with MM_GATEWAY_KEY. With --paint a picture model there paints the places,
  * and with --draw it draws the characters and things too. --sheets only has characters drawn, and --things only things; neither asks a language model.
  * Needs LLM_BASE_URL, LLM_MODEL and LLM_API_KEY. It costs money, and stops before the budget is reached: what is made by then is kept.
@@ -45,15 +47,15 @@ h.prefers = { ...(env.VOICE_MODEL && { audio: env.VOICE_MODEL }), ...(env.PICTUR
 if (value('from')) { const { unpackFilm } = await import('../src/storage/package.ts'), { project, material } = unpackFilm(new Uint8Array(await readFile(value('from')!))); h.material = material; h.store.load(project); }
 const team: Team = new Team({ brain, host: h, tools: allTools, approve: async (a) => {
   // A painting costs five cents at most, and a film of this length needs no more than eight.
-  if (paint && /character drawn/i.test(a.title)) { if (painted >= 20 || spent + held + 0.15 > budget) return false; spent += 0.12; painted += 2; console.log(`    figure: ${JSON.stringify(a.args).slice(0, 900)}`); return true; }
-  if (paint && /things drawn/i.test(a.title)) { if (painted >= 24 || spent + held + 0.1 > budget) return false; spent += 0.1; painted += 2; console.log(`    things: ${JSON.stringify(a.args).slice(0, 900)}`); return true; }
+  if (paint && /character drawn/i.test(a.title)) { if (painted >= 40 || spent + held + 0.15 > budget) return false; spent += 0.12; painted += 2; console.log(`    figure: ${JSON.stringify(a.args).slice(0, 900)}`); return true; }
+  if (paint && /things drawn/i.test(a.title)) { if (painted >= 40 || spent + held + 0.1 > budget) return false; spent += 0.1; painted += 2; console.log(`    things: ${JSON.stringify(a.args).slice(0, 900)}`); return true; }
   if (paint && /picture/i.test(a.title)) { if (painted >= 8 || spent + held + 0.05 > budget) return false; spent += 0.05; painted++; console.log(`    painting ${painted}: ${JSON.stringify(a.args).slice(0, 1500)}`); return true; }
   // Only voices are paid for besides. A line costs less than a cent; a whole one is counted.
   if (!voices || !/voice/i.test(a.title) || spent + held + 0.01 > budget) return false; spent += 0.01; lines++; return true;
 }, onChange: () => {
   for (const e of team?.entries ?? []) if (!shown.has(e.id) && (e.kind === 'stage' || e.kind === 'error' || (e.kind === 'tool' && e.state === 'failed'))) { shown.add(e.id); console.log(e.kind === 'stage' ? `== ${e.text}` : `  FAILED ${e.who}, ${e.text}: ${e.detail ?? ''}`); }
 } });
-const began = Date.now();
+const began = Date.now(), minutes = Number(value('minutes') ?? 0); if (minutes) setTimeout(() => { console.log('The time is up.'); team.stop(); }, minutes * 60_000).unref();
 // Only lines to be spoken, as [{ "voice": "storyteller", "text": "..." }]: no model is asked.
 if (value('lines')) for (const l of JSON.parse(value('lines')!) as { voice: string; text: string }[]) {
   const use = async (name: string, a: Record<string, unknown>) => JSON.parse((await allTools.find((t) => t.name === name)!.run(a as never, h as never)).text);
@@ -70,7 +72,7 @@ if (value('lines')) for (const l of JSON.parse(value('lines')!) as { voice: stri
   for (const [i, t] of list.entries()) await use('add_prop', { scene: '1', kind: t.kind, name: t.name ?? t.kind, x: 100 + (i % 6) * 210, y: 200 + Math.floor(i / 6) * 330, ...(t.colors && { colors: t.colors }) });
   try { const r = await use('draw_things', { like: id, looks: list.filter((t) => t.look).map(({ kind, look }) => ({ kind, look })) }); spent += r.cost_usd || 0.05 * r.sheets.length; painted += r.sheets.length; console.log(JSON.stringify(r)); } catch (e) { console.log(`  FAILED ${(e as Error).message}`); }
 } else if (value('ask')) await team.ask(value('ask')!);
-else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices, art: paint ? 'generated' : 'offline', figures: draw, pause: false });
+else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices, art: paint ? 'generated' : 'offline', figures: draw, goOn: args.includes('--go-on'), pause: false });
 // Paintings come as large files without need: a good JPEG is a tenth of that. What is cut out keeps its clear parts as WebP.
 if (paint) { const { createCanvas, loadImage } = await import('@napi-rs/canvas'); for (const a of h.store.project.assets.filter((x) => x.kind === 'image' && x.mime !== 'image/svg+xml')) {
   const im = await loadImage(Buffer.from(h.material.get(a.id)!)), c = createCanvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0); const dots = g.getImageData(0, 0, im.width, im.height).data; let clear = false; for (let i = 3; i < dots.length && !clear; i += 4) clear = dots[i] < 250;
