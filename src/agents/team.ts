@@ -180,7 +180,10 @@ ${TOGETHER}`, tools);
       if (!mine().length) throw new Error('The writer made no scenes. Try again, or choose a stronger model in Settings: the crew needs one that is good at using tools.');
 
       await this.enter(1, b.pause);
-      await this.work(this.specialist('designer'), `Design the look of the new scenes: ${mine().map((s) => `"${s.name}"`).join(', ')}.\n${brief}\n${b.art === 'generated' ? 'The person wants generated art: make a background for each place with generate_image, put into its scene.' : 'Use only the offline library: do not generate pictures.'} Set the style notes and refine the characters. Staging comes next, by someone else.`);
+      await this.work(this.specialist('designer'), `Design the look of the new scenes: ${mine().map((s) => `"${s.name}"`).join(', ')}.\n${brief}\n${b.art === 'generated' ? PAINT : 'Use only the offline library: do not generate pictures.'} Set the style notes and refine the characters. Staging comes next, by someone else.`);
+      // Nobody stages in front of a painting that is still being made.
+      if (b.art === 'generated') await Promise.all(this.o.host.jobs.jobs.filter((j) => j.kind === 'image').map((j) => this.o.host.jobs.settled(j.id, 240_000, this.stopper.signal).catch(() => null)));
+      if (b.art === 'generated') roomToMove(store, mine().map((s) => s.id));
 
       // Voices first: people move to the words, and a voice is never as long as it was guessed to be.
       const spoken = b.voices && !!this.o.host.gateway() && film().audio.some((c) => c.track === 'dialogue');
@@ -191,7 +194,7 @@ ${TOGETHER}`, tools);
       // One after the other, so that a place that comes back looks as it did before.
       for (const [i, id] of ids.entries()) {
         const s = told(id); if (!s) continue; const before = ids.slice(0, i).flatMap((q) => told(q)?.where ?? []);
-        await this.work(this.specialist('layout'), `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
+        await this.work(this.specialist('layout'), `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${b.art === 'generated' ? `\n${ON_PAINT}` : ''}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
       }
       await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s) await this.work(this.specialist('animator'), `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
       await this.mend(ids);
@@ -263,6 +266,15 @@ ${TOGETHER}`, tools);
     if (!mine().length) throw new Error('The motion designer made no scenes. Try again, or choose a stronger model in Settings.');
   }
   stop() { this.stopper.abort(); for (const a of this.live) a.abort(); }
+}
+
+/** How places are painted, so that drawn figures can walk about in them. */
+const PAINT = `The person wants painted places. Make a list of the places first: one painting for each place with generate_image, not one for each scene. Put it into the first scene that shows the place; the layout artist takes it over into the others, and makes it night there with colour and light. All of them in one answer, width 1920 and height 1080. Each prompt describes only the place: what it is, its light and colours, what stands where, and the marks of the story that belong to it, such as a calendar on the wall. It always says: a wide picture-book background, clean simple shapes with thin dark outlines, calm and a little paler than the figures will be, seen straight from the side at eye level; the floor or the ground is one even, empty strip over the whole lower third, where people will walk; the middle is free; no people, no animals, no writing; nothing important within a tenth of any edge. Leave out of the painting what somebody picks up, sits on, switches on or gives away: that comes from the library.`;
+const ON_PAINT = `The place is painted, or comes along from another scene with copy_set. Look at it before you put anything in, and add no sky, wall, room, ground or other scenery over it. People stand on its floor: their feet are in the lower quarter of the picture, not above where its floor begins. Add only what somebody uses, and weather; what the painting shows already is not added again. The library’s things and people have their usual size: make them fit the painted door, table or trees with scale, everybody by the same amount. For the same place by night, put a dark blue shape over the whole painting with add_shape, set blend to multiply with update_layer, and leave the people and lamps in front of it.`;
+/** A painting covers the picture exactly. A quarter more lets the camera go along without finding its edge. */
+export function roomToMove(store: Store, ids: string[]) {
+  const p = store.project, exact = (l: (typeof p.scenes)[number]['layers'][number]) => l.content.type === 'image' && !l.transform.scaleX.keys.length && Math.abs(l.content.width * l.transform.scaleX.value - p.width) < 200 && l.content.height * l.transform.scaleY.value >= p.height - 2;
+  if (p.scenes.some((s) => ids.includes(s.id) && s.layers.some(exact))) store.update('Room for the camera', (d) => { for (const s of d.scenes) if (ids.includes(s.id)) for (const l of s.layers) if (exact(l as never)) { l.transform.scaleX.value *= 1.2; l.transform.scaleY.value *= 1.2; } });
 }
 
 /** Lines that grew into each other when they got their voices move apart, and the scene grows with them. */

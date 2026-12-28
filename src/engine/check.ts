@@ -24,7 +24,9 @@ function layerMatrixPoint(project: Project, scene: Scene, layer: Layer, frame: n
 export function pastTheSet(project: Project, scene: Scene): string | null {
   const step = Math.max(1, Math.round(project.fps / 4)); let first = -1, last = -1, worst = 0, where = '';
   scene.layers.forEach((l, i) => {
-    const c = l.content; if (!l.visible || l.pinned || c.type !== 'prop' || PROPS[c.kind]?.group !== 'scenery' || PROPS[c.kind].size[0] < 1600 || c.width < project.width) return;
+    const c = l.content; if (!l.visible || l.pinned) return;
+    // Drawn scenery, or a painting that lies behind everything.
+    if (c.type === 'image' ? i !== 0 || c.width * sample(l.transform.scaleX, l.start) < project.width - 4 : c.type !== 'prop' || PROPS[c.kind]?.group !== 'scenery' || PROPS[c.kind].size[0] < 1600 || c.width < project.width) return;
     for (let f = 0; f < scene.duration; f += step) {
       const q = isShown(l, f) ? layerCorners(project, scene, l, f) : null; if (!q) continue;
       // How far each side lies inside the picture. Only what stands behind everything has to reach up and down too.

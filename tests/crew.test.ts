@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { Team, type Approval } from '../src/agents/team.ts';
 import { ON_GATEWAY, ON_PICTURES, ROLES } from '../src/agents/roles.ts';
 import { allTools } from '../src/tools/registry.ts';
+import { newAsset } from '../src/engine/defaults.ts';
+import { pastTheSet } from '../src/engine/check.ts';
+import { mediaLayer } from '../src/tools/film-tools.ts';
 import { host } from './help.ts';
 
 /** A scripted model: it answers from what it is asked, so the crew's own logic is what gets tested. */
@@ -55,6 +58,20 @@ describe('the crew', () => {
     await team.makeFilm({ idea: 'Nell waits', seconds: 5, style: '', voices: true, art: 'offline', pause: false }); expect(team.entries.filter((e) => e.kind === 'error')).toEqual([]);
     expect(order).toEqual(['Cast the voices', 'stage', 'stage with a set to take over', 'Animate scene', 'Animate scene', 'Do the sound']);
     const [a, b] = store.project.audio, s = store.project.scenes[0]; expect(b.start).toBeGreaterThan(a.start + a.duration); expect(s.duration).toBeGreaterThan(b.start + b.duration);
+  });
+  it('paints each place once, with room for the camera, and stages in front of the painting', async () => {
+    const asked: string[] = []; const { team, store } = crew((c) => {
+      const t = tools(c), all = text(c); if (t.includes('submit_review')) return say(call('submit_review', { approved: true, issues: [] })); if (last(c).role !== 'user') return say('Done.');
+      if (all.includes('Write this film')) return say([call('update_scene', { scene: '1', name: 'Quay', note: 'Nell waits', seconds: 3 }), call('add_scene', { name: 'Quay at night', note: 'Nell waits', seconds: 2 })]);
+      if (all.includes('Stage scene')) { asked.push(all); const id = /\(id ([\w-]+)\)/.exec(all)![1]; return asked.length === 2 ? say(call('copy_set', { from: '1', to: id })) : say('Done.'); }
+      if (all.includes('wants painted places')) { expect(t).toContain('generate_image'); const a = newAsset({ name: 'Quay', kind: 'image', mime: 'image/png', size: 9, width: 1920, height: 1080, provenance: { origin: 'imported' } }); store.update('Paint', (d) => { d.assets.push(a); d.scenes[0].layers.unshift(mediaLayer(store.project, a, { fill_picture: true }) as never); }); }
+      return say('Done.');
+    }, undefined, 60, true);
+    await team.makeFilm({ idea: 'Nell waits', seconds: 5, style: '', voices: false, art: 'generated', pause: false }); expect(team.entries.filter((e) => e.kind === 'error')).toEqual([]);
+    expect(asked).toHaveLength(2); expect(asked.every((a) => a.includes('The place is painted'))).toBe(true); expect(asked[1]).toContain('copy_set first');
+    const p = store.project; expect(p.scenes.map((s) => s.layers.map((l) => [l.content.type, l.transform.scaleX.value]))).toEqual([[['image', 1.2]], [['image', 1.2]]]);
+    // It has room to follow somebody, and a camera that goes further is noticed.
+    expect(pastTheSet(p, p.scenes[0])).toBeNull(); store.update('Pan', (d) => { d.scenes[0].camera.x.value = 1300; }); expect(pastTheSet(store.project, store.project.scenes[0])).toMatch(/right edge of "Quay"/);
   });
   it('has measured faults put right before anybody reviews', async () => {
     const told: string[] = []; const { team, store } = crew((c) => {

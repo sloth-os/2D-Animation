@@ -2,7 +2,7 @@
  * Lets the AI crew make a film from a few sentences, with a real model, and writes down every step.
  *   node films/crew.ts --idea "..." --seconds 12 --budget 0.2 --out crew.2dfilm
  *   node films/crew.ts --from crew.2dfilm --ask "Let the boat come closer" --budget 0.1 --out crew.2dfilm
- * With --voices it speaks its lines through mm-gateway at MM_GATEWAY_URL, with MM_GATEWAY_KEY.
+ * With --voices it speaks its lines through mm-gateway at MM_GATEWAY_URL, with MM_GATEWAY_KEY. With --paint a picture model there paints the places.
  * Needs LLM_BASE_URL, LLM_MODEL and LLM_API_KEY. It costs money, and stops before the budget is reached: what is made by then is kept.
  */
 import { readFile, writeFile } from 'node:fs/promises';
@@ -37,12 +37,15 @@ brain.stream = async (model, context, options) => {
   return stream;
 };
 
-const voices = args.includes('--voices');
-const h = await Headless.open(out, voices ? { url: env.MM_GATEWAY_URL ?? 'http://localhost:8000', key: env.MM_GATEWAY_KEY ?? '' } : undefined), shown = new Set<number>();
-if (env.VOICE_MODEL) h.prefers = { audio: env.VOICE_MODEL };
+const voices = args.includes('--voices'), paint = args.includes('--paint');
+let painted = 0;
+const h = await Headless.open(out, voices || paint ? { url: env.MM_GATEWAY_URL ?? 'http://localhost:8000', key: env.MM_GATEWAY_KEY ?? '' } : undefined), shown = new Set<number>();
+h.prefers = { ...(env.VOICE_MODEL && { audio: env.VOICE_MODEL }), ...(env.PICTURE_MODEL && { image: env.PICTURE_MODEL }) };
 if (value('from')) { const { unpackFilm } = await import('../src/storage/package.ts'), { project, material } = unpackFilm(new Uint8Array(await readFile(value('from')!))); h.material = material; h.store.load(project); }
 const team: Team = new Team({ brain, host: h, tools: allTools, approve: async (a) => {
-  // Only voices are paid for here. A line costs less than a cent; a whole one is counted.
+  // A painting costs five cents at most, and a film of this length needs no more than eight.
+  if (paint && /picture/i.test(a.title)) { if (painted >= 8 || spent + held + 0.05 > budget) return false; spent += 0.05; painted++; console.log(`    painting ${painted}: ${JSON.stringify(a.args).slice(0, 1500)}`); return true; }
+  // Only voices are paid for besides. A line costs less than a cent; a whole one is counted.
   if (!voices || !/voice/i.test(a.title) || spent + held + 0.01 > budget) return false; spent += 0.01; lines++; return true;
 }, onChange: () => {
   for (const e of team?.entries ?? []) if (!shown.has(e.id) && (e.kind === 'stage' || e.kind === 'error' || (e.kind === 'tool' && e.state === 'failed'))) { shown.add(e.id); console.log(e.kind === 'stage' ? `== ${e.text}` : `  FAILED ${e.who}, ${e.text}: ${e.detail ?? ''}`); }
@@ -53,10 +56,12 @@ if (value('lines')) for (const l of JSON.parse(value('lines')!) as { voice: stri
   const use = async (name: string, a: Record<string, unknown>) => JSON.parse((await allTools.find((t) => t.name === name)!.run(a as never, h as never)).text);
   const { sound: id } = await use('add_dialogue', { scene: '1', text: l.text, at: 0 }); console.log(l.voice, l.text, JSON.stringify(await use('generate_speech', { line: id, voice: l.voice }))); lines++;
 } else if (value('ask')) await team.ask(value('ask')!);
-else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices, art: 'offline', pause: false });
+else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices, art: paint ? 'generated' : 'offline', pause: false });
+// Paintings come as large files without need: a good JPEG is a tenth of that.
+if (paint) { const { createCanvas, loadImage } = await import('@napi-rs/canvas'); for (const a of h.store.project.assets.filter((x) => x.kind === 'image' && x.size > 400_000)) { const im = await loadImage(Buffer.from(h.material.get(a.id)!)), c = createCanvas(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); await h.replace(a.id, new Uint8Array(c.toBuffer('image/jpeg', 88)), 'image/jpeg'); } }
 const film = h.store.project, bytes = packFilm(film, h.material); await writeFile(out, bytes);
-console.log(`${film.scenes.length} scenes, ${film.characters.length} characters, ${film.audio.length} sounds. ${asked} questions and ${lines} spoken lines in ${Math.round((Date.now() - began) / 1000)} s: ${told.input} tokens new, ${told.again} again, ${told.output} written, $${spent.toFixed(3)}.`);
-// A film without pictures of its own is small enough for a log, where it can be taken from.
+console.log(`${film.scenes.length} scenes, ${film.characters.length} characters, ${film.audio.length} sounds. ${asked} questions ${painted ? `${painted} paintings ` : ''}and ${lines} spoken lines in ${Math.round((Date.now() - began) / 1000)} s: ${told.input} tokens new, ${told.again} again, ${told.output} written, $${spent.toFixed(3)}.`);
+// Such a film is small enough for a log, where it can be taken from.
 if (args.includes('--print')) for (const [i, part] of (Buffer.from(bytes).toString('base64').match(/.{1,4000}/g) ?? []).entries()) console.log(`FILM ${i} ${part}`);
 // A log takes its time: whoever leaves before it is written loses the end of the film.
 await new Promise<void>((done) => process.stdout.write('\n', () => done()));

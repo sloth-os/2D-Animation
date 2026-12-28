@@ -10,6 +10,7 @@ on:
       budget: { description: "Stop before this many dollars", default: "0.2" }
       lines: { description: "Only speak these lines, as [{\"voice\":\"storyteller\",\"text\":\"...\"}]", default: "" }
       voices: { description: "Speak the lines", type: boolean, default: false }
+      paint: { description: "Let the picture model under IMAGE_MODEL paint the places (needs voices)", type: boolean, default: false }
 concurrency: { group: crew }
 permissions: { contents: read, packages: read }
 jobs:
@@ -27,18 +28,23 @@ jobs:
       - uses: docker/login-action@v4
         if: inputs.voices
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - name: Start mm-gateway for the voices
+      - name: Start mm-gateway for the voices and paintings
         if: inputs.voices
         env:
           MINIMAX_TTS_API_KEY: ${{ secrets.MINIMAX_TTS_API_KEY }}
           MINIMAX_TTS_BASE_URL: ${{ vars.MINIMAX_TTS_BASE_URL }}
           MINIMAX_TTS_MODEL: ${{ vars.MINIMAX_TTS_MODEL }}
+          PAINT: ${{ inputs.paint }}
+          ARK_IMAGE_API_KEY: ${{ secrets.IMAGE_MODEL_API_KEY }}
+          ARK_IMAGE_BASE_URL: ${{ vars.IMAGE_MODEL_BASE_URL }}
+          ARK_IMAGE_MODEL: ${{ vars.IMAGE_MODEL }}
         run: |
           set -euo pipefail
           docker pull -q ghcr.io/sloth-os/mm-gateway:latest && docker tag ghcr.io/sloth-os/mm-gateway:latest mm-gateway || docker build -q -t mm-gateway https://github.com/sloth-os/mm-gateway.git
           # The key between the two is made up for this run.
           export GATEWAY_API_KEY="$(openssl rand -hex 24)"; echo "::add-mask::$GATEWAY_API_KEY"; echo "MM_GATEWAY_KEY=$GATEWAY_API_KEY" >> "$GITHUB_ENV"
-          docker run -d --name mm-gateway -p 127.0.0.1:8000:8000 -v "$PWD/films:/films:ro" -e GATEWAY_API_KEY -e MINIMAX_TTS_API_KEY -e MINIMAX_TTS_BASE_URL -e MINIMAX_TTS_MODEL mm-gateway python /films/gateway.py > /dev/null
+          pictures=(); if [ "$PAINT" = true ]; then pictures=(-e ARK_IMAGE_API_KEY -e ARK_IMAGE_BASE_URL -e ARK_IMAGE_MODEL); fi
+          docker run -d --name mm-gateway -p 127.0.0.1:8000:8000 -v "$PWD/films:/films:ro" -e GATEWAY_API_KEY -e MINIMAX_TTS_API_KEY -e MINIMAX_TTS_BASE_URL -e MINIMAX_TTS_MODEL "${pictures[@]}" mm-gateway python /films/gateway.py > /dev/null
           for i in $(seq 60); do if curl -fs http://localhost:8000/health; then exit 0; fi; sleep 1; done
           echo "mm-gateway did not start"; docker logs --tail 40 mm-gateway; exit 1
       # A word costs almost nothing, and a silent voice service is noticed before the model is paid.
@@ -65,4 +71,6 @@ jobs:
           LINES: ${{ inputs.lines }}
           MM_GATEWAY_URL: http://localhost:8000
           VOICE_MODEL: ${{ vars.MINIMAX_TTS_MODEL }}
-        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) ${LINES:+--lines "$LINES"} --out crew.2dfilm --print
+          PAINT: ${{ inputs.paint }}
+          PICTURE_MODEL: ${{ inputs.paint && vars.IMAGE_MODEL || '' }}
+        run: node films/crew.ts --idea "$IDEA" --seconds "$SECONDS_LONG" --style "$STYLE" --budget "$BUDGET" $([ "$VOICES" = true ] && echo --voices) $([ "$PAINT" = true ] && echo --paint) ${LINES:+--lines "$LINES"} --out crew.2dfilm --print
