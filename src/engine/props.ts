@@ -8,7 +8,7 @@ import type { Ctx } from './types.ts';
  * The offline prop box: scenery, objects and weather drawn in code. Every prop fills a box centred on its anchor,
  * is recoloured through `colors`, and moves by itself with time `t` (seconds).
  */
-interface Draw { ctx: Ctx; w: number; h: number; t: number; c: string[]; rnd: () => number; seed: number }
+interface Draw { ctx: Ctx; w: number; h: number; t: number; c: string[]; rnd: () => number; seed: number; /** How far its light is on, from 0 to 1. */ on: number }
 export interface PropDef {
   group: 'scenery' | 'object' | 'weather' | 'motion' | 'action';
   label: string;
@@ -19,6 +19,8 @@ export interface PropDef {
   draw: (d: Draw) => void;
   /** Scenery that does not fill its box: how far down its upper edge lies, from 0 to 1. */
   edge?: number;
+  /** It gives light, which can go out and be lit. */
+  light?: boolean;
   /** Its time starts with its layer, not with the scene. */
   own?: boolean;
   /** Where a hand holds it, in parts of its box, and how it turns then. */
@@ -198,13 +200,13 @@ export const PROPS: Record<string, PropDef> = {
     box(ctx, -w * 0.08, h * 0.17, w * 0.17, h * 0.33, 6); fill(ctx, c[2], true); disc(ctx, w * 0.055, h * 0.34, 4); fill(ctx, '#ffd166');
     for (const x of [-0.29, 0.16]) { box(ctx, w * x, h * 0.03, w * 0.14, h * 0.15, 4); fill(ctx, c[3], true); ctx.beginPath(); ctx.moveTo(w * (x + 0.07), h * 0.03); ctx.lineTo(w * (x + 0.07), h * 0.18); line(ctx, 3); }
   }),
-  lighthouse: def('object', 'Lighthouse', [220, 420], ['tower', 'stripes', 'light'], ['#fbf7ef', '#d1495b', '#ffe08a'], ({ ctx, w, h, c, t }) => {
-    const a = Math.sin(t * 0.9) * 0.5; ctx.save(); ctx.translate(0, -h * 0.37); const glow = ctx.createLinearGradient(0, 0, h * 1.7, 0); stop(glow, 0, `${shade(c[2], 0)}8c`); stop(glow, 1, `${shade(c[2], 0)}00`); ctx.fillStyle = glow;
+  lighthouse: def('object', 'Lighthouse', [220, 420], ['tower', 'stripes', 'light'], ['#fbf7ef', '#d1495b', '#ffe08a'], ({ ctx, w, h, c, t, on }) => {
+    const a = Math.sin(t * 0.9) * 0.5; ctx.save(); ctx.globalAlpha = on; ctx.translate(0, -h * 0.37); const glow = ctx.createLinearGradient(0, 0, h * 1.7, 0); stop(glow, 0, `${shade(c[2], 0)}8c`); stop(glow, 1, `${shade(c[2], 0)}00`); ctx.fillStyle = glow;
     for (const s of [0, Math.PI]) { ctx.save(); ctx.rotate(a + s); poly(ctx, [0, -8, h * 1.7, -h * 0.22, h * 1.7, h * 0.22, 0, 8]); ctx.fill(); ctx.restore(); } ctx.restore();
     const half = (k: number) => w * lerp(0.17, 0.3, k), y = (k: number) => lerp(-h * 0.28, h / 2, k);
     for (let i = 0; i < 5; i++) { const p = i / 5, q = (i + 1) / 5; poly(ctx, [-half(p), y(p), half(p), y(p), half(q), y(q), -half(q), y(q)]); fill(ctx, c[i % 2]); }
     poly(ctx, [-half(0), y(0), half(0), y(0), half(1), y(1), -half(1), y(1)]); line(ctx);
-    box(ctx, -w * 0.21, -h * 0.3, w * 0.42, h * 0.025, 3); fill(ctx, '#4a4a5a', true); box(ctx, -w * 0.12, -h * 0.42, w * 0.24, h * 0.12, 3); fill(ctx, c[2], true); poly(ctx, [-w * 0.16, -h * 0.42, 0, -h * 0.5, w * 0.16, -h * 0.42]); fill(ctx, c[1], true);
+    box(ctx, -w * 0.21, -h * 0.3, w * 0.42, h * 0.025, 3); fill(ctx, '#4a4a5a', true); box(ctx, -w * 0.12, -h * 0.42, w * 0.24, h * 0.12, 3); fill(ctx, on < 1 ? mix(OUT, c[2], on) : c[2], true); poly(ctx, [-w * 0.16, -h * 0.42, 0, -h * 0.5, w * 0.16, -h * 0.42]); fill(ctx, c[1], true);
     box(ctx, -w * 0.07, h * 0.38, w * 0.14, h * 0.12, 9); fill(ctx, '#6d4c41', true);
   }),
   castle: def('object', 'Castle', [420, 340], ['stone', 'roofs', 'flags'], ['#c9c3d6', '#6f5aa8', '#f07167'], ({ ctx, w, h, c, t }) => {
@@ -216,22 +218,23 @@ export const PROPS: Record<string, PropDef> = {
   car: def('object', 'Car', [260, 130], ['body', 'windows', 'wheels'], ['#e76f51', '#cbe8f3', '#2d2d38'], ({ ctx, w, h, c, t }) => { const j = Math.sin(t * 17) * 1.2; ctx.beginPath(); ctx.moveTo(-w * 0.26, -h * 0.06 + j); ctx.bezierCurveTo(-w * 0.2, -h * 0.55 + j, w * 0.14, -h * 0.55 + j, w * 0.24, -h * 0.06 + j); ctx.closePath(); fill(ctx, c[1], true); box(ctx, -w * 0.48, -h * 0.08 + j, w * 0.96, h * 0.36, 20); fill(ctx, c[0], true); ctx.beginPath(); ctx.moveTo(0, -h * 0.42 + j); ctx.lineTo(0, -h * 0.08 + j); line(ctx, 5); disc(ctx, w * 0.44, h * 0.05 + j, 8); fill(ctx, '#ffe08a', true); for (const x of [-0.27, 0.28]) { disc(ctx, w * x, h * 0.28, h * 0.21); fill(ctx, c[2], true); disc(ctx, w * x, h * 0.28, h * 0.09); fill(ctx, '#c9ccd6'); ctx.beginPath(); ctx.moveTo(w * x, h * 0.28); ctx.lineTo(w * x + Math.cos(t * 9) * h * 0.09, h * 0.28 + Math.sin(t * 9) * h * 0.09); line(ctx, 3); } }),
   rocket: def('object', 'Rocket', [140, 280], ['body', 'fins', 'window', 'flame'], ['#f4f4f8', '#e63946', '#8ecae6', '#ffb703'], ({ ctx, w, h, c, t }) => { const f = 1 + Math.sin(t * 40) * 0.18; ctx.beginPath(); ctx.moveTo(-w * 0.15, h * 0.24); ctx.quadraticCurveTo(0, h * (0.24 + 0.5 * f), w * 0.15, h * 0.24); fill(ctx, c[3]); ctx.beginPath(); ctx.moveTo(-w * 0.07, h * 0.24); ctx.quadraticCurveTo(0, h * (0.24 + 0.26 * f), w * 0.07, h * 0.24); fill(ctx, '#fff3b0'); for (const s of [-1, 1]) { poly(ctx, [s * w * 0.2, 0, s * w * 0.46, h * 0.28, s * w * 0.17, h * 0.22]); fill(ctx, c[1], true); } ctx.beginPath(); ctx.moveTo(0, -h / 2); ctx.bezierCurveTo(w * 0.38, -h * 0.25, w * 0.28, h * 0.12, w * 0.18, h * 0.24); ctx.lineTo(-w * 0.18, h * 0.24); ctx.bezierCurveTo(-w * 0.28, h * 0.12, -w * 0.38, -h * 0.25, 0, -h / 2); fill(ctx, c[0], true); disc(ctx, 0, -h * 0.13, w * 0.13); fill(ctx, c[2], true); }),
   balloon: def('object', 'Balloon', [100, 200], ['balloon'], ['#ef476f'], ({ ctx, w, h, c, t, seed }) => { const s = Math.sin(t * 1.2 + seed) * 7; ctx.beginPath(); ctx.moveTo(s, -h * 0.02); ctx.bezierCurveTo(s - 14, h * 0.2, 14, h * 0.3, 0, h / 2); line(ctx, 2.5); disc(ctx, s, -h * 0.26, w * 0.42, w * 0.5); fill(ctx, c[0], true); disc(ctx, s - w * 0.14, -h * 0.35, w * 0.08, w * 0.13); fill(ctx, shade(c[0], 0.6)); }, { grip: [0.5, 0.98] }),
-  lamp: def('object', 'Street lamp', [90, 340], ['light', 'post'], ['#ffe08a', '#3b3f51'], ({ ctx, w, h, c, t }) => { ctx.globalAlpha = 0.22 + Math.sin(t * 5) * 0.02; disc(ctx, 0, -h * 0.4, w * 0.95); fill(ctx, c[0]); ctx.globalAlpha = 1; box(ctx, -5, -h * 0.34, 10, h * 0.84); fill(ctx, c[1]); box(ctx, -20, h * 0.46, 40, h * 0.04, 4); ctx.fill(); disc(ctx, 0, -h * 0.4, w * 0.24); fill(ctx, c[0], true); poly(ctx, [-w * 0.27, -h * 0.45, 0, -h * 0.5, w * 0.27, -h * 0.45]); fill(ctx, c[1]); }),
+  lamp: def('object', 'Street lamp', [90, 340], ['light', 'post'], ['#ffe08a', '#3b3f51'], ({ ctx, w, h, c, t, on }) => { ctx.globalAlpha = (0.22 + Math.sin(t * 5) * 0.02) * on; disc(ctx, 0, -h * 0.4, w * 0.95); fill(ctx, c[0]); ctx.globalAlpha = 1; box(ctx, -5, -h * 0.34, 10, h * 0.84); fill(ctx, c[1]); box(ctx, -20, h * 0.46, 40, h * 0.04, 4); ctx.fill(); disc(ctx, 0, -h * 0.4, w * 0.24); fill(ctx, on < 1 ? mix(OUT, c[0], on) : c[0], true); poly(ctx, [-w * 0.27, -h * 0.45, 0, -h * 0.5, w * 0.27, -h * 0.45]); fill(ctx, c[1]); }),
   table: def('object', 'Table', [260, 140], ['wood'], ['#a9744f'], ({ ctx, w, h, c }) => { for (const x of [-0.42, 0.36]) { box(ctx, w * x, -h * 0.3, w * 0.06, h * 0.8); fill(ctx, shade(c[0], -0.18), true); } box(ctx, -w / 2, -h * 0.46, w, h * 0.17, 8); fill(ctx, c[0], true); }),
   chair: def('object', 'Chair', [110, 190], ['wood', 'seat'], ['#8a5a3b', '#d9a05b'], ({ ctx, w, h, c }) => { box(ctx, -w * 0.45, -h / 2, w * 0.13, h); fill(ctx, c[0], true); box(ctx, w * 0.28, h * 0.08, w * 0.13, h * 0.42); fill(ctx, c[0], true); box(ctx, -w * 0.45, h * 0.02, w * 0.9, h * 0.1, 6); fill(ctx, c[1], true); }),
   bed: def('object', 'Bed', [340, 150], ['frame', 'blanket', 'pillow'], ['#8a5a3b', '#6a8caf', '#ffffff'], ({ ctx, w, h, c }) => { box(ctx, -w / 2, -h / 2, w * 0.05, h, 6); fill(ctx, c[0], true); box(ctx, w * 0.45, -h * 0.2, w * 0.05, h * 0.7, 6); fill(ctx, c[0], true); box(ctx, -w * 0.46, h * 0.05, w * 0.92, h * 0.27, 6); fill(ctx, shade(c[0], 0.1), true); box(ctx, -w * 0.44, -h * 0.2, w * 0.22, h * 0.25, 16); fill(ctx, c[2], true); box(ctx, -w * 0.24, -h * 0.16, w * 0.69, h * 0.3, 14); fill(ctx, c[1], true); }),
   fence: def('object', 'Fence', [360, 110], ['wood'], ['#f3ead8'], ({ ctx, w, h, c }) => { for (const y of [-0.15, 0.2]) { box(ctx, -w / 2, h * y, w, h * 0.12); fill(ctx, shade(c[0], -0.1), true); } for (let i = 0; i < 8; i++) { const x = -w / 2 + (i + 0.5) * (w / 8); poly(ctx, [x - 11, h / 2, x - 11, -h * 0.34, x, -h / 2, x + 11, -h * 0.34, x + 11, h / 2]); fill(ctx, c[0], true); } }),
-  campfire: def('object', 'Campfire', [130, 130], ['flame', 'core', 'logs'], ['#f77f00', '#ffd166', '#6d4c41'], ({ ctx, w, h, c, t }) => { ctx.globalAlpha = 0.18; disc(ctx, 0, h * 0.1, w * 0.75 + Math.sin(t * 9) * 5); fill(ctx, c[1]); ctx.globalAlpha = 1; for (const [k, color] of [[1, c[0]], [0.58, c[1]]] as const) { const s = Math.sin(t * 11 + k * 3) * 8; ctx.beginPath(); ctx.moveTo(-w * 0.28 * k, h * 0.36); ctx.bezierCurveTo(-w * 0.42 * k, 0, -w * 0.05 + s, -h * 0.1, s, -h * 0.5 * k + h * 0.1 * (1 - k)); ctx.bezierCurveTo(w * 0.1 + s, -h * 0.05, w * 0.42 * k, 0, w * 0.28 * k, h * 0.36); ctx.closePath(); fill(ctx, color); } for (const a of [-0.25, 0.25]) { ctx.save(); ctx.translate(0, h * 0.4); ctx.rotate(a); box(ctx, -w * 0.42, -8, w * 0.84, 16, 8); fill(ctx, c[2], true); ctx.restore(); } }),
+  campfire: def('object', 'Campfire', [130, 130], ['flame', 'core', 'logs'], ['#f77f00', '#ffd166', '#6d4c41'], ({ ctx, w, h, c, t, on }) => { ctx.globalAlpha = 0.18 * on; disc(ctx, 0, h * 0.1, w * 0.75 + Math.sin(t * 9) * 5); fill(ctx, c[1]); ctx.globalAlpha = 1; if (on > 0.02) for (const [k, color] of [[on, c[0]], [0.58 * on, c[1]]] as const) { const s = Math.sin(t * 11 + k * 3) * 8; ctx.beginPath(); ctx.moveTo(-w * 0.28 * k, h * 0.36); ctx.bezierCurveTo(-w * 0.42 * k, 0, -w * 0.05 + s, -h * 0.1, s, -h * 0.5 * k + h * 0.1 * (1 - k)); ctx.bezierCurveTo(w * 0.1 + s, -h * 0.05, w * 0.42 * k, 0, w * 0.28 * k, h * 0.36); ctx.closePath(); fill(ctx, color); } for (const a of [-0.25, 0.25]) { ctx.save(); ctx.translate(0, h * 0.4); ctx.rotate(a); box(ctx, -w * 0.42, -8, w * 0.84, 16, 8); fill(ctx, c[2], true); ctx.restore(); } }),
   star: def('object', 'Star', [100, 100], ['star'], ['#ffd166'], ({ ctx, w, c, t }) => { const s = 1 + Math.sin(t * 3) * 0.06, p: number[] = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = w * (i % 2 ? 0.21 : 0.48) * s; p.push(Math.cos(a) * r, Math.sin(a) * r); } poly(ctx, p); fill(ctx, c[0], true); }, { grip: [0.5, 0.75] }),
   heart: def('object', 'Heart', [100, 100], ['heart'], ['#e63960'], ({ ctx, w, c, t }) => { ctx.fillStyle = c[0]; heart(ctx, 0, 0, w * 0.4 * (1 + Math.max(0, Math.sin(t * 6)) * 0.1)); line(ctx); }, { grip: [0.5, 0.75] }),
   bird: def('object', 'Bird', [120, 90], ['body', 'wing', 'beak'], ['#4d9de0', '#2f6fa8', '#ffb703'], ({ ctx, w, h, c, t, seed }) => { const f = Math.sin(t * 11 + seed); ctx.save(); ctx.translate(0, f * 4); poly(ctx, [-w * 0.28, 0, -w * 0.5, -h * 0.16, -w * 0.46, h * 0.12]); fill(ctx, c[1], true); disc(ctx, 0, 0, w * 0.3, h * 0.28); fill(ctx, c[0], true); poly(ctx, [w * 0.27, -h * 0.08, w * 0.47, 0, w * 0.27, h * 0.09]); fill(ctx, c[2], true); disc(ctx, w * 0.16, -h * 0.07, 4.5); fill(ctx, LINE); ctx.beginPath(); ctx.moveTo(w * 0.08, -h * 0.02); ctx.quadraticCurveTo(-w * 0.1, -h * 0.75 * f, -w * 0.24, -h * 0.06 - h * 0.35 * f); ctx.quadraticCurveTo(-w * 0.14, h * 0.12, w * 0.08, -h * 0.02); fill(ctx, c[1], true); ctx.restore(); }),
   fish: def('object', 'Fish', [130, 80], ['body', 'fins'], ['#ff9f1c', '#f26b21'], ({ ctx, w, h, c, t, seed }) => { const s = Math.sin(t * 7 + seed) * h * 0.12; poly(ctx, [-w * 0.24, 0, -w * 0.5, -h * 0.34 + s, -w * 0.43, s * 0.6, -w * 0.5, h * 0.34 + s]); fill(ctx, c[1], true); disc(ctx, w * 0.05, 0, w * 0.34, h * 0.36); fill(ctx, c[0], true); poly(ctx, [0, -h * 0.02, -w * 0.13, h * 0.2 + s * 0.4, w * 0.08, h * 0.13]); fill(ctx, c[1], true, 2.5); disc(ctx, w * 0.23, -h * 0.08, 7); fill(ctx, '#ffffff', true, 2.5); disc(ctx, w * 0.245, -h * 0.08, 3); fill(ctx, LINE); }),
   butterfly: def('object', 'Butterfly', [90, 80], ['wings', 'body'], ['#b388eb', '#2a2433'], ({ ctx, w, h, c, t, seed }) => { const k = Math.abs(Math.sin(t * 9 + seed)) * 0.85 + 0.15; for (const s of [-1, 1]) { disc(ctx, s * w * 0.24 * k, -h * 0.15, w * 0.24 * k, h * 0.3); fill(ctx, c[0], true, 2.5); disc(ctx, s * w * 0.18 * k, h * 0.2, w * 0.17 * k, h * 0.2); fill(ctx, shade(c[0], 0.25), true, 2.5); } box(ctx, -3, -h * 0.32, 6, h * 0.62, 3); fill(ctx, c[1]); }),
-  lantern: def('object', 'Lantern', [110, 190], ['metal', 'glass', 'flame'], ['#5b4a44', '#ffd98a', '#fff3c4'], ({ ctx, w, h, c, t, seed }) => {
-    const f = 1 + Math.sin(t * 9 + seed) * 0.05 + Math.sin(t * 23) * 0.03, glow = ctx.createRadialGradient(0, h * 0.16, 0, 0, h * 0.16, w * 1.5 * f); stop(glow, 0, alpha(c[1], 0.55)); stop(glow, 0.35, alpha(c[1], 0.2)); stop(glow, 1, alpha(c[1], 0)); ctx.fillStyle = glow; ctx.fillRect(-w * 1.6, h * 0.16 - w * 1.6, w * 3.2, w * 3.2);
+  lantern: def('object', 'Lantern', [110, 190], ['metal', 'glass', 'flame'], ['#5b4a44', '#ffd98a', '#fff3c4'], ({ ctx, w, h, c: [metal, glass, flame], t, seed, on }) => {
+    const c = on < 1 ? [metal, mix(OUT, glass, on), mix(shade(OUT, 0.12), flame, on)] : [metal, glass, flame];
+    const f = 1 + Math.sin(t * 9 + seed) * 0.05 + Math.sin(t * 23) * 0.03, glow = ctx.createRadialGradient(0, h * 0.16, 0, 0, h * 0.16, w * 1.5 * f); stop(glow, 0, alpha(c[1], 0.55 * on)); stop(glow, 0.35, alpha(c[1], 0.2 * on)); stop(glow, 1, alpha(c[1], 0)); ctx.fillStyle = glow; ctx.fillRect(-w * 1.6, h * 0.16 - w * 1.6, w * 3.2, w * 3.2);
     ctx.beginPath(); ctx.arc(0, -h * 0.3, w * 0.27, Math.PI * 0.86, Math.PI * 0.14); line(ctx, 8.5); ctx.beginPath(); ctx.arc(0, -h * 0.3, w * 0.27, Math.PI * 0.86, Math.PI * 0.14); line(ctx, 4, shade(c[0], 0.25));
     poly(ctx, [-w * 0.34, -h * 0.06, w * 0.34, -h * 0.06, w * 0.29, h * 0.38, -w * 0.29, h * 0.38]); const lit = ctx.createRadialGradient(0, h * 0.2, 0, 0, h * 0.2, w * 0.6); stop(lit, 0, c[2]); stop(lit, 1, c[1]); ctx.fillStyle = lit; ctx.fill(); line(ctx);
-    ctx.beginPath(); ctx.moveTo(0, h * (0.2 - 0.13 * f)); ctx.bezierCurveTo(w * 0.17, h * 0.2, w * 0.12, h * 0.31, 0, h * 0.31); ctx.bezierCurveTo(-w * 0.12, h * 0.31, -w * 0.17, h * 0.2, 0, h * (0.2 - 0.13 * f)); fill(ctx, '#ff9d3c'); disc(ctx, 0, h * 0.27, w * 0.055, h * 0.045); fill(ctx, c[2]);
+    if (on > 0.02) { ctx.globalAlpha = on; ctx.beginPath(); ctx.moveTo(0, h * (0.2 - 0.13 * f)); ctx.bezierCurveTo(w * 0.17, h * 0.2, w * 0.12, h * 0.31, 0, h * 0.31); ctx.bezierCurveTo(-w * 0.12, h * 0.31, -w * 0.17, h * 0.2, 0, h * (0.2 - 0.13 * f)); fill(ctx, '#ff9d3c'); disc(ctx, 0, h * 0.27, w * 0.055, h * 0.045); fill(ctx, c[2]); ctx.globalAlpha = 1; }
     for (const x of [-0.12, 0.12]) { ctx.beginPath(); ctx.moveTo(w * x * 1.05, -h * 0.05); ctx.lineTo(w * x * 0.95, h * 0.38); line(ctx, 3, shade(c[0], -0.1)); }
     box(ctx, -w * 0.4, h * 0.37, w * 0.8, h * 0.11, 5); fill(ctx, c[0], true); poly(ctx, [-w * 0.43, -h * 0.05, -w * 0.2, -h * 0.2, w * 0.2, -h * 0.2, w * 0.43, -h * 0.05]); fill(ctx, c[0], true); poly(ctx, [-w * 0.3, -h * 0.075, -w * 0.15, -h * 0.17, -w * 0.02, -h * 0.17, -w * 0.08, -h * 0.075]); fill(ctx, shade(c[0], 0.22));
   }, { grip: [0.5, 0.075], turn: 'swing' }),
@@ -274,18 +277,26 @@ export const PROPS: Record<string, PropDef> = {
   ...ACTION,
 };
 for (const [kind, edge] of Object.entries({ sea: 0.6, ground: 0.76, hills: 0.52, beach: 0.5, desert: 0.6 })) PROPS[kind].edge = edge;
+for (const kind of ['lantern', 'lamp', 'campfire', 'lighthouse']) PROPS[kind].light = true;
+/** How far a light is on. Before its first change it was the other way round, and a change takes a third of a second. */
+export function lightAt(light: { frame: number; on: boolean }[] | undefined, frame: number, fps: number): number {
+  if (!light?.length) return 1; let i = -1; while (i + 1 < light.length && light[i + 1].frame <= frame) i++;
+  const now = i < 0 ? !light[0].on : light[i].on, was = i < 1 ? !light[0].on : light[i - 1].on, k = i < 0 || now === was || light[i].frame <= 0 ? 1 : clamp((frame - light[i].frame + 1) / (fps / 3), 0, 1);
+  return now ? k : 1 - k;
+}
+const OUT = '#3d4552';
 /** Where a piece of open scenery has to lie so that its upper edge is at `top`, and it still reaches the lower edge of the picture. */
 export function edgeAt(kind: string, top: number, picture: { width: number; height: number }): { y: number; width: number; height: number } | null {
   const def = PROPS[kind], edge = def?.edge; if (!edge) return null; const k = Math.max(picture.width / def.size[0], picture.height / def.size[1]) * 1.25;
   const height = Math.max(def.size[1] * k, (picture.height * 1.1 - top) / (1 - edge)); return { y: top - (edge - 0.5) * height, width: def.size[0] * k, height };
 }
 
-export function drawProp(ctx: Ctx, kind: string, w: number, h: number, colors: string[], seed: number, t: number, tint: (color: string) => string = (x) => named(undefined, x)) {
+export function drawProp(ctx: Ctx, kind: string, w: number, h: number, colors: string[], seed: number, t: number, tint: (color: string) => string = (x) => named(undefined, x), on = 1) {
   const prop = PROPS[kind];
   if (!prop) return;
   const c = prop.colors.map((color, i) => tint(colors[i] || color));
   ctx.save();
   ctx.scale(w / prop.size[0], h / prop.size[1]);
-  prop.draw({ ctx, w: prop.size[0], h: prop.size[1], t, c, rnd: random(seed * 7919 + 17), seed });
+  prop.draw({ ctx, w: prop.size[0], h: prop.size[1], t, c, rnd: random(seed * 7919 + 17), seed, on });
   ctx.restore();
 }

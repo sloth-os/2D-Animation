@@ -152,5 +152,5 @@ export function treat(ctx: Ctx, kind: string, w: number, h: number, colors: stri
   ctx.putImageData(picture, 0, 0);
   // Scratches towards the blow, in ink.
   ctx.save(); ctx.setTransform(w / FULL[0], 0, 0, h / FULL[1], w / 2, h / 2);
-  ACTION.focus_lines.draw({ ctx, w: FULL[0], h: FULL[1], t, c: [alpha(colors[0] || '#0b0a10', 0.92)], rnd: random(seed), seed }); ctx.restore();
+  ACTION.focus_lines.draw({ ctx, w: FULL[0], h: FULL[1], t, c: [alpha(colors[0] || '#0b0a10', 0.92)], rnd: random(seed), seed, on: 1 }); ctx.restore();
 }

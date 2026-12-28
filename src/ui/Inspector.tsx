@@ -5,7 +5,7 @@ import { checkFilm } from '../engine/check.ts';
 import { CLOSENESS, type Closeness } from '../engine/follow.ts';
 import { canHold } from '../engine/hold.ts';
 import { FONTS } from '../engine/render.ts';
-import { PROPS } from '../engine/props.ts';
+import { lightAt, PROPS } from '../engine/props.ts';
 import { ACTIONS, EASES, EXPRESSIONS, TRANSFORM_PROPS, TRANSITIONS, type AudioClip, type Content, type Ease, type Layer } from '../engine/types.ts';
 import { download, fileName } from '../export/other.ts';
 import { BlockPanel, isBlock, MotionSection, ThemeSection } from './Blocks.tsx';
@@ -125,7 +125,8 @@ function ContentPanel({ layer, set }: { layer: Layer; set: (label: string, fn: (
       <div class="two"><Num label="Line width" value={c.strokeWidth} min={0} onChange={(v) => edit('shape', 'Change line', (x) => { x.strokeWidth = v; }, 'sl')} />{c.kind === 'rect' ? <Num label="Corners" value={c.radius} min={0} onChange={(v) => edit('shape', 'Change corners', (x) => { x.radius = v; }, 'sr')} /> : (c.kind === 'star' || c.kind === 'polygon') && <Num label="Points" value={c.sides} min={3} max={64} onChange={(v) => edit('shape', 'Change points', (x) => { x.sides = Math.round(v); }, 'sp')} />}</div>
       <div class="two"><Check label="Two colours" value={!!c.fill2} onChange={(v) => edit('shape', 'Gradient', (x) => { if (v) { x.fill2 = '@accent2'; x.angle = 45; } else { delete x.fill2; delete x.angle; } })} />{c.fill2 && <Color label="To" value={c.fill2} onChange={(v) => edit('shape', 'Gradient', (x) => { x.fill2 = v; }, 'sf2')} />}</div></section>;
     case 'prop': { const d = PROPS[c.kind]; return <section><h3>{d?.label}</h3><div class="colors">{d?.parts.map((part, i) => <Color key={i} label={nice(part)} value={c.colors[i] || d.colors[i]} onChange={(v) => edit('prop', 'Change colour', (x) => { while (x.colors.length <= i) x.colors.push(''); x.colors[i] = v; }, `pc${i}`)} />)}</div>
-      <div class="two"><Num label="Own movement" value={c.speed} step={0.25} min={0} max={20} digits={2} onChange={(v) => edit('prop', 'Change speed', (x) => { x.speed = v; }, 'ps')} /><Button onClick={() => edit('prop', 'Rearrange', (x) => { x.seed += 1; })}>Rearrange</Button></div></section>; }
+      <div class="two"><Num label="Own movement" value={c.speed} step={0.25} min={0} max={20} digits={2} onChange={(v) => edit('prop', 'Change speed', (x) => { x.speed = v; }, 'ps')} /><Button onClick={() => edit('prop', 'Rearrange', (x) => { x.seed += 1; })}>Rearrange</Button></div>
+      {d?.light && <Check label="The light is on" hint="From the playhead on" value={lightAt(c.light, f, 0) > 0.5} onChange={(on) => edit('prop', on ? 'Light it' : 'Put it out', (x) => { const keys = (x.light ?? [{ frame: 0, on: true }]).filter((k) => k.frame !== f); keys.push({ frame: f, on }); keys.sort((q, w) => q.frame - w.frame); x.light = keys.filter((k, i) => !i || keys[i - 1].on !== k.on); if (x.light.length === 1 && x.light[0].on && !x.light[0].frame) delete x.light; })} />}</section>; }
     case 'drawing': return <section><h3>Drawing</h3><p class="hint">{c.cels.length === 0 ? 'Choose a pen above the stage and draw.' : `${c.cels.length} ${c.cels.length === 1 ? 'drawing' : 'drawings'}. Each stays until the next one, so go on a few frames and draw again.`}</p>
       {c.cels.some((x) => x.frame === f - layer.start) && <Button icon="trash" onClick={() => edit('drawing', 'Delete drawing', (x) => { x.cels = x.cels.filter((q) => q.frame !== f - layer.start); })}>Delete the drawing here</Button>}</section>;
     case 'puppet': return <PuppetPanel layer={layer} c={c} />;

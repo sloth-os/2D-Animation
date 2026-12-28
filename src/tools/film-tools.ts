@@ -10,7 +10,7 @@ import { mouthFromAudio, mouthFromText, speechSeconds } from '../engine/lipsync.
 import { isCued } from '../engine/motion/cues.ts';
 import { newMotion } from '../engine/motion/enter.ts';
 import { lookFor } from '../engine/motion/theme.ts';
-import { edgeAt, PROPS } from '../engine/props.ts';
+import { edgeAt, PROPS, type PropDef } from '../engine/props.ts';
 import { layerCorners } from '../engine/render.ts';
 import { simplify } from '../engine/strokes.ts';
 import { makeSfx, MOODS, SFX } from '../engine/synth.ts';
@@ -121,6 +121,7 @@ export function setMotion(l: Layer | Draft<Layer>, a: any, fps: number) {
   l.motion = { enter: a.enter ?? m.enter, exit: a.exit ?? m.exit, loop: a.loop ?? m.loop, enterFrames: a.enter_seconds != null ? Math.max(1, Math.round(a.enter_seconds * fps)) : m.enterFrames, exitFrames: a.exit_seconds != null ? Math.max(1, Math.round(a.exit_seconds * fps)) : m.exitFrames };
 }
 /** Common placing for every "add something to a scene" tool. */
+const lit = (cues: { at: number; on: boolean }[], def: PropDef | null, fps: number) => (def?.light ? cues.map((q) => ({ frame: Math.round(q.at * fps), on: q.on })).sort((x, y) => x.frame - y.frame) : fail(`${def?.label ?? 'This'} gives no light. A lantern, a street lamp, a campfire and a lighthouse do.`));
 const OPEN = 'Only sea, ground, hills, beach and desert take top.';
 export function insert(store: Store, sceneId: string, layer: Layer, a: any, label: string): ToolResult {
   const project = store.project, scene = project.scenes.find((s) => s.id === sceneId)!, t = layer.transform;
@@ -155,7 +156,7 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   const q = layerCorners(project, scene, layer, layer.start);
   const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]) }
     : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), strokes: x.strokes.length })) }
-    : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
+    : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors, ...(c.light && { light: c.light.map((q) => ({ at: sec(q.frame, fps), on: q.on })) }) } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
     : c.type === 'puppet' ? { ...(c.set && { set: project.sets?.find((q) => q.id === c.set)?.name ?? c.set, faces: (c.turns ?? []).map((x) => [sec(x.frame + layer.start, fps), x.yaw]), ...(c.wears?.length && { wears: c.wears.map((x) => ({ at: sec(x.frame + layer.start, fps), head: x.head ?? 'auto', left_hand: x.left ?? 'auto', right_hand: x.right ?? 'auto', ...(x.turn && { head_turn: x.turn }), ...(x.pose && { pose: x.pose }) })) }) }), asset: c.assetId, size: [c.width, c.height], facing: c.rig.facing, does: c.acts.map((x) => [sec(x.frame + layer.start, fps), project.motions?.find((m) => m.id === x.act)?.name ?? x.act, x.strength, x.speed]), ...(c.poses.length && { posed_at: c.poses.map((x) => sec(x.frame + layer.start, fps)) }), ...(c.rig.sure !== undefined && { joints_sure: c.rig.sure }), face: !!c.rig.face, ...(c.looks?.length && { looks_at: c.looks.map((x) => sec(x.frame + layer.start, fps)) }), life: c.life, ...(c.hold > 1 && { hold: c.hold }), ...(c.characterId && { speaks_for: project.characters.find((x) => x.id === c.characterId)?.name }) }
     : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height], ...(c.type === 'video' && c.time && { shows: c.time.keys.map((k) => [sec(k.frame + layer.start, fps), k.value, k.ease]) }), ...(c.type === 'video' && c.hold && { hold: c.hold }), ...(c.type === 'image' && c.poses && { poses: c.poses.map((q) => [sec(q.frame + layer.start, fps), q.assetId, ...(q.bend ? [`bent for ${sec(q.bend.over, fps)} s: ${verdict(q.bend)}`] : [])]) }) } : describeBlock(c, layer.start, fps);
   return {
@@ -201,7 +202,7 @@ export const filmTools: Tool[] = [
     name: 'list_library', title: 'List the offline library', readOnly: true, description: 'List what the studio can draw and play with no network: scenery, objects, weather and action effects for add_prop, moving backgrounds for motion graphics, sound effects and music moods for add_sound, and character actions, expressions and looks. For charts, diagrams, code, formulas, app screens, icons, themes and ready-made scenes see list_motion.', parameters: S.obj({}),
     run: () => {
       const props: Record<string, unknown> = {};
-      for (const [k, p] of Object.entries(PROPS)) (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts, ...(p.edge && { top: 'yes' }) } as never;
+      for (const [k, p] of Object.entries(PROPS)) (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts, ...(p.edge && { top: 'yes' }), ...(p.light && { light: 'yes' }) } as never;
       return json({ props, sound_effects: Object.fromEntries(Object.entries(SFX).map(([k, v]) => [k, { seconds: v.seconds, loops: !!v.loop }])), music_moods: Object.keys(MOODS), actions: ACTIONS, expressions: EXPRESSIONS, species: SPECIES, stances: STANCES, builds: BUILDS, hair_styles: HAIR_STYLES, accessories: ACCESSORIES, transitions: TRANSITIONS, eases: EASES, character_height: 'An adult is about 400 px tall at scale 1, a child about 310. x, y is the point on the ground between the feet.' });
     },
   }),
@@ -325,13 +326,14 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'add_prop', title: 'Add scenery, an object, weather or an action effect', description: 'Add something from the offline library (see list_library): scenery fills the picture by itself (leave out x, y, width and height; say with top how high the sea or the ground comes), objects stand where you put them, weather moves by itself, and action effects (focus_lines, impact, shockwave, aura, debris, dust, slash…) begin when their layer starts. impact_frame and negative redraw everything under them, for one to three frames of a blow. Give far scenery a depth such as 0.6 so a camera move gets parallax. For objects y is the middle, so an object h px tall stands on the ground at y = ground - h/2.',
-    parameters: S.obj({ scene: SCENE, kind: S.one(Object.keys(PROPS)), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Colours for the parts in list_library order; "" keeps the default'), top: S.num('For sea, ground, hills, beach and desert: how many pixels from the top of the picture their upper edge lies. They fill everything below it'), speed: S.num('How fast it moves by itself, 0 is still', 0, 20), seed: S.int('Another number gives another arrangement', 0) }, ['scene', 'kind']),
+    parameters: S.obj({ scene: SCENE, kind: S.one(Object.keys(PROPS)), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Colours for the parts in list_library order; "" keeps the default'), top: S.num('For sea, ground, hills, beach and desert: how many pixels from the top of the picture their upper edge lies. They fill everything below it'), light: S.list(S.obj({ at: AT, on: S.bool() }, ['at', 'on']), 'For a lantern, lamp, campfire or lighthouse: when its light goes on and out. One that is out from the start and lit at 6 s: [{"at":0,"on":false},{"at":6,"on":true}]'), speed: S.num('How fast it moves by itself, 0 is still', 0, 20), seed: S.int('Another number gives another arrangement', 0) }, ['scene', 'kind']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), def = PROPS[a.kind], full = def.size[0] >= 1600;
       // A strip of sea or ground still goes from side to side. Scenery is a quarter larger than the picture, so a moving camera does not find its edge.
       const cover = Math.max(p.width / def.size[0], p.height / def.size[1]) * 1.25, [w, h] = full ? [def.size[0] * cover, def.size[1] * cover] : def.size, k = a.width ? a.width / w : a.height && !full ? a.height / h : 1;
       const laid = a.top == null ? null : edgeAt(a.kind, a.top, p) ?? fail(`${def.label} fills its whole box, so it has no top. ${OPEN}`);
       const layer = newLayer(def.label, { type: 'prop', kind: a.kind, width: laid?.width ?? a.width ?? w * k, height: laid?.height ?? a.height ?? h * k, colors: a.colors ?? [], seed: a.seed ?? 1, speed: a.speed ?? 1 }, a.x ?? p.width / 2, laid?.y ?? a.y ?? p.height / 2);
+      if (a.light && layer.content.type === 'prop') layer.content.light = lit(a.light, def, p.fps);
       return insert(store, s.id, layer, a, `Add ${def.label}`);
     },
   }),
@@ -444,10 +446,11 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'update_layer', title: 'Change a layer', description: 'Change a layer: place, size, visibility, timing, depth, order, or its contents (text, colours, shape; for charts, diagrams, code, formulas, plots and screens use change_block). x, y, scale, rotation and opacity here set a still value and remove any animation of that property; use animate to move it over time.',
-    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.color('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Prop colours'), facing: S.one(['left', 'right']), top: S.num('For sea, ground, hills, beach and desert: how many pixels from the top of the picture their upper edge lies. They fill everything below it') }, ['scene', 'layer']),
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id'), ...PLACE, visible: S.bool(), locked: S.bool(), pinned: S.bool('Ignore the camera'), blend: S.one(['normal', 'multiply', 'screen', 'overlay', 'lighter']), move: S.one(['front', 'back', 'forward', 'backward']), text: S.str(), size: S.num(undefined, 4, 2000), color: S.color('Text or shape colour'), width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Prop colours'), facing: S.one(['left', 'right']), light: S.list(S.obj({ at: AT, on: S.bool() }, ['at', 'on']), 'For a lantern, lamp, campfire or lighthouse: when its light goes on and out. One that is out from the start and lit at 6 s: [{"at":0,"on":false},{"at":6,"on":true}]'), top: S.num('For sea, ground, hills, beach and desert: how many pixels from the top of the picture their upper edge lies. They fill everything below it') }, ['scene', 'layer']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer), below = a.behind ? findLayer(s, a.behind).id : null;
       const laid = a.top == null ? null : (layer.content.type === 'prop' && edgeAt(layer.content.kind, a.top, p)) || fail(`"${layer.name}" has no upper edge to place. ${OPEN}`);
+      const light = a.light && lit(a.light, layer.content.type === 'prop' ? PROPS[layer.content.kind] : null, p.fps);
       store.update(`Change ${layer.name}`, (d) => {
         const x = inScene(d, s.id), l = x.layers.find((y) => y.id === layer.id)!, t = l.transform, c = l.content;
         if (a.x != null) t.x = anim(a.x); if (a.y != null) t.y = anim(a.y);
@@ -460,7 +463,7 @@ export const filmTools: Tool[] = [
         if (a.width != null && 'width' in c) c.width = a.width; if (a.height != null && 'height' in c) c.height = a.height;
         if (c.type === 'text') { if (a.text != null) c.text = a.text; if (a.size != null) c.size = a.size; if (a.color != null) c.color = a.color; }
         if (c.type === 'shape' && a.color != null) c.fill = a.color; if ((c.type === 'number' || c.type === 'icon' || c.type === 'formula') && a.color != null) c.color = a.color; if ((c.type === 'number' || c.type === 'formula' || c.type === 'code') && a.size != null) c.size = a.size;
-        if (c.type === 'prop' && a.colors) c.colors = a.colors;
+        if (c.type === 'prop' && a.colors) c.colors = a.colors; if (light && c.type === 'prop') c.light = light;
         if (c.type === 'character' && a.facing) c.facing = a.facing;
         const i = x.layers.indexOf(l);
         if (below || a.move) {

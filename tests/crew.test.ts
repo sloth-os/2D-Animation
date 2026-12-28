@@ -38,6 +38,16 @@ describe('the crew', () => {
     await team.makeFilm({ idea: 'Mina is late', seconds: 6, style: '', voices: false, art: 'offline', pause: false });
     expect(team.entries.filter((e) => e.kind === 'error')).toEqual([]); expect(store.project.scenes.map((s) => [s.name, s.layers.length])).toEqual([['Kitchen', 2], ['Street', 2]]); expect(reviews).toBe(2); expect(fixes).toHaveLength(1); expect(store.past).toHaveLength(1);
   });
+  it('gives each fault to whoever can mend it', async () => {
+    let reviews = 0; const fixes: string[][] = [];
+    const { team } = crew((c) => {
+      const t = tools(c), all = text(c); if (t.includes('submit_review')) return say(call('submit_review', ++reviews === 1 ? { approved: false, issues: [{ scene: '1', craft: 'picture', problem: 'The quay is thin', fix: 'Raise it' }, { scene: 'whole film', craft: 'sound', problem: 'The waves are loud', fix: 'Turn them down' }, { scene: '1', craft: 'acting', problem: 'She stands still', fix: 'Let her wave' }] } : { approved: true, issues: [] }));
+      if (last(c).role !== 'user') return say('Done.'); if (all.includes('Fix these faults')) { fixes.push([/Fix these faults in ([^.]*)/.exec(all)![1], t.includes('add_sound') ? 'sound' : t.includes('direct_character') ? 'animator' : 'layout']); return say('Mended.'); }
+      return all.includes('Write this film') ? say(call('update_scene', { scene: '1', name: 'Quay', note: 'Nell waits', seconds: 3 })) : say('Nothing to add.');
+    });
+    await team.makeFilm({ idea: 'Nell waits', seconds: 3, style: '', voices: false, art: 'offline', pause: false });
+    expect(fixes.toSorted()).toEqual([['scene 1', 'animator'], ['scene 1', 'layout'], ['the film', 'sound']]); expect(reviews).toBe(2);
+  });
   it('makes a data story from a script, with a motion designer', async () => {
     const seen: string[] = [];
     const { team, store } = crew((c) => {

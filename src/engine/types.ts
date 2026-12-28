@@ -164,7 +164,7 @@ export type Content =
       /** The set it plays with (see `rig/set.ts`): other views, heads and hands. The picture and the skeleton above are its first view. */
       set?: string; turns?: TurnKey[]; wears?: WearKey[];
     }
-  | { type: 'prop'; kind: string; width: number; height: number; colors: string[]; seed: number; speed: number }
+  | { type: 'prop'; kind: string; width: number; height: number; colors: string[]; seed: number; speed: number; /** When a lantern, lamp, fire or lighthouse goes on and out, by the scene's frames. Without it the light is on. */ light?: { frame: number; on: boolean }[] }
   | {
       type: 'character'; characterId: string; facing: 'left' | 'right';
       actions: { frame: number; action: Action }[];

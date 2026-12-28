@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allTools } from '../src/tools/registry.ts';
+import { lightAt } from '../src/engine/props.ts';
 import { SFX } from '../src/engine/synth.ts';
 import { filmLength } from '../src/engine/film.ts';
 import { mouthAt, renderScene } from '../src/engine/render.ts';
@@ -35,6 +36,15 @@ describe('the tools', () => {
     renderScene(c, p, 0, 0, nothing, {}); expect(Math.abs(edge() - 200)).toBeLessThan(4); const last = c.getImageData(p.width / 2, p.height - 1, 1, 1).data; expect([...last.slice(0, 3)]).toEqual([0x7a, 0xb0, 0x6f]);
     await ok('delete_layer', { scene: 1, layer: 'Ground' }); c.clearRect(0, 0, p.width, p.height); renderScene(c, store.project, 0, 0, nothing, {}); expect(Math.abs(edge() - 430)).toBeLessThan(16);
     expect((await run('add_prop', { scene: 1, kind: 'sky', top: 100 })).text).toMatch(/no top/);
+  });
+  it('put a light out and light it again', async () => {
+    const { ok, run, store } = host(); for (const kind of ['lantern', 'lamp', 'campfire', 'lighthouse']) {
+      const { layer } = await ok('add_prop', { scene: 1, kind, light: [{ at: 0, on: false }, { at: 2, on: true }] }), p = store.project, c = context(p.width, p.height);
+      const bright = (f: number) => { c.fillStyle = '#101020'; c.fillRect(0, 0, p.width, p.height); renderScene(c, { ...p, scenes: [{ ...p.scenes[0], background: '#101020' }] }, 0, f, nothing, {}); const d = c.getImageData(0, 0, p.width, p.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1]; return n; };
+      const out = bright(10), lit = bright(80), again = (await ok('get_scene', { scene: 1 })).layers.at(-1); expect(lit, kind).toBeGreaterThan(out * 1.01); expect(JSON.stringify(again)).toContain('"on":false'); await ok('update_layer', { scene: 1, layer, light: [{ at: 0, on: true }] }); await ok('delete_layer', { scene: 1, layer });
+    }
+    expect((await run('add_prop', { scene: 1, kind: 'table', light: [{ at: 0, on: false }] })).text).toMatch(/gives no light/);
+    expect([0, 23, 24, 32, 40].map((f) => Math.round(lightAt([{ frame: 24, on: true }], f, 24) * 10) / 10)).toEqual([0, 0, 0.1, 1, 1]); expect(lightAt(undefined, 5, 24)).toBe(1); expect(lightAt([{ frame: 0, on: true }], 0, 24)).toBe(1);
   });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
 });
