@@ -1,7 +1,7 @@
 import { createModels } from '@earendil-works/pi-ai';
 import { fauxAssistantMessage as say, fauxProvider, fauxToolCall as call, type FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux';
 import { describe, expect, it } from 'vitest';
-import { Team, type Approval } from '../src/agents/team.ts';
+import { mendArguments, Team, type Approval } from '../src/agents/team.ts';
 import { ON_GATEWAY, ON_PICTURES, ROLES } from '../src/agents/roles.ts';
 import { allTools } from '../src/tools/registry.ts';
 import { newAsset } from '../src/engine/defaults.ts';
@@ -72,6 +72,20 @@ describe('the crew', () => {
     const p = store.project; expect(p.scenes.map((s) => s.layers.map((l) => [l.content.type, l.transform.scaleX.value]))).toEqual([[['image', 1.2]], [['image', 1.2]]]);
     // It has room to follow somebody, and a camera that goes further is noticed.
     expect(pastTheSet(p, p.scenes[0])).toBeNull(); store.update('Pan', (d) => { d.scenes[0].camera.x.value = 1300; }); expect(pastTheSet(store.project, store.project.scenes[0])).toMatch(/right edge of "Quay"/);
+  });
+  it('mends numbers that are no JSON, and leaves words alone', () => {
+    const c = { arguments: {}, argumentsError: 'Unexpected number\n\nReceived arguments:\n{"depth": 00.5, "x": -007, "y": 100, "z": 1.005, "text": "00.5 and \\"007\\""}' }; mendArguments(c);
+    expect(c).toEqual({ arguments: { depth: 0.5, x: -7, y: 100, z: 1.005, text: '00.5 and "007"' } }); const bad = { arguments: {}, argumentsError: 'no\n\nReceived arguments:\n{"a":' }; mendArguments(bad); expect(bad.argumentsError).toBeDefined();
+  });
+  it('replaces somebody who repeats a refused call, or whom the model refuses', async () => {
+    let empty = 0; const begun: string[] = []; const { team, store } = crew((c) => {
+      const t = tools(c), all = text(c); if (t.includes('submit_review')) return say(call('submit_review', { approved: true, issues: [] }));
+      if (all.includes('Stage scene')) { const again = all.includes('got stuck halfway'); if (last(c).role === 'user') begun.push(again ? 'again' : 'first'); if (!again) { empty++; return say(call('add_prop', {})); } return last(c).role === 'user' ? say(call('add_prop', { scene: '1', kind: 'sunset' })) : say('Done.'); }
+      if (last(c).role !== 'user') return say('Done.'); if (all.includes('Write this film')) return say(call('update_scene', { scene: '1', name: 'Quay', note: 'Nell waits', seconds: 3 }));
+      if (all.includes('Animate scene') && !all.includes('got stuck halfway')) { begun.push('refused'); return say('', { stopReason: 'error', errorMessage: '400: bad response status code 400' }); } return say('Done.');
+    });
+    await team.makeFilm({ idea: 'Nell waits', seconds: 3, style: '', voices: false, art: 'offline', pause: false });
+    expect(empty).toBe(4); expect(begun).toEqual(['first', 'again', 'refused']); expect(store.project.scenes[0].layers).toHaveLength(1); expect(team.stage).toBe(5);
   });
   it('has measured faults put right before anybody reviews', async () => {
     const told: string[] = []; const { team, store } = crew((c) => {

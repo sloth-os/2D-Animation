@@ -93,7 +93,9 @@ export class Team {
     });
     let turns = 0, saying: Entry | null = null;
     const calls = new Map<string, number>();
-    agent.finishTurn = async () => (++turns >= MAX_TURNS ? { action: 'end' } : undefined);
+    // Somebody whose every call fails, answer after answer, repeats a mistake that the conversation keeps in front of them.
+    let failed = 0;
+    agent.finishTurn = async ({ toolResults: r }) => { failed = r.length && r.every((x) => x.isError) ? failed + 1 : 0; if (failed >= 4) { this.stuck.add(agent); return { action: 'end' }; } return ++turns >= MAX_TURNS ? { action: 'end' } : undefined; };
     agent.subscribe((e) => {
       if (e.type === 'agent_start') turns = 0;
       if (e.type === 'message_update' && e.message.role === 'assistant') {
@@ -102,7 +104,7 @@ export class Team {
         if (!saying) saying = this.log({ who, kind: 'say', text, state: 'working' }); else this.edit(saying.id, { text });
       }
       if (e.type === 'message_end' && e.message.role === 'assistant') {
-        const text = plain(e.message); this.count(e.message.usage);
+        const text = plain(e.message); this.count(e.message.usage); for (const c of e.message.content) if (c.type === 'toolCall') mendArguments(c);
         if (text) { if (saying) this.edit(saying.id, { text, state: 'done' }); else this.log({ who, kind: 'say', text, state: 'done' }); }
         saying = null;
         if (e.message.stopReason === 'error') this.log({ who, kind: 'error', text: friendly(e.message.errorMessage) });
@@ -120,6 +122,15 @@ export class Team {
     if (agent.state.errorMessage) throw new Error(friendly(agent.state.errorMessage));
     const last = [...agent.state.messages].reverse().find((m) => m.role === 'assistant');
     return last ? plain(last) : '';
+  }
+  private stuck = new WeakSet<Agent>();
+  /** One task for one crew member. Whoever gets stuck, or into a conversation the model refuses, is replaced once by somebody who starts afresh. */
+  private async job(id: Exclude<RoleId, 'director'>, task: string): Promise<string> {
+    const first = this.specialist(id);
+    try { const said = await this.work(first, task); if (!this.stuck.has(first)) return said; }
+    catch (e) { if (e instanceof Stopped || !/\b400\b|invalid.?request/i.test((e as Error).message)) throw e; }
+    this.log({ who: id, kind: 'say', text: 'Starts this task again.', state: 'done' });
+    return this.work(this.specialist(id), `${task}\n\nA colleague began this and got stuck halfway. Look first at what is there already: keep what is right, take away what is there twice, and go on from there. Send every call with all its arguments, as plain JSON, and numbers like 0.5.`);
   }
   private specialist(id: Exclude<RoleId, 'director'>, onReview?: (r: Review) => void): Agent {
     const role = ROLES[id], tools = this.wrap(this.useful().filter((t) => role.tools.includes(t.name)), id);
@@ -176,32 +187,37 @@ ${TOGETHER}`, tools);
       if (kind !== 'story') await this.motion(kind, b, brief, keep, mine);
       else {
       await this.enter(0, b.pause);
-      await this.work(this.specialist('writer'), `Write this film and set it up.\n${brief}${keep}`);
+      await this.job('writer', `Write this film and set it up.\n${brief}${keep}`);
       if (!mine().length) throw new Error('The writer made no scenes. Try again, or choose a stronger model in Settings: the crew needs one that is good at using tools.');
 
       await this.enter(1, b.pause);
-      await this.work(this.specialist('designer'), `Design the look of the new scenes: ${mine().map((s) => `"${s.name}"`).join(', ')}.\n${brief}\n${b.art === 'generated' ? PAINT : 'Use only the offline library: do not generate pictures.'} Set the style notes and refine the characters. Staging comes next, by someone else.`);
+      await this.job('designer', `Design the look of the new scenes: ${mine().map((s) => `"${s.name}"`).join(', ')}.\n${brief}\n${b.art === 'generated' ? PAINT : 'Use only the offline library: do not generate pictures.'} Set the style notes and refine the characters. Staging comes next, by someone else.`);
       // Nobody stages in front of a painting that is still being made.
       if (b.art === 'generated') await Promise.all(this.o.host.jobs.jobs.filter((j) => j.kind === 'image').map((j) => this.o.host.jobs.settled(j.id, 240_000, this.stopper.signal).catch(() => null)));
+      if (b.art === 'generated') {
+        // A painting that hangs nowhere is built over by the next one with library scenery.
+        const loose = () => film().assets.filter((a) => a.kind === 'image' && a.provenance.origin === 'gateway' && !film().scenes.some((s) => s.layers.some((l) => l.content.type === 'image' && l.content.assetId === a.id)));
+        if (loose().length) await this.job('designer', `These paintings are made, and are in no scene yet: ${loose().map((a) => `"${a.name}" (id ${a.id})`).join(', ')}. Put each into the first scene that shows its place, with add_media and fill_picture true, and do nothing else. The scenes: ${mine().map((s) => `"${s.name}" (id ${s.id}): ${s.note}`).join(' | ')}`);
+      }
       if (b.art === 'generated') roomToMove(store, mine().map((s) => s.id));
 
       // Voices first: people move to the words, and a voice is never as long as it was guessed to be.
       const spoken = b.voices && !!this.o.host.gateway() && film().audio.some((c) => c.track === 'dialogue');
-      if (spoken) { await this.work(this.specialist('sound'), 'Cast the voices now, and lay no sounds or music yet: those come at the end. Read list_voices, give every character a fitting voice with update_character, no two alike, and then voice every line in the film with generate_speech, all of them in one answer. A line without a character is the narrator’s: name one voice for all of those.'); spaceLines(store); }
+      if (spoken) { await this.job('sound', 'Cast the voices now, and lay no sounds or music yet: those come at the end. Read list_voices, give every character a fitting voice with update_character, no two alike, and then voice every line in the film with generate_speech, all of them in one answer. A line without a character is the narrator’s: name one voice for all of those.'); spaceLines(store); }
 
       await this.enter(2, b.pause);
       const ids = mine().map((s) => s.id), told = (id: string) => { const s = film().scenes.find((x) => x.id === id); return s && { where: `scene "${s.name}" (id ${id})`, note: s.note }; };
       // One after the other, so that a place that comes back looks as it did before.
       for (const [i, id] of ids.entries()) {
         const s = told(id); if (!s) continue; const before = ids.slice(0, i).flatMap((q) => told(q)?.where ?? []);
-        await this.work(this.specialist('layout'), `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${b.art === 'generated' ? `\n${ON_PAINT}` : ''}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
+        await this.job('layout', `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${b.art === 'generated' ? `\n${ON_PAINT}` : ''}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
       }
-      await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s) await this.work(this.specialist('animator'), `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
+      await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s) await this.job('animator', `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
       await this.mend(ids);
       }
 
       await this.enter(3, b.pause);
-      await this.work(this.specialist('sound'), `Do the sound for the film.\n${brief}\n${b.voices ? 'The person wants spoken voices from mm-gateway. Lines that have a voice already keep it: voice only what is still silent.' : 'No generated voices or music: use the offline library, and turn captions on if anyone speaks.'}`);
+      await this.job('sound', `Do the sound for the film.\n${brief}\n${b.voices ? 'The person wants spoken voices from mm-gateway. Lines that have a voice already keep it: voice only what is still silent.' : 'No generated voices or music: use the offline library, and turn captions on if anyone speaks.'}`);
 
       await this.enter(4, b.pause);
       for (let round = 0; round < 2; round++) {
@@ -217,7 +233,7 @@ ${TOGETHER}`, tools);
         const hand = (i: Review['issues'][number]) => (i.craft === 'sound' ? 'sound' : kind !== 'story' ? 'motion' : i.craft === 'picture' ? 'layout' : 'animator');
         const jobs = Map.groupBy(r.issues.filter((i) => ours(i.scene) || i.craft === 'sound'), (i) => `${hand(i)} ${ours(i.scene) ? i.scene : ''}`);
         // One after another within a scene, so that nobody works on a picture that is being changed.
-        await each([...Map.groupBy([...jobs], ([key]) => key.slice(key.indexOf(' ') + 1)).values()], AT_ONCE, async (list) => { for (const [key, issues] of list) { const [who] = key.split(' '), scene = key.slice(who.length + 1); await this.work(this.specialist(who as Exclude<RoleId, 'director'>), `Fix these faults in ${scene ? `scene ${scene}` : 'the film'}. Change nothing else.\n${issues.map((i) => `- ${i.problem} Fix: ${i.fix}`).join('\n')}`); } });
+        await each([...Map.groupBy([...jobs], ([key]) => key.slice(key.indexOf(' ') + 1)).values()], AT_ONCE, async (list) => { for (const [key, issues] of list) { const [who] = key.split(' '), scene = key.slice(who.length + 1); await this.job(who as Exclude<RoleId, 'director'>, `Fix these faults in ${scene ? `scene ${scene}` : 'the film'}. Change nothing else.\n${issues.map((i) => `- ${i.problem} Fix: ${i.fix}`).join('\n')}`); } });
       }
       // A repair can break something else, and nobody looks after the last one.
       if (kind === 'story') await this.mend(mine().map((q) => q.id), 1);
@@ -230,7 +246,7 @@ ${TOGETHER}`, tools);
     const film = () => this.o.host.store.project;
     for (let round = 0; round < rounds; round++) {
       const found = Map.groupBy(checkFilm(film()).filter((i) => i.scene && !/^(Sound|The line|Two lines)/.test(i.text)), (i) => film().scenes[parseInt(i.scene!) - 1]?.id ?? ''), wrong = ids.filter((id) => found.has(id)); if (!wrong.length) return;
-      await each(wrong, AT_ONCE, async (id) => { const s = film().scenes.find((x) => x.id === id); if (s) await this.work(this.specialist('animator'), `The studio measured scene "${s.name}" (id ${id}) and found faults. Put each right in the way it says, look at that moment, and change nothing else. Leave one alone only when the note asks for just that.\n${found.get(id)!.map((i) => `- ${i.text}`).join('\n')}\nThe note: ${s.note}`); });
+      await each(wrong, AT_ONCE, async (id) => { const s = film().scenes.find((x) => x.id === id); if (s) await this.job('animator', `The studio measured scene "${s.name}" (id ${id}) and found faults. Put each right in the way it says, look at that moment, and change nothing else. Leave one alone only when the note asks for just that.\n${found.get(id)!.map((i) => `- ${i.text}`).join('\n')}\nThe note: ${s.note}`); });
     }
   }
   private async enter(stage: number, pause: boolean) {
@@ -257,20 +273,25 @@ ${TOGETHER}`, tools);
   private async motion(kind: Kind, b: FilmBrief, brief: string, keep: string, mine: () => { name: string; id: string }[]) {
     const film = () => this.o.host.store.project, before = film().script;
     await this.enter(0, b.pause);
-    await this.work(this.specialist('writer'), `Write the script of this video and save it with update_film (script). ${KINDS[kind].write}\n${brief}\nGive each scene a number, a length in seconds, its headline, exactly what is shown (with the data, code, formula or app page written out in full) and the words spoken over it, if any. Do not add scenes, characters or lines: a motion designer builds them from your script.`);
+    await this.job('writer', `Write the script of this video and save it with update_film (script). ${KINDS[kind].write}\n${brief}\nGive each scene a number, a length in seconds, its headline, exactly what is shown (with the data, code, formula or app page written out in full) and the words spoken over it, if any. Do not add scenes, characters or lines: a motion designer builds them from your script.`);
     if (!film().script.trim() || film().script === before) throw new Error('The writer saved no script. Try again, or choose a stronger model in Settings: the crew needs one that is good at using tools.');
     await this.enter(1, b.pause);
-    await this.work(this.specialist('motion'), `Choose the look for this video: a theme that fits the subject, with the brand’s own colours if the idea gives any (set_theme). Save two sentences of style notes only if there are none. Build no scenes yet.\n${brief}`);
+    await this.job('motion', `Choose the look for this video: a theme that fits the subject, with the brand’s own colours if the idea gives any (set_theme). Save two sentences of style notes only if there are none. Build no scenes yet.\n${brief}`);
     await this.enter(2, b.pause);
-    await this.work(this.specialist('motion'), `Build this video from its script, scene by scene, in order. ${KINDS[kind].write}\n${brief}${keep}\nGive a scene’s spoken words in say, or with add_dialogue when they must land at exact moments, and time the cues to them. The script:\n${film().script.slice(0, 20000)}`);
+    await this.job('motion', `Build this video from its script, scene by scene, in order. ${KINDS[kind].write}\n${brief}${keep}\nGive a scene’s spoken words in say, or with add_dialogue when they must land at exact moments, and time the cues to them. The script:\n${film().script.slice(0, 20000)}`);
     if (!mine().length) throw new Error('The motion designer made no scenes. Try again, or choose a stronger model in Settings.');
   }
   stop() { this.stopper.abort(); for (const a of this.live) a.abort(); }
 }
 
 /** How places are painted, so that drawn figures can walk about in them. */
-const PAINT = `The person wants painted places. Make a list of the places first: one painting for each place with generate_image, not one for each scene. Put it into the first scene that shows the place; the layout artist takes it over into the others, and makes it night there with colour and light. All of them in one answer, width 1920 and height 1080. Each prompt describes only the place: what it is, its light and colours, what stands where, and the marks of the story that belong to it, such as a calendar on the wall. It always says: a wide picture-book background, clean simple shapes with thin dark outlines, calm and a little paler than the figures will be, seen straight from the side at eye level; the floor or the ground is one even, empty strip over the whole lower third, where people will walk; the middle is free; no people, no animals, no writing; nothing important within a tenth of any edge. Leave out of the painting what somebody picks up, sits on, switches on or gives away: that comes from the library.`;
+const PAINT = `The person wants painted places. Make a list of the places first: one painting for each place with generate_image, not one for each scene. Give every call its scene: the first one that shows the place; the layout artist takes it over into the others, and makes it night there with colour and light. All of them in one answer, width 1920, height 1080, watermark false. Each prompt describes only the place: what it is, its light and colours, what stands where, and the marks of the story that belong to it, such as a calendar on the wall. It always says: a wide picture-book background, clean simple shapes with thin dark outlines, calm and a little paler than the figures will be, seen straight from the side at eye level; the floor or the ground is one even, empty strip over the whole lower third, where people will walk; the middle is free; no people, no animals, no writing; nothing important within a tenth of any edge. Keep out of the painting what somebody in the story picks up, sits on, switches on, warms up at or gives away: that comes from the library. Name these things in the prompt as absent, for example “no lamp, no chair”, and never ask for lamplight when a lamp goes on or off.`;
 const ON_PAINT = `The place is painted, or comes along from another scene with copy_set. Look at it before you put anything in, and add no sky, wall, room, ground or other scenery over it. People stand on its floor: their feet are in the lower quarter of the picture, not above where its floor begins. Add only what somebody uses, and weather; what the painting shows already is not added again. The library’s things and people have their usual size: make them fit the painted door, table or trees with scale, everybody by the same amount. For the same place by night, put a dark blue shape over the whole painting with add_shape, set blend to multiply with update_layer, and leave the people and lamps in front of it.`;
+/** Some models write numbers like 00.5. That is no JSON, and one refused call makes them send empty ones from then on. */
+export function mendArguments(call: { arguments: unknown; argumentsError?: string }) {
+  const raw = call.argumentsError?.split('Received arguments:\n')[1]; if (!raw) return;
+  try { call.arguments = JSON.parse(raw.replace(/("(?:[^"\\]|\\.)*")|(?<![\d.])(-?)0+(?=\d)/g, (_, text, sign) => text ?? sign)); delete call.argumentsError; } catch { /* It stays refused. */ }
+}
 /** A painting covers the picture exactly. A quarter more lets the camera go along without finding its edge. */
 export function roomToMove(store: Store, ids: string[]) {
   const p = store.project, exact = (l: (typeof p.scenes)[number]['layers'][number]) => l.content.type === 'image' && !l.transform.scaleX.keys.length && Math.abs(l.content.width * l.transform.scaleX.value - p.width) < 200 && l.content.height * l.transform.scaleY.value >= p.height - 2;
