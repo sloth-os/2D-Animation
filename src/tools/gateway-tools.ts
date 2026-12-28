@@ -41,7 +41,7 @@ const json = (v: unknown) => ({ text: JSON.stringify(v) });
 async function dressed(h: GatewayHost, id: string, heads: string, parts: string) {
   const c = h.store.project.characters.find((x) => x.id === id)!; if (!h.rigging || !h.repaint) throw new ToolError('Pictures cannot be cut apart here.');
   try { const { drawn, notes } = await makeDrawn({ rigging: h.rigging, repaint: (a, n, f) => h.repaint!(a, n, f as never) }, c.name, c.look, { heads, parts }); h.store.update(`Put drawings on ${c.name}`, (d) => { d.characters.find((x) => x.id === id)!.drawn = drawn; }); return { drawn: c.name, ...(notes.length && { look_at: notes }), next: `Look at "${c.name}" in a scene. It is placed and directed as before.` }; }
-  catch (e) { throw e instanceof ToolError ? e : new ToolError(`${(e as Error).message}`); }
+  catch (e) { throw e instanceof ToolError ? e : Object.assign(new ToolError(`${(e as Error).message}`), { sheet: (e as { sheet?: string }).sheet }); }
 }
 /** Style notes go into every picture so that the film looks like one film. */
 export const styled = (prompt: string, style: string) => (style ? `${prompt}\n\nVisual style for the whole film: ${style}` : prompt);
@@ -61,13 +61,15 @@ export const gatewayTools: Tool<GatewayHost>[] = [
   }),
   tool({
     name: 'draw_character', title: 'Have a character drawn', spends: true, description: 'Have mm-gateway draw a character of the cast, in two pictures: eight heads with different faces, and a body with an arm and a leg. They are cut apart and laid on the character’s bones, so it looks drawn in every scene, and still does all actions, sits, holds things and speaks as before. Its build stays, so set that first, with colours that fit. Once for each character is enough. Not for four-legged animals.',
-    parameters: S.obj({ character: S.str('Name or id'), description: S.str('What it looks like from head to foot, in one or two sentences: fur, skin or metal, face, ears, and every piece of clothing with its colour. No action, no place, no feelings'), like: S.str('Asset id of a picture whose drawing style it shares, best a painted place of the film'), ...COMMON }, ['character', 'description', 'like']),
+    parameters: S.obj({ character: S.str('Name or id'), head: S.str('Its head alone, in one sentence: shape, fur, skin or metal with the colour, eyes, nose, ears, hair, hat. No feelings'), body: S.str('Everything below the neck, in one sentence: how it is built, every piece of clothing with its colour, hands, shoes. Not a word about the head'), like: S.str('Asset id of a picture whose drawing style it shares, best a painted place of the film'), ...COMMON }, ['character', 'head', 'body', 'like']),
     run: async (a, h) => {
       connected(h); const p = h.store.project, c = findCharacter(p, a.character), style = p.assets.find((x) => x.id === a.like || x.name.toLowerCase() === a.like.toLowerCase()); if (!upright(c.look)) throw new ToolError(`"${c.name}" goes on four legs. Only upright characters can be drawn this way.`); if (!style || style.kind !== 'image') throw new ToolError(`There is no picture "${a.like}".`);
-      const rigging = h.rigging, repaint = h.repaint; if (!rigging || !repaint) throw new ToolError('Pictures cannot be cut apart here.'); const say = sheetPrompts({ name: c.name, description: a.description, look: c.look }, p.style), cost: number[] = [];
+      if (!h.rigging || !h.repaint) throw new ToolError('Pictures cannot be cut apart here.'); const say = (again: boolean) => sheetPrompts({ name: c.name, head: a.head, body: a.body, look: c.look }, p.style, again), cost: number[] = [];
       const sheet = async (title: string, prompt: string, refs: string[]) => { const r = JSON.parse((await generate(h, { ...a, wait_seconds: a.wait_seconds ?? 240 }, { kind: 'image', title, prompt, request: { input: [...(await Promise.all(refs.map((id) => h.assetUri(id)))).map((uri) => ({ type: 'image' as const, uri })), { type: 'text', text: prompt }], parameters: { dimensions: { width: 1920, height: 1080 }, output_count: 1, watermark: false } } })).text); if (r.state !== 'done') throw new ToolError(`"${title}" is still being drawn. Wait for it with get_generation, and then call dress_character with the finished sheets.`); cost.push(r.cost_usd ?? 0); return r.made[0].asset as string; };
-      const heads = await sheet(`${c.name}, heads`, say.heads, [style.id]), parts = await sheet(`${c.name}, body and limbs`, say.parts, [style.id, heads]), did = await dressed(h, c.id, heads, parts);
-      return json({ ...did, sheets: { heads, parts }, cost_usd: cost.reduce((x, y) => x + y, 0) });
+      const drawHeads = () => sheet(`${c.name}, heads`, say(false).heads, [style.id]), drawParts = (again: boolean) => sheet(`${c.name}, body and limbs`, say(again).parts, again ? [style.id] : [style.id, heads]); let heads = await drawHeads(), parts = await drawParts(false);
+      // A sheet that cannot be used is drawn once more. Without the heads before its eyes, the model puts none on the body.
+      const fit = async (left: number): Promise<object> => { try { return await dressed(h, c.id, heads, parts); } catch (e) { const bad = (e as { sheet?: string }).sheet; if (!left || !bad) throw e; if (bad === 'heads') heads = await drawHeads(); else parts = await drawParts(true); return fit(left - 1); } };
+      return json({ ...(await fit(1)), sheets: { heads, parts }, cost_usd: cost.reduce((x, y) => x + y, 0) });
     },
   }),
   tool({

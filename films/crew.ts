@@ -45,7 +45,7 @@ h.prefers = { ...(env.VOICE_MODEL && { audio: env.VOICE_MODEL }), ...(env.PICTUR
 if (value('from')) { const { unpackFilm } = await import('../src/storage/package.ts'), { project, material } = unpackFilm(new Uint8Array(await readFile(value('from')!))); h.material = material; h.store.load(project); }
 const team: Team = new Team({ brain, host: h, tools: allTools, approve: async (a) => {
   // A painting costs five cents at most, and a film of this length needs no more than eight.
-  if (paint && /character drawn/i.test(a.title)) { if (painted >= 20 || spent + held + 0.1 > budget) return false; spent += 0.1; painted += 2; console.log(`    figure: ${JSON.stringify(a.args).slice(0, 900)}`); return true; }
+  if (paint && /character drawn/i.test(a.title)) { if (painted >= 20 || spent + held + 0.15 > budget) return false; spent += 0.12; painted += 2; console.log(`    figure: ${JSON.stringify(a.args).slice(0, 900)}`); return true; }
   if (paint && /picture/i.test(a.title)) { if (painted >= 8 || spent + held + 0.05 > budget) return false; spent += 0.05; painted++; console.log(`    painting ${painted}: ${JSON.stringify(a.args).slice(0, 1500)}`); return true; }
   // Only voices are paid for besides. A line costs less than a cent; a whole one is counted.
   if (!voices || !/voice/i.test(a.title) || spent + held + 0.01 > budget) return false; spent += 0.01; lines++; return true;
@@ -61,7 +61,7 @@ if (value('lines')) for (const l of JSON.parse(value('lines')!) as { voice: stri
   // A place for the style, then every character: [{ "name": "Pim", "species": "robot", "build": "child", "top": "#ff6b6b", "description": "..." }].
   const use = async (name: string, a: Record<string, unknown>) => JSON.parse((await allTools.find((t) => t.name === name)!.run(a as never, h as never)).text), { place, style, cast } = JSON.parse(sheets) as { place: string; style?: string; cast: Record<string, string>[] };
   if (style) await use('update_film', { style }); const made = await use('generate_image', { prompt: place, name: 'Place', scene: '1', width: 1920, height: 1080, watermark: false, wait_seconds: 240 }); spent += 0.05; painted++; console.log(JSON.stringify(made));
-  await Promise.all(cast.map(async ({ description, ...c }, i) => { try { await use('add_character', { ...c, description }); spent += 0.1; painted += 2; console.log(JSON.stringify(await use('draw_character', { character: c.name, description, like: made.made[0].asset }))); await use('place_character', { scene: '1', character: c.name, x: 300 + i * 340, y: 640 }); } catch (e) { console.log(`  FAILED ${c.name}: ${(e as Error).message}`); } }));
+  await Promise.all(cast.map(async ({ head, body, ...c }, i) => { try { await use('add_character', { ...c, description: `${head}; ${body}` }); spent += 0.12; painted += 2; console.log(JSON.stringify(await use('draw_character', { character: c.name, head, body, like: made.made[0].asset }))); await use('place_character', { scene: '1', character: c.name, x: 300 + i * 340, y: 640 }); } catch (e) { console.log(`  FAILED ${c.name}: ${(e as Error).message}`); } }));
 } else if (value('ask')) await team.ask(value('ask')!);
 else await team.makeFilm({ idea: value('idea') ?? '', seconds: Number(value('seconds') ?? 12), style: value('style') ?? '', voices, art: paint ? 'generated' : 'offline', figures: draw, pause: false });
 // Paintings come as large files without need: a good JPEG is a tenth of that. What is cut out keeps its clear parts as WebP.

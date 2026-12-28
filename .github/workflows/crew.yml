@@ -25,7 +25,8 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: sudo apt-get install -yq ffmpeg > /dev/null
+      # The mirror hangs now and then.
+      - run: for i in 1 2 3; do timeout 90 sudo apt-get install -yq ffmpeg > /dev/null && exit 0; done; exit 1
         if: inputs.voices
       - uses: docker/login-action@v4
         if: inputs.voices
