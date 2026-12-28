@@ -1,3 +1,4 @@
+import type { Sight } from '../review/find.ts';
 import type { Draft } from 'immer';
 import { anim, clamp, sample, setKey } from '../engine/anim.ts';
 import { checkFilm } from '../engine/check.ts';
@@ -39,6 +40,8 @@ export interface ToolHost {
   vectorize?(assetId: string, name: string, options: VectorOptions): Promise<{ id: string; name: string; width?: number; height?: number; size: number; shapes: number }>;
   /** Look for joints in pictures and videos of the material. */
   rigging?: Rigging;
+  /** The pictures of the material, to be looked at with a ruler on them. */
+  sight?: Sight;
   /** Match two drawings beside the studio, so that one can be bent into the other. */
   match?(pair: Pair): Promise<Matching>;
 }

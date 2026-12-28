@@ -28,6 +28,8 @@ import { cleanAddress, locked, NO_STORE, placeFor, serverKey, tryStore, type Rel
 import { swapAsset } from './state/swap.ts';
 import { poseInBrowser, videoPictures } from './pose/browser.ts';
 import { Desk } from './review/desk.ts';
+import { Finder } from './review/finder.ts';
+import { browserKit } from './review/browser.ts';
 import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
 import type { GatewayHost } from './tools/gateway-tools.ts';
 import { allTools } from './tools/registry.ts';
@@ -81,6 +83,8 @@ export class Studio implements GatewayHost {
   /** Why their server is not in use though they chose it. */
   storeWhy = '';
   desk = new Desk(this);
+  finder = new Finder(this);
+  sight: NonNullable<GatewayHost['sight']> = { kit: browserKit, image: (id) => { const image = this.media.image(id); return image ? { image, width: image.width, height: image.height } : null; } };
   /** Material whose file in the asset folder has changed since it was taken from there. */
   newer: Newer[] = [];
   approvals: (Approval & { answer: (ok: boolean) => void })[] = [];

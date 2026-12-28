@@ -19,6 +19,8 @@ const HELP = `2D Animation Studio
   node server/main.ts review FILE [--out DIR] [--look quick|normal|thorough] [--brief TEXT]
                                               Review a finished video or a film: every frame is measured, and with
                                               --look the model in LLM_BASE_URL looks at pictures from it
+  node server/main.ts details FILE.2dfilm     Name what is painted in the film's pictures and spoken of, with the model in
+                                              LLM_BASE_URL, so that a camera that cuts can show it
 
 Environment: HOST, PORT, STUDIO_ALLOWED_HOSTS, MM_GATEWAY_URL, MM_GATEWAY_KEY, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, STUDIO_MCP_SERVERS,
              STUDIO_FILES, STUDIO_DAV (on, read, off), STUDIO_DAV_USER, STUDIO_DAV_PASSWORD,
@@ -36,6 +38,7 @@ async function main() {
     await h.render(output, height ? Number(height) : undefined, (n, total) => { if (n % 24 === 0 || n === total) process.stderr.write(`\r${n}/${total} frames`); });
     process.stderr.write(`\nSaved ${output}\n`); return;
   }
+  if (args[0] === 'details') { const { detailsCommand } = await import('./details-command.ts'); await detailsCommand(args.slice(1), config); return; }
   if (args[0] === 'review') { const { reviewCommand } = await import('./review-command.ts'); process.exitCode = await reviewCommand(args.slice(1), config); return; }
 
   let call: CallTool | undefined, open: import('./headless.ts').Headless | null = null;

@@ -73,8 +73,10 @@ The answer lists where the camera stays, from when until when, and on whom.
 - **What is painted into a picture needs a name.** Click the picture. Under **What is in the picture** drag closely around the window and write “Window”. When the frame is much larger than the thing, the camera cannot come nearer and stays with the speaker. Several names are parted by commas: “Window, Light”. The names belong to the picture, so they count in every scene that shows it. For tools and scripts:
 
   ```json
-  {"tool": "name_details", "scene": 8, "layer": "Set", "at": 6, "details": [{"name": "Window, Light", "x": 1500, "y": 520, "width": 210, "height": 250}]}
+  {"tool": "name_details", "scene": 8, "layer": "Set", "details": [{"name": "Window, Light", "box": [712, 304, 772, 367]}]}
   ```
+
+- **A model can find the names for you.** Press **Find them** under the picture. See below.
 
 - **It shows only what can be seen.** It leaves out what lies behind somebody, outside the picture, or fills so much of it that it is seen anyway.
 - **People go first.** While somebody walks or hands something over, it stays with them. With a storyteller, whoever is named in the same breath goes first, and a thing beside them is seen with them.
@@ -82,12 +84,29 @@ The answer lists where the camera stays, from when until when, and on whom.
 
 It takes about a tenth of a second for a scene, runs on the device, and costs nothing.
 
+### Let a model find what is painted
+
+It needs a language model that sees pictures, chosen in **Settings**.
+
+- **Find them** shows one picture to the model, with the lines that are spoken before it. **Search all pictures with lines** does it for the whole film. What it finds appears as frames that you can move, rename and take away, and Undo takes back the whole search.
+- **For a film file:** `LLM_BASE_URL=... LLM_MODEL=... node server/main.ts details my.2dfilm`
+- **Agents with eyes of their own,** in the crew or over MCP, need no second model: `look_at_picture` shows them the picture with a ruler and the lines, and `name_details` takes the places as `[left, top, right, bottom]`.
+
+How it works:
+
+1. The picture goes on a sheet of 1000 by 1000 dots with a ruler on it. Some models name a place in dots and some in thousandths, and mix-ups are a [known trap](https://arxiv.org/abs/2606.04282). On this sheet both are the same number. A grid with numbers helped most general models to [name a place](https://arxiv.org/abs/2509.11548), though one that was trained for it got worse.
+2. Only names that a line really says are kept, because the camera listens for the words. “Lit windows” becomes “Window”. Words for one place are joined: “Window, Light”.
+3. Each thing is looked at once more from near, and its frame is drawn anew. If it is not there, the numbers may have come with the height first, and that place is tried. What cannot be found again is left out and named, so that you can frame it yourself.
+4. Names that you gave stay as they are. So do things with a layer of their own.
+
+A picture in which it finds four things is five questions with one picture each, at the price of your model. When a scene has no line yet, it names what stands out.
+
 ## Where it falls short
 
 - **It does not notice changes.** When somebody walks elsewhere later, press the button again. That replaces what was changed by hand in the same stretch.
 - **It cuts by rules, and not by taste.** It does not hold a view for suspense. Name a stretch and a figure for that, or move the keys.
 - **It finds a name only as it is written.** “He” or “the grey one” leads it nowhere, and neither does “sweets” for a cake. It knows an added s or es, and no other plural. Write other forms as further names.
-- **It does not find out what a picture shows.** Somebody has to name it, you or an agent that looks at the picture.
+- **It does not find out by itself what a picture shows.** You name it, or a model does when you ask. A model can miss a thing or take one for another, so look at the frames. Its search was tested with a stand-in that finds colours, not yet with a hosted model.
 - **Figures close together leave no single view.** Then both stay in the picture while they talk.
 - **It follows figures only.** It looks at things, but does not go along with them. For a rolling ball or a car, set the camera by hand.
 - **It does not know the story.** A silent look that matters is not followed unless you name the figure.

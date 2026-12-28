@@ -22,7 +22,8 @@ import { Sharp } from '../src/engine/sharp.ts';
 import { vectorize } from '../src/engine/vectorize.ts';
 import { filmSource } from '../src/review/film-source.ts';
 import { reviewForAgent } from '../src/review/tool.ts';
-import type { Source } from '../src/review/types.ts';
+import type { Sight } from '../src/review/find.ts';
+import type { Kit, Source } from '../src/review/types.ts';
 import { Footage } from './footage.ts';
 import { poseInNode } from '../src/pose/node.ts';
 import { nodeKit } from './review-file.ts';
@@ -59,6 +60,7 @@ export class Headless implements GatewayHost {
     let napi: Napi;
     try { napi = await import('@napi-rs/canvas'); } catch { throw new Error('Rendering without a browser needs the optional package @napi-rs/canvas.'); }
     const h = new Headless(file, napi, gateway);
+    await h.ready();
     if (existsSync(file)) {
       const { project, material } = unpackFilm(new Uint8Array(await readFile(file)));
       h.material = material; h.store.load(project);
@@ -130,6 +132,10 @@ export class Headless implements GatewayHost {
   /** The film, ready to be reviewed: drawn afresh, with nothing exported. */
   async source(range?: { from: number; to: number }): Promise<Source> { return filmSource(this.store.project, await nodeKit(), { resources: this.resources, sound: (id) => this.sounds.get(id) ?? null, seek: (f) => this.seek(f) }, range); }
   review: NonNullable<GatewayHost['review']> = async (o) => reviewForAgent(await this.source(o.to === undefined ? undefined : { from: o.from ?? 0, to: o.to }), { project: o.to === undefined ? this.store.project : undefined, look: o.look });
+  private kit: Kit | null = null;
+  /** The pictures of the material, for a model that looks at them. */
+  async ready() { this.kit ??= await nodeKit(); return this; }
+  get sight(): Sight { const kit = this.kit!; return { kit, image: (id) => { const img = this.images.get(id) as { width: number; height: number } | undefined; return img ? { image: img as never, width: img.width, height: img.height } : null; } }; }
   repaint: NonNullable<GatewayHost['repaint']> = async (id, name, painter) => {
     const old = this.store.project.assets.find((x) => x.id === id), img = this.images.get(id) as { width: number; height: number } | undefined; if (!old || !img) throw new Error(`There is no picture "${id}".`);
     const c = this.napi.createCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img as never, 0, 0); const data = x.getImageData(0, 0, img.width, img.height), part = painter(data as never) ?? { x: 0, y: 0, width: img.width, height: img.height }; x.putImageData(data, 0, 0);

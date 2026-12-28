@@ -1,11 +1,11 @@
 /**
  * Opens the built studio in Chrome as a person would, before it is published: it starts, a picture is brought in,
- * cut out, turned into vectors and drawn, a drawn figure comes to life and copies a movement from a video, the film is reviewed, the asset folder works, and material on a WebDAV server survives an outage, with no error on the page. It uses no provider and costs nothing.
+ * what is painted in it is found, it is cut out, turned into vectors and drawn, a drawn figure comes to life and copies a movement from a video, the film is reviewed, the asset folder works, and material on a WebDAV server survives an outage, with no error on the page. It uses no provider and costs nothing.
  *
  * Run: npm run build && npm start, then STUDIO_URL=http://localhost:5178 node scripts/smoke.ts
  */
 import { mkdirSync, readFileSync } from 'node:fs';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { chromium } from 'playwright-core';
 
 const studio = process.env.STUDIO_URL ?? 'http://localhost:5178', browser = await chromium.launch({ channel: 'chrome' }), page = await browser.newPage({ viewport: { width: 1440, height: 900 } }), errors: string[] = [];
@@ -17,6 +17,15 @@ try {
   await page.getByRole('tab', { name: 'Material' }).or(page.getByRole('button', { name: 'Material' })).first().click();
   await page.locator('input[type=file][multiple]').setInputFiles({ name: 'Ball.png', mimeType: 'image/png', buffer: c.toBuffer('image/png') });
   await page.getByRole('button', { name: /^Ball/ }).first().click();
+  // A model is asked what is painted in the picture. This stand-in looks for the red ball, so nothing is paid.
+  await page.route('**/eyes/v1/chat/completions', async (r) => {
+    const q = r.request().postDataJSON(), user = q.messages.at(-1).content, img = await loadImage(Buffer.from(user.find((p: any) => p.type === 'image_url').image_url.url.split(',')[1], 'base64')), k = createCanvas(img.width, img.height), y = k.getContext('2d'); y.drawImage(img, 0, 0); const { data } = y.getImageData(0, 0, img.width, img.height), b = [1e9, 1e9, -1, -1];
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 170 && data[i + 1] < 90 && data[i + 2] < 90) { const u = (i / 4) % img.width, v = Math.floor(i / 4 / img.width); b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u + 1); b[3] = Math.max(b[3], v + 1); }
+    const near = /plainly to be seen/.test(user.find((p: any) => p.type === 'text').text), content = JSON.stringify(near ? { there: true, bbox: b } : { things: [{ names: ['ball'], bbox: b.map((v) => v + 15) }] });
+    await r.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body: `data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', model: 'eyes', choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n` });
+  });
+  await page.getByRole('button', { name: 'Choose one in Settings' }).click(); const set = page.locator('dialog[open]'), brain = set.locator('section', { hasText: 'language model' }).first(); for (const [name, value] of [['Address', 'http://localhost:11434/eyes/v1'], ['Model', 'eyes']]) { const field = brain.locator('label', { hasText: new RegExp(`^${name}`) }).locator('input'); await field.fill(value); await field.press('Tab'); } await set.getByLabel(/It can see pictures/).check(); await set.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Find them' }).click(); await page.getByText('Found: Ball', { exact: false }).waitFor(); const spot = await page.locator('.details .spot').first().evaluate((e) => ['left', 'top', 'width', 'height'].map((p) => parseFloat((e as HTMLElement).style.getPropertyValue(p)))); if ([25.9, 17.8, 48.2, 64.4].some((v, i) => Math.abs(v - spot[i]) > 1.5)) throw new Error(`The ball was framed at ${spot.join(', ')}.`); await page.screenshot({ path: 'out/find.png' }); console.log(`The ball was found and framed at ${spot.join(', ')}.`); await page.unroute('**/eyes/v1/chat/completions');
   await page.getByRole('button', { name: 'Cut out the backdrop' }).click(); await page.getByText('Ball cut out', { exact: false }).first().waitFor();
   await page.getByRole('button', { name: 'Turn into vectors' }).click(); await page.getByRole('button', { name: 'Save as SVG' }).waitFor({ timeout: 60_000 });
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save as SVG' }).click()]); console.log('Saved', file.suggestedFilename());

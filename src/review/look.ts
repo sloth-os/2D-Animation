@@ -121,7 +121,7 @@ Reply with JSON: {"yes":true or false,"sure":true or false,"what":"one short pla
   });
   return { findings: findings.sort((a, b) => a.at! - b.at!), pictures, lost, cost };
 }
-async function each<T>(items: T[], lanes: number, fn: (item: T) => Promise<void>) { let next = 0; await Promise.all(Array.from({ length: Math.min(lanes, items.length) }, async () => { while (next < items.length) await fn(items[next++]); })); }
+export async function each<T>(items: T[], lanes: number, fn: (item: T) => Promise<void>) { let next = 0; await Promise.all(Array.from({ length: Math.min(lanes, items.length) }, async () => { while (next < items.length) await fn(items[next++]); })); }
 
 /** The crew's own language model, as someone to ask. */
 export function askModel(c: Connected): Ask {
