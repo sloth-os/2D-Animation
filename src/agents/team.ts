@@ -1,3 +1,4 @@
+import { checkFilm } from '../engine/check.ts';
 import { Agent, type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import type { Usage } from '@earendil-works/pi-ai';
 import type { Tool } from '../tools/film-tools.ts';
@@ -193,6 +194,11 @@ ${TOGETHER}`, tools);
         await this.work(this.specialist('layout'), `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
       }
       await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s) await this.work(this.specialist('animator'), `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
+      // What can be measured needs no eye, and costs nothing to find.
+      for (let round = 0; round < 2; round++) {
+        const found = Map.groupBy(checkFilm(film()).filter((i) => i.scene && !/^(Sound|The line|Two lines)/.test(i.text)), (i) => film().scenes[parseInt(i.scene!) - 1]?.id ?? ''), wrong = ids.filter((id) => found.has(id)); if (!wrong.length) break;
+        await each(wrong, AT_ONCE, async (id) => { const s = told(id); if (s) await this.work(this.specialist('animator'), `The studio measured ${s.where} and found faults. Put each right in the way it says, look at that moment, and change nothing else. Leave one alone only when the note asks for just that.\n${found.get(id)!.map((i) => `- ${i.text}`).join('\n')}\nThe note: ${s.note}`); });
+      }
       }
 
       await this.enter(3, b.pause);

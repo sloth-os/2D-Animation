@@ -84,6 +84,25 @@ describe('the tools', () => {
     await ok('direct_character', { scene: 1, character: 'Ben', cues: [{ at: 0, action: 'sit' }] }); expect(said()).not.toMatch(/on nothing/);
     await ok('add_prop', { scene: 1, kind: 'rain' }); const r = await ok('copy_set', { from: 1, to: 2 }); expect(r.copied).toContain('Rain'); expect(store.project.scenes[1].layers[0].content).toMatchObject({ light: [{ frame: 0, on: false }] });
   });
+  it('put people onto a chair and into a boat, keep paper off the scenery, and name what no eye should miss', async () => {
+    const { ok, run, store } = host(); await ok('update_scene', { scene: 1, seconds: 4, note: 'x' }); await ok('add_character', { name: 'Ben' }); await ok('add_character', { name: 'Miso', species: 'cat', stance: 'fours', build: 'child' });
+    const said = () => checkFilm(store.project).map((i) => i.text).join(' '), layer = (n: string) => store.project.scenes[0].layers.find((l) => l.name === n)!;
+    await ok('add_prop', { scene: 1, kind: 'sea', top: 400 }); await ok('add_prop', { scene: 1, kind: 'open_boat', x: 400, y: 560 }); await ok('add_prop', { scene: 1, kind: 'chair', x: 900, y: 540 });
+    expect((await run('add_prop', { scene: 1, kind: 'beams' })).text).toMatch(/paper background/);
+    expect((await ok('place_character', { scene: 1, character: 'Ben', name: 'Sailor', x: 420, y: 500 })).placed).toMatch(/in "Open boat"/); expect(store.project.scenes[0].layers.map((l) => l.name)).toEqual(['Sea', 'Sailor', 'Open boat', 'Chair']); expect(layer('Sailor').transform.y.value).toBe(600);
+    await ok('place_character', { scene: 1, character: 'Ben', name: 'Sitter', x: 860, y: 500, action: 'sit' }); expect(layer('Sitter').transform).toMatchObject({ x: { value: 900 }, y: { value: 635 } }); expect(said()).not.toMatch(/sit|stands/);
+    await ok('update_layer', { scene: 1, layer: 'Sitter', y: 560 }); await ok('update_layer', { scene: 1, layer: 'Sailor', move: 'front' }); expect(said()).toMatch(/does not sit on "Chair": set y to 635/); expect(said()).toMatch(/in front of "Open boat" and not in it/);
+    await ok('animate', { scene: 1, layer: 'Sailor', keys: [{ at: 1, rotation: 0 }, { at: 1.5, rotation: -160 }, { at: 3, rotation: -160 }] }); expect(said()).toMatch(/turned over/);
+    await ok('add_prop', { scene: 1, kind: 'lighthouse', x: 1100, y: 400, light: [{ at: 0, on: true }, { at: 2, on: false }] }); expect(said()).toMatch(/open water/); await ok('animate', { scene: 1, layer: 'Lighthouse', keys: [{ at: 2, opacity: 1 }, { at: 3, opacity: 0 }] }); expect(said()).toMatch(/fades away with its light/);
+    await ok('add_prop', { scene: 1, kind: 'ground', top: 560 }); expect(said()).not.toMatch(/open water/);
+    await ok('place_character', { scene: 1, character: 'Miso', x: 200, y: 634 }); await ok('add_prop', { scene: 1, kind: 'lantern', x: 240, y: 560 }); await ok('hold_object', { scene: 1, layer: 'Lantern', cues: [{ at: 0, by: 'Miso', way: 'mouth', takes: 0 }] }); expect(said()).toMatch(/too big for "Miso"/);
+  });
+  it('make a film loud without crackling, whatever peaks in it', async () => {
+    const rate = 48000, peaky = { sampleRate: rate, channels: [Float32Array.from({ length: rate * 4 }, (_, i) => (i % 12000 < 200 ? 0.9 : 0.05) * Math.sin(i * 0.06))] }, { h, ok, store } = host(); h.mix = async (film = store.project) => mixdown(film, () => peaky);
+    await ok('update_scene', { scene: 1, seconds: 4 }); await ok('add_sound', { scene: 1, effect: 'rain', at: 0, seconds: 4, volume: 0.5 }); store.update('x', (d) => { d.audio[0].source = { type: 'asset', assetId: 'a' }; });
+    const quiet = mixdown(store.project, () => ({ sampleRate: rate, channels: [peaky.channels[0].map((v) => v * 0.5)] })); expect(Math.max(...quiet.channels[0].slice(0, 5000))).toBeCloseTo(0.9 * 0.5 * 0.5, 1);
+    const r = await ok('level_sound'); expect(r.now.loudness).toBeGreaterThan(r.was.loudness + 3); const top = mixdown(store.project, () => peaky).channels[0].reduce((a, v) => Math.max(a, Math.abs(v)), 0); expect(top).toBeLessThan(0.901); expect(top).toBeGreaterThan(0.6);
+  });
   it('make room for a voice that the rain drowns', async () => {
     const { h, ok, store } = host(), hum = { sampleRate: 48000, channels: [Float32Array.from({ length: 96000 }, (_, i) => 0.1 * Math.sin(i * 0.05))] };
     h.mix = async (film = store.project) => mixdown(film, (id) => (id === 'voice' ? hum : null)); await ok('update_scene', { scene: 1, seconds: 4 });

@@ -56,6 +56,15 @@ describe('the crew', () => {
     expect(order).toEqual(['Cast the voices', 'stage', 'stage with a set to take over', 'Animate scene', 'Animate scene', 'Do the sound']);
     const [a, b] = store.project.audio, s = store.project.scenes[0]; expect(b.start).toBeGreaterThan(a.start + a.duration); expect(s.duration).toBeGreaterThan(b.start + b.duration);
   });
+  it('has measured faults put right before anybody reviews', async () => {
+    const told: string[] = []; const { team, store } = crew((c) => {
+      const t = tools(c), all = text(c); if (t.includes('submit_review')) return say(call('submit_review', { approved: true, issues: [] })); if (last(c).role !== 'user') return say('Done.');
+      if (all.includes('Write this film')) return say([call('update_scene', { scene: '1', name: 'Room', note: 'Ada sits', seconds: 3 }), call('add_character', { name: 'Ada' })]);
+      if (all.includes('Stage scene')) return say([call('add_prop', { scene: '1', kind: 'chair', x: 600, y: 540 }), call('place_character', { scene: '1', character: 'Ada', x: 600, action: 'sit' }), call('update_layer', { scene: '1', layer: 'Ada', y: 500 })]);
+      if (all.includes('found faults')) { told.push(all); return say(call('update_layer', { scene: '1', layer: 'Ada', y: 635 })); } return say('Done.');
+    });
+    await team.makeFilm({ idea: 'Ada sits', seconds: 3, style: '', voices: false, art: 'offline', pause: false }); expect(told).toHaveLength(1); expect(told[0]).toMatch(/set y to 635/); expect(store.project.scenes[0].layers.find((l) => l.name === 'Ada')!.transform.y.value).toBe(635);
+  });
   it('gives each fault to whoever can mend it', async () => {
     let reviews = 0; const fixes: string[][] = [];
     const { team } = crew((c) => {

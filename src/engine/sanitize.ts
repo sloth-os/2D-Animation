@@ -135,7 +135,7 @@ const clip = (v: unknown): AudioClip => {
   const o = obj(v);
   return {
     id: str(o.id, '', 64) || uid('aud'), name: str(o.name, 'Sound', 200), track: one(o.track, ['dialogue', 'music', 'sfx'] as const, 'sfx'), sceneId: typeof o.sceneId === 'string' ? o.sceneId : null,
-    start: int(o.start, 0), duration: int(o.duration, 24, 1), offset: num(o.offset, 0, 0, 1e5), volume: num(o.volume, 1, 0, 4), fadeIn: int(o.fadeIn, 0), fadeOut: int(o.fadeOut, 0), loop: bool(o.loop, false),
+    start: int(o.start, 0), duration: int(o.duration, 24, 1), offset: num(o.offset, 0, 0, 1e5), volume: num(o.volume, 1, 0, 12), fadeIn: int(o.fadeIn, 0), fadeOut: int(o.fadeOut, 0), loop: bool(o.loop, false),
     source: source(o.source), text: str(o.text, '', 4000), characterId: typeof o.characterId === 'string' ? o.characterId : null,
     mouth: list(o.mouth, 20000).map(obj).map((m) => ({ t: num(m.t, 0, 0, 1e5), open: num(m.open, 0, 0, 1), round: num(m.round, 0, 0, 1) })).sort((a, b) => a.t - b.t),
   };

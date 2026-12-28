@@ -127,6 +127,7 @@ export function setMotion(l: Layer | Draft<Layer>, a: any, fps: number) {
 /** Common placing for every "add something to a scene" tool. */
 const lit = (cues: { at: number; on: boolean }[], def: PropDef | null, fps: number) => (def?.light ? cues.map((q) => ({ frame: Math.round(q.at * fps), on: q.on })).sort((x, y) => x.frame - y.frame) : fail(`${def?.label ?? 'This'} gives no light. A lantern, a street lamp, a campfire and a lighthouse do.`));
 const OPEN = 'Only sea, ground, hills, beach and desert take top.';
+const MAX_VOLUME = 12;
 export function insert(store: Store, sceneId: string, layer: Layer, a: any, label: string): ToolResult {
   const project = store.project, scene = project.scenes.find((s) => s.id === sceneId)!, t = layer.transform;
   layer.name = freeName(scene, a.name || layer.name);
@@ -301,8 +302,16 @@ export const filmTools: Tool[] = [
     name: 'place_character', title: 'Put a character in a scene', description: 'Put a cast member into a scene. x, y is the ground between the feet; an adult is about 400 px tall at scale 1.',
     parameters: S.obj({ scene: SCENE, character: S.str('Name or id'), ...PLACE, facing: S.one(['left', 'right']), action: S.one(ACTIONS), expression: S.one(EXPRESSIONS) }, ['scene', 'character']),
     run: (a, { store }) => {
-      const p = store.project, s = findScene(p, a.scene), c = findCharacter(p, a.character);
-      return insert(store, s.id, newLayer(c.name, { type: 'character', characterId: c.id, facing: a.facing ?? 'right', actions: [{ frame: 0, action: a.action ?? 'idle' }], expressions: [{ frame: 0, expression: a.expression ?? 'neutral' }] }, a.x ?? p.width / 2, a.y ?? p.height * 0.88), a, `Place ${c.name}`);
+      const p = store.project, s = findScene(p, a.scene), c = findCharacter(p, a.character), notes: string[] = [];
+      // On a chair and in a boat there is one right place, so the studio finds it.
+      if (c.look.species === 'person') {
+        const x = a.x ?? p.width / 2, things = s.layers.flatMap((l) => (l.content.type === 'prop' && l.visible ? [{ l, kind: l.content.kind, x: sample(l.transform.x, l.start), y: sample(l.transform.y, l.start), k: Math.abs(sample(l.transform.scaleY, l.start)), w: l.content.width, h: l.content.height }] : []));
+        const chair = a.action === 'sit' ? things.find((t) => t.kind === 'chair' && Math.abs(t.x - x) < 120 * t.k) : undefined, boat = things.find((t) => t.kind === 'open_boat' && Math.abs(t.x - x) < t.w * t.k * 0.4);
+        if (chair) { a = { ...a, x: chair.x, y: Math.round(chair.y + (chair.h * chair.k) / 2) }; notes.push(`${c.name} sits on "${chair.l.name}": x ${a.x}, y ${a.y}.`); }
+        else if (boat && !a.behind) { a = { ...a, y: Math.round(boat.y + 40 * boat.k), behind: boat.l.id }; notes.push(`${c.name} stands in "${boat.l.name}", behind its side: y ${a.y}.`); }
+      }
+      const done = insert(store, s.id, newLayer(c.name, { type: 'character', characterId: c.id, facing: a.facing ?? 'right', actions: [{ frame: 0, action: a.action ?? 'idle' }], expressions: [{ frame: 0, expression: a.expression ?? 'neutral' }] }, a.x ?? p.width / 2, a.y ?? p.height * 0.88), a, `Place ${c.name}`);
+      return notes.length ? json({ ...JSON.parse(done.text), placed: notes.join(' ') }) : done;
     },
   }),
   tool({
@@ -346,6 +355,7 @@ export const filmTools: Tool[] = [
     parameters: S.obj({ scene: SCENE, kind: S.one(Object.keys(PROPS)), ...PLACE, width: S.num(undefined, 1, 20000), height: S.num(undefined, 1, 20000), colors: S.list(S.color(), 'Colours for the parts in list_library order; "" keeps the default'), top: S.num('For sea, ground, hills, beach and desert: how many pixels from the top of the picture their upper edge lies. They fill everything below it'), light: S.list(S.obj({ at: AT, on: S.bool() }, ['at', 'on']), 'For a lantern, lamp, campfire or lighthouse: when its light goes on and out. One that is out from the start and lit at 6 s: [{"at":0,"on":false},{"at":6,"on":true}]'), speed: S.num('How fast it moves by itself, 0 is still', 0, 20), seed: S.int('Another number gives another arrangement', 0) }, ['scene', 'kind']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), def = PROPS[a.kind], full = def.size[0] >= 1600;
+      if (def.parts[0] === 'paper' && !a.behind && s.layers.some((l) => l.content.type === 'prop' && ['scenery', 'object'].includes(PROPS[l.content.kind]?.group))) fail(`${a.kind} is a paper background for motion graphics: it would cover the scenery that is here already. It is no light. A lighthouse, a lamp, a lantern and a campfire shine by themselves, with light.`);
       // A strip of sea or ground still goes from side to side. Scenery is a quarter larger than the picture, so a moving camera does not find its edge.
       const cover = Math.max(p.width / def.size[0], p.height / def.size[1]) * 1.25, [w, h] = full ? [def.size[0] * cover, def.size[1] * cover] : def.size, k = a.width ? a.width / w : a.height && !full ? a.height / h : 1;
       const laid = a.top == null ? null : edgeAt(a.kind, a.top, p) ?? fail(`${def.label} fills its whole box, so it has no top. ${OPEN}`);
@@ -528,7 +538,7 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'add_sound', title: 'Add a sound effect or music', description: 'Add an offline sound effect or music mood (see list_library), or a sound from the film’s material. Leave scene out to lay music under the whole film.',
-    parameters: S.obj({ scene: S.ref('Scene id, name or number. Leave out for the whole film'), effect: S.one(Object.keys(SFX)), music: S.one(Object.keys(MOODS)), asset: S.str('Asset id of a recorded or generated sound'), track: S.one(['sfx', 'music'], 'For an asset. Music steps back while someone speaks'), character: S.str('Whose mouth makes the sound, such as a rooster crowing. Their mouth moves with it'), at: S.num('Seconds from the start of the scene, or of the film without a scene', 0), seconds: S.num(undefined, 0.05, 7200), volume: S.num('1 is full. Music sounds right at about 0.4, wind and waves at 0.2 to 0.4, effects at 0.4 to 0.8', 0, 4), loop: S.bool(), fade_in: S.num('Seconds', 0), fade_out: S.num('Seconds', 0), seed: S.int(undefined, 0) }),
+    parameters: S.obj({ scene: S.ref('Scene id, name or number. Leave out for the whole film'), effect: S.one(Object.keys(SFX)), music: S.one(Object.keys(MOODS)), asset: S.str('Asset id of a recorded or generated sound'), track: S.one(['sfx', 'music'], 'For an asset. Music steps back while someone speaks'), character: S.str('Whose mouth makes the sound, such as a rooster crowing. Their mouth moves with it'), at: S.num('Seconds from the start of the scene, or of the film without a scene', 0), seconds: S.num(undefined, 0.05, 7200), volume: S.num('1 is full. Music sounds right at about 0.4, wind and waves at 0.2 to 0.4, effects at 0.4 to 0.8', 0, 12), loop: S.bool(), fade_in: S.num('Seconds', 0), fade_out: S.num('Seconds', 0), seed: S.int(undefined, 0) }),
     run: (a, { store }) => {
       const p = store.project, s = a.scene != null ? findScene(p, a.scene) : null, given = [a.effect, a.music, a.asset].filter(Boolean).length, at = Math.round((a.at ?? 0) * p.fps);
       if (given !== 1) fail('Give exactly one of effect, music or asset.');
@@ -549,7 +559,7 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'update_sound', title: 'Change a sound', description: 'Change when a line, effect or piece of music plays, how loud and how long, or what a line says.', parameters: S.obj({ sound: S.str('Sound id'), at: S.num(undefined, 0), seconds: S.num(undefined, 0.05), volume: S.num(undefined, 0, 4), loop: S.bool(), fade_in: S.num(undefined, 0), fade_out: S.num(undefined, 0), text: S.str() }, ['sound']),
+    name: 'update_sound', title: 'Change a sound', description: 'Change when a line, effect or piece of music plays, how loud and how long, or what a line says.', parameters: S.obj({ sound: S.str('Sound id'), at: S.num(undefined, 0), seconds: S.num(undefined, 0.05), volume: S.num(undefined, 0, 12), loop: S.bool(), fade_in: S.num(undefined, 0), fade_out: S.num(undefined, 0), text: S.str() }, ['sound']),
     run: (a, { store }) => {
       const p = store.project, clip = p.audio.find((c) => c.id === a.sound) ?? fail(`There is no sound "${a.sound}".`);
       if (a.text != null && clip.source.type !== 'silent') fail('This line is already voiced, so its words cannot change. Delete it and add a new line.');
@@ -564,28 +574,29 @@ export const filmTools: Tool[] = [
     },
   }),
   tool({
-    name: 'level_sound', title: 'Level the sound', description: 'Measure how loud the whole film is and turn all its sounds up or down together, so that the balance between them stays. Before that it turns down what drowns a spoken line. It aims at a loudness for online players, and leaves room at the loudest moment. Do this last, once.',
+    name: 'level_sound', title: 'Level the sound', description: 'Measure how loud the whole film is and turn all its sounds up or down together, so that the balance between them stays. Before that it turns down what drowns a spoken line. It aims at a loudness for online players, and the mix holds the loudest moments down by itself. Do this last, once.',
     parameters: S.obj({ loudness: S.num('LUFS. -14 suits online players and is the default, -23 television', -40, -8) }),
     run: async (a, { store, mix }) => {
       const p = store.project; if (!mix) return fail('The sound cannot be measured here.'); const want = a.loudness ?? -14, round = (v: number) => Math.round(v * 10) / 10;
       const hear = async () => { const pcm = await mix(); if (!pcm) return null; let top = 0, at = 0; for (const c of pcm.channels) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > top) { top = v; at = i / pcm.sampleRate; } } return { loud: loudness(pcm), peak: truePeak(pcm), at: round(at) }; };
       const was = await hear(); if (!was || !Number.isFinite(was.loud) || was.loud < -65) return fail('Nothing can be heard in this film yet.');
-      // Every word has to be understood: what else sounds in a scene stays 9 dB under the voices there.
+      // Every word has to be understood: what else sounds during a line stays 9 dB under it.
       const words = await mix({ ...p, audio: p.audio.filter((c) => c.track === 'dialogue') }), rest = words && await mix({ ...p, audio: p.audio.map((c) => (c.track === 'dialogue' ? { ...c, volume: 0 } : c)) }), cleared: string[] = [];
+      const first = spans(p), start = (c: (typeof p.audio)[number]) => ((c.sceneId ? first[p.scenes.findIndex((x) => x.id === c.sceneId)]?.start ?? 0 : 0) + c.start) / p.fps, down = new Map<string, number>();
       if (words && rest) {
-        const first = spans(p), power = (m: Pcm, a: number, b: number) => { let e = 1e-9; for (const c of m.channels) for (let i = Math.max(0, Math.floor(a * m.sampleRate)); i < Math.min(c.length, b * m.sampleRate); i++) e += c[i] * c[i]; return e; }, down = new Map<string, number>();
-        for (const c of p.audio) if (c.track === 'dialogue' && c.source.type !== 'silent' && c.sceneId) {
-          const s = (first[p.scenes.findIndex((x) => x.id === c.sceneId)].start + c.start) / p.fps, e = s + c.duration / p.fps, over = 10 * Math.log10(power(words, s, e) / power(rest, s, e));
-          if (over < 8.5) { down.set(c.sceneId, Math.min(down.get(c.sceneId) ?? 1, 10 ** (Math.max(-18, over - 9) / 20))); cleared.push(c.text.slice(0, 40)); }
+        const power = (m: Pcm, a: number, b: number) => { let e = 1e-9; for (const c of m.channels) for (let i = Math.max(0, Math.floor(a * m.sampleRate)); i < Math.min(c.length, b * m.sampleRate); i++) e += c[i] * c[i]; return e; };
+        for (const c of p.audio) if (c.track === 'dialogue' && c.source.type !== 'silent') {
+          const s = start(c), e = s + c.duration / p.fps, over = 10 * Math.log10(power(words, s, e) / power(rest, s, e)); if (over >= 8.5) continue;
+          cleared.push(c.text.slice(0, 40)); for (const o of p.audio) if (o.track !== 'dialogue' && start(o) < e - 0.1 && start(o) + o.duration / p.fps > s + 0.1) down.set(o.id, Math.min(down.get(o.id) ?? 1, 10 ** (Math.max(-15, over - 9) / 20)));
         }
-        if (down.size) store.update('Make room for the voices', (d) => { for (const c of d.audio) { const k = c.track !== 'dialogue' && c.sceneId ? down.get(c.sceneId) : undefined; if (k) c.volume = Math.round(c.volume * k * 1000) / 1000; } }, 'level');
+        if (down.size) store.update('Make room for the voices', (d) => { for (const c of d.audio) { const k = down.get(c.id); if (k) c.volume = Math.round(c.volume * k * 1000) / 1000; } }, 'level');
       }
-      // The loudest moment stays a decibel under the top, or it would crackle.
-      // The mix gives way at the top, so what is far too loud needs more than one turn.
-      let now = cleared.length ? (await hear())! : was, k = 1; const before = new Map(store.project.audio.map((c) => [c.id, c.volume]));
-      for (let go = 0; go < 4; go++) {
-        const gain = Math.min(want - now.loud, -1.2 - now.peak); if (Math.abs(gain) <= 0.3) break; k *= 10 ** (gain / 20);
-        store.update('Level the sound', (d) => { for (const c of d.audio) c.volume = Math.min(4, Math.round(before.get(c.id)! * k * 1000) / 1000); }, 'level'); now = (await hear())!;
+      // The mix holds its peaks down by itself, so what is turned up a lot grows less loud than it is turned up. It stops where that no longer helps.
+      let now = cleared.length ? (await hear())! : was, k = 1; const before = new Map(store.project.audio.map((c) => [c.id, c.volume])), most = MAX_VOLUME / Math.max(0.01, ...before.values());
+      for (let go = 0; go < 6; go++) {
+        const gain = want - now.loud; if (Math.abs(gain) <= 0.3) break; const next = Math.min(most, k * 10 ** (gain / 20)); if (Math.abs(next / k - 1) < 0.02) break; const had = now, was1 = k; k = next;
+        const set = () => store.update('Level the sound', (d) => { for (const c of d.audio) c.volume = Math.round(before.get(c.id)! * k * 1000) / 1000; }, 'level'); set(); now = (await hear())!;
+        if (gain > 0 && now.loud - had.loud < gain * 0.35) { if (now.loud <= had.loud) { k = was1; set(); now = had; } break; }
       }
       const short = want - now.loud, starts = spans(p), from = (c: (typeof p.audio)[number]) => ((c.sceneId ? starts[p.scenes.findIndex((s) => s.id === c.sceneId)]?.start ?? 0 : 0) + c.start) / p.fps;
       const loud = p.audio.filter((c) => c.source.type !== 'silent' && from(c) <= now.at + 0.05 && from(c) + c.duration / p.fps >= now.at).sort((x, y) => from(y) - from(x))[0];
