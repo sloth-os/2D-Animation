@@ -40,6 +40,16 @@ jobs:
           docker run -d --name mm-gateway -p 127.0.0.1:8000:8000 -v "$PWD/films:/films:ro" -e GATEWAY_API_KEY -e MINIMAX_TTS_API_KEY -e MINIMAX_TTS_BASE_URL -e MINIMAX_TTS_MODEL mm-gateway python /films/gateway.py > /dev/null
           for i in $(seq 60); do if curl -fs http://localhost:8000/health; then exit 0; fi; sleep 1; done
           echo "mm-gateway did not start"; docker logs --tail 40 mm-gateway; exit 1
+      # A word costs almost nothing, and a silent voice service is noticed before the model is paid.
+      - name: Try the voices
+        if: inputs.voices
+        run: |
+          said=$(curl -s -X POST http://localhost:8000/v1/audio -H "Authorization: Bearer $MM_GATEWAY_KEY" -H 'content-type: application/json' -d '{"input":"Hello there.","voice":"gentle_man"}')
+          for i in $(seq 30); do
+            case "$(jq -r '.status // "refused"' <<< "$said")" in completed|succeeded) echo "The voices speak."; exit 0;; failed|refused|cancelled) break;; esac
+            sleep 1; said=$(curl -s "http://localhost:8000/v1/audio/$(jq -r .id <<< "$said")" -H "Authorization: Bearer $MM_GATEWAY_KEY")
+          done
+          echo "The voices do not speak:"; jq -c 'del(.data, .output)' <<< "$said" | head -c 800; docker logs --tail 60 mm-gateway; exit 1
       - name: Make the film
         env:
           LLM_API_KEY: ${{ secrets.VISION_MODEL_API_KEY }}
