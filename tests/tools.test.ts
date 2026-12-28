@@ -140,3 +140,14 @@ it('lets a sound come from a mouth', async () => {
   const who = store.project.characters[0].id, at = (t: number) => mouthAt(store.project, 0, who, Math.round(t * store.project.fps));
   expect(at(0.5)).toBeNull(); expect(Math.max(...[1.6, 1.9, 2.2, 2.6].map((t) => at(t)!.open))).toBeGreaterThan(0.4);
 });
+it('names what a painted night, a short walk and a long stillness get wrong', async () => {
+  const { ok, store } = host(); await ok('add_character', { name: 'Pim', species: 'robot', build: 'child' }); await ok('update_scene', { scene: 1, seconds: 14 });
+  await ok('add_prop', { scene: 1, kind: 'floor_lamp', name: 'Lamp', x: 900, y: 505, light: [{ at: 0, on: true }, { at: 5, on: false }] }); await ok('add_prop', { scene: 1, kind: 'chair', name: 'Chair', x: 300, y: 540 });
+  await ok('place_character', { scene: 1, character: 'Pim', x: 300, y: 600 }); const says = () => checkFilm(store.project).map((i) => i.text).join('\n');
+  expect(says()).toMatch(/"Pim" stands inside "Chair"/); expect(says()).toMatch(/Nothing happens from 5\.0s to the end/); await ok('update_scene', { scene: 1, seconds: 10 }); expect(says()).not.toMatch(/Nothing happens/);
+  await ok('add_shape', { scene: 1, shape: 'rect', name: 'Night', x: 640, y: 360, width: 1400, height: 800, fill: '#3a4a86' }); await ok('animate', { scene: 1, layer: 'Night', keys: [{ at: 0, opacity: 0 }, { at: 5, opacity: 0.9 }] }); expect(says()).toMatch(/"Night" makes the picture dark long before "Lamp" goes out at 5\.0s/);
+  await ok('animate', { scene: 1, layer: 'Night', keys: [{ at: 0, opacity: 0 }, { at: 4.95, opacity: 0 }, { at: 5.05, opacity: 0.9 }] }); expect(says()).not.toMatch(/makes the picture dark/);
+  await ok('direct_character', { scene: 1, character: 'Pim', cues: [{ at: 0, action: 'walk', move_to_x: 500, move_seconds: 1 }, { at: 5, action: 'idle' }] }); expect(says()).toMatch(/"Pim" walks on the spot from 1\.\ds/);
+  await ok('direct_character', { scene: 1, character: 'Pim', cues: [{ at: 0, action: 'walk', move_to_x: 700, move_seconds: 5 }, { at: 5, action: 'idle' }] }); expect(says()).not.toMatch(/on the spot/);
+  await ok('add_prop', { scene: 1, kind: 'lantern', name: 'Lantern', x: 600, y: 500, scale: 1.2 }); await ok('hold_object', { scene: 1, layer: 'Lantern', cues: [{ at: 0, by: 'Pim', way: 'low', takes: 0 }] }); expect(says()).toMatch(/"Lantern" reaches \d+ px below the feet of "Pim"/); await ok('update_layer', { scene: 1, layer: 'Lantern', scale: 0.35 }); expect(says()).not.toMatch(/below the feet/);
+});

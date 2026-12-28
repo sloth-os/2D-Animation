@@ -38,6 +38,8 @@ export function pastTheSet(project: Project, scene: Scene): string | null {
 }
 
 /** What a careful assistant editor would point out before the film is exported. */
+/** The moments at which a value has become another one. */
+const changes = (v: { keys: { frame: number; value: number }[] }) => v.keys.flatMap((k, i) => (i && Math.abs(k.value - v.keys[i - 1].value) > 1e-3 ? [k.frame] : []));
 export function checkFilm(project: Project): Issue[] {
   const out: Issue[] = [], fps = project.fps, at = (f: number) => `${(f / fps).toFixed(1)}s`;
   const all = spans(project), has = new Set(project.assets.map((a) => a.id));
@@ -90,9 +92,25 @@ export function checkFilm(project: Project): Issue[] {
         const feet = Math.max(...scene.layers.flatMap((o) => (o.content.type === 'character' && o.visible && Math.abs(o.depth) < 0.3 ? [sample(o.transform.y, Math.max(o.start, scene.duration >> 1))] : []))), end = Math.min(l.end ?? scene.duration, scene.duration);
         for (let n = l.start; n < end && Number.isFinite(feet); n += Math.max(1, Math.round(fps / 2))) {
           if (!isShown(l, n) || sample(l.transform.opacity, n) < 0.3 || (l.held && holderOf(scene, l, n))) continue; const q = layerCorners(project, scene, l, n, true)!, xs = q.map((v) => v[0]), foot = Math.max(...q.map((v) => v[1])), mid = (Math.min(...xs) + Math.max(...xs)) / 2; if (foot > feet - 95) break;
-          const lies = scene.layers.some((o) => { if (o === l || !o.visible || !['prop', 'shape', 'drawing', 'image'].includes(o.content.type) || (o.content.type === 'prop' && ((PROPS[o.content.kind]?.size[0] ?? 0) >= 1600 || ['lamp', 'tree', 'pine', 'balloon', 'cloud'].includes(o.content.kind)))) return false; const b = layerCorners(project, scene, o, n, true); if (!b) return false; const bx = b.map((v) => v[0]), by = b.map((v) => v[1]); return mid > Math.min(...bx) && mid < Math.max(...bx) && Math.min(...by) < foot + 30 && Math.max(...by) > foot + 5; }); if (lies) break;
+          const lies = scene.layers.some((o) => { if (o === l || !o.visible || !['prop', 'shape', 'drawing', 'image'].includes(o.content.type) || (o.content.type === 'prop' && ((PROPS[o.content.kind]?.size[0] ?? 0) >= 1600 || ['lamp', 'floor_lamp', 'tree', 'pine', 'balloon', 'cloud'].includes(o.content.kind)))) return false; const b = layerCorners(project, scene, o, n, true); if (!b) return false; const bx = b.map((v) => v[0]), by = b.map((v) => v[1]); return mid > Math.min(...bx) && mid < Math.max(...bx) && Math.min(...by) < foot + 30 && Math.max(...by) > foot + 5; }); if (lies) break;
           add('note', `"${l.name}" hangs in the air at ${at(n)}. Let somebody hold it, put it on a table or on the floor (its foot at y ${Math.round(feet)}), or take it away.`); break;
         }
+      }
+      // The dark comes with the click of the lamp, not seconds before it.
+      if ((c.type === 'shape' || c.type === 'drawing') && l.transform.opacity.keys.length > 1) {
+        const lamp = scene.layers.find((o) => o.visible && o.content.type === 'prop' && o.content.light?.some((k) => !k.on && k.frame > fps)), off = lamp && lamp.start + (lamp.content as { light: { frame: number; on: boolean }[] }).light.find((k) => !k.on && k.frame > fps)!.frame, q = off && layerCorners(project, scene, l, off, true), o = l.transform.opacity;
+        if (lamp && off && q && Math.min(...q.map((v) => v[0])) < 10 && Math.max(...q.map((v) => v[0])) > project.width - 10 && sample(o, off + 2) - sample(o, l.start) > 0.3 && sample(o, Math.max(l.start, off - Math.round(fps * 0.4))) - sample(o, l.start) > 0.2) add('note', `"${l.name}" makes the picture dark long before "${lamp.name}" goes out at ${at(off)}. Keep its opacity at ${sample(o, l.start).toFixed(1)} until ${at(off - 1)}, and at ${sample(o, off + 2).toFixed(1)} from ${at(off + 2)} on.`);
+      }
+      // What hangs from a hand does not go through the floor.
+      if (l.held?.keys.length && c.type === 'prop') for (const k of l.held.keys) {
+        const n = Math.min(scene.duration - 1, k.frame + Math.round(fps / 2)), by = scene.layers.find((o) => o.id === k.by), q = by && layerCorners(project, scene, l, n, true), feet = by && sample(by.transform.y, n); if (!q || !feet || by.content.type !== 'character') continue;
+        const low = Math.max(...q.map((v) => v[1])) - feet, tall = Math.max(...q.map((v) => v[1])) - Math.min(...q.map((v) => v[1])); if (low > 25) { add('note', `"${l.name}" reaches ${Math.round(low)} px below the feet of "${by.name}" at ${at(n)}, into the floor. Make it about ${Math.round(Math.max(0.3, (tall - low - 15) / tall) * 100)}% of its size now, or hold it with way front.`); break; }
+      }
+      // Legs that walk while the place stands still.
+      if (c.type === 'character') for (const [i, a] of c.actions.entries()) {
+        if (a.action !== 'walk' && a.action !== 'run') continue; const from = l.start + a.frame, to = Math.min(scene.duration, l.end ?? scene.duration, c.actions[i + 1] ? l.start + c.actions[i + 1].frame : Infinity), quick = (n: number) => Math.abs(sample(l.transform.x, n + 4) - sample(l.transform.x, n)) + Math.abs(sample(l.transform.y, n + 4) - sample(l.transform.y, n)) + scene.layers.reduce((v, o) => Math.max(v, o !== l && ['prop', 'image', 'video', 'drawing'].includes(o.content.type) && !o.held?.keys.length ? Math.abs(sample(o.transform.x, n + 4) - sample(o.transform.x, n)) : 0), 0);
+        let still = 0, begun = from; for (let n = from; n + 4 < to; n += 4) { if (quick(n) >= 1.5) { still = 0; begun = n + 4; } else still += 4; if (still > fps * 1.2) break; }
+        if (still > fps * 1.2) { add('note', `"${l.name}" walks on the spot from ${at(begun)} on. Let the way last as long as the steps: move_to_x further on, with move_seconds ${((to - from) / fps).toFixed(1)}, or let the figure stand.`); break; }
       }
       // A lamp has a glow and a beam of its own. A second one, drawn beside it, never turns with it.
       if ((c.type === 'drawing' || c.type === 'shape') && /\b(beam|beams|ray|rays|glow|light|lamplight)\b/i.test(l.name.replaceAll('_', ' '))) {
@@ -126,6 +144,8 @@ export function checkFilm(project: Project): Issue[] {
       if (near(f(0), (o) => o.content.type === 'prop' && o.content.kind === 'boat', -20)) add('note', `"${l.name}" stands on a sailing boat that is too small for people. Take open_boat, and put the figure behind it.`);
       const begin = f(0), here = { x: sample(l.transform.x, begin), y: sample(l.transform.y, begin) }, things = (kind: string) => scene.layers.flatMap((o, i) => { if (!o.visible || o.content.type !== 'prop' || o.content.kind !== kind) return []; const q = layerCorners(project, scene, o, begin, true)!, xs = q.map((v) => v[0]), ys = q.map((v) => v[1]); return [{ o, i, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), foot: Math.max(...ys) }]; });
       const boat = things('open_boat').find((b) => here.x > b.left && here.x < b.right && here.y > b.top - 20 && here.y < b.foot + 40); const deck = boat && Math.round(boat.top + (boat.foot - boat.top) * 0.69);
+      const now = c.actions.findLast((a) => l.start + a.frame <= begin)?.action ?? 'idle', stool = ['sit', 'kneel', 'lie'].includes(now) ? undefined : things('chair').find((b) => here.x > b.left + 5 && here.x < b.right - 5 && here.y < b.foot - 14 && here.y > b.top + (b.foot - b.top) * 0.4);
+      if (stool) add('note', `"${l.name}" stands inside "${stool.o.name}", with the feet above the floor. Let it sit there (action sit at 0), or stand beside it: x ${Math.round(stool.right + 60)}, y ${Math.round(stool.foot)}.`);
       if (boat && scene.layers.indexOf(l) > boat.i) add('note', `"${l.name}" stands in front of "${boat.o.name}" and not in it. Set behind to "${boat.o.name}" and y to about ${deck}.`);
       else if (boat) for (let n = begin; n < Math.min(l.end ?? scene.duration, scene.duration); n += Math.round(fps / 4)) {
         const y = sample(l.transform.y, n), q = layerCorners(project, scene, boat.o, n, true)!, middle = q.reduce((a, v) => a + v[1], 0) / 4; if (y >= middle + 5) continue;
@@ -137,6 +157,9 @@ export function checkFilm(project: Project): Issue[] {
       if (chair && up && landed && chair.foot - sample(l.transform.y, landed) > 18) add('note', `"${l.name}" gets up at ${at(up.frame)} but stays as high as the seat, above the floor. Give that cue move_to_y ${Math.round(chair.foot)}, with move_seconds 0.3.`);
       if (seat && !near(f(seat.frame), (o) => !(o.content.type === 'prop' && (PROPS[o.content.kind]?.size[0] ?? 0) >= 1600) && o.content.type !== 'character', 40) && !scene.layers.some((o) => ['image', 'video'].includes(o.content.type))) add('note', `"${l.name}" sits on nothing from ${at(seat.frame)} on. Put a chair, a rock or a bed there, or use kneel.`);
     }
+    // A scene that goes on long after its last event.
+    const rest = scene.layers.some((l) => l.visible && l.content.type === 'character') && !scene.layers.some((l) => l.visible && !['character', 'prop', 'image', 'shape', 'text'].includes(l.content.type)) ? Math.max(0, ...scene.layers.flatMap((l) => [l.start, l.end ?? 0, ...Object.values(l.transform).flatMap((v) => changes(v)), ...(l.held?.keys.map((k) => k.frame) ?? []), ...(l.content.type === 'prop' ? l.content.light?.map((k) => l.start + k.frame) ?? [] : []), ...(l.content.type === 'character' ? l.content.actions.map((a) => l.start + a.frame) : [])]), ...(['x', 'y', 'zoom'] as const).flatMap((k) => changes(scene.camera[k])), ...project.audio.filter((a) => a.sceneId === scene.id && a.track !== 'music' && !a.loop).map((a) => a.start + a.duration)) : scene.duration;
+    if (rest > 0 && scene.duration - rest > fps * 6) add('note', `Nothing happens from ${at(rest)} to the end of the scene at ${at(scene.duration)}. Make the scene ${Math.ceil(rest / fps + 2)} seconds long, or give somebody something to do.`);
     // People whose heads cover each other for a while. For an embrace that is meant, so it is only a note.
     const people = scene.layers.flatMap((l) => { const who = l.content.type === 'character' ? project.characters.find((x) => x.id === (l.content as { characterId: string }).characterId) : null; return who && upright(who.look) ? [l] : []; });
     people.forEach((a, i) => { for (const b of people.slice(i + 1)) {
