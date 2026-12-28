@@ -204,6 +204,11 @@ export const PROPS: Record<string, PropDef> = {
     box(ctx, -w * 0.08, h * 0.17, w * 0.17, h * 0.33, 6); fill(ctx, c[2], true); disc(ctx, w * 0.055, h * 0.34, 4); fill(ctx, '#ffd166');
     for (const x of [-0.29, 0.16]) { box(ctx, w * x, h * 0.03, w * 0.14, h * 0.15, 4); fill(ctx, c[3], true); ctx.beginPath(); ctx.moveTo(w * (x + 0.07), h * 0.03); ctx.lineTo(w * (x + 0.07), h * 0.18); line(ctx, 3); }
   }),
+  calendar: def('object', 'Wall calendar', [150, 190], ['paper', 'head', 'marked day'], ['#fffaf0', '#d1495b', '#ffb703'], ({ ctx, w, h, c }) => {
+    box(ctx, -w / 2, -h * 0.42, w, h * 0.9, 8); fill(ctx, c[0], true); ctx.save(); box(ctx, -w / 2, -h * 0.42, w, h * 0.9, 8); ctx.clip(); ctx.fillStyle = c[1]; ctx.fillRect(-w / 2, -h * 0.42, w, h * 0.2); ctx.restore();
+    disc(ctx, w * 0.17, h * 0.17, w * 0.1); ctx.fillStyle = c[2]; ctx.fill(); ctx.fillStyle = LINE; for (let row = 0; row < 4; row++) for (let day = 0; day < 5; day++) { ctx.globalAlpha = 0.7; ctx.fillRect(w * (-0.36 + day * 0.175), h * (-0.13 + row * 0.145), w * 0.075, h * 0.045); } ctx.globalAlpha = 1;
+    box(ctx, -w / 2, -h * 0.42, w, h * 0.9, 8); line(ctx); for (const x of [-0.25, 0.25]) { ctx.beginPath(); ctx.moveTo(w * x, -h * 0.49); ctx.lineTo(w * x, -h * 0.36); line(ctx, 6); }
+  }),
   open_boat: def('object', 'Open boat', [760, 210], ['hull', 'stripe', 'rim'], ['#8a4b32', '#fbf7ef', '#5d3a28'], ({ ctx, w, h, c, t }) => {
     ctx.save(); ctx.translate(0, Math.sin(t * 1.3) * 4);
     const side = (top: number, low: number) => { ctx.beginPath(); ctx.moveTo(-w * 0.47, -h * 0.3 + top); ctx.quadraticCurveTo(0, h * 0.02 + top, w * 0.49, -h * 0.46 + top); ctx.quadraticCurveTo(w * 0.42, h * 0.2, w * 0.3, low); ctx.lineTo(-w * 0.36, low); ctx.quadraticCurveTo(-w * 0.45, h * 0.2, -w * 0.47, -h * 0.3 + top); ctx.closePath(); };
@@ -296,6 +301,7 @@ for (const kind of ['lantern', 'lamp', 'campfire', 'lighthouse']) PROPS[kind].li
 PROPS.lighthouse.note = 'It has its own turning beam and its own glow: draw no second one, and let light say when it shines.';
 PROPS.lantern.note = PROPS.lamp.note = PROPS.campfire.note = 'It glows by itself: draw no glow around it.';
 PROPS.open_boat.note = 'A boat big enough for people, seen from the side, bow to the right. Whoever is in it stands at its x, with y = the boat’s y + 40, and behind it (behind: the boat’s layer), so that its side hides the legs.';
+PROPS.calendar.note = 'It hangs on a wall, at the height of a face.';
 PROPS.boat.note = 'A small sailing boat for far away. People stand in open_boat.';
 PROPS.beams.note = 'A paper background for motion graphics that covers everything behind it. It is no light.';
 /** How far a light is on. Before its first change it was the other way round, and a change takes a third of a second. */

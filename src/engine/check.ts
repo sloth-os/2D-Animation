@@ -2,7 +2,7 @@ import { sample } from './anim.ts';
 import { spans } from './film.ts';
 import { upright } from './animal.ts';
 import { seatHeight } from './character.ts';
-import { canHold, shortArms } from './hold.ts';
+import { canHold, holderOf, shortArms } from './hold.ts';
 import { blockProblem, cueProblem } from './motion/block.ts';
 import { isCued } from './motion/cues.ts';
 import { PROPS } from './props.ts';
@@ -10,6 +10,10 @@ import { isShown, layerCorners, layerMatrix } from './render.ts';
 import { ACTS } from './rig/move.ts';
 import type { Layer, Project, Scene } from './types.ts';
 
+/** Things that need something under them, or a hand. */
+const STANDS = new Set(['book', 'gift', 'mug', 'table', 'chair', 'bed', 'rock', 'campfire', 'candy_cane', 'lantern', 'umbrella', 'fence', 'car']);
+/** Things that a viewer knows again. */
+const SAME = ['gift', 'lantern', 'lighthouse', 'open_boat', 'house', 'castle', 'car', 'umbrella', 'book', 'chair', 'table', 'bed', 'rocket', 'mug', 'calendar'];
 export interface Issue { level: 'problem' | 'note'; scene?: string; text: string }
 
 /** Where in the picture the point lies that a layer stands on. */
@@ -79,6 +83,15 @@ export function checkFilm(project: Project): Issue[] {
     const past = pastTheSet(project, scene); if (past) add('note', past);
     for (const l of scene.layers) {
       const c = l.content; if (!l.visible) continue;
+      // Things lie on something, hang on a wall or are held.
+      if (c.type === 'prop' && STANDS.has(c.kind) && l.depth < 0.9) {
+        const feet = Math.max(...scene.layers.flatMap((o) => (o.content.type === 'character' && o.visible && Math.abs(o.depth) < 0.3 ? [sample(o.transform.y, Math.max(o.start, scene.duration >> 1))] : []))), end = Math.min(l.end ?? scene.duration, scene.duration);
+        for (let n = l.start; n < end && Number.isFinite(feet); n += Math.max(1, Math.round(fps / 2))) {
+          if (!isShown(l, n) || sample(l.transform.opacity, n) < 0.3 || (l.held && holderOf(scene, l, n))) continue; const q = layerCorners(project, scene, l, n, true)!, xs = q.map((v) => v[0]), foot = Math.max(...q.map((v) => v[1])), mid = (Math.min(...xs) + Math.max(...xs)) / 2; if (foot > feet - 95) break;
+          const lies = scene.layers.some((o) => { if (o === l || !o.visible || !['prop', 'shape', 'drawing', 'image'].includes(o.content.type) || (o.content.type === 'prop' && ((PROPS[o.content.kind]?.size[0] ?? 0) >= 1600 || ['lamp', 'tree', 'pine', 'balloon', 'cloud'].includes(o.content.kind)))) return false; const b = layerCorners(project, scene, o, n, true); if (!b) return false; const bx = b.map((v) => v[0]), by = b.map((v) => v[1]); return mid > Math.min(...bx) && mid < Math.max(...bx) && Math.min(...by) < foot + 30 && Math.max(...by) > foot + 5; }); if (lies) break;
+          add('note', `"${l.name}" hangs in the air at ${at(n)}. Let somebody hold it, put it on a table or on the floor (its foot at y ${Math.round(feet)}), or take it away.`); break;
+        }
+      }
       // A lamp has a glow and a beam of its own. A second one, drawn beside it, never turns with it.
       if ((c.type === 'drawing' || c.type === 'shape') && /\b(beam|beams|ray|rays|glow|light|lamplight)\b/i.test(l.name.replaceAll('_', ' '))) {
         const lamp = scene.layers.find((o) => o.visible && o.content.type === 'prop' && PROPS[o.content.kind]?.light && (o.content.kind === 'lighthouse' || layerCorners(project, scene, o, Math.min(l.start, scene.duration - 1), true)!.some((v) => Math.hypot(v[0] - sample(l.transform.x, l.start), v[1] - sample(l.transform.y, l.start)) < 260)));
@@ -135,6 +148,15 @@ export function checkFilm(project: Project): Issue[] {
     for (const prop of ['x', 'y', 'zoom'] as const) if (scene.camera[prop].keys.some((k) => k.frame > scene.duration)) { add('note', 'The camera has keys after the scene ends.'); break; }
   });
   const lines = project.audio.filter((c) => c.track === 'dialogue');
+  // Whoever speaks is seen, or at least about to be.
+  for (const c of lines) { const index = project.scenes.findIndex((s) => s.id === c.sceneId), scene = project.scenes[index], l = c.characterId && scene?.layers.find((o) => o.visible && o.content.type === 'character' && o.content.characterId === c.characterId); if (!l) continue; const n = Math.min(scene.duration - 1, c.start + Math.round(c.duration * 0.3)), q = layerCorners(project, scene, l, n), x = q ? (q[0][0] + q[1][0]) / 2 : 0; if (!isShown(l, n) || x < 0 || x > project.width) out.push({ level: 'note', scene: `${index + 1}. ${scene.name}`, text: `"${l.name}" speaks at ${at(c.start)} from outside the picture. Let the figure be there by then, or let the camera show it.` }); }
+  // The same thing looks the same in every scene.
+  const looks = new Map<string, { scene: number; name: string; colors: string[] }>();
+  project.scenes.forEach((scene, index) => { for (const kind of SAME) {
+    const all = scene.layers.filter((l) => l.visible && l.content.type === 'prop' && l.content.kind === kind); if (!all.length) continue; const c = all[0].content as { colors: string[] }, colors = PROPS[kind].colors.map((v, i) => c.colors[i] || v), was = looks.get(kind);
+    const rgb = (v: string) => /^#[0-9a-f]{6}/i.test(v) ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)) : null, other = was && colors.slice(0, 2).some((v, i) => { const a = rgb(v), b = rgb(was.colors[i]); return a && b && Math.max(...a.map((x, j) => Math.abs(x - b[j]))) > 90; });
+    if (was && other) out.push({ level: 'note', scene: `${index + 1}. ${scene.name}`, text: `"${all[0].name}" has other colours than "${was.name}" in scene ${was.scene}. If it is the same thing, set its colors to ${JSON.stringify(was.colors)}.` }); else looks.set(kind, { scene: index + 1, name: all[0].name, colors });
+  } });
   for (const clip of project.audio) {
     const index = project.scenes.findIndex((s) => s.id === clip.sceneId), scene = index >= 0 ? `${index + 1}. ${project.scenes[index].name}` : undefined;
     if (clip.sceneId && index < 0) out.push({ level: 'problem', text: `Sound "${clip.name}" belongs to a scene that is gone.` });

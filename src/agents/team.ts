@@ -194,11 +194,7 @@ ${TOGETHER}`, tools);
         await this.work(this.specialist('layout'), `Stage ${s.where}. Work only on this scene. Its note: ${s.note}${before.length ? `\nStaged already: ${before.join(', ')}. If this scene is in a place that one of them shows, take its set over with copy_set first, and add or change only what is different now.` : ''}`);
       }
       await each(ids, AT_ONCE, async (id) => { const s = told(id); if (s) await this.work(this.specialist('animator'), `Animate ${s.where}. Work only on this scene. Its note: ${s.note}`); });
-      // What can be measured needs no eye, and costs nothing to find.
-      for (let round = 0; round < 2; round++) {
-        const found = Map.groupBy(checkFilm(film()).filter((i) => i.scene && !/^(Sound|The line|Two lines)/.test(i.text)), (i) => film().scenes[parseInt(i.scene!) - 1]?.id ?? ''), wrong = ids.filter((id) => found.has(id)); if (!wrong.length) break;
-        await each(wrong, AT_ONCE, async (id) => { const s = told(id); if (s) await this.work(this.specialist('animator'), `The studio measured ${s.where} and found faults. Put each right in the way it says, look at that moment, and change nothing else. Leave one alone only when the note asks for just that.\n${found.get(id)!.map((i) => `- ${i.text}`).join('\n')}\nThe note: ${s.note}`); });
-      }
+      await this.mend(ids);
       }
 
       await this.enter(3, b.pause);
@@ -220,9 +216,19 @@ ${TOGETHER}`, tools);
         // One after another within a scene, so that nobody works on a picture that is being changed.
         await each([...Map.groupBy([...jobs], ([key]) => key.slice(key.indexOf(' ') + 1)).values()], AT_ONCE, async (list) => { for (const [key, issues] of list) { const [who] = key.split(' '), scene = key.slice(who.length + 1); await this.work(this.specialist(who as Exclude<RoleId, 'director'>), `Fix these faults in ${scene ? `scene ${scene}` : 'the film'}. Change nothing else.\n${issues.map((i) => `- ${i.problem} Fix: ${i.fix}`).join('\n')}`); } });
       }
+      // A repair can break something else, and nobody looks after the last one.
+      if (kind === 'story') await this.mend(mine().map((q) => q.id), 1);
       this.stage = STAGES.length;
       this.log({ who: 'director', kind: 'stage', text: 'The film is ready to watch', state: 'done' });
     });
+  }
+  /** What can be measured needs no eye, and costs nothing to find: whoever animates puts it right. */
+  private async mend(ids: string[], rounds = 2) {
+    const film = () => this.o.host.store.project;
+    for (let round = 0; round < rounds; round++) {
+      const found = Map.groupBy(checkFilm(film()).filter((i) => i.scene && !/^(Sound|The line|Two lines)/.test(i.text)), (i) => film().scenes[parseInt(i.scene!) - 1]?.id ?? ''), wrong = ids.filter((id) => found.has(id)); if (!wrong.length) return;
+      await each(wrong, AT_ONCE, async (id) => { const s = film().scenes.find((x) => x.id === id); if (s) await this.work(this.specialist('animator'), `The studio measured scene "${s.name}" (id ${id}) and found faults. Put each right in the way it says, look at that moment, and change nothing else. Leave one alone only when the note asks for just that.\n${found.get(id)!.map((i) => `- ${i.text}`).join('\n')}\nThe note: ${s.note}`); });
+    }
   }
   private async enter(stage: number, pause: boolean) {
     if (stage > 0 && pause) {

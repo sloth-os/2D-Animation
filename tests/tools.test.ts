@@ -111,6 +111,13 @@ describe('the tools', () => {
     await ok('direct_character', { scene: 1, character: 'Pim', cues: [{ at: 0, action: 'sit' }, { at: 2, action: 'cheer' }] }); expect(said()).toMatch(/gets up at 2\.0s but stays as high as the seat.*move_to_y 635/);
     await ok('direct_character', { scene: 1, character: 'Pim', cues: [{ at: 0, action: 'sit' }, { at: 2, action: 'cheer', move_to_y: 635, move_seconds: 0.3 }] }); expect(said()).not.toMatch(/gets up/);
   });
+  it('say when a thing hangs in the air, changes its colours, or somebody speaks unseen', async () => {
+    const { ok, store } = host(); await ok('update_scene', { scene: 1, seconds: 4, note: 'x' }); await ok('add_scene', { name: 'Later', seconds: 4 }); await ok('update_scene', { scene: 2, note: 'y' }); await ok('add_character', { name: 'Pim', species: 'robot', build: 'child' }); const said = () => checkFilm(store.project).map((i) => i.text).join(' ');
+    for (const scene of [1, 2]) await ok('place_character', { scene, character: 'Pim', x: 300, y: 634 }); await ok('add_prop', { scene: 1, kind: 'calendar', x: 500, y: 250 }); await ok('add_prop', { scene: 1, kind: 'gift', name: 'Box', x: 700, y: 320, colors: ['#c41e3a', '#ffd700'] }); expect(said()).toMatch(/"Box" hangs in the air/); expect(said()).not.toMatch(/calendar" hangs/);
+    await ok('add_prop', { scene: 1, kind: 'table', x: 700, y: 440 }); expect(said()).not.toMatch(/"Box" hangs/); await ok('hold_object', { scene: 1, layer: 'Box', cues: [{ at: 0, by: 'Pim', hand: 'both', way: 'high', takes: 0 }] }); await ok('delete_layer', { scene: 1, layer: 'Table' }); expect(said()).not.toMatch(/hangs in the air/);
+    await ok('add_prop', { scene: 2, kind: 'gift', x: 700, y: 590 }); expect(said()).toMatch(/other colours than "Box" in scene 1.*#c41e3a/); await ok('update_layer', { scene: 2, layer: 'Gift', colors: ['#c41e3a', '#ffd700'] }); expect(said()).not.toMatch(/other colours/);
+    await ok('add_dialogue', { scene: 2, character: 'Pim', text: 'So today I begin!', at: 1 }); expect(said()).not.toMatch(/outside the picture/); await ok('update_layer', { scene: 2, layer: 'Pim', x: -200 }); expect(said()).toMatch(/speaks at 1\.0s from outside/);
+  });
   it('make a film loud without crackling, whatever peaks in it', async () => {
     const rate = 48000, peaky = { sampleRate: rate, channels: [Float32Array.from({ length: rate * 4 }, (_, i) => (i % 12000 < 200 ? 0.9 : 0.05) * Math.sin(i * 0.06))] }, { h, ok, store } = host(); h.mix = async (film = store.project) => mixdown(film, () => peaky);
     await ok('update_scene', { scene: 1, seconds: 4 }); await ok('add_sound', { scene: 1, effect: 'rain', at: 0, seconds: 4, volume: 0.5 }); store.update('x', (d) => { d.audio[0].source = { type: 'asset', assetId: 'a' }; });
