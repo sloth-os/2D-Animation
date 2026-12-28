@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { allTools } from '../src/tools/registry.ts';
 import { SFX } from '../src/engine/synth.ts';
 import { filmLength } from '../src/engine/film.ts';
-import { mouthAt } from '../src/engine/render.ts';
-import { host } from './help.ts';
+import { mouthAt, renderScene } from '../src/engine/render.ts';
+import { context, host, nothing } from './help.ts';
 
 describe('the tools', () => {
   it('have names, words and closed schemas an agent can use', () => { expect(new Set(allTools.map((t) => t.name)).size).toBe(allTools.length); for (const t of allTools) { expect(t.name).toMatch(/^[a-z_]{3,64}$/); expect(t.description.length, t.name).toBeGreaterThan(15); expect(t.parameters.type).toBe('object'); } });
@@ -28,6 +28,13 @@ describe('the tools', () => {
   it('keep a strip of sea as wide as the picture', async () => {
     const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sea', height: 320, y: 560 }); await ok('add_prop', { scene: 1, kind: 'lantern', height: 95 }); const [sea, lamp] = store.project.scenes[0].layers.map((l) => l.content as { width: number; height: number });
     expect(sea.width).toBeGreaterThanOrEqual(store.project.width); expect(sea.height).toBe(320); expect(lamp.width).toBeCloseTo(55);
+  });
+  it('lay the edge of sea and ground where they are told', async () => {
+    const { ok, run, store } = host(); await ok('add_prop', { scene: 1, kind: 'sea', top: 430 }); await ok('add_prop', { scene: 1, kind: 'ground' }); await ok('update_layer', { scene: 1, layer: 'Ground', top: 200 });
+    const p = store.project, c = context(p.width, p.height), edge = () => { const d = c.getImageData(p.width / 2, 0, 1, p.height).data; for (let y = 0; y < p.height; y++) if (d[y * 4] !== d[0] || d[y * 4 + 1] !== d[1]) return y; return -1; };
+    renderScene(c, p, 0, 0, nothing, {}); expect(Math.abs(edge() - 200)).toBeLessThan(4); const last = c.getImageData(p.width / 2, p.height - 1, 1, 1).data; expect([...last.slice(0, 3)]).toEqual([0x7a, 0xb0, 0x6f]);
+    await ok('delete_layer', { scene: 1, layer: 'Ground' }); c.clearRect(0, 0, p.width, p.height); renderScene(c, store.project, 0, 0, nothing, {}); expect(Math.abs(edge() - 430)).toBeLessThan(16);
+    expect((await run('add_prop', { scene: 1, kind: 'sky', top: 100 })).text).toMatch(/no top/);
   });
   it('take a scene by number, and nulls as not given', async () => { const { ok, store } = host(); await ok('add_prop', { scene: 1, kind: 'sunset', x: null }); await ok('add_prop', { scene: '1', kind: 'sunset' }); expect(store.project.scenes[0].layers).toHaveLength(2); });
 });

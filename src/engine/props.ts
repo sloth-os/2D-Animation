@@ -17,6 +17,8 @@ export interface PropDef {
   /** What each colour paints, in order. */
   parts: string[];
   draw: (d: Draw) => void;
+  /** Scenery that does not fill its box: how far down its upper edge lies, from 0 to 1. */
+  edge?: number;
   /** Its time starts with its layer, not with the scene. */
   own?: boolean;
   /** Where a hand holds it, in parts of its box, and how it turns then. */
@@ -271,6 +273,12 @@ export const PROPS: Record<string, PropDef> = {
 
   ...ACTION,
 };
+for (const [kind, edge] of Object.entries({ sea: 0.6, ground: 0.76, hills: 0.52, beach: 0.5, desert: 0.6 })) PROPS[kind].edge = edge;
+/** Where a piece of open scenery has to lie so that its upper edge is at `top`, and it still reaches the lower edge of the picture. */
+export function edgeAt(kind: string, top: number, picture: { width: number; height: number }): { y: number; width: number; height: number } | null {
+  const def = PROPS[kind], edge = def?.edge; if (!edge) return null; const k = Math.max(picture.width / def.size[0], picture.height / def.size[1]) * 1.25;
+  const height = Math.max(def.size[1] * k, (picture.height * 1.1 - top) / (1 - edge)); return { y: top - (edge - 0.5) * height, width: def.size[0] * k, height };
+}
 
 export function drawProp(ctx: Ctx, kind: string, w: number, h: number, colors: string[], seed: number, t: number, tint: (color: string) => string = (x) => named(undefined, x)) {
   const prop = PROPS[kind];

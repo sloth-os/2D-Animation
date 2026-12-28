@@ -263,6 +263,8 @@ Choose the model in **Settings**. A model on your own computer works offline. It
 LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=your-model npm start
 ```
 
+**Tried with a real model:** from three sentences, Qwen3.8 Max wrote, cast, staged and acted out a scene of 14 seconds with two people and a lantern that changes hands. That took 14 questions, 83 seconds and about $0.22, counted at $2 and $6 for a million tokens in and out. The sound and the review were not reached. Models that take one step per question cost several times more, so the crew is told to take many at once, and gets only the tools that can do something in your film. The workflow “AI crew” and [films/crew.ts](films/crew.ts) repeat this, and stop before a budget.
+
 You can also give the crew tools from other MCP servers, in Settings or with `STUDIO_MCP_SERVERS`.
 
 ## Settings of the server
@@ -284,7 +286,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 225 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 228 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.
