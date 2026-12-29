@@ -1,3 +1,4 @@
+import type { Hand, MachineRules } from '../deliver/rights.ts';
 import type { Brand } from './brand.ts';
 import type { Tongue } from './tongue.ts';
 import type { View } from './view.ts';
@@ -363,6 +364,9 @@ export interface Project {
   sets?: CastSet[];
   /** Things of the prop box that have been drawn for this film. */
   things?: DrawnThing[];
+  /** What a client allows machines to make for this film, and which language models worked on it. */
+  machines?: MachineRules;
+  hands?: Hand[];
   /** The rules of the client's brand, which the film is held against. */
   brand?: Brand;
   /** The film in other languages. */

@@ -1,5 +1,6 @@
 import { deliver } from '../deliver/deliver.ts';
 import { destination, DESTINATIONS, type DestinationId } from '../deliver/destinations.ts';
+import { holdings, machineShare, setRights } from '../deliver/rights.ts';
 import { put, tongueOf, variant } from '../deliver/variants.ts';
 import { brandFaults, brandTheme, mend, type Brand } from '../engine/brand.ts';
 import { uid } from '../engine/defaults.ts';
@@ -90,6 +91,16 @@ export const productionTools: Tool[] = [
     name: 'check_brand', title: 'Check against the brand', description: 'Hold the film against the client’s brand: colours, letters, words, contrast, and the logo. With `mend`, colours and letters that are off are changed to the nearest that is allowed.',
     parameters: S.obj({ mend: S.bool() }),
     run: (a, { store }) => { if (!store.project.brand) fail('This film has no brand yet. set_brand writes down its rules.'); let n = 0; if (a.mend) store.update('Bring it back to the brand', (d) => { n = mend(d as Project); }); return json({ ...(a.mend && { changed: n }), faults: brandFaults(store.project).map((f) => `${f.scene ? `Scene ${f.scene}: ` : ''}${f.text}`) }); },
+  }),
+  tool({
+    name: 'get_rights', title: 'Read rights and use of AI', readOnly: true, description: 'Every piece of material that is seen or heard: where it came from, which model made it, whose it is, and what is still open, such as a missing licence or consent. Also what the client allows machines to make, and a sentence for the end credits.',
+    parameters: S.obj({ open_only: S.bool() }),
+    run: (a, { store }) => { const p = store.project, m = machineShare(p); return json({ credit: m.credit, models: m.models, cost_usd: Math.round(m.cost * 100) / 100, rules: p.machines ?? 'none', material: holdings(p).filter((h) => !a.open_only || h.open.length).map((h) => ({ id: h.asset.id, name: h.asset.name, kind: h.kind, how: h.how, model: h.asset.provenance.model, where: h.where, rights: h.asset.rights, open: h.open })) }); },
+  }),
+  tool({
+    name: 'set_rights', title: 'Write down rights', description: 'Write down whose some material is and how it may be used, exactly as the person or a document says. Never guess a licence or a consent.',
+    parameters: S.obj({ assets: S.list(S.str(), 'Asset ids', 1), owner: S.str(), licence: S.str('Such as CC BY 4.0, bought for this film, or own work'), until: { ...S.str('Last day it may be used, as 2027-06-30'), pattern: '^(\\d{4}-\\d{2}-\\d{2})?$' }, person: S.str('Whose face or voice it is'), consent: S.str('Where their consent is written') }, ['assets']),
+    run: (a, { store }) => { const { assets, ...r } = a; for (const id of assets) if (!store.project.assets.some((x) => x.id === id)) fail(`There is no material "${id}".`); store.update('Write down rights', (d) => { for (const id of assets) setRights(d as Project, id, r); }); return json({ still_open: holdings(store.project).filter((h) => h.open.length).length }); },
   }),
   tool({
     name: 'check_delivery', title: 'Check for a destination', readOnly: true, description: 'Measure the film against what a broadcaster, streaming service, editing room or social platform asks: loudness, peaks, pictures a second, reading speed of captions, missing voices, words left in a textless copy. Makes no files. Do it before the film is delivered, and mend what it says.',

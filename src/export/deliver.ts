@@ -69,7 +69,7 @@ export function deliverHere(p: Project, media: Media, order: Order, folder: Fold
     picture: async (j, progress) => {
       const f = await folder.put(j.name);
       if (j.pictures === 'h264') await f.write(await exportVideo(j.project, media, { kind: 'mp4', height: j.height, sound: j.tracks.length > 0, pcm: j.tracks[0]?.pcm, onProgress: progress, signal: o.signal }));
-      else await prores(j, media, { append: (b) => f.write(b), patch: (at, b) => f.at(at, b) }, progress, o.signal);
+      else await prores(j, media, { append: (b) => f.write(b), patch: (at, b) => f.at(at, b) }, progress, o.signal).then(() => f.write(j.mark));
       await f.close();
     },
   });

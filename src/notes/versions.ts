@@ -4,8 +4,8 @@ import type { Layer, Project, Scene } from '../engine/types.ts';
 /** The film as it was at one moment, kept under a name. Its material is shared with the film. */
 export interface Version { id: string; filmId: string; name: string; note: string; at: string; by: string; project: Project; print: string }
 
-/** The film without what was said about it: notes and approvals do not make another film. */
-const bare = (p: Project) => { const { notes: _n, approvals: _a, job: _j, ...rest } = p; return rest; };
+/** The film without what was said about it: notes, approvals and papers do not make another film. */
+const bare = (p: Project) => { const { notes: _n, approvals: _a, job: _j, hands: _h, machines: _m, ...rest } = p; return { ...rest, assets: rest.assets.map(({ rights: _r, ...a }) => a) }; };
 /** A mark that two films share only when nothing in them differs. */
 export async function print(p: Project): Promise<string> { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(bare(p)))); return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 

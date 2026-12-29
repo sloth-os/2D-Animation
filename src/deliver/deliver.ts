@@ -6,6 +6,7 @@ import { cutOf, soundsOf, toEdl, toOtio, toXml } from './cut.ts';
 import { captionFaults, cues, toImsc, toScc, toSrt, toVtt, type CaptionKindText, type Cue } from './captions.ts';
 import type { CaptionKind, Destination, Pictures } from './destinations.ts';
 import { leaderSeconds, popAt, type Leader } from './leader.ts';
+import { holdings, machineShare, markFor, rightsPage, rightsTable } from './rights.ts';
 import { cueSheet, page, type Check, type DeliveryRecord } from './papers.ts';
 import { master, slowed, stem, stems, toBroadcastWav, withLeader } from './sound.ts';
 import { oneHour, perSecond, rateName, rateOf, toTimecode, type Rate } from './timecode.ts';
@@ -15,6 +16,8 @@ export interface PictureJob {
   name: string; project: Project; /** One scene by itself, with nothing of its neighbours, or the whole film. */ scene?: number; pictures: Pictures; rate: Rate; width: number; height: number;
   /** The number of the file's first picture on the clock. */
   start: number; leader: Leader; slate: { title: string; facts: [string, string][] }; clear: boolean;
+  /** Laid at the end of the file: what machines made, for other machines to read. */
+  mark: Uint8Array;
   /** The sound tracks inside the file, each as long as its pictures. */
   tracks: { name: string; pcm: Pcm }[];
 }
@@ -63,6 +66,7 @@ export async function deliver(p: Project, order: Order, w: Workshop): Promise<De
   check('Pictures a second', to.rate !== 'ntsc' || rate.den === 1001, `${rateName(rate)}${to.rate === 'ntsc' && rate.den === 1 ? '; America takes films of 24, 30 or 60 slowed by a thousandth, and this film has another rate' : ''}`);
   check('Size', Math.min(width, height) >= to.height, `${width} × ${height}`);
 
+  const share = machineShare(p), open = holdings(p).filter((h) => h.open.length); check('Rights', !open.length, open.length ? `${open.length} piece${open.length > 1 ? 's have' : ' has'} something open: ${open.slice(0, 3).map((h) => `${h.asset.name}, ${h.open[0].toLowerCase()}`).join('; ')}` : 'Nothing is open about the material'); check('Use of AI', share.any ? true : null, share.credit);
   if (p.brand) { const off = brandFaults(p.framing?.master ?? p); check('Brand', !off.length, off.length ? `${off.length} thing${off.length > 1 ? 's' : ''} off the brand: ${off.slice(0, 3).map((f) => f.text).join('. ')}` : `Everything keeps to the rules of ${p.brand.name}`); }
   const list = cues(p, to.style), wantCaptions = !out.has('captions') && list.length > 0;
   if (wantCaptions) {
@@ -72,9 +76,9 @@ export async function deliver(p: Project, order: Order, w: Workshop): Promise<De
 
   const facts: [string, string][] = ([['Client', p.job?.client ?? ''], ['Production', p.job?.code ?? ''], ['Version', p.job?.version || 'v1'], ['Language', p.language || 'en'], ['Date', when.toISOString().slice(0, 10)], ['Length', toTimecode(total, rate)], ['Picture', `${width} × ${height}, ${rateName(rate)} progressive, BT.709`], ['Sound', sound ? `Stereo, 48 kHz, 24 bits, ${sound.measured.toFixed(0)} LUFS` : 'None'], ['Captions', to.burnt && list.length ? 'In the picture' : wantCaptions ? 'Beside the film' : 'None']] as [string, string][]).filter(([, v]) => v);
   const parts = out.has('stems') || !to.stems ? [] : stems(p).filter((s) => !out.has(s.id)), size = `${width}x${height}_${rateName(rate).replace('.', '')}`, ending = to.pictures === 'h264' ? 'mp4' : 'mov';
-  const film = async (name: string, project: Project, what: string, kind: string, tracks: PictureJob['tracks']) => {
+  const mark = markFor(p), film = async (name: string, project: Project, what: string, kind: string, tracks: PictureJob['tracks']) => {
     w.signal?.throwIfAborted();
-    await w.picture({ name, project, pictures: to.pictures, rate, width, height, start, leader: to.leader, clear: to.pictures === 'prores4444', slate: { title: p.name, facts: [...facts, ['Copy', kind]] }, tracks }, (n, all) => w.progress?.(what, n, all));
+    await w.picture({ name, project, pictures: to.pictures, rate, width, height, start, leader: to.leader, clear: to.pictures === 'prores4444', mark, slate: { title: p.name, facts: [...facts, ['Copy', kind]] }, tracks }, (n, all) => w.progress?.(what, n, all));
     files.push({ name, what });
   };
   const main = `${base}_${size}_${CODEC[to.pictures]}.${ending}`, mixed = sound ? placed(sound.mix) : null;
@@ -90,7 +94,7 @@ export async function deliver(p: Project, order: Order, w: Workshop): Promise<De
   }
   if (to.cut && !out.has('cut')) {
     const cut = { ...cutOf(p, rate, ending), width, height }, own = { ...p, captions: false }, heard = soundsOf(p), lay = cut.tracks.flatMap((t) => t.sounds).sort((a, b) => a.file < b.file ? -1 : 1);
-    for (const [i, s] of cut.shots.entries()) { w.signal?.throwIfAborted(); await w.picture({ name: s.file, project: own, scene: i, pictures: to.pictures, rate, width, height, start: oneHour(rate), leader: 'none', clear: to.pictures === 'prores4444', slate: { title: s.name, facts: [] }, tracks: [] }, (n, all) => w.progress?.(`Shot ${i + 1} of ${cut.shots.length}`, n, all)); }
+    for (const [i, s] of cut.shots.entries()) { w.signal?.throwIfAborted(); await w.picture({ name: s.file, project: own, scene: i, pictures: to.pictures, rate, width, height, start: oneHour(rate), leader: 'none', clear: to.pictures === 'prores4444', mark, slate: { title: s.name, facts: [] }, tracks: [] }, (n, all) => w.progress?.(`Shot ${i + 1} of ${cut.shots.length}`, n, all)); }
     files.push({ name: 'shots', what: `${cut.shots.length} shots, each in a file of its own, with what a dissolve needs` });
     for (const [i, s] of lay.entries()) { const h = heard[i]; w.signal?.throwIfAborted(); await w.put(s.file, toBroadcastWav(slowed(mixRaw(p, w.sound, h.from, h.to, (c) => c.id === h.clip.id), slow), { title: s.name, start: (oneHour(rate) + s.at) / perSecond(rate), when })); w.progress?.('Writing the sounds', i + 1, lay.length); }
     if (lay.length) files.push({ name: 'sounds', what: `${lay.length} sounds, each in a file of its own, as loud as in the film` });
@@ -100,6 +104,7 @@ export async function deliver(p: Project, order: Order, w: Workshop): Promise<De
   const record: DeliveryRecord = { format: '2d-animation-delivery', version: 1, name: p.name, to: to.name, when: when.toISOString(), seconds, timecode: toTimecode(total, rate), start: toTimecode(start, rate), facts, checks, files };
   if (!out.has('papers')) {
     if (p.audio.some((c) => c.track === 'music')) await put(`papers/${base}_cue-sheet.csv`, cueSheet(p, rate), 'Cue sheet of the music');
+    await put(`papers/${base}_rights-and-AI.html`, rightsPage(p), 'Every piece of material: where it is from, whose it is, and what a machine made'); await put(`papers/${base}_rights-and-AI.csv`, rightsTable(p), 'The same as a table');
     await put(`papers/${base}_delivery.html`, page(record), 'This delivery, to read'); await put(`papers/${base}_delivery.json`, JSON.stringify(record, null, 1), 'This delivery, for programs');
   }
   return record;

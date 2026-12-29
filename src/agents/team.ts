@@ -1,6 +1,7 @@
 import { PROPS } from '../engine/props.ts';
 import { undrawn } from '../engine/things.ts';
 import type { Project } from '../engine/types.ts';
+import { forbidden, noteHand } from '../deliver/rights.ts';
 import { upright } from '../engine/animal.ts';
 import { checkFilm } from '../engine/check.ts';
 import { Agent, type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
@@ -274,11 +275,13 @@ ${TOGETHER}`, tools);
   }
   private async run(label: string, fn: () => Promise<void>) {
     this.busy = true; this.stopper = new AbortController(); this.o.host.store.begin(`Agents: ${label}`); this.o.onChange();
-    try { await fn(); }
+    const was = this.o.host.store.project;
+    try { const no = forbidden(was, 'writing'); if (no) throw new Error(no); await fn(); }
     catch (error) {
       if (this.stopper.signal.aborted || error instanceof Stopped) this.log({ who: 'director', kind: 'stage', text: 'Stopped. Undo takes back everything from this run.', state: 'failed' });
       else if (this.entries.at(-1)?.kind !== 'error') this.log({ who: 'director', kind: 'error', text: error instanceof Error ? error.message : String(error) });
     } finally {
+      if (this.o.host.store.project !== was) this.o.host.store.update('Note who worked on it', (d) => noteHand(d as Project, this.o.brain.model.id, label.length > 60 ? 'Requests to the crew' : label));
       this.o.host.store.end();
       this.entries = this.entries.map((e) => (e.state === 'working' ? { ...e, state: e.kind === 'stage' ? 'done' : 'failed' } : e));
       this.busy = false; this.waiting = null; this.o.onChange();

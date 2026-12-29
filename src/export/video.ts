@@ -1,4 +1,5 @@
 import { filmLength } from '../engine/film.ts';
+import { markFor } from '../deliver/rights.ts';
 import { mixdown } from '../engine/mix.ts';
 import { renderFilm, videosAt } from '../engine/render.ts';
 import type { Pcm, Project } from '../engine/types.ts';
@@ -66,7 +67,7 @@ export async function exportVideo(p: Project, media: Media, o: ExportOptions): P
     }
     await output.finalize();
   } catch (error) { await output.cancel().catch(() => {}); throw error; }
-  return new Blob([target.buffer!], { type: o.kind === 'mp4' ? 'video/mp4' : 'video/webm' });
+  return new Blob(o.kind === 'mp4' ? [target.buffer!, markFor(p)] : [target.buffer!], { type: o.kind === 'mp4' ? 'video/mp4' : 'video/webm' });
 }
 
 /** For browsers without a WebCodecs encoder: play the film once and record it, in real time. */

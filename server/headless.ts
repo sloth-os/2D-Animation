@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, rmSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { newAsset, newProject } from '../src/engine/defaults.ts';
@@ -11,6 +11,7 @@ import { fromWav, mixdown, toWav } from '../src/engine/mix.ts';
 import { renderFilm, renderScene, videosAt, type Resources } from '../src/engine/render.ts';
 import type { Asset, Pcm, Project } from '../src/engine/types.ts';
 import { deliver, type Order, type PictureJob } from '../src/deliver/deliver.ts';
+import { markFor } from '../src/deliver/rights.ts';
 import { variant, variantName } from '../src/deliver/variants.ts';
 import { destination } from '../src/deliver/destinations.ts';
 import { fileName } from '../src/export/name.ts';
@@ -196,7 +197,7 @@ export class Headless implements GatewayHost {
     try {
       await writeFile(wav, toWav(mixdown(p, (id) => this.sounds.get(id) ?? null)));
       const codec = /\.webm$/i.test(out) ? ['-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '30', '-c:a', 'libopus'] : ['-c:v', 'libx264', '-crf', '18', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart'];
-      await this.encode(p, { width: w, height: h, rate: String(p.fps), args: ['-i', wav, ...codec, ...COLOR, '-pix_fmt', 'yuv420p', out], progress, over: marks && ((ctx, f) => burn(ctx, p, f, w, h, marks)) });
+      await this.encode(p, { width: w, height: h, rate: String(p.fps), args: ['-i', wav, ...codec, ...COLOR, '-pix_fmt', 'yuv420p', out], progress, over: marks && ((ctx, f) => burn(ctx, p, f, w, h, marks)) }); if (/\.(mp4|mov|m4v)$/i.test(out)) await appendFile(out, markFor(p));
     } finally { for (const v of this.videos.values()) v.close(); await rm(dir, { recursive: true, force: true }); }
   }
   /** A page to watch the film on and write notes, with the film in it. */
@@ -232,7 +233,7 @@ export class Headless implements GatewayHost {
   /** Everything a destination asks for, in a folder. */
   async deliver(dir: string, order: Order, o: { progress?: (what: string, done: number, total: number) => void; project?: Project } = {}) {
     const put = async (name: string) => { const file = join(dir, name); await mkdir(dirname(file), { recursive: true }); return file; };
-    return deliver(o.project ?? this.store.project, order, { sound: (id) => this.sounds.get(id) ?? null, put: async (name, bytes) => writeFile(await put(name), bytes), picture: async (j, progress) => this.master(await put(j.name), j, progress), progress: o.progress });
+    return deliver(o.project ?? this.store.project, order, { sound: (id) => this.sounds.get(id) ?? null, put: async (name, bytes) => writeFile(await put(name), bytes), picture: async (j, progress) => { const out = await put(j.name); await this.master(out, j, progress); await appendFile(out, j.mark); }, progress: o.progress });
   }
 }
 /** Television's colours, worked out as such and marked as such, so that no player has to guess. */
