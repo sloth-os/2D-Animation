@@ -157,14 +157,15 @@ export class Studio implements GatewayHost {
     for (const f of await this.films().catch(() => [])) if (f.shared && !f.shared.left && !(left && f.id === this.project.id)) await db.delete('films', f.id).catch(() => {}); clearTimeout(this.saver); this.stop(); this.media.clear(); this.store.load(newProject()); clearTimeout(this.saver); this.saveState = 'saved'; await sweepBlobs().catch(() => 0); await this.findCompanion(); this.set({ dialog: null }); }
   /** Tell the studio's record what was made here. */
   did(what: 'export' | 'deliver' | 'copy' | 'pack', text: string) { if (this.house && this.you) this.house.did(what, this.shared ? this.project.id : null, text); }
-  private leaveShared() { clearInterval(this.beat); clearTimeout(this.pusher); if (this.shared) this.house?.let(this.project.id); this.shared = null; this.store.locked = null; }
+  /** `next` is the film that is opened now: its hold was just taken, so it is not let go of. */
+  private leaveShared(next?: string) { clearInterval(this.beat); clearTimeout(this.pusher); if (this.shared && this.project.id !== next) this.house?.let(this.project.id); this.shared = null; this.store.locked = null; }
   private lookOnly(why: string | null) { this.store.locked = why; if (this.shared) this.shared.mine = !why; }
   /** Open a film of the studio's server, and hold it while it is open, unless somebody else does. */
   async openShared(id: string, take = false) {
     const h = this.house!; if (this.shared) await this.pushNow(); const local = await db.get<FilmRecord>('films', id).catch(() => undefined), { meta, film, said } = await h.film(id), may = this.you!.role !== 'viewer', hold = may ? await h.hold(id, take) : { mine: false, by: meta.by }, left = !!local?.shared?.left;
     // Work that never reached the server is not lost: it goes on where it was, or becomes a film of its own.
     if (left && local!.shared!.rev !== meta.rev) { const copy = { ...local!.project, id: uid('prj'), name: `${local!.project.name}, my changes` }; await db.put('films', { ...local!, id: copy.id, name: copy.name, project: copy, shared: undefined } as unknown as FilmRecord); this.note(`${meta.by} changed this film while you were away. What you did is kept as “${copy.name}”.`, 'error'); }
-    this.leaveShared(); await this.open(left && local!.shared!.rev === meta.rev && hold.mine ? local!.project : film, false, () => { this.pushed = left && local!.shared!.rev === meta.rev && hold.mine ? null : this.project; this.shared = { rev: meta.rev, mine: hold.mine, may, by: hold.by ?? '', state: 'saved', why: '' }; });
+    this.leaveShared(id); await this.open(left && local!.shared!.rev === meta.rev && hold.mine ? local!.project : film, false, () => { this.pushed = left && local!.shared!.rev === meta.rev && hold.mine ? null : this.project; this.shared = { rev: meta.rev, mine: hold.mine, may, by: hold.by ?? '', state: 'saved', why: '' }; });
     this.lookOnly(hold.mine ? null : may ? `${hold.by} is working on this film.` : 'You can watch this film and write notes.'); this.beat = setInterval(() => void this.pulse(), 20_000); await this.saveNow(); if (said.notes.length || said.approvals.length) this.hear(said); this.emit();
   }
   async takeOver() { try { await this.openShared(this.project.id, true); this.note('The film is yours to work on now.'); } catch (e) { this.note(e instanceof Error ? e.message : 'That did not work.', 'error'); } }

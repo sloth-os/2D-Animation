@@ -25,8 +25,11 @@ A tool has a name, a schema, a plain error for each mistake, and three marks: wh
 | `src/mcp` | The tab's end of the bridge, WebMCP, and the client for other servers |
 | `src/export` | Video, GIF, frames, sound, subtitles |
 | `src/review` | The review: what is counted, what a model is asked, the report. The same code in the browser, in Node and in the tool |
+| `src/deliver` | Masters, stems, captions, the cut for other programs, slates, the papers, and the record of rights and of what a machine made |
+| `src/notes` | Notes, versions, approvals, the shot list, and the page that a client opens |
+| `src/psd` | Photoshop files, read and written, and how their layers live in a film |
 | `src/ui` | The editor, in Preact |
-| `server` | Static files, MCP, the relays, headless rendering, and the asset folder (`server/dav`) |
+| `server` | Static files, MCP, the relays, headless rendering, the asset folder (`server/dav`), and accounts, shared films, links and the record for a studio with several people (`server/house`) |
 
 ## Choices worth knowing
 
