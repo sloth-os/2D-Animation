@@ -1,6 +1,6 @@
 import { anim } from './anim.ts';
 import type {
-  Asset, AudioClip, Camera, Character, Content, Layer, Look, Project, Scene, Transform,
+  Asset, AudioClip, Camera, Character, Content, Effect, EffectKind, Layer, Look, Project, Scene, Transform,
 } from './types.ts';
 
 let counter = 0;
@@ -77,3 +77,10 @@ export const BLOCKS: { [T in 'number' | 'icon' | 'chart' | 'plot' | 'diagram' | 
   screen: { type: 'screen', device: 'browser', width: 1000, height: 600, source: 'brand: Acme\nnav: Home | Pricing | Docs\ntitle: Welcome back, Ada\nstats: Revenue = $48,200 (+12%) | Orders = 1,204 (+3%) | Refunds = 18\nchart: Orders = 12,18,15,22,27,31,38\nbutton: New report | Share', url: 'app.acme.com', dark: false, follow: true, cues: [] },
 };
 export const newBlock = <T extends keyof typeof BLOCKS>(type: T, extra: Partial<(typeof BLOCKS)[T]> = {}): (typeof BLOCKS)[T] => ({ ...structuredClone(BLOCKS[type]), ...extra });
+
+const FIRST: Record<EffectKind, [amount: number, size: number, color: string, angle: number, soft: number]> = {
+  blur: [1, 12, '', 0, 0], glow: [0.8, 24, '', 0, 0], shade: [0.45, 22, '#2a2140', 135, 4], rim: [0.8, 8, '#fff3d6', -45, 1.5],
+  outline: [1, 6, '#ffffff', 0, 0], tint: [0.4, 0, '#1b2a5a', 0, 0], color: [1, 1, '', 0, 0], wave: [6, 80, '', 0, 1],
+};
+export const newEffect = (kind: EffectKind, extra: Partial<Effect> = {}): Effect => { const [amount, size, color, angle, soft] = FIRST[kind]; return { id: uid('fx'), kind, color, amount: anim(amount), size: anim(size), angle, soft, ...extra }; };
+export const newGroup = (width: number, height: number): Content => ({ type: 'group', width, height });

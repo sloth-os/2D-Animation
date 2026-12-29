@@ -2,9 +2,13 @@ import type { Draft } from 'immer';
 import { removeKey, sample, setKey, setValue } from '../engine/anim.ts';
 import { newClip, newDrawing, newLayer, newScene, uid } from '../engine/defaults.ts';
 import { mouthFromText, speechSeconds } from '../engine/lipsync.ts';
-import { celAt } from '../engine/strokes.ts';
-import type { AudioClip, CameraProp, Layer, Scene, Stroke, TransformProp } from '../engine/types.ts';
+import { cleared, laid, shows, taken, without, type Strip } from '../engine/cels.ts';
+import { erased, strokeAt, within } from '../engine/lines.ts';
+import { pour, poured, under } from '../engine/pour.ts';
+import { celAt, sourceOf, strokesOf, widthOf } from '../engine/strokes.ts';
+import type { AudioClip, CameraProp, Cel, Layer, Scene, Stroke, TransformProp } from '../engine/types.ts';
 import { removeScene } from '../tools/film-tools.ts';
+import { grouped, hang, leave } from '../engine/belong.ts';
 
 import { allTools, runTool } from '../tools/registry.ts';
 import { studio } from './common.tsx';
@@ -38,8 +42,9 @@ export function deleteScene(id: string) {
 }
 export function moveScene(id: string, to: number) { studio.store.update('Move scene', (d) => { const i = d.scenes.findIndex((s) => s.id === id); if (i >= 0) d.scenes.splice(Math.max(0, Math.min(to, d.scenes.length - 1)), 0, d.scenes.splice(i, 1)[0]); }); }
 export function deleteSelected() {
-  const { layerId, clipId } = studio.ui;
-  if (layerId) { const l = studio.layer!; if (l.locked) { studio.note(`"${l.name}" is locked.`); return; } editScene(`Delete ${l.name}`, (s) => { s.layers = s.layers.filter((x) => x.id !== layerId); }); }
+  const { layerId, clipId } = studio.ui; if (deletePicked()) return;
+  if (studio.ui.sel && studio.ui.sel.layer === layerId) { const { from, to } = studio.ui.sel; editCels('Clear frames', (c, v) => cleared(c, from, to, v.end)); return; }
+  if (layerId) { const l = studio.layer!; if (l.locked) { studio.note(`"${l.name}" is locked.`); return; } editScene(`Delete ${l.name}`, (s) => { leave(studio.project, studio.scene, s, layerId, studio.ui.frame); }); }
   else if (clipId) studio.store.update('Delete sound', (d) => { d.audio = d.audio.filter((c) => c.id !== clipId); });
 }
 export function duplicateLayer() {
@@ -48,6 +53,10 @@ export function duplicateLayer() {
   if (!copy.transform.x.keys.length) copy.transform.x.value += 30;
   editScene(`Copy ${l.name}`, (s) => { s.layers.splice(s.layers.findIndex((x) => x.id === l.id) + 1, 0, copy as Draft<Layer>); }); studio.select(copy.id);
 }
+/** Hangs a layer on another one, or on nothing, without moving it. */
+export function goWith(id: string, to: string | null) { let why: string | null = null; const { project, scene } = studio; editScene('Go along', (s) => { why = hang(project, scene, s, id, to, studio.ui.frame); }); if (why) studio.note(why, 'error'); }
+/** Puts the layers in hand into a group of their own. */
+export function group() { const { layerId, more } = studio.ui, ids = [layerId, ...more].filter((x): x is string => !!x); if (!ids.length) return; let id: string | null = null; const { project, scene } = studio, n = scene.layers.filter((l) => l.content.type === 'group').length + 1; editScene('Group', (s) => { id = grouped(project, scene, s, ids, `Group ${n}`, studio.ui.frame); }); if (id) studio.select(id); }
 export function reorder(id: string, by: number) { editScene('Reorder layers', (s) => { const i = s.layers.findIndex((l) => l.id === id), to = Math.max(0, Math.min(s.layers.length - 1, i + by)); s.layers.splice(to, 0, s.layers.splice(i, 1)[0]); }); }
 
 /** The drawing layer in hand, or a new one. */
@@ -58,24 +67,75 @@ export function drawingLayer(): Layer {
   editScene('Add drawing layer', (s) => { s.layers.push(layer as Draft<Layer>); }); studio.select(layer.id);
   return layer;
 }
+/** The drawing in view: its layer, the cel that is up, the cel whose strokes it shows, and where on the layer the playhead stands. */
+export function inView(layer: Layer | null = studio.layer) {
+  const c = layer?.content; if (!layer || c?.type !== 'drawing') return null; const own = Math.max(0, studio.ui.frame - layer.start), cel = celAt(c.cels, own), source = cel && sourceOf(c.cels, cel);
+  return { layer, cels: c.cels, own, cel, source, strokes: source?.strokes ?? [], end: (layer.end ?? studio.scene.duration) - layer.start };
+}
+export function editCels(label: string, fn: (cels: Cel[], v: NonNullable<ReturnType<typeof inView>>) => Cel[], merge?: string) {
+  const v = inView(); if (!v || v.layer.locked) { if (v) studio.note(`"${v.layer.name}" is locked.`); return; } const next = fn(v.cels, v); if (next === v.cels) return;
+  editLayer(v.layer.id, label, (l) => { if (l.content.type === 'drawing') l.content.cels = next as Draft<Cel[]>; }, merge);
+}
+/** Changes the strokes of the drawing in view. When its lines change, what was poured between them is poured again. */
+export function editStrokes(label: string, fn: (strokes: Stroke[]) => Stroke[], merge?: string, pour = true) {
+  editCels(label, (cels, v) => { if (!v.source) return cels; const next = fn(v.source.strokes); return next === v.source.strokes ? cels : cels.map((c) => (c.id === v.source!.id ? { ...c, strokes: pour ? poured(next) : next, ...(c.role === 'between' && { role: 'breakdown' as const }) } : c)); }, merge);
+}
+/** The strokes in hand, as long as their drawing is the one in view. */
+export function picked(): number[] { const v = inView(), p = studio.ui.picked; return v?.source && p?.cel === v.source.id ? p.list.filter((i) => i < v.strokes.length) : []; }
+export const pick = (list: number[]) => { const v = inView(); studio.set({ picked: v?.source && list.length ? { cel: v.source.id, list: [...new Set(list)].sort((a, b) => a - b) } : null }); };
 export function addStroke(layerId: string, stroke: Stroke) {
-  editLayer(layerId, stroke.tool === 'eraser' ? 'Erase' : 'Draw', (l) => {
-    if (l.content.type !== 'drawing') return;
-    const frame = Math.max(0, studio.ui.frame - l.start), cel = celAt(l.content.cels as never, frame);
-    if (cel) (cel as Draft<typeof cel>).strokes.push(stroke);
-    else { l.content.cels.push({ id: uid('cel'), frame, strokes: [stroke] }); l.content.cels.sort((a, b) => a.frame - b.frame); }
+  const erase = stroke.tool === 'eraser', half = widthOf(stroke) / 2; studio.set({ picked: null });
+  const put = (all: Stroke[]): Stroke[] => {
+    if (!erase || !studio.ui.cuts) return stroke.tool === 'fill' ? under(all, stroke) : [...all, stroke];
+    // Lines are cut, so that they stay clean lines. Paint is rubbed out under them.
+    const r = erased(all, stroke.points, half); return r.paint ? under(r.strokes, stroke) : r.strokes;
+  };
+  editLayer(layerId, erase ? 'Erase' : 'Draw', (l) => {
+    if (l.content.type !== 'drawing') return; const was = studio.scene.layers.find((x) => x.id === layerId)?.content, cels = was?.type === 'drawing' ? was.cels : [], frame = Math.max(0, studio.ui.frame - l.start), up = celAt(cels, frame), cel = up && sourceOf(cels, up);
+    if (cel) { const to = l.content.cels.find((c) => c.id === cel.id)!, next = put(cel.strokes); to.strokes = (stroke.tool === 'fill' ? next : poured(next)) as Draft<Stroke[]>; if (to.role === 'between') to.role = 'breakdown'; }
+    else if (!erase) { l.content.cels.push({ id: uid('cel'), frame, strokes: [stroke] } as Draft<Cel>); l.content.cels.sort((a, b) => a.frame - b.frame); }
   });
 }
 /** Start another drawing at the current frame: empty, or a copy of the one on show. */
 export function newCel(copy: boolean) {
-  const layer = drawingLayer();
+  const layer = drawingLayer(); studio.set({ picked: null });
   editLayer(layer.id, copy ? 'Copy drawing' : 'New drawing', (l) => {
-    if (l.content.type !== 'drawing') return;
-    const frame = Math.max(0, studio.ui.frame - l.start), now = celAt(l.content.cels as never, frame);
-    if (now?.frame === frame) { if (!copy) (now as Draft<typeof now>).strokes = []; return; }
-    l.content.cels.push({ id: uid('cel'), frame, strokes: copy && now ? now.strokes.map((s) => ({ ...s, points: [...s.points] })) : [] }); l.content.cels.sort((a, b) => a.frame - b.frame);
+    if (l.content.type !== 'drawing') return; const was = studio.scene.layers.find((x) => x.id === layer.id)?.content, cels = was?.type === 'drawing' ? was.cels : [];
+    const frame = Math.max(0, studio.ui.frame - l.start), now = celAt(cels, frame), at = l.content.cels.find((c) => c.frame === frame);
+    // Where a drawing is shown again, a new one takes its place there and nowhere else.
+    if (at) { if (at.like) { const strokes = strokesOf(cels, now); delete at.like; at.strokes = (copy ? strokes : []) as Draft<Stroke[]>; } else if (!copy) l.content.cels = without(cels, [at.id]).concat({ id: uid('cel'), frame, strokes: [] }).sort((a, b) => a.frame - b.frame) as Draft<Cel[]>; return; }
+    l.content.cels.push({ id: uid('cel'), frame, strokes: copy ? strokesOf(cels, now) : [] } as Draft<Cel>); l.content.cels.sort((a, b) => a.frame - b.frame);
   });
 }
+/** To the drawing before or after the one in view. */
+export function step(way: 1 | -1) {
+  const v = inView(); if (!v) { studio.seek(studio.ui.frame + way); return; } const at = way > 0 ? v.cels.find((c) => c.frame > v.own) : [...v.cels].reverse().find((c) => c.frame < v.own); if (at) studio.seek(at.frame + v.layer.start);
+}
+/** Pours the colour in hand into the area at a point of the drawing. */
+export function pourAt(x: number, y: number) {
+  const v = inView(); if (!v?.source) { studio.note('Paint needs lines around it. Draw some first.'); return; } const { color, gap, grain } = studio.ui, lines = v.source.strokes, r = pour(lines, x, y, gap);
+  if (r === 'line') { const hit = strokeAt(lines, x, y, 2); if (hit) editStrokes('Colour a line', (s) => s.map((q, i) => (i === hit.index ? { ...q, color } : q)), undefined, false); return; }
+  if (r === 'open') { const at = strokeAt(lines, x, y, 0); if (at && lines[at.index].tool === 'fill') { editStrokes('Paint', (s) => s.map((q, i) => (i === at.index ? { ...q, color } : q)), undefined, false); return; } studio.note(`Nothing holds the paint here. Close the lines, or let it close gaps wider than ${gap}.`); return; }
+  // Paint that was poured here before gives way.
+  const old = lines.findIndex((s) => s.seed && within(s, x, y)); const paint: Stroke = { tool: 'fill', color, size: 1, points: r.points, seed: [Math.round(x * 10) / 10, Math.round(y * 10) / 10], gap, ...(r.cuts.length && { cuts: r.cuts }), ...(grain && { grain }) };
+  editStrokes('Paint', (s) => under(old >= 0 && pour(lines, ...lines[old].seed!, lines[old].gap ?? gap) !== 'open' && same(lines[old], r.points) ? s.filter((_, i) => i !== old) : s, paint), undefined, false);
+}
+const same = (s: Stroke, points: number[]) => { const box = (p: number[]) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < p.length; i += 3) { a = Math.min(a, p[i]); b = Math.min(b, p[i + 1]); c = Math.max(c, p[i]); d = Math.max(d, p[i + 1]); } return [a, b, c, d]; }, x = box(s.points), y = box(points); return x.every((v, i) => Math.abs(v - y[i]) < 4); };
+
+/** What was copied last: lines of a drawing, a stretch of the sheet, or keys. */
+export let clipboard: { kind: 'lines'; strokes: Stroke[] } | { kind: 'strip'; strip: Strip } | null = null;
+export function copy(cutIt = false) {
+  const { sel } = studio.ui, list = picked(), v = inView();
+  if (studio.ui.tool === 'line' && list.length && v) { clipboard = { kind: 'lines', strokes: list.map((i) => v.strokes[i]) }; if (cutIt) deletePicked(); studio.note(`${list.length} ${list.length === 1 ? 'line' : 'lines'} ${cutIt ? 'cut' : 'copied'}.`); return true; }
+  if (!v) return false; const from = sel && sel.layer === v.layer.id ? sel.from : v.cel ? v.cel.frame : v.own, to = sel && sel.layer === v.layer.id ? sel.to : shows(v.cels, v.end).find((s) => s.cel.id === v.cel?.id)?.to ?? from + 1; clipboard = { kind: 'strip', strip: taken(v.cels, from, to, v.end) };
+  if (cutIt) editCels('Cut drawings', (c) => cleared(c, from, to, v.end)); studio.note(`${clipboard.strip.cels.length} ${clipboard.strip.cels.length === 1 ? 'drawing' : 'drawings'} ${cutIt ? 'cut' : 'copied'}.`); return true;
+}
+export function paste(insert = false) {
+  if (!clipboard) return false;
+  if (clipboard.kind === 'lines') { const { strokes } = clipboard; drawingLayer(); const v = inView(); if (!v?.source) { newCel(false); } const n = inView()?.strokes.length ?? 0; editStrokes('Paste lines', (s) => [...s, ...strokes]); studio.set({ tool: 'line' }); pick(strokes.map((_, i) => n + i)); return true; }
+  const { strip } = clipboard; drawingLayer(); editCels('Paste drawings', (c, v) => laid(c, studio.ui.sel && studio.ui.sel.layer === v.layer.id ? studio.ui.sel.from : v.own, strip, v.end, { insert })); return true;
+}
+export function deletePicked() { const list = new Set(picked()); if (!list.size) return false; editStrokes('Delete lines', (s) => s.filter((_, i) => !list.has(i))); studio.set({ picked: null }); return true; }
 export function addLine(characterId: string | null, text = 'Hello!') {
   const p = studio.project, seconds = speechSeconds(text), who = p.characters.find((c) => c.id === characterId);
   const clip = newClip({ name: `${who?.name ?? 'Narrator'}: ${text.slice(0, 30)}`, track: 'dialogue', sceneId: studio.scene.id, start: studio.ui.frame, duration: Math.round(seconds * p.fps), source: { type: 'silent' }, text, characterId, mouth: mouthFromText(text, seconds) });

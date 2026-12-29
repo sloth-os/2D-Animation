@@ -1,5 +1,5 @@
 import { lerp } from '../anim.ts';
-import type { Content, Project, Scene, Theme } from '../types.ts';
+import type { Content, Pot, Project, Scene, Theme } from '../types.ts';
 
 /** Orders of eight hues that neighbours can be told apart in, also by colour-blind viewers. Checked against each theme's paper. */
 const LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
@@ -66,16 +66,24 @@ export function lookFor(project: Pick<Project, 'theme'>, scene: Pick<Scene, 'bac
   return look;
 }
 
+/** What the colours of a scene stand for: plain ones themselves, @accent and the like the theme's, and @pot_… what is in that pot, in the light of this scene. */
+export type Mix = (color: string) => string;
+const mixers = new WeakMap<object, { theme: Theme | undefined; pots: Pot[] | undefined; light: Scene['light']; mix: Mix }[]>();
+export function mixer(project: Pick<Project, 'theme' | 'pots'>, scene?: Pick<Scene, 'light'>): Mix {
+  const { theme, pots } = project, light = scene?.light, key = light ?? pots ?? theme ?? none, list = mixers.get(key) ?? [], known = list.find((x) => x.theme === theme && x.pots === pots && x.light === light); if (known) return known.mix;
+  const held = new Map(pots?.map((q) => [`@${q.id}`, light?.[q.id] || q.color])), mix: Mix = (color) => (color[0] !== '@' ? color : held.get(color) ?? (color.startsWith('@pot_') ? '#888888' : paint(theme, color)));
+  mixers.set(key, [...list.slice(-6), { theme, pots, light, mix }]); return mix;
+}
 const COLOR_KEYS = ['color', 'fill', 'fill2', 'stroke', 'outline', 'accent'] as const;
-const painted = new WeakMap<object, { theme: Theme | undefined; out: Content }>();
-/** The content with every theme colour looked up. */
-export function themed(content: Content, theme: Theme | undefined): Content {
+const painted = new WeakMap<object, { mix: Mix; out: Content }>();
+/** The content with every theme colour and every pot looked up. */
+export function themed(content: Content, mix: Mix): Content {
   const known = painted.get(content);
-  if (known && known.theme === theme) return known.out;
+  if (known && known.mix === mix) return known.out;
   const c = content as unknown as Record<string, unknown>, change: Record<string, unknown> = {};
-  for (const k of COLOR_KEYS) if (typeof c[k] === 'string' && (c[k] as string)[0] === '@') change[k] = paint(theme, c[k] as string);
-  if (Array.isArray(c.colors) && c.colors.some((x) => typeof x === 'string' && x[0] === '@')) change.colors = c.colors.map((x: string) => paint(theme, x));
+  for (const k of COLOR_KEYS) if (typeof c[k] === 'string' && (c[k] as string)[0] === '@') change[k] = mix(c[k] as string);
+  if (Array.isArray(c.colors) && c.colors.some((x) => typeof x === 'string' && x[0] === '@')) change.colors = c.colors.map((x: string) => mix(x));
   const out = Object.keys(change).length ? ({ ...c, ...change } as unknown as Content) : content;
-  painted.set(content, { theme, out });
+  painted.set(content, { mix, out });
   return out;
 }

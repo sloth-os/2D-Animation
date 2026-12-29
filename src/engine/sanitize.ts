@@ -3,7 +3,7 @@ import { HEADS, type Drawn, type DrawnPart } from './drawn.ts';
 import { CARRIES, HANGS, type Held, type HoldKey } from './hold.ts';
 import { knotCount, type Bend, type Box, type Packed } from './between/bend.ts';
 import { anim, clamp } from './anim.ts';
-import { BLOCKS, DEFAULT_LOOK, newCamera, newProject, newScene, newTransform, uid } from './defaults.ts';
+import { BLOCKS, DEFAULT_LOOK, newCamera, newEffect, newProject, newScene, newTransform, uid } from './defaults.ts';
 import type { Hand, MachineRules } from '../deliver/rights.ts';
 import type { Brand } from './brand.ts';
 import type { Tongue } from './tongue.ts';
@@ -17,8 +17,8 @@ import { RECORDED, type Motion as Copied, type PoseKey } from './rig/move.ts';
 import { boneNamed, BONES } from './rig/parts.ts';
 import type { CastSet, Piece, View } from './rig/set.ts';
 import {
-  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, CHARTS, DEVICES, EASES, EXPRESSIONS, FLOWS, HAIR_STYLES, LANGUAGES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSFORM_PROPS, TRANSITIONS,
-  type Anim, type Approval, type Asset, type AudioClip, type Cel, type Character, type Content, type Cue, type Formula, type Layer, type Motion, type Note, type Project, type Scene,
+  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, CHARTS, DEVICES, EASES, EFFECTS, EXPRESSIONS, FLOWS, GRAINS, HAIR_STYLES, LANGUAGES, LOOPS, MOVES, ROLES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSFORM_PROPS, TRANSITIONS,
+  type Anim, type Approval, type Asset, type AudioClip, type Bender, type Cel, type CelRole, type Character, type Content, type Cue, type Effect, type EffectKind, type Formula, type Grain, type Layer, type Motion, type Note, type Project, type Scene,
   type SoundSource, type Stroke, type Theme,
 } from './types.ts';
 
@@ -31,12 +31,14 @@ const str = (v: unknown, fallback = '', max = 500) => (typeof v === 'string' ? v
 const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
 const one = <T extends string>(v: unknown, options: readonly T[], fallback: T): T => (options.includes(v as T) ? (v as T) : fallback);
 /** Colours reach canvas only, but keep them to plain colour syntax anyway. */
-const color = (v: unknown, fallback: string) => (typeof v === 'string' && (v === '' || /^(#[0-9a-f]{3,8}|@[a-z]{1,8}[1-8]?|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%/a-z]+\))$/i.test(v)) ? v : fallback);
+const color = (v: unknown, fallback: string) => (typeof v === 'string' && (v === '' || /^(#[0-9a-f]{3,8}|@[a-z]{1,8}[1-8]?|@pot_[\w-]{1,40}|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%/a-z]+\))$/i.test(v)) ? v : fallback);
 
+/** The handles of a curve: time runs forward, so x stays between 0 and 1. */
+const bow = (v: unknown): [number, number, number, number] => { const q = list(v, 4); return [num(q[0], 0.42, 0, 1), num(q[1], 0, -10, 10), num(q[2], 0.58, 0, 1), num(q[3], 1, -10, 10)]; };
 function animated(v: unknown, fallback: number): Anim {
   if (typeof v === 'number') return anim(num(v, fallback));
   const o = obj(v), seen = new Map<number, Anim['keys'][number]>();
-  for (const k of list(o.keys).map(obj)) { const frame = int(k.frame, 0); seen.set(frame, { frame, value: num(k.value, fallback), ease: one(k.ease, EASES, 'inOut') }); }
+  for (const k of list(o.keys).map(obj)) { const frame = int(k.frame, 0); seen.set(frame, { frame, value: num(k.value, fallback), ease: one(k.ease, EASES, 'inOut'), ...(k.ease === 'curve' && { curve: bow(k.curve) }), ...(typeof k.out === 'number' && { out: num(k.out, 0) }), ...(typeof k.in === 'number' && { in: num(k.in, 0) }) }); }
   return { value: num(o.value, fallback), keys: [...seen.values()].sort((a, b) => a.frame - b.frame) };
 }
 /** How a drawing comes out of the one before. A net that is not whole is left out, and the drawings just change. */
@@ -51,8 +53,17 @@ const steps = <T>(v: unknown, make: (o: Any, frame: number) => T) => list(v).map
 
 function stroke(v: unknown): Stroke {
   const o = obj(v), points = list(o.points, 60000).map((p) => num(p, 0));
-  return { tool: one(o.tool, ['pencil', 'ink', 'marker', 'eraser', 'fill'] as const, 'ink'), color: color(o.color, '#222222'), size: num(o.size, 6, 0.2, 600), points: points.slice(0, points.length - (points.length % 3)) };
+  const n = Math.floor(points.length / 3), cuts = list(o.cuts, 2000).map((c) => int(c, 0, 0, n)).filter((c, i, all) => c >= 3 && c <= n - 3 && (!i || c > all[i - 1])), seed = Array.isArray(o.seed) && o.seed.length === 2 ? spot(o.seed) : null;
+  return { tool: one(o.tool, ['pencil', 'ink', 'marker', 'eraser', 'fill'] as const, 'ink'), color: color(o.color, '#222222'), size: num(o.size, 6, 0.2, 600), points: points.slice(0, n * 3), ...(GRAINS.includes(o.grain as Grain) && { grain: o.grain as Grain }), ...(o.tool === 'fill' && cuts.length && { cuts }), ...(o.tool === 'fill' && seed && { seed, gap: num(o.gap, 0, 0, 400) }) };
 }
+/** Drawings in their order, one at a frame, and none that shows a drawing that is not there. */
+function cels(v: unknown): Cel[] {
+  const seen = new Map<number, Cel>(), ids = new Set<string>();
+  for (const c of list(v).map(obj)) { const frame = int(c.frame, 0); let id = str(c.id, '', 64) || uid('cel'); if (ids.has(id)) id = uid('cel'); ids.add(id); seen.set(frame, { id, frame, strokes: list(c.strokes).map(stroke), ...(str(c.name, '', 40) && { name: str(c.name, '', 40) }), ...(ROLES.includes(c.role as CelRole) && { role: c.role as CelRole }), ...(str(c.like, '', 64) && { like: str(c.like, '', 64) }), ...(list(c.pairs).length && { pairs: list(c.pairs, 4000).map((q) => list(q)).filter((q) => q.length === 2).map((q): [number, number] => [int(q[0], 0), int(q[1], 0)]) }) }); }
+  const out = [...seen.values()].sort((a, b) => a.frame - b.frame); for (const c of out) if (c.like && !out.some((q) => q.id === c.like && !q.like)) delete c.like; return out;
+}
+const bender = (v: unknown): { bend?: Bender } => { const o = obj(v), way = (x: unknown, n: number) => { const q = list(x, 80).map((y) => num(y, 0, -2e4, 4e4)); return q.length === n || (n < 0 && q.length >= 4 && q.length % 2 === 0) ? q : null; }, rest = way(o.rest, -1); return rest ? { bend: { rest, keys: steps(list(o.keys, 5000), (k, frame) => ({ frame, ease: one(k.ease, EASES, 'inOut'), to: way(k.to, rest.length) ?? rest })) } } : {}; };
+const effects = (v: unknown): { effects?: Effect[] } => { const all = list(v, 24).map(obj).filter((o) => EFFECTS.includes(o.kind as EffectKind)).map((o): Effect => { const d = newEffect(o.kind as EffectKind); return { id: str(o.id, '', 64) || d.id, kind: d.kind, ...(o.off === true && { off: true }), color: color(o.color, d.color), amount: animated(o.amount, d.amount.value), size: animated(o.size, d.size.value), angle: num(o.angle, d.angle, -3600, 3600), soft: num(o.soft, d.soft, 0, 400) }; }); return all.length ? { effects: all } : {}; };
 const cues = (v: unknown): Cue[] => steps(list(v, 400), (o, frame) => ({ frame, do: str(o.do, '', 20), target: str(o.target, '', 400), text: str(o.text, '', 20000) })).filter((c) => c.do);
 const pair = (v: unknown, fallback: [number, number]): [number, number] => (Array.isArray(v) && v.length === 2 ? [num(v[0], fallback[0]), num(v[1], fallback[1])] : fallback);
 const formula = (v: unknown): Formula => {
@@ -79,11 +90,8 @@ function castSet(v: unknown): CastSet | null {
 function content(v: unknown): Content | null {
   const o = obj(v), w = num(o.width, 200, 1, 20000), h = num(o.height, 140, 1, 20000);
   switch (o.type) {
-    case 'drawing': {
-      const seen = new Map<number, Cel>();
-      for (const c of list(o.cels).map(obj)) { const frame = int(c.frame, 0); seen.set(frame, { id: str(c.id, '', 64) || uid('cel'), frame, strokes: list(c.strokes).map(stroke) }); }
-      return { type: 'drawing', cels: [...seen.values()].sort((a, b) => a.frame - b.frame) };
-    }
+    case 'drawing': return { type: 'drawing', cels: cels(o.cels), ...(o.bend ? bender(o.bend) : {}) };
+    case 'group': return { type: 'group', width: w, height: h };
     case 'shape': return { type: 'shape', kind: one(o.kind, SHAPES, 'rect'), width: w, height: h, fill: color(o.fill, '#e76f51'), stroke: color(o.stroke, ''), strokeWidth: num(o.strokeWidth, 0, 0, 400), sides: int(o.sides, 5, 3, 64), radius: num(o.radius, 0, 0, 5000), ...(o.fill2 ? { fill2: color(o.fill2, ''), angle: num(o.angle, 45, -360, 360) } : {}) };
     case 'text': return { type: 'text', text: str(o.text, '', 5000), font: str(o.font, 'rounded', 80), size: num(o.size, 64, 4, 2000), color: color(o.color, '#1d2433'), align: one(o.align, ['left', 'center', 'right'] as const, 'center'), weight: int(o.weight, 700, 100, 900), outline: color(o.outline, ''), effect: one(o.effect, TEXT_EFFECTS, 'none'), width: num(o.width, 0, 0, 20000), ...(o.accent ? { accent: color(o.accent, '') } : {}) };
     case 'image': return { type: 'image', assetId: str(o.assetId, '', 64), width: w, height: h, ...(list(o.poses).length ? { poses: steps(list(o.poses, 2000), (q, frame) => ({ frame, assetId: str(q.assetId, '', 64), width: num(q.width, w, 1, 20000), height: num(q.height, h, 1, 20000), x: num(q.x, 0), y: num(q.y, 0), ...bent(q.bend) })) } : {}) };
@@ -106,6 +114,8 @@ function content(v: unknown): Content | null {
   }
 }
 const motion = (v: unknown): Motion => { const o = obj(v); return { enter: one(o.enter, MOVES, 'none'), enterFrames: int(o.enterFrames, 14, 1, 1e5), exit: one(o.exit, MOVES, 'none'), exitFrames: int(o.exitFrames, 10, 1, 1e5), loop: one(o.loop, LOOPS, 'none') }; };
+/** A pot holds a colour itself, never a pointer to another. */
+const hexed = (v: unknown) => { const c = color(v, '#888888'); return !c || c[0] === '@' ? '#888888' : c; };
 /** Theme colours are mixed and measured, so only #rrggbb will do. */
 const theme = (v: unknown): Theme => {
   const o = obj(v), base = THEMES[str(o.name, '', 40)] ?? THEMES.clean, hex = (x: unknown, fallback: string) => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x : fallback), palette = list(o.palette, 8).map((c) => hex(c, '')).filter(Boolean);
@@ -120,15 +130,22 @@ function layer(v: unknown): Layer | null {
   return {
     id: str(o.id, '', 64) || uid('lay'), name: str(o.name, 'Layer', 120), visible: bool(o.visible, true), locked: bool(o.locked, false),
     start: int(o.start, 0), end: o.end === null || o.end === undefined ? null : int(o.end, 0), depth: num(o.depth, 0, -2, 1), pinned: bool(o.pinned, false),
-    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shutter, 0, 0, 4) ? { shutter: num(o.shutter, 0, 0, 4) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), ...(o.held ? held(o.held) : {}), content: c,
+    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shutter, 0, 0, 4) ? { shutter: num(o.shutter, 0, 0, 4) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), ...(o.held ? held(o.held) : {}), ...(str(o.parent, '', 64) && { parent: str(o.parent, '', 64) }), ...(Array.isArray(o.pivot) && { pivot: spot(o.pivot) }), ...(obj(o.mask).by ? { mask: { by: str(obj(o.mask).by, '', 64), way: one(obj(o.mask).way, ['in', 'out'] as const, 'in') } } : {}), ...effects(o.effects), ...(num(obj(o.boil).by, 0, 0, 60) ? { boil: { by: num(obj(o.boil).by, 0, 0, 60), hold: int(obj(o.boil).hold, 3, 1, 24) } } : {}), content: c,
   };
+}
+/** A layer may only go with, or be cut by, a layer of its own scene, and never with itself by a roundabout way. */
+export function tied(layers: Layer[]): Layer[] {
+  const by = new Map(layers.map((l) => [l.id, l]));
+  for (const l of layers) { if (l.parent && !by.has(l.parent)) delete l.parent; if (l.mask && (l.mask.by === l.id || !by.has(l.mask.by))) delete l.mask; }
+  for (const l of layers) { const seen = new Set([l.id]); for (let q: Layer | undefined = l; q?.parent; q = by.get(q.parent)) { if (seen.has(q.parent)) { delete q.parent; break; } seen.add(q.parent); } }
+  return layers;
 }
 function scene(v: unknown, base: Pick<Project, 'width' | 'height' | 'fps'>): Scene {
   const o = obj(v), t = obj(o.transition), c = obj(o.camera), camera = newCamera(base.width, base.height);
   for (const p of CAMERA_PROPS) camera[p] = animated(c[p], camera[p].value);
   return newScene(base, {
     id: str(o.id, '', 64) || uid('scn'), name: str(o.name, 'Scene', 120), duration: int(o.duration, base.fps * 4, 1, 200000), background: color(o.background, '#f4efe6'), note: str(o.note, '', 4000),
-    transition: { type: one(t.type, TRANSITIONS, 'cut'), frames: int(t.frames, 0, 0, 1000) }, camera, layers: list(o.layers, 500).map(layer).filter((l) => l !== null),
+    transition: { type: one(t.type, TRANSITIONS, 'cut'), frames: int(t.frames, 0, 0, 1000) }, camera, layers: tied(list(o.layers, 500).map(layer).filter((l) => l !== null)), ...(Object.keys(obj(o.light)).length ? { light: Object.fromEntries(Object.entries(obj(o.light)).filter(([k]) => /^pot_[\w-]{1,40}$/.test(k)).slice(0, 400).map(([k, v]) => [k, color(v, '#888888')])) } : {}),
   });
 }
 function source(v: unknown): SoundSource {
@@ -224,6 +241,6 @@ export function sanitize(input: unknown): Project {
   return newProject({
     ...base, id: str(o.id, '', 64) || uid('prj'), name: str(o.name, 'Untitled film', 200), captions: bool(o.captions, false), ...(typeof o.language === 'string' && /^[a-z]{2,3}(-[a-z\d]{2,8})*$/i.test(o.language) && { language: o.language }), ...(words(o.job, ['client', 'code', 'version'] as const, 120) && { job: words(o.job, ['client', 'code', 'version'] as const, 120) }), script: str(o.script, '', 200000), style: str(o.style, '', 8000),
     characters: unique(list(o.characters, 200).map(character), 'chr'), scenes: scenes.length ? scenes.map((s) => ({ ...s, layers: unique(s.layers, 'lay') })) : [newScene(base, { name: 'Scene 1' })],
-    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}), ...(machines(o.machines) && { machines: machines(o.machines)! }), ...(list(o.hands).length ? { hands: list(o.hands, 200).map(hand).filter((h) => h !== null) } : {}), ...(plan(o.plan) && { plan: plan(o.plan)! }), ...(brand(o.brand) && { brand: brand(o.brand)! }), ...(list(o.tongues).length ? { tongues: list(o.tongues, 60).map(tongue).filter((t, i, a) => t !== null && a.findIndex((x) => x?.code === t.code) === i) as Tongue[] } : {}), ...(list(o.views).length ? { views: unique(list(o.views, 30).map(shapeOf).filter((v) => v !== null), 'vew') } : {}), ...(list(o.notes).length ? { notes: unique(list(o.notes, 5000).map(note).filter((n) => n !== null), 'nte') } : {}), ...(list(o.approvals).length ? { approvals: list(o.approvals, 500).map(approval).filter((a) => a !== null) } : {}), ...(list(o.things).length ? { things: list(o.things, 200).map(thing).filter((t) => t !== null) } : {}), ...(list(o.motions).length ? { motions: list(o.motions, 200).map(copied).filter((m) => m !== null) } : {}), ...(list(o.sets).length ? { sets: list(o.sets, 100).map(castSet).filter((s) => s !== null) } : {}),
+    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}), ...(list(o.pots).length ? { pots: unique(list(o.pots, 400).map(obj).filter((q) => /^pot_[\w-]{1,40}$/.test(String(q.id))).map((q) => ({ id: String(q.id), name: str(q.name, 'Colour', 60), color: hexed(q.color) })), 'pot') } : {}), ...(machines(o.machines) && { machines: machines(o.machines)! }), ...(list(o.hands).length ? { hands: list(o.hands, 200).map(hand).filter((h) => h !== null) } : {}), ...(plan(o.plan) && { plan: plan(o.plan)! }), ...(brand(o.brand) && { brand: brand(o.brand)! }), ...(list(o.tongues).length ? { tongues: list(o.tongues, 60).map(tongue).filter((t, i, a) => t !== null && a.findIndex((x) => x?.code === t.code) === i) as Tongue[] } : {}), ...(list(o.views).length ? { views: unique(list(o.views, 30).map(shapeOf).filter((v) => v !== null), 'vew') } : {}), ...(list(o.notes).length ? { notes: unique(list(o.notes, 5000).map(note).filter((n) => n !== null), 'nte') } : {}), ...(list(o.approvals).length ? { approvals: list(o.approvals, 500).map(approval).filter((a) => a !== null) } : {}), ...(list(o.things).length ? { things: list(o.things, 200).map(thing).filter((t) => t !== null) } : {}), ...(list(o.motions).length ? { motions: list(o.motions, 200).map(copied).filter((m) => m !== null) } : {}), ...(list(o.sets).length ? { sets: list(o.sets, 100).map(castSet).filter((s) => s !== null) } : {}),
   });
 }

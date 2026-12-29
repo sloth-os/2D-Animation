@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { setKey } from '../engine/anim.ts';
+import { named } from '../engine/cels.ts';
+import { groupOf } from '../engine/render.ts';
+import { CurveEditor } from './Curves.tsx';
 import { spans, timecode } from '../engine/film.ts';
-import { CAMERA_PROPS, TRANSFORM_PROPS, TRANSITIONS, type Anim, type AudioClip, type Layer } from '../engine/types.ts';
+import { CAMERA_PROPS, TRANSFORM_PROPS, TRANSITIONS, type Anim, type AudioClip, type Layer, type Scene } from '../engine/types.ts';
 import { paint } from '../engine/motion/theme.ts';
 import { actName } from './Puppet.tsx';
 import { cueName } from '../engine/motion/cues.ts';
@@ -9,7 +11,7 @@ import { Button, drag, Icon, nice, studio, useStudio } from './common.tsx';
 import { addScene, deleteScene, duplicateScene, editClip, editLayer, editScene, moveScene, newCel, reorder } from './edit.ts';
 
 const HEAD = 170;
-const LAYER_ICON: Record<string, string> = { drawing: 'pencil', shape: 'shapes', text: 'text', image: 'image', puppet: 'crew', video: 'film', prop: 'image', character: 'crew', number: 'number', icon: 'spark', chart: 'chart', plot: 'curve', diagram: 'diagram', code: 'code', formula: 'formula', screen: 'screen' };
+const LAYER_ICON: Record<string, string> = { drawing: 'pencil', shape: 'shapes', text: 'text', image: 'image', puppet: 'crew', video: 'film', group: 'group', prop: 'image', character: 'crew', number: 'number', icon: 'spark', chart: 'chart', plot: 'curve', diagram: 'diagram', code: 'code', formula: 'formula', screen: 'screen' };
 
 export function Timeline() {
   const s = useStudio(), p = s.project, ui = s.ui, scene = s.scene, [px, setPx] = useState(7), scroller = useRef<HTMLDivElement>(null);
@@ -37,13 +39,15 @@ export function Timeline() {
         <Button icon="key" tip="Auto key: every change sets a key at the current frame" on={ui.autoKey} onClick={() => s.set({ autoKey: !ui.autoKey })}>Auto key</Button>
         <Button icon="onion" tip="Onion skin: see the drawings before and after" on={ui.onion} onClick={() => s.set({ onion: !ui.onion })} />
         <Button icon="plus" tip="New empty drawing at this frame (N)" onClick={() => newCel(false)}>Drawing</Button><Button icon="copy" tip="Copy the drawing to this frame (Shift+N)" onClick={() => newCel(true)} />
+        <Button icon="sheet" tip="Timing sheet: every drawing, frame by frame" on={ui.sheet} onClick={() => s.set({ sheet: !ui.sheet })}>Sheet</Button><Button icon="curve" tip="Curves: how everything moves between its keys" on={ui.curves} onClick={() => s.set({ curves: !ui.curves })}>Curves</Button>
+        {ui.playing && s.pace > 0 && <span class={`pace ${s.pace < p.fps * 0.9 ? 'slow' : ''}`} title="Pictures shown in the last second">{Math.min(s.pace, p.fps)} of {p.fps} a second</span>}
       </div>
       <label class="zoom" title="Timeline zoom"><span class="sr">Timeline zoom</span><input type="range" min="1.5" max="24" step="0.5" value={px} onInput={(e) => setPx(Number(e.currentTarget.value))} /></label>
     </div>
 
     <SceneStrip />
 
-    <div class="tracks" ref={scroller}>
+    {ui.curves ? <CurveEditor /> : <div class="tracks" ref={scroller}>
       <div class="inner" style={{ width: `${HEAD + width}px` }}>
         <div class="row ruler"><div class="head">{scene.name}</div><div class="lane" style={{ width: `${width}px` }} onPointerDown={scrub}>
           {ticks.map((f) => <span key={f} class="tick" style={{ left: `${f * px}px` }}>{Math.round((f / p.fps) * 10) / 10}s</span>)}
@@ -54,16 +58,20 @@ export function Timeline() {
           <button type="button" class="head" onClick={() => s.set({ camera: true, layerId: null, clipId: null, right: 'inspect' })}><Icon name="camera" size={15} /><span>Camera</span></button>
           <div class="lane" style={{ width: `${width}px` }}><Keys px={px} anims={CAMERA_PROPS.map((k) => scene.camera[k])} onMove={(a, b) => editScene('Move camera key', (d) => CAMERA_PROPS.forEach((k) => shift(d.camera[k], a, b)), 'camkey')} /></div>
         </div>
-        {[...scene.layers].reverse().map((l) => <LayerRow key={l.id} layer={l} px={px} width={width} />)}
+        {rowsOf(scene, ui.folded).map(({ layer, deep }) => <LayerRow key={layer.id} layer={layer} deep={deep} px={px} width={width} />)}
         {clips.map((c) => <ClipRow key={c.id} clip={c} px={px} width={width} offset={c.sceneId ? 0 : start} />)}
         <div class="playhead" style={{ left: `${HEAD + (ui.frame + 0.5) * px}px` }} />
         <div class="past" style={{ left: `${HEAD + scene.duration * px}px` }} />
       </div>
-    </div>
+    </div>}
   </section>;
 }
 
-function shift(a: Anim, from: number, to: number) { const k = a.keys.find((x) => x.frame === from); if (!k || from === to) return; a.keys = a.keys.filter((x) => x !== k); setKey(a, to, k.value, k.ease); }
+/** Layers from the top down, with everything that belongs to a group under it. */
+function rowsOf(scene: Scene, folded: string[]): { layer: Layer; deep: number }[] {
+  const out: { layer: Layer; deep: number }[] = [], down = [...scene.layers].reverse(), put = (l: Layer, deep: number) => { out.push({ layer: l, deep }); if (l.content.type === 'group' && !folded.includes(l.id)) for (const k of down) if (groupOf(scene, k)?.id === l.id) put(k, deep + 1); }; for (const l of down) if (!l.parent || !groupOf(scene, l)) put(l, 0); return out;
+}
+function shift(a: Anim, from: number, to: number) { const k = a.keys.find((x) => x.frame === from); if (!k || from === to) return; a.keys = a.keys.filter((x) => x !== k && x.frame !== to); a.keys.push({ ...k, frame: to }); a.keys.sort((x, y) => x.frame - y.frame); }
 
 function Keys({ anims, px, onMove }: { anims: Anim[]; px: number; onMove: (from: number, to: number) => void }) {
   const frames = [...new Set(anims.flatMap((a) => a.keys.map((k) => k.frame)))].sort((a, b) => a - b);
@@ -71,24 +79,25 @@ function Keys({ anims, px, onMove }: { anims: Anim[]; px: number; onMove: (from:
     onPointerDown={(e) => { e.stopPropagation(); let at = f; drag(e, (dx) => { const to = Math.max(0, Math.round(f + dx / px)); if (to !== at) { onMove(at, to); at = to; } }, (moved) => { if (!moved) studio.seek(f); }); }} />)}</>;
 }
 
-function LayerRow({ layer, px, width }: { layer: Layer; px: number; width: number }) {
-  const s = studio, scene = s.scene, end = layer.end ?? scene.duration, c = layer.content, on = s.ui.layerId === layer.id;
+function LayerRow({ layer, deep, px, width }: { layer: Layer; deep: number; px: number; width: number }) {
+  const s = studio, scene = s.scene, end = layer.end ?? scene.duration, c = layer.content, on = s.ui.layerId === layer.id || s.ui.more.includes(layer.id), names = c.type === 'drawing' ? named(c.cels) : null, group = c.type === 'group', folded = s.ui.folded.includes(layer.id);
   const edge = (e: PointerEvent, side: 'start' | 'end') => { e.stopPropagation(); const from = side === 'start' ? layer.start : end; drag(e, (dx) => editLayer(layer.id, 'Change timing', (l) => { const f = Math.round(from + dx / px); if (side === 'start') l.start = Math.max(0, Math.min(f, end - 1)); else l.end = f >= scene.duration ? null : Math.max(layer.start + 1, f); }, `edge-${side}`)); };
-  const marks = c.type === 'drawing' ? c.cels.map((x) => ({ f: x.frame + layer.start, cls: `cel ${x.strokes.length ? '' : 'blank'}`, t: 'Drawing' })) : c.type === 'character' ? c.actions.filter((a, i) => i || a.frame).map((a) => ({ f: a.frame, cls: 'cue', t: nice(a.action) })) : c.type === 'puppet' ? [...c.acts.filter((a, i) => i || a.frame).map((a) => ({ f: a.frame + layer.start, cls: 'cue', t: actName(s.project, a.act) })), ...c.poses.map((a) => ({ f: a.frame + layer.start, cls: 'cel', t: 'Pose' })), ...(c.looks ?? []).map((a) => ({ f: a.frame + a.over + layer.start, cls: 'cel faced', t: 'Face' })), ...(c.turns ?? []).slice(1).map((a) => ({ f: a.frame + layer.start, cls: 'cel', t: 'Turn' })), ...(c.wears ?? []).filter((a) => a.frame).map((a) => ({ f: a.frame + layer.start, cls: 'cel faced', t: 'Head and hands' }))] : c.type === 'image' ? (c.poses ?? []).map((q) => ({ f: q.frame + layer.start, cls: `cel ${q.bend ? 'bent' : ''}`, t: 'Drawing' })) : 'cues' in c ? c.cues.map((q) => ({ f: q.frame + layer.start, cls: 'cue', t: cueName(q.do) })) : [];
+  const marks: { f: number; cls: string; t: string; n?: string }[] = c.type === 'drawing' ? c.cels.map((x) => ({ f: x.frame + layer.start, cls: `cel ${x.like ? 'again' : x.strokes.length ? '' : 'blank'} ${x.role ?? ''}`, t: 'Drawing', n: names!.get(x.id) })) : c.type === 'character' ? c.actions.filter((a, i) => i || a.frame).map((a) => ({ f: a.frame, cls: 'cue', t: nice(a.action) })) : c.type === 'puppet' ? [...c.acts.filter((a, i) => i || a.frame).map((a) => ({ f: a.frame + layer.start, cls: 'cue', t: actName(s.project, a.act) })), ...c.poses.map((a) => ({ f: a.frame + layer.start, cls: 'cel', t: 'Pose' })), ...(c.looks ?? []).map((a) => ({ f: a.frame + a.over + layer.start, cls: 'cel faced', t: 'Face' })), ...(c.turns ?? []).slice(1).map((a) => ({ f: a.frame + layer.start, cls: 'cel', t: 'Turn' })), ...(c.wears ?? []).filter((a) => a.frame).map((a) => ({ f: a.frame + layer.start, cls: 'cel faced', t: 'Head and hands' }))] : c.type === 'image' ? (c.poses ?? []).map((q) => ({ f: q.frame + layer.start, cls: `cel ${q.bend ? 'bent' : ''}`, t: 'Drawing' })) : 'cues' in c ? c.cues.map((q) => ({ f: q.frame + layer.start, cls: 'cue', t: cueName(q.do) })) : [];
   for (const k of layer.held?.keys ?? []) if (k.frame || k.by) marks.push({ f: k.frame, cls: 'cel faced', t: k.by ? 'In a hand' : 'Put down' });
   return <div class={`row ${on ? 'selected' : ''} ${layer.visible ? '' : 'dim'}`}>
     <div class="head">
-      <button type="button" class="name" onClick={() => s.select(layer.id)} onDblClick={() => s.set({ right: 'inspect' })}><Icon name={LAYER_ICON[c.type]} size={15} /><span>{layer.name}</span></button>
+      {group && <button type="button" class="mini" title={folded ? 'Open the group' : 'Fold it up'} aria-label={folded ? 'Open the group' : 'Fold the group up'} aria-expanded={!folded} onClick={() => s.set({ folded: folded ? s.ui.folded.filter((x) => x !== layer.id) : [...s.ui.folded, layer.id] })}><Icon name={folded ? 'next' : 'down'} size={12} /></button>}
+      <button type="button" class="name" style={deep ? { paddingLeft: `${deep * 11}px` } : undefined} onClick={(e) => { if ((e.shiftKey || e.ctrlKey || e.metaKey) && s.ui.layerId && s.ui.layerId !== layer.id) s.set({ more: s.ui.more.includes(layer.id) ? s.ui.more.filter((x) => x !== layer.id) : [...s.ui.more, layer.id] }); else s.select(layer.id); }} onDblClick={() => s.set({ right: 'inspect' })}><Icon name={LAYER_ICON[c.type]} size={15} /><span>{layer.name}</span></button>
       {on && <><button type="button" class="mini" title="Move up" aria-label="Move layer up" onClick={() => reorder(layer.id, 1)}><Icon name="up" size={13} /></button><button type="button" class="mini" title="Move down" aria-label="Move layer down" onClick={() => reorder(layer.id, -1)}><Icon name="down" size={13} /></button></>}
       <button type="button" class="mini" title={layer.visible ? 'Hide' : 'Show'} aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`} onClick={() => editLayer(layer.id, 'Show or hide', (l) => { l.visible = !l.visible; })}><Icon name={layer.visible ? 'eye' : 'eyeOff'} size={14} /></button>
       <button type="button" class="mini" title={layer.locked ? 'Unlock' : 'Lock'} aria-label={`${layer.locked ? 'Unlock' : 'Lock'} ${layer.name}`} onClick={() => editLayer(layer.id, 'Lock or unlock', (l) => { l.locked = !l.locked; })}><Icon name={layer.locked ? 'lock' : 'unlock'} size={14} /></button>
     </div>
     <div class="lane" style={{ width: `${width}px` }} onPointerDown={() => s.select(layer.id)}>
       <div class={`bar ${c.type}`} style={{ left: `${layer.start * px}px`, width: `${Math.max(2, (end - layer.start) * px)}px` }}><i class="edge l" onPointerDown={(e) => edge(e, 'start')} />{layer.motion && layer.motion.enter !== 'none' && <span class="coming" style={{ width: `${layer.motion.enterFrames * px}px` }} />}{layer.motion && layer.motion.exit !== 'none' && <span class="going" style={{ width: `${layer.motion.exitFrames * px}px` }} />}<i class="edge r" onPointerDown={(e) => edge(e, 'end')} /></div>
-      {marks.map((m, i) => <button type="button" key={`${m.f}-${i}`} class={`mark ${m.cls}`} style={{ left: `${(m.f + (m.cls.startsWith('cel') ? 0 : 0.5)) * px}px` }} title={`${m.t} at frame ${m.f + 1}`} aria-label={`${m.t} at frame ${m.f + 1}`} onPointerDown={(e) => {
+      {marks.map((m, i) => <button type="button" key={`${m.f}-${i}`} class={`mark ${m.cls}`} style={{ left: `${(m.f + (m.cls.startsWith('cel') ? 0 : 0.5)) * px}px` }} title={`${m.t}${m.n ? ` ${m.n}` : ''} at frame ${m.f + 1}`} aria-label={`${m.t}${m.n ? ` ${m.n}` : ''} at frame ${m.f + 1}`} onPointerDown={(e) => {
         e.stopPropagation(); let at = m.f;
         drag(e, (dx) => { const to = Math.max(layer.start, Math.round(m.f + dx / px)); if (to === at) return; const a = at; at = to; editLayer(layer.id, 'Move in time', (l) => { if (m.t === 'In a hand' || m.t === 'Put down') { const all = l.held?.keys ?? [], q = all.find((x) => x.frame === a); if (q && !all.some((x) => x.frame === to)) { q.frame = to; all.sort((x, y) => x.frame - y.frame); } else at = a; return; } if (l.content.type === 'puppet' && m.t === 'Face') { const q = l.content.looks?.find((x) => x.frame + x.over + l.start === a); if (q) { q.frame = Math.max(0, q.frame + to - a); l.content.looks!.sort((x, y) => x.frame - y.frame); } return; } const list = l.content.type === 'drawing' ? l.content.cels : l.content.type === 'character' ? l.content.actions : l.content.type === 'puppet' ? (m.t === 'Pose' ? l.content.poses : m.t === 'Turn' ? l.content.turns ?? [] : m.t === 'Head and hands' ? l.content.wears ?? [] : l.content.acts) : l.content.type === 'image' ? l.content.poses ?? [] : 'cues' in l.content ? l.content.cues : [], cued = 'cues' in l.content, k = l.content.type === 'drawing' || l.content.type === 'puppet' || l.content.type === 'image' || cued ? l.start : 0, own = list.find((x) => x.frame === a - k && (!cued || nice((x as unknown as { do: string }).do) === m.t)); if (own && (cued || !list.some((x) => x.frame === to - k))) { own.frame = to - k; (list as { frame: number }[]).sort((x, y) => x.frame - y.frame); } else at = a; }, 'retime'); }, (moved) => { if (!moved) { s.select(layer.id); s.seek(m.f); } });
-      }}>{m.cls === 'cue' ? m.t : null}</button>)}
+      }}>{m.cls === 'cue' ? m.t : m.n && px >= 5 ? <em>{m.n}</em> : null}</button>)}
       <Keys px={px} anims={TRANSFORM_PROPS.map((k) => layer.transform[k])} onMove={(a, b) => editLayer(layer.id, 'Move key', (l) => TRANSFORM_PROPS.forEach((k) => shift(l.transform[k], a, b)), 'layerkey')} />
     </div>
   </div>;

@@ -3,22 +3,24 @@ import { TREATMENTS } from '../engine/action.ts';
 import { sample } from '../engine/anim.ts';
 import { newLayer, newScene } from '../engine/defaults.ts';
 import { holderOf } from '../engine/hold.ts';
-import { paint } from '../engine/motion/theme.ts';
-import { isShown, localMatrix, renderScene, type Resources } from '../engine/render.ts';
+import { mixer } from '../engine/motion/theme.ts';
+import { groupOf, isShown, localMatrix, renderScene, type Resources } from '../engine/render.ts';
 import type { Asset, Blend, Layer, Project, Scene } from '../engine/types.ts';
 import { swapAsset } from '../state/swap.ts';
 import type { Dots, Psd } from './read.ts';
 import { markOfDots, pieces, type Piece } from './sheets.ts';
 import { trimmed, writePsd, type Sheet } from './write.ts';
 
-/** The layers of a scene that have a picture of their own. What somebody holds is drawn with them, and a change of the whole picture is no layer. */
-export const plates = (s: Scene, frame?: number): Layer[] => s.layers.filter((l) => !(l.content.type === 'prop' && TREATMENTS.includes(l.content.kind)) && (frame === undefined || (isShown({ ...l, visible: true }, frame) && !(l.held && holderOf(s, l, frame)))));
+/** The layers of a scene that have a picture of their own. A group has none beside its layers. What somebody holds is drawn with them, and a change of the whole picture is no layer. */
+export const plates = (s: Scene, frame?: number): Layer[] => s.layers.filter((l) => l.content.type !== 'group' && !(l.content.type === 'prop' && TREATMENTS.includes(l.content.kind)) && (frame === undefined || (isShown({ ...l, visible: true }, frame) && !(l.held && holderOf(s, l, frame)))));
 
+/** Whether every group a layer is in is shown. */
+const seen = (s: Scene, l: Layer): boolean => { const g = groupOf(s, l); return !g || (g.visible && seen(s, g)); };
 /** One moment of a scene as a Photoshop file: every layer by itself, as the camera sees it. Videos have to be at their moment already. */
 export function scenePsd(p: Project, index: number, frame: number, res: Resources, height = p.height): Uint8Array {
   const s = p.scenes[index], scale = height / p.height, w = Math.round(p.width * scale), h = Math.round(p.height * scale), draw = (only?: { layer: string; bare: boolean }): Dots => { const c = res.createCanvas(w, h); renderScene(c.ctx, p, index, frame, res, { scale, transparent: !!only, captions: false, only }); return c.ctx.getImageData(0, 0, w, h); };
   const solid = (color: string): Dots => { const c = res.createCanvas(w, h); c.ctx.fillStyle = color; c.ctx.fillRect(0, 0, w, h); return c.ctx.getImageData(0, 0, w, h); };
-  const sheets: Sheet[] = [{ name: 'Paper', dots: solid(paint(p.theme, s.background)) }]; for (const l of plates(s, frame)) { const t = trimmed(draw({ layer: l.id, bare: true })); if (t) sheets.push({ name: l.name, visible: l.visible, opacity: sample(l.transform.opacity, frame), blend: l.blend, ...t }); }
+  const sheets: Sheet[] = [{ name: 'Paper', dots: solid(mixer(p, s)(s.background)) }]; for (const l of plates(s, frame)) { const t = trimmed(draw({ layer: l.id, bare: true })); if (t) sheets.push({ name: l.name, visible: l.visible && seen(s, l), opacity: sample(l.transform.opacity, frame), blend: l.blend, ...t }); }
   return writePsd({ width: w, height: h, sheets, whole: draw() });
 }
 

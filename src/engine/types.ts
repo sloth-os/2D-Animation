@@ -14,14 +14,18 @@ import type { FaceKey } from './rig/look.ts';
 import type { Motion as Copied, PoseKey } from './rig/move.ts';
 import type { CastSet, TurnKey, WearKey } from './rig/set.ts';
 
-export type Ease = 'linear' | 'hold' | 'in' | 'out' | 'inOut' | 'back' | 'bounce' | 'elastic' | 'expo' | 'spring';
-export const EASES: Ease[] = ['linear', 'hold', 'in', 'out', 'inOut', 'back', 'bounce', 'elastic', 'expo', 'spring'];
+export type Ease = 'linear' | 'hold' | 'in' | 'out' | 'inOut' | 'back' | 'bounce' | 'elastic' | 'expo' | 'spring' | 'curve';
+export const EASES: Ease[] = ['linear', 'hold', 'in', 'out', 'inOut', 'back', 'bounce', 'elastic', 'expo', 'spring', 'curve'];
 
 export interface Key {
   frame: number;
   value: number;
   /** How the value travels from this key to the next one. */
   ease: Ease;
+  /** The curve of `ease: 'curve'`: two handles as x and y, in parts of the time and of the way. y may leave 0 to 1. */
+  curve?: [number, number, number, number];
+  /** Handles for a way that bends in the picture: how far on from this value it heads when it leaves, and comes from when it arrives. */
+  out?: number; in?: number;
 }
 /** A number that may change over time. `value` applies while there are no keys. */
 export interface Anim {
@@ -39,19 +43,39 @@ export type CameraProp = (typeof CAMERA_PROPS)[number];
 export type Camera = Record<CameraProp, Anim>;
 
 export type BrushTool = 'pencil' | 'ink' | 'marker' | 'eraser' | 'fill';
+/** What a brush leaves of the paper: chalk and charcoal crumble, a dry brush shows its hairs, and water pools at the edge. */
+export const GRAINS = ['chalk', 'charcoal', 'dry', 'water'] as const;
+export type Grain = (typeof GRAINS)[number];
 export interface Stroke {
   tool: BrushTool;
+  /** A colour, a theme colour such as @accent, or a pot of the film's palette, as @pot_ab12c. */
   color: string;
   size: number;
   /** Flat list: x, y, pressure (0..1), x, y, pressure… in layer space (0,0 is the layer's anchor). */
   points: number[];
+  grain?: Grain;
+  /** For a painted area with holes: the points at which its next rings begin. */
+  cuts?: number[];
+  /** Where the paint was poured, and across how wide a gap in the lines. When the lines change it is poured again. */
+  seed?: [number, number]; gap?: number;
 }
+export const ROLES = ['key', 'breakdown', 'between'] as const;
+export type CelRole = (typeof ROLES)[number];
 /** One drawing, shown from `frame` until the next cel starts. An empty cel shows nothing. */
 export interface Cel {
   id: string;
   frame: number;
   strokes: Stroke[];
+  /** What animators call it, on the timing sheet. Without it, it goes by its number. */
+  name?: string;
+  role?: CelRole;
+  /** It shows another drawing again, by its id. Then it has no strokes of its own. */
+  like?: string;
+  /** Which stroke here becomes which stroke of the next key, where the studio was told. */
+  pairs?: [number, number][];
 }
+/** A pot of paint: change it, and everything painted from it changes. */
+export interface Pot { id: string; name: string; color: string }
 
 export const SHAPES = ['rect', 'ellipse', 'line', 'arrow', 'polygon', 'star', 'heart', 'bubble'] as const;
 export type ShapeKind = (typeof SHAPES)[number];
@@ -130,7 +154,9 @@ export interface Character {
 export interface Pose { frame: number; assetId: string; width: number; height: number; x: number; y: number; /** The drawing before is bent into this one. Without it they just change. */ bend?: Bend }
 
 export type Content =
-  | { type: 'drawing'; cels: Cel[] }
+  | { type: 'drawing'; cels: Cel[]; /** A line through the drawing that can be bent, and everything drawn along it bends too. */ bend?: Bender }
+  /** Nothing to see by itself: the layers that belong to it move, fade and are masked as one. */
+  | { type: 'group'; width: number; height: number }
   | {
       type: 'shape'; kind: ShapeKind; width: number; height: number; fill: string; stroke: string;
       strokeWidth: number; sides: number; radius: number;
@@ -215,6 +241,18 @@ export type Cued = Extract<Content, { cues: Cue[] }>;
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter';
 
+/** The spine of a drawing: where it lies when the drawing is as drawn, and where it goes. Points are x, y, x, y… in layer space. */
+export interface Bender { rest: number[]; keys: { frame: number; ease: Ease; to: number[] }[] }
+/**
+ * Something that is done to the finished picture of a layer. `amount` and `size` can be animated, by the scene's frames.
+ * blur: size in pixels. glow: amount, size, colour. shade and rim: a shadow side and a lit edge for light that comes from `angle`,
+ * as wide as `size` and as soft as `soft`. outline: size, colour. tint: amount of one colour over it. color: amount is saturation,
+ * size is brightness (1 is as it is) and angle turns the hue. wave: amount in pixels, size is the length of a wave, soft its speed.
+ */
+export const EFFECTS = ['blur', 'glow', 'shade', 'rim', 'outline', 'tint', 'color', 'wave'] as const;
+export type EffectKind = (typeof EFFECTS)[number];
+export interface Effect { id: string; kind: EffectKind; off?: boolean; color: string; amount: Anim; size: Anim; angle: number; soft: number }
+
 export interface Layer {
   id: string;
   name: string;
@@ -236,6 +274,15 @@ export interface Layer {
   shadow?: number;
   /** Who holds it, and from when. Until then, and once it is put down, it lies where `transform` says. */
   held?: Held;
+  /** The layer it goes along with, as a hand goes with an arm. A layer that belongs to a group is drawn with the group. */
+  parent?: string;
+  /** The point it turns and grows around, in layer space. Without it that is its own 0, 0. */
+  pivot?: [number, number];
+  /** Another layer cuts it: only what lies inside that layer is seen, or only what lies outside. That layer may be hidden. */
+  mask?: { by: string; way: 'in' | 'out' };
+  effects?: Effect[];
+  /** Lines that live: how far they shake, in pixels, each time a new drawing would come, and for how many frames each lasts. */
+  boil?: { by: number; hold: number };
   content: Content;
 }
 
@@ -256,6 +303,8 @@ export interface Scene {
   camera: Camera;
   /** Bottom to top. */
   layers: Layer[];
+  /** Pots of the palette that hold another colour in this scene, such as at night. */
+  light?: Record<string, string>;
 }
 
 export interface MouthCue {
@@ -384,6 +433,8 @@ export interface Project {
   approvals?: Approval[];
   /** Colours and letters for the whole film. A colour written as @accent follows it. */
   theme?: Theme;
+  /** The palette the drawings are painted from. */
+  pots?: Pot[];
 }
 export interface Theme { name: string; bg: string; surface: string; text: string; muted: string; accent: string; accent2: string; font: string; palette: string[] }
 

@@ -1,5 +1,6 @@
 import { betweenTools } from './between-tools.ts';
 import { cameraTools } from './camera-tools.ts';
+import { drawTools } from './draw-tools.ts';
 import { filmTools, ToolError, type Tool, type ToolHost, type ToolResult } from './film-tools.ts';
 import { gatewayTools, type GatewayHost } from './gateway-tools.ts';
 import { motionTools } from './motion-tools.ts';
@@ -10,7 +11,7 @@ import { holdTools } from './hold-tools.ts';
 import { setTools } from './set-tools.ts';
 
 /** Every tool, for the built-in agents, MCP and WebMCP alike. */
-export const allTools: Tool<GatewayHost>[] = [...(productionTools as Tool<GatewayHost>[]), ...(filmTools as Tool<GatewayHost>[]), ...(motionTools as Tool<GatewayHost>[]), ...(puppetTools as Tool<GatewayHost>[]), ...(setTools as Tool<GatewayHost>[]), ...(holdTools as Tool<GatewayHost>[]), ...(cameraTools as Tool<GatewayHost>[]), ...(betweenTools as Tool<GatewayHost>[]), ...gatewayTools];
+export const allTools: Tool<GatewayHost>[] = [...(productionTools as Tool<GatewayHost>[]), ...(filmTools as Tool<GatewayHost>[]), ...(drawTools as Tool<GatewayHost>[]), ...(motionTools as Tool<GatewayHost>[]), ...(puppetTools as Tool<GatewayHost>[]), ...(setTools as Tool<GatewayHost>[]), ...(holdTools as Tool<GatewayHost>[]), ...(cameraTools as Tool<GatewayHost>[]), ...(betweenTools as Tool<GatewayHost>[]), ...gatewayTools];
 export const findTool = (name: string) => allTools.find((t) => t.name === name);
 
 export type Outcome = ToolResult & { isError?: boolean };

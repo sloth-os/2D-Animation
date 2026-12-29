@@ -4,8 +4,18 @@ export const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > h
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const TAU = Math.PI * 2;
 
-export function ease(kind: Ease, t: number): number {
+/** Where a curve with two handles is at a time: the x of the curve is time and its y is the way. */
+export function bezier([x1, y1, x2, y2]: readonly [number, number, number, number], t: number): number {
+  if (t <= 0) return 0; if (t >= 1) return 1;
+  const at = (a: number, b: number, u: number) => 3 * (1 - u) * (1 - u) * u * a + 3 * (1 - u) * u * u * b + u * u * u; let lo = 0, hi = 1, u = t;
+  for (let i = 0; i < 28; i++) { const x = at(x1, x2, u); if (Math.abs(x - t) < 1e-6) break; if (x < t) lo = u; else hi = u; u = (lo + hi) / 2; }
+  return at(y1, y2, u);
+}
+/** The curve that a key without its own handles starts from, and the ones that stand for the named ways of moving. */
+export const CURVES: Partial<Record<Ease, [number, number, number, number]>> = { linear: [0.33, 0.33, 0.67, 0.67], in: [0.6, 0, 0.85, 0.35], out: [0.15, 0.65, 0.4, 1], inOut: [0.65, 0, 0.35, 1], back: [0.34, 1.56, 0.64, 1], expo: [0.16, 1, 0.3, 1], spring: [0.3, 1.3, 0.5, 1], curve: [0.42, 0, 0.58, 1] };
+export function ease(kind: Ease, t: number, curve?: readonly [number, number, number, number]): number {
   switch (kind) {
+    case 'curve': return bezier(curve ?? CURVES.curve!, t);
     case 'hold': return t >= 1 ? 1 : 0;
     case 'in': return t * t * t;
     case 'out': return 1 - (1 - t) ** 3;
@@ -41,7 +51,11 @@ export function sample(anim: Anim, frame: number): number {
     if (keys[mid].frame <= frame) lo = mid; else hi = mid;
   }
   const a = keys[lo], b = keys[hi];
-  return lerp(a.value, b.value, ease(a.ease, (frame - a.frame) / (b.frame - a.frame)));
+  const k = ease(a.ease, (frame - a.frame) / (b.frame - a.frame), a.curve);
+  if (a.out === undefined && b.in === undefined) return lerp(a.value, b.value, k);
+  // The way itself is bent, by the handles at its two ends. Beyond an end it goes on straight.
+  const third = (b.value - a.value) / 3, p = a.value + (a.out ?? third), q = b.value + (b.in ?? -third), u = clamp(k, 0, 1), v = 1 - u, y = v * v * v * a.value + 3 * v * v * u * p + 3 * v * u * u * q + u * u * u * b.value;
+  return k > 1 ? y + (k - 1) * 3 * (b.value - q) : k < 0 ? y + k * 3 * (p - a.value) : y;
 }
 
 export const anim = (value: number, keys: Key[] = []): Anim => ({ value, keys });
@@ -50,9 +64,10 @@ export const anim = (value: number, keys: Key[] = []): Anim => ({ value, keys })
 export function setKey(target: Anim, frame: number, value: number, kind: Ease = 'inOut') {
   frame = Math.max(0, Math.round(frame));
   const i = target.keys.findIndex((k) => k.frame >= frame);
-  const key = { frame, value, ease: kind };
+  const key: Key = { frame, value, ease: kind };
   if (i < 0) target.keys.push(key);
-  else if (target.keys[i].frame === frame) target.keys[i] = key;
+  // What a key already has, its curve and its handles, stays with it.
+  else if (target.keys[i].frame === frame) { const old = target.keys[i]; target.keys[i] = { ...(old.out !== undefined && { out: old.out }), ...(old.in !== undefined && { in: old.in }), ...(kind === 'curve' && { curve: old.curve ?? CURVES.curve }), ...key }; }
   else target.keys.splice(i, 0, key);
 }
 

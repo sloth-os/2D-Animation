@@ -66,8 +66,9 @@ export function shotOf(p: Project, v: View, index: number): Shot {
 function work(p: Project, v: View, index: number): Shot {
   const s = p.scenes[index], choice = v.scenes?.[s.id], shape = v.width / v.height, wide = p.width / p.height, cw = shape < wide ? p.height * shape : p.width, ch = shape < wide ? p.height : p.width / shape, rest = still(s), probes = [0.1, 0.35, 0.6, 0.85].map((k) => Math.floor(s.duration * k));
   const { people, rest: movers, speaking } = subjects(p, s), graphics = s.layers.filter((l) => l.visible && GRAPHICS.includes(l.content.type)), wants = union(graphics.flatMap((l) => probes.map((f) => flat(p, s, l, f))));
+  // What goes along with something, or is cut by it, stays with it.
   // A chart or a page cut in half says nothing: it is shown whole.
-  const loose = s.layers.filter((l) => l.visible && !l.held && probes.concat(l.start).some((f) => { const b = flat(p, s, l, f); return b && !covers(b, p); })), blocks = !people.length && !movers.some((l) => l.content.type === 'video') && rest && loose.length > 0;
+  const bound = new Set(s.layers.flatMap((l) => [...(l.parent ? [l.id, l.parent] : []), ...(l.mask ? [l.id, l.mask.by] : [])])), loose = s.layers.filter((l) => l.visible && !l.held && !bound.has(l.id) && probes.concat(l.start).some((f) => { const b = flat(p, s, l, f); return b && !covers(b, p); })), blocks = !people.length && !movers.some((l) => l.content.type === 'video') && rest && loose.length > 0;
   const mode: Shot['mode'] = choice && choice.mode !== 'auto' ? (choice.mode === 'anew' && !rest ? 'whole' : choice.mode) : blocks ? 'anew' : wants && (wants.r - wants.l > cw * 1.02 || wants.b - wants.t > ch * 1.02) ? 'whole' : 'follow';
   if (mode === 'whole') {
     // As much of the picture as holds everything on it, so that it is as large as can be.
@@ -76,7 +77,7 @@ function work(p: Project, v: View, index: number): Shot {
     return { mode, width: w, height: h, x: new Float32Array(s.duration).fill(x), y: new Float32Array(s.duration).fill(y), below: p, over: null, index };
   }
   // Words and other things that lie on the glass are laid out anew, for the shape they are now seen in.
-  const over = mode === 'anew' ? loose : s.layers.filter((l) => l.visible && !l.held && (l.pinned || (rest && WRITTEN.includes(l.content.type)))), want = (axis: 'x' | 'y') => (f: number) => {
+  const over = mode === 'anew' ? loose : s.layers.filter((l) => l.visible && !l.held && !bound.has(l.id) && (l.pinned || (rest && WRITTEN.includes(l.content.type)))), want = (axis: 'x' | 'y') => (f: number) => {
     const side = (b: Flat | null): [number, number] | null => (b ? (axis === 'x' ? [b.l, b.r] : [b.t, b.b]) : null), list = (people.length ? people : movers).filter((l) => !over.includes(l)), boxes = list.map((l) => flat(p, s, l, f)).filter((b): b is Flat => !!b && b.r > p.width * 0.02 && b.l < p.width * 0.98), one = speaking(f);
     // Along the height a face matters more than feet.
     const head = (b: Flat | null) => (b && axis === 'y' ? { ...b, b: b.t + Math.min(b.b - b.t, ch * 0.7) } : b), largest = [...boxes].sort((a, b) => (b.r - b.l) * (b.b - b.t) - (a.r - a.l) * (a.b - a.t))[0] ?? null; return { main: side(head((one && flat(p, s, one, f)) ?? largest)), all: side(union(boxes.map(head))) };

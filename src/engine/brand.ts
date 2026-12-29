@@ -1,6 +1,6 @@
 import { layerCorners } from './render.ts';
 import { spans } from './film.ts';
-import { contrast, paint, rgb } from './motion/theme.ts';
+import { contrast, mixer, rgb } from './motion/theme.ts';
 import type { Content, Project, Theme } from './types.ts';
 
 /** What a client's brand book says, as far as a machine can hold a film to it. */
@@ -30,7 +30,7 @@ const has = (text: string, word: string) => { const t = text.toLowerCase(), w = 
 /** Hold a film against its brand. White, black and see-through are always allowed. */
 export function brandFaults(p: Project, b = p.brand): BrandFault[] {
   if (!b) return []; const out: BrandFault[] = [], seen = new Set<string>(), fine = ['#ffffff', '#000000', ...b.colors.map((c) => c.value)], say = (f: BrandFault, key = `${f.scene}|${f.text}`) => { if (!seen.has(key)) { seen.add(key); out.push(f); } };
-  const off = (c: string) => { const v = c && paint(p.theme, c); if (!v || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)) return null; const plain = v.slice(0, 7); return fine.some((x) => apart(plain, x) < 3) ? null : plain; };
+  const off = (c: string) => { const v = c && mixer(p)(c); if (!v || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)) return null; const plain = v.slice(0, 7); return fine.some((x) => apart(plain, x) < 3) ? null : plain; };
   const near = (c: string) => [...b.colors].sort((x, y) => apart(c, x.value) - apart(c, y.value))[0];
   p.scenes.forEach((s, i) => {
     if (b.colors.length) { const c = off(s.background); if (c && !s.layers.some((l) => ['image', 'video', 'prop'].includes(l.content.type))) say({ scene: i + 1, what: 'colour', text: `The paper is ${c}, which is not one of the brand’s colours; ${near(c).name} (${near(c).value}) is nearest` }); }
@@ -38,7 +38,7 @@ export function brandFaults(p: Project, b = p.brand): BrandFault[] {
       if (b.colors.length) for (const c of colorsOf(l.content)) { const v = off(c); if (v) say({ scene: i + 1, layer: l.id, what: 'colour', text: `${l.name} uses ${v}, which is not one of the brand’s colours; ${near(v).name} (${near(v).value}) is nearest` }); }
       if (b.fonts.length && 'font' in l.content && !b.fonts.includes(l.content.font)) say({ scene: i + 1, layer: l.id, what: 'letters', text: `${l.name} is set in ${l.content.font}, which the brand does not use` });
       const words = wordsOf(l.content); for (const w of b.avoid) if (has(words, w)) say({ scene: i + 1, layer: l.id, what: 'words', text: `${l.name} says “${w}”, which the brand does not say` });
-      if (l.content.type === 'text' && !l.content.outline && s.layers.every((x) => !['image', 'video', 'prop', 'shape'].includes(x.content.type)) && /^#[0-9a-f]{6}$/i.test(paint(p.theme, l.content.color))) { const k = contrast(paint(p.theme, l.content.color), paint(p.theme, s.background)); if (k < 3) say({ scene: i + 1, layer: l.id, what: 'contrast', text: `${l.name} is hard to read on its paper (${k.toFixed(1)} to 1; 3 to 1 is the least for large letters)` }); }
+      if (l.content.type === 'text' && !l.content.outline && s.layers.every((x) => !['image', 'video', 'prop', 'shape'].includes(x.content.type)) && /^#[0-9a-f]{6}$/i.test(mixer(p, s)(l.content.color))) { const k = contrast(mixer(p, s)(l.content.color), mixer(p, s)(s.background)); if (k < 3) say({ scene: i + 1, layer: l.id, what: 'contrast', text: `${l.name} is hard to read on its paper (${k.toFixed(1)} to 1; 3 to 1 is the least for large letters)` }); }
     }
   });
   if (b.fonts.length && p.theme && !b.fonts.includes(p.theme.font) && p.scenes.some((s) => s.layers.some((l) => ['chart', 'plot', 'diagram', 'screen'].includes(l.content.type)))) say({ scene: null, what: 'letters', text: `The theme’s letters are ${p.theme.font}, which the brand does not use` });
@@ -65,7 +65,7 @@ export function brandTheme(b: Brand, base: Theme): Theme {
 }
 /** Bring every colour and letter that is off the brand to the nearest one that is on it. Says how many were changed. */
 export function mend(p: Project, b = p.brand): number {
-  if (!b) return 0; let n = 0; const fine = ['#ffffff', '#000000', ...b.colors.map((c) => c.value)], to = (c: string) => { const v = c && paint(p.theme, c); if (!v || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v) || fine.some((x) => apart(v.slice(0, 7), x) < 3)) return c; n++; return [...fine].sort((x, y) => apart(v, x) - apart(v, y))[0] + v.slice(7); };
+  if (!b) return 0; let n = 0; const fine = ['#ffffff', '#000000', ...b.colors.map((c) => c.value)], to = (c: string) => { const v = c && mixer(p)(c); if (!v || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v) || fine.some((x) => apart(v.slice(0, 7), x) < 3)) return c; n++; return [...fine].sort((x, y) => apart(v, x) - apart(v, y))[0] + v.slice(7); };
   for (const s of p.scenes) { if (b.colors.length && !s.layers.some((l) => ['image', 'video', 'prop'].includes(l.content.type))) s.background = to(s.background); for (const l of s.layers) { const c = l.content; if (b.fonts.length && 'font' in c && !b.fonts.includes(c.font)) { c.font = b.fonts[0]; n++; } if (!b.colors.length) continue; if (c.type === 'text') { c.color = to(c.color); c.outline = to(c.outline); if (c.accent) c.accent = to(c.accent); } else if (c.type === 'number' || c.type === 'icon' || c.type === 'formula') c.color = to(c.color); else if (c.type === 'shape') { c.fill = to(c.fill); c.stroke = to(c.stroke); if (c.fill2) c.fill2 = to(c.fill2); } else if (c.type === 'chart' || c.type === 'plot' || c.type === 'diagram') c.colors = c.colors.map(to); } }
   return n;
 }

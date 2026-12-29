@@ -6,7 +6,9 @@ import { sampleMouth } from './lipsync.ts';
 import { drawBlock, numberText } from './motion/block.ts';
 import { pose, type Pose } from './motion/enter.ts';
 import { drawIcon } from './motion/icon.ts';
-import { lookFor, mix, paint, themed } from './motion/theme.ts';
+import { lookFor, mix, mixer, themed } from './motion/theme.ts';
+import { applyEffects, type Sheet } from './effects.ts';
+import { drawnAt } from './bend.ts';
 import { family, FONTS } from './fonts.ts';
 import { renderFramed } from './view.ts';
 import { drawProp, lightAt, PROPS } from './props.ts';
@@ -16,7 +18,7 @@ import type { Point, Rig } from './rig/bones.ts';
 import { busyWith, figureAt, heldAt, holderOf, isBusy } from './hold.ts';
 import { bonesFor, drawPuppet, faceFor, heldFrame, partsOf, type Hold } from './rig/puppet.ts';
 import { boxAt, dress, drawSet } from './rig/set.ts';
-import { celAt, drawStroke, strokesBounds } from './strokes.ts';
+import { celAt, drawStroke, strokesBounds, strokesOf } from './strokes.ts';
 import type { Camera, Content, Ctx, Layer, Project, Scene } from './types.ts';
 
 /** What the renderer needs from its host (a browser tab, or Node for headless renders and tests). */
@@ -31,7 +33,7 @@ export interface RenderOptions {
   /** Output pixels per project pixel. */
   scale?: number;
   /** Ghosts of the drawings before and after, for one drawing layer. */
-  onion?: { layerId: string; before: number; after: number };
+  onion?: { layerId: string; before: number; after: number; /** Drawings that lie on the light table: by their ids, seen under whatever drawing is up. */ table?: string[] };
   /** One layer by itself, with what it holds. `bare`: as solid as it can be, and even when it is hidden, for a picture program that sets both. */
   only?: { layer: string; bare?: boolean };
   /** Skip the paper colour (transparent PNG frames). */
@@ -41,6 +43,13 @@ export interface RenderOptions {
   ignoreCamera?: boolean;
   /** Strokes being drawn right now, not yet in the document. */
   live?: { layerId: string; draw: (ctx: Ctx) => void };
+  /** The picture seen through a window of another size, moved, enlarged or turned, for the drawing board. `m` leads from pixels of the film to pixels of the window. */
+  port?: { width: number; height: number; m: Matrix };
+}
+/** The size of what is drawn on, and the way from the film to it. */
+function sizeOf(project: Pick<Project, 'width' | 'height'>, options: RenderOptions) {
+  const port = options.port; if (port) return { w: port.width, h: port.height, k: Math.hypot(port.m[0], port.m[1]), base: port.m };
+  const k = options.scale ?? 1; return { w: Math.round(project.width * k), h: Math.round(project.height * k), k, base: [k, 0, 0, k, 0, 0] as Matrix };
 }
 export type Matrix = [number, number, number, number, number, number];
 export interface Box { x: number; y: number; width: number; height: number }
@@ -75,13 +84,26 @@ export function cameraMatrix(project: Pick<Project, 'width' | 'height'>, camera:
 export function localMatrix(layer: Layer, frame: number): Matrix {
   const t = layer.transform, a = (sample(t.rotation, frame) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
   const sx = sample(t.scaleX, frame), sy = sample(t.scaleY, frame);
-  return [cos * sx, sin * sx, -sin * sy, cos * sy, sample(t.x, frame), sample(t.y, frame)];
+  const m: Matrix = [cos * sx, sin * sx, -sin * sy, cos * sy, sample(t.x, frame), sample(t.y, frame)];
+  if (layer.pivot) { const [px, py] = layer.pivot; m[4] += px - m[0] * px - m[2] * py; m[5] += py - m[1] * px - m[3] * py; }
+  return m;
 }
+/** Where a layer is in the scene, before the camera looks at it, and the layer on whose plane it lies: its own, that of who holds it, or that of the one it goes along with. */
+export function placeOf(project: Project, scene: Scene, layer: Layer, frame: number, deep = 0): { matrix: Matrix; plane: Layer } {
+  const held = layer.held ? heldAt(project, scene, layer, frame) : null;
+  if (held) { const by = held.by.parent && deep < 24 ? above(project, scene, held.by, frame, deep) : null; return by ? { matrix: multiply(by.matrix, held.matrix), plane: by.plane } : { matrix: held.matrix, plane: held.by }; }
+  const own = localMatrix(layer, frame), up = layer.parent && deep < 24 ? above(project, scene, layer, frame, deep) : null;
+  return up ? { matrix: multiply(up.matrix, own), plane: up.plane } : { matrix: own, plane: layer };
+}
+const above = (project: Project, scene: Scene, layer: Layer, frame: number, deep: number) => { const up = scene.layers.find((l) => l.id === layer.parent); return up ? placeOf(project, scene, up, frame, deep + 1) : null; };
+/** The group a layer is drawn with, or null when it stands by itself. */
+export function groupOf(scene: Scene, layer: Layer): Layer | null { let up: Layer | undefined = layer; for (let i = 0; up?.parent && i < 24; i++) { const id: string = up.parent; up = scene.layers.find((l) => l.id === id); if (up?.content.type === 'group') return up; } return null; }
+/** Everything that goes along with a layer, near and far. */
+export function followers(scene: Scene, id: string): Layer[] { const out: Layer[] = [], look = (of: string) => { for (const l of scene.layers) if (l.parent === of && !out.includes(l)) { out.push(l); look(l.id); } }; look(id); return out; }
 /** Layer space to project pixels. */
 export function layerMatrix(project: Project, scene: Scene, layer: Layer, frame: number, ignoreCamera = false): Matrix {
-  // What is held is where the hand is, on the plane of the figure.
-  const held = layer.held ? heldAt(project, scene, layer, frame) : null, local = held?.matrix ?? localMatrix(layer, frame), plane = held?.by ?? layer;
-  return plane.pinned || ignoreCamera ? local : multiply(cameraMatrix(project, scene.camera, frame, plane.depth), local);
+  const { matrix, plane } = placeOf(project, scene, layer, frame);
+  return plane.pinned || ignoreCamera ? matrix : multiply(cameraMatrix(project, scene.camera, frame, plane.depth), matrix);
 }
 export const isShown = (layer: Layer, frame: number) =>
   layer.visible && frame >= layer.start && (layer.end === null || frame < layer.end);
@@ -117,7 +139,7 @@ export function renderFilm(ctx: Ctx, project: Project, frame: number, res: Resou
       // Into the old picture, and out of it into the new one.
       const e = ease('inOut', k), put = (image: CanvasImageSource, z: number, alpha: number) => { ctx.globalAlpha = clamp(alpha, 0, 1); ctx.drawImage(image, (w * (1 - z)) / 2, (h * (1 - z)) / 2, w * z, h * z); };
       put(from, 1 + e * 1.2, 1);
-      if (!options.transparent) { ctx.globalAlpha = clamp(k * 2 - 0.5, 0, 1); ctx.fillStyle = paint(project.theme, project.scenes[at.index].background); ctx.fillRect(0, 0, w, h); }
+      if (!options.transparent) { ctx.globalAlpha = clamp(k * 2 - 0.5, 0, 1); ctx.fillStyle = mixer(project, project.scenes[at.index])(project.scenes[at.index].background); ctx.fillRect(0, 0, w, h); }
       put(to, 0.72 + 0.28 * e, k * 2 - 0.5);
     } else {
       ctx.drawImage(from, 0, 0);
@@ -136,10 +158,11 @@ export function renderFilm(ctx: Ctx, project: Project, frame: number, res: Resou
 
 export function renderScene(ctx: Ctx, project: Project, index: number, frame: number, res: Resources, options: RenderOptions = {}) {
   if (project.framing) { renderFramed(ctx, project, index, frame, res, options); return; }
-  const scene = project.scenes[index], scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale);
+  const scene = project.scenes[index], { w, h, base } = sizeOf(project, options), color = options.transparent ? null : mixer(project, scene)(scene.background);
   ctx.save();
-  paper(ctx, w, h, options.transparent ? null : paint(project.theme, scene.background));
-  for (const layer of scene.layers) if (!options.only || options.only.layer === layer.id) paintLayer(ctx, project, index, options.only?.bare ? { ...layer, visible: true, blend: 'normal' } : layer, frame, res, options);
+  // Around the picture of the drawing board there is no paper.
+  if (options.port) { paper(ctx, w, h, null); if (color !== null) { ctx.setTransform(...base); ctx.fillStyle = color; ctx.fillRect(0, 0, project.width, project.height); } } else paper(ctx, w, h, color);
+  for (const layer of scene.layers) if (options.only ? options.only.layer === layer.id : !layer.parent || !groupOf(scene, layer)) paintLayer(ctx, project, index, options.only?.bare ? { ...layer, visible: true, blend: 'normal' } : layer, frame, res, options);
   ctx.restore();
 }
 function paper(ctx: Ctx, w: number, h: number, color: string | null) {
@@ -151,11 +174,12 @@ function renderMorph(ctx: Ctx, project: Project, from: { index: number; local: n
   const a = project.scenes[from.index], b = project.scenes[to.index], scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale), e = ease('inOut', k);
   const twin = (l: Layer, others: Layer[], frame: number) => others.find((x) => x.name === l.name && x.content.type === l.content.type && isShown(x, frame));
   ctx.save();
-  paper(ctx, w, h, options.transparent ? null : paint(project.theme, a.background));
-  if (!options.transparent) { ctx.globalAlpha = e; ctx.fillStyle = paint(project.theme, b.background); ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; }
-  for (const l of a.layers) if (!(isShown(l, from.local) && twin(l, b.layers, to.local))) paintLayer(ctx, project, from.index, l, from.local, res, options, { alpha: 1 - clamp(k * 2.2, 0, 1) });
+  const ma = mixer(project, a), mb = mixer(project, b); paper(ctx, w, h, options.transparent ? null : ma(a.background));
+  if (!options.transparent) { ctx.globalAlpha = e; ctx.fillStyle = mb(b.background); ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; }
+  const alone = (s: Scene, l: Layer) => !l.parent || !groupOf(s, l);
+  for (const l of a.layers) if (alone(a, l) && !(isShown(l, from.local) && twin(l, b.layers, to.local))) paintLayer(ctx, project, from.index, l, from.local, res, options, { alpha: 1 - clamp(k * 2.2, 0, 1) });
   for (const l of b.layers) {
-    const old = isShown(l, to.local) ? twin(l, a.layers, from.local) : undefined;
+    if (!alone(b, l)) continue; const old = isShown(l, to.local) && l.content.type !== 'group' ? twin(l, a.layers, from.local) : undefined;
     if (!old) { paintLayer(ctx, project, to.index, l, to.local, res, options, { alpha: clamp(k * 2.2 - 1.2, 0, 1) }); continue; }
     const m0 = layerMatrix(project, a, old, from.local, options.ignoreCamera), m1 = layerMatrix(project, b, l, to.local, options.ignoreCamera), x = contentBox(project, old, from.local), y = contentBox(project, l, to.local);
     // Each is stretched over the box the other has, so that both fill the same place on the way.
@@ -164,7 +188,7 @@ function renderMorph(ctx: Ctx, project: Project, from: { index: number; local: n
     // A shape grows into the other shape; words keep their proportions and only travel.
     const p = old.content, q = l.content;
     if (p.type === 'shape' && q.type === 'shape' && p.kind === q.kind) {
-      const n = (u: number, v: number) => lerp(u, v, e), color = (u: string, v: string) => (u && v ? mix(paint(project.theme, u), paint(project.theme, v), e) : v || u);
+      const n = (u: number, v: number) => lerp(u, v, e), color = (u: string, v: string) => (u && v ? mix(ma(u), mb(v), e) : v || u);
       paintLayer(ctx, project, to.index, { ...l, content: { ...q, width: n(p.width, q.width), height: n(p.height, q.height), radius: n(Math.min(p.radius, p.width / 2, p.height / 2), Math.min(q.radius, q.width / 2, q.height / 2)), strokeWidth: n(p.strokeWidth, q.strokeWidth), fill: color(p.fill, q.fill), stroke: color(p.stroke, q.stroke), ...((p.fill2 || q.fill2) && { fill2: color(p.fill2 || p.fill, q.fill2 || q.fill), angle: q.angle ?? p.angle }) } }, to.local, res, options, { matrix: between(m0, m1), still: true });
       continue;
     }
@@ -179,37 +203,51 @@ function renderMorph(ctx: Ctx, project: Project, from: { index: number; local: n
   ctx.restore();
 }
 
-function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions, over: { alpha?: number; matrix?: Matrix; still?: boolean; /** It is drawn with the figure that holds it. */ inHand?: boolean } = {}) {
+interface Over { alpha?: number; matrix?: Matrix; still?: boolean; /** It is drawn with the figure that holds it. */ inHand?: boolean; /** What the group it belongs to does to all of its layers. */ through?: Matrix; /** It is only wanted for its shape, to cut another layer. */ shape?: boolean }
+function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions, over: Over = {}) {
   if (!isShown(layer, frame)) return;
   const scene = project.scenes[index]; if (layer.held && !over.inHand && holderOf(scene, layer, frame)) return;
-  const busy = layer.content.type === 'puppet' && isBusy(scene, layer, frame), scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale), c = layer.content;
+  const { w, h, k: scale, base } = sizeOf(project, options), root = over.through ? multiply(over.through, base) : base, busy = layer.content.type === 'puppet' && isBusy(scene, layer, frame), c = layer.content, mixed = mixer(project, scene);
   const p = over.still ? pose(project, scene, { ...layer, motion: undefined }, frame) : pose(project, scene, layer, frame), alpha = (options.only?.bare ? 1 : clamp(sample(layer.transform.opacity, frame), 0, 1)) * p.alpha * (over.alpha ?? 1);
   if (alpha <= 0 || p.wipe <= 0) return;
-  if (c.type === 'prop' && TREATMENTS.includes(c.kind)) { treat(ctx, c.kind, w, h, PROPS[c.kind].colors.map((x, i) => paint(project.theme, c.colors[i] || x)), c.seed, (frame - layer.start) / project.fps, (a, b) => res.createCanvas(a, b)); return; }
-  let m = multiply([scale, 0, 0, scale, p.dx * scale, p.dy * scale], over.matrix ?? layerMatrix(project, scene, layer, frame, options.ignoreCamera));
+  if (c.type === 'prop' && TREATMENTS.includes(c.kind)) {
+    const colors = PROPS[c.kind].colors.map((x, i) => mixed(c.colors[i] || x)), seconds = (frame - layer.start) / project.fps; if (!options.port) { treat(ctx, c.kind, w, h, colors, c.seed, seconds, (a, b) => res.createCanvas(a, b)); return; }
+    const f = Math.min(1, scale), glass = res.createCanvas(Math.round(project.width * f), Math.round(project.height * f)); treat(glass.ctx, c.kind, Math.round(project.width * f), Math.round(project.height * f), colors, c.seed, seconds, (a, b) => res.createCanvas(a, b)); ctx.save(); ctx.setTransform(...base); ctx.drawImage(glass.canvas, 0, 0, project.width, project.height); ctx.restore(); return;
+  }
+  const plain = over.matrix ?? layerMatrix(project, scene, layer, frame, options.ignoreCamera);
+  let m = multiply(multiply(root, [1, 0, 0, 1, p.dx, p.dy]), plain);
   if (p.scale !== 1 || p.turn) {
     // Around the middle of what is drawn, wherever its anchor is.
     const b = contentBox(project, layer, frame), x = b ? b.x + b.width / 2 : 0, y = b ? b.y + b.height / 2 : 0, r = (p.turn * Math.PI) / 180, cos = Math.cos(r) * p.scale, sin = Math.sin(r) * p.scale;
     m = multiply(m, [cos, sin, -sin, cos, x - cos * x + sin * y, y - sin * x - cos * y]);
   }
-  if (layer.shutter && !over.matrix && sweep(ctx, project, index, layer, frame, res, options, alpha, p, scale, w, h)) return;
-  const cel = c.type === 'drawing' ? celAt(c.cels, frame - layer.start) : null, live = options.live?.layerId === layer.id, shadow = layer.shadow ?? 0;
+  const strokes = c.type === 'drawing' ? strokesOf(c.cels, celAt(c.cels, frame - layer.start)) : null, live = options.live?.layerId === layer.id, shadow = over.shape ? 0 : layer.shadow ?? 0, group = c.type === 'group';
   const draw = (to: Ctx) => {
     if (p.wipe < 1) { const b = contentBox(project, layer, frame); if (b) { const pad = Math.max(b.width, b.height) * 0.06; to.beginPath(); to.rect(b.x - pad, b.y - pad, (b.width + pad * 2) * p.wipe, b.height + pad * 2); to.clip(); } }
-    drawContent(to, project, index, layer, frame, res, p, options);
+    if (group) {
+      // What the group goes through as a whole, all that belongs to it goes through.
+      const through = p.scale !== 1 || p.turn || p.dx || p.dy || over.through ? multiply(multiply(m, invert(plain)), invert(base)) : undefined;
+      for (const l of scene.layers) if (l.parent && groupOf(scene, l)?.id === layer.id) paintLayer(to, project, index, l, frame, res, { ...options, only: undefined }, { ...(through && { through }) });
+    } else drawContent(to, project, index, layer, frame, res, p, options);
   };
   if (options.onion?.layerId === layer.id) onion(ctx, layer, m, frame, options.onion);
+  const swept = layer.shutter && !over.matrix && !group ? sweep(project, index, layer, frame, res, options, p, root, scale, w, h) : null, effects = over.shape ? undefined : layer.effects?.some((e) => !e.off) ? layer.effects : undefined, mask = layer.mask && scene.layers.find((l) => l.id === layer.mask!.by);
   // Anything made of overlapping parts fades, erases or blends as one picture on its own sheet. A single stroke of paint does not need one.
   const single = layer.blend === 'normal' && ((c.type === 'text' && !c.outline) || c.type === 'number' || c.type === 'image' || (c.type === 'puppet' && !busy) || (c.type === 'shape' && c.kind !== 'heart' && !(c.fill && c.strokeWidth > 0)));
-  const sheet = (alpha < 1 && !single) || layer.blend !== 'normal' || p.blur > 0.01 || shadow > 0 || cel?.strokes.some((s) => s.tool === 'eraser') || live;
+  const sheet = swept || (alpha < 1 && !single) || (layer.blend !== 'normal' && !over.shape) || p.blur > 0.01 || shadow > 0 || strokes?.some((s) => s.tool === 'eraser') || live || effects || mask;
   ctx.save();
   if (sheet) {
-    const own = res.createCanvas(w, h);
-    own.ctx.save(); own.ctx.setTransform(...m); draw(own.ctx); live && options.live!.draw(own.ctx); own.ctx.restore();
+    let own: Sheet = swept ?? res.createCanvas(w, h);
+    if (!swept) { own.ctx.save(); own.ctx.setTransform(...m); draw(own.ctx); if (live) { own.ctx.setTransform(...m); options.live!.draw(own.ctx); } own.ctx.restore(); }
+    if (mask) {
+      const shape = res.createCanvas(w, h); if (isShown({ ...mask, visible: true }, frame)) paintLayer(shape.ctx, project, index, { ...mask, visible: true, blend: 'normal', mask: undefined, transform: { ...mask.transform, opacity: SOLID } }, frame, res, { ...options, onion: undefined, live: undefined, only: undefined }, { shape: true, ...(over.through && { through: over.through }) });
+      own.ctx.save(); own.ctx.setTransform(1, 0, 0, 1, 0, 0); own.ctx.globalAlpha = 1; own.ctx.globalCompositeOperation = layer.mask!.way === 'in' ? 'destination-in' : 'destination-out'; own.ctx.drawImage(shape.canvas, 0, 0); own.ctx.restore();
+    }
+    if (effects) own = applyEffects(own, effects, { w, h, k: scale, frame, fps: project.fps, make: (a, b) => res.createCanvas(a, b), mix: mixed });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = alpha;
-    ctx.globalCompositeOperation = layer.blend === 'normal' ? 'source-over' : layer.blend;
-    if (shadow > 0) { const u = Math.min(w, h); ctx.shadowColor = `rgba(8,12,24,${0.55 * shadow})`; ctx.shadowBlur = u * 0.05 * (0.4 + shadow); ctx.shadowOffsetY = u * 0.018 * (0.4 + shadow); }
+    ctx.globalCompositeOperation = layer.blend === 'normal' || over.shape ? 'source-over' : layer.blend;
+    if (shadow > 0) { const u = Math.min(project.width, project.height) * scale; ctx.shadowColor = `rgba(8,12,24,${0.55 * shadow})`; ctx.shadowBlur = u * 0.05 * (0.4 + shadow); ctx.shadowOffsetY = u * 0.018 * (0.4 + shadow); }
     if (p.blur > 0.01) {
       // Shrinking a picture and stretching it again softens it the same way in every browser and in Node.
       const f = 1 / (1 + p.blur * 15), sw = Math.max(2, Math.round(w * f)), sh = Math.max(2, Math.round(h * f)), half = res.createCanvas(Math.max(2, Math.round(w * Math.sqrt(f))), Math.max(2, Math.round(h * Math.sqrt(f)))), small = res.createCanvas(sw, sh), hw = Math.max(2, Math.round(w * Math.sqrt(f))), hh = Math.max(2, Math.round(h * Math.sqrt(f)));
@@ -218,23 +256,24 @@ function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, fra
   } else { ctx.setTransform(...m); ctx.globalAlpha = alpha; draw(ctx); }
   ctx.restore();
 }
+const SOLID = { value: 1, keys: [] };
 
 /** Whether the camera jumps to another view after one moment and up to another. */
 const cutBetween = (c: Scene['camera'], from: number, to: number) => [c.x, c.y, c.zoom].some((a) => a.keys.some((k, i) => i > 0 && k.frame > from && k.frame <= to && a.keys[i - 1].ease === 'hold'));
 
-/** Draws what moves as a shutter sees it: many times along its way since the last moment, each time a little. False when nothing moves. */
-function sweep(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions, alpha: number, p: Pose, scale: number, w: number, h: number) {
-  const scene = project.scenes[index], b = contentBox(project, layer, frame), from = Math.max(layer.start, 0, frame - layer.shutter!); if (!b || from >= frame) return false;
-  const at = (f: number) => multiply([scale, 0, 0, scale, p.dx * scale, p.dy * scale], layerMatrix(project, scene, layer, f, options.ignoreCamera)), corners = (m: Matrix) => [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => apply(m, x, y)), now = corners(at(frame)), then = corners(at(from)), far = Math.max(...now.map(([x, y], i) => Math.hypot(x - then[i][0], y - then[i][1])));
-  if (far < 3 * scale || (!options.ignoreCamera && cutBetween(scene.camera, from, frame))) return false;
+/** Draws what moves as a shutter sees it: many times along its way since the last moment, each time a little. Null when nothing moves. */
+function sweep(project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions, p: Pose, root: Matrix, scale: number, w: number, h: number): Sheet | null {
+  const scene = project.scenes[index], b = contentBox(project, layer, frame), from = Math.max(layer.start, 0, frame - layer.shutter!); if (!b || from >= frame) return null;
+  const at = (f: number) => multiply(multiply(root, [1, 0, 0, 1, p.dx, p.dy]), layerMatrix(project, scene, layer, f, options.ignoreCamera)), corners = (m: Matrix) => [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]].map(([x, y]) => apply(m, x, y)), now = corners(at(frame)), then = corners(at(from)), far = Math.max(...now.map(([x, y], i) => Math.hypot(x - then[i][0], y - then[i][1])));
+  if (far < 3 * scale || (!options.ignoreCamera && cutBetween(scene.camera, from, frame))) return null;
   const n = Math.round(clamp(far / (7 * scale), 4, 22)), one = res.createCanvas(w, h), all = res.createCanvas(w, h); all.ctx.globalCompositeOperation = 'lighter'; all.ctx.globalAlpha = 1 / n;
   for (let i = 0; i < n; i++) { one.ctx.setTransform(1, 0, 0, 1, 0, 0); one.ctx.clearRect(0, 0, w, h); one.ctx.setTransform(...at(lerp(from, frame, (i + 1) / n))); drawContent(one.ctx, project, index, layer, frame, res, p, options); all.ctx.drawImage(one.canvas, 0, 0); }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = layer.blend === 'normal' ? 'source-over' : layer.blend; ctx.drawImage(all.canvas, 0, 0); ctx.restore(); return true;
+  all.ctx.globalCompositeOperation = 'source-over'; all.ctx.globalAlpha = 1; return all;
 }
 /** The drawing of a sequence that is up at a frame of its layer. */
 export function poseAt(c: Extract<Content, { type: 'image' }>, own: number) { let out = null as null | NonNullable<typeof c.poses>[number]; for (const q of c.poses ?? []) { if (q.frame > own) break; out = q; } return out ?? { frame: 0, assetId: c.assetId, width: c.width, height: c.height, x: 0, y: 0 }; }
 
-function onion(ctx: Ctx, layer: Layer, m: Matrix, frame: number, { before, after }: NonNullable<RenderOptions['onion']>) {
+function onion(ctx: Ctx, layer: Layer, m: Matrix, frame: number, { before, after, table }: NonNullable<RenderOptions['onion']>) {
   if (layer.content.type !== 'drawing') return;
   const cels = layer.content.cels, now = celAt(cels, frame - layer.start), i = now ? cels.indexOf(now) : -1;
   ctx.setTransform(...m);
@@ -242,8 +281,9 @@ function onion(ctx: Ctx, layer: Layer, m: Matrix, frame: number, { before, after
     const cel = cels[index];
     if (!cel || index === i) return;
     ctx.globalAlpha = 0.32 / k;
-    for (const s of cel.strokes) if (s.tool !== 'eraser') drawStroke(ctx, s, color);
+    for (const s of strokesOf(cels, cel)) if (s.tool !== 'eraser' && s.tool !== 'fill') drawStroke(ctx, s, color);
   };
+  for (const id of table ?? []) { const q = cels.findIndex((x) => x.id === id); if (q >= 0) ghost(q, '#4a6fd8', 0.8); }
   for (let k = before; k >= 1; k--) ghost(i - k, '#e0457b', k);
   for (let k = after; k >= 1; k--) ghost(i + k, '#2a9d8f', k);
   ctx.globalAlpha = 1;
@@ -251,21 +291,22 @@ function onion(ctx: Ctx, layer: Layer, m: Matrix, frame: number, { before, after
 
 /** Draws what a figure holds, between the parts of the figure. Whatever the figure goes through as a whole, what it holds goes through with it. */
 function inHand(ctx: Ctx, project: Project, index: number, layer: Layer, frame: number, res: Resources, options: RenderOptions) {
-  const scene = project.scenes[index], k = options.scale ?? 1, now = ctx.getTransform?.(); return (item: Layer) => { const whole = multiply(multiply([now.a, now.b, now.c, now.d, now.e, now.f], invert(layerMatrix(project, scene, layer, frame, options.ignoreCamera))), layerMatrix(project, scene, item, frame, options.ignoreCamera)); paintLayer(ctx, project, index, item, frame, res, options, { matrix: multiply([1 / k, 0, 0, 1 / k, 0, 0], whole), inHand: true }); };
+  const scene = project.scenes[index], base = sizeOf(project, options).base, now = ctx.getTransform?.(); return (item: Layer) => { const whole = multiply(multiply([now.a, now.b, now.c, now.d, now.e, now.f], invert(layerMatrix(project, scene, layer, frame, options.ignoreCamera))), layerMatrix(project, scene, item, frame, options.ignoreCamera)); paintLayer(ctx, project, index, item, frame, res, options, { matrix: multiply(invert(base), whole), inHand: true }); };
 }
 function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Layer, frame: number, res: Resources, p: Pose, options: RenderOptions) {
-  const c = themed(layer.content, project.theme), own = frame - layer.start, seconds = own / project.fps;
+  const mixed = mixer(project, project.scenes[sceneIndex]), c = themed(layer.content, mixed), own = frame - layer.start, seconds = own / project.fps;
   switch (c.type) {
     case 'drawing': {
-      const strokes = celAt(c.cels, own)?.strokes ?? [];
-      if (p.draw >= 1) strokes.forEach((s) => drawStroke(ctx, s));
-      else { let left = strokes.reduce((n, s) => n + s.points.length, 0) * p.draw; for (const s of strokes) { if (left <= 3) break; const n = Math.min(s.points.length, Math.floor(left / 3) * 3); drawStroke(ctx, n < s.points.length ? { ...s, points: s.points.slice(0, n) } : s); left -= s.points.length; } }
+      const strokes = drawnAt(layer, frame), make = (w: number, h: number) => res.createCanvas(w, h);
+      if (p.draw >= 1) strokes.forEach((s) => drawStroke(ctx, s, undefined, mixed, make));
+      else { let left = strokes.reduce((n, s) => n + s.points.length, 0) * p.draw; for (const s of strokes) { if (left <= 3) break; const n = Math.min(s.points.length, Math.floor(left / 3) * 3); drawStroke(ctx, n < s.points.length ? { ...s, points: s.points.slice(0, n), cuts: undefined } : s, undefined, mixed, make); left -= s.points.length; } }
       break;
     }
+    case 'group': break;
     case 'shape': drawShape(ctx, c, p.draw); break;
     case 'icon': drawIcon(ctx, c.name, 0, 0, c.width, c.height, c.color || lookFor(project, project.scenes[sceneIndex]).accent, c.strokeWidth, p.draw); break;
     case 'text': drawText(ctx, c, seconds); break;
-    case 'prop': { const thing = drawnThing(project, c), tint = (x: string) => paint(project.theme, x); if (thing && drawThing(ctx, thing, c, (id, across) => res.image(id, across), { t: (frame / project.fps) * c.speed, on: lightAt(c.light, frame, project.fps), seed: c.seed, tint })) break; drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, (PROPS[c.kind]?.own ? own : frame) / project.fps * c.speed, tint, lightAt(c.light, frame, project.fps)); break; }
+    case 'prop': { const thing = drawnThing(project, c), tint = mixed; if (thing && drawThing(ctx, thing, c, (id, across) => res.image(id, across), { t: (frame / project.fps) * c.speed, on: lightAt(c.light, frame, project.fps), seed: c.seed, tint })) break; drawProp(ctx, c.kind, c.width, c.height, c.colors, c.seed, (PROPS[c.kind]?.own ? own : frame) / project.fps * c.speed, tint, lightAt(c.light, frame, project.fps)); break; }
     case 'image': {
       const turn = bendAt(c, own); if (turn && drawBend(ctx, turn, (id) => res.image(id) as never, (image, w, h) => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }, (w, h) => res.createCanvas(w, h))) break;
       const q = poseAt(c, own), t = ctx.getTransform?.(), image = res.image(q.assetId, t && q.width * Math.hypot(t.a, t.b));
@@ -448,12 +489,12 @@ export function lineAt(project: Project, frame: number): string {
   }
   return '';
 }
-export function caption(ctx: Ctx, project: Project, frame: number, scale: number) {
+export function caption(ctx: Ctx, project: Project, frame: number, scale: number | Matrix) {
   const text = lineAt(project, frame);
   if (!text) return;
   const upright = project.height > project.width * 1.05, size = Math.min(project.height * 0.045, project.width * 0.052);
   ctx.save();
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  if (typeof scale === 'number') ctx.setTransform(scale, 0, 0, scale, 0, 0); else ctx.setTransform(...scale);
   ctx.font = `600 ${size}px ${FONTS.sans}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   const rows = wrapText(ctx, text, project.width * 0.8), foot = project.height * (upright ? 0.84 : 0.94), pad = size * 0.5;
   // A dark plate, so the words can be read on any picture.
@@ -470,7 +511,7 @@ export function caption(ctx: Ctx, project: Project, frame: number, scale: number
 export function contentBox(project: Project, layer: Layer, frame: number): Box | null {
   const c = layer.content;
   switch (c.type) {
-    case 'drawing': { const cel = celAt(c.cels, frame - layer.start); return cel && strokesBounds(cel.strokes); }
+    case 'drawing': return strokesBounds(drawnAt(layer, frame, true));
     case 'text': {
       const rows = (c.accent ? c.text.replaceAll('*', '') : c.text).split('\n'), w = c.width || Math.max(...rows.map((r) => r.length)) * c.size * 0.56;
       const h = rows.reduce((n, r) => n + (c.width ? Math.max(1, Math.ceil((r.length * c.size * 0.53) / c.width)) : 1), 0) * c.size * 1.2;

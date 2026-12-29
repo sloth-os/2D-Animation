@@ -6,15 +6,18 @@ import { CLOSENESS, type Closeness } from '../engine/follow.ts';
 import { canHold } from '../engine/hold.ts';
 import { lightAt, PROPS } from '../engine/props.ts';
 import { drawnThing } from '../engine/things.ts';
-import { ACTIONS, EASES, EXPRESSIONS, TRANSFORM_PROPS, TRANSITIONS, type AudioClip, type Content, type Ease, type Layer } from '../engine/types.ts';
+import { ACTIONS, EXPRESSIONS, TRANSFORM_PROPS, TRANSITIONS, type AudioClip, type Content, type Ease, type Key, type Layer } from '../engine/types.ts';
 import { download, fileName } from '../export/other.ts';
 import { BlockPanel, isBlock, MotionSection, ThemeSection } from './Blocks.tsx';
 import { DrawingsPanel } from './Between.tsx';
 import { DetailsPanel } from './Details.tsx';
 import { HoldPanel } from './Hold.tsx';
+import { CurveBox } from './Curves.tsx';
+import { DrawingPanel } from './Draw.tsx';
+import { BelongPanel, EffectsPanel, SpinePanel } from './Rigging.tsx';
 import { BringToLife, PuppetPanel } from './Puppet.tsx';
-import { AnimNum, Button, Check, Color, nice, Num, Select, studio, Text, useStudio, lettersOf } from './common.tsx';
-import { deleteSelected, duplicateLayer, editClip, editLayer, editScene, setCamera, setLineText, setProp, toggleCameraKey, toggleKey, tool } from './edit.ts';
+import { AnimNum, Button, Check, Color, Icon, nice, Num, Select, studio, Text, useStudio, lettersOf } from './common.tsx';
+import { deleteSelected, duplicateLayer, editClip, editLayer, editScene, goWith, setCamera, setLineText, setProp, toggleCameraKey, toggleKey, tool } from './edit.ts';
 
 export function Inspector() {
   const s = useStudio(), clip = s.project.audio.find((c) => c.id === s.ui.clipId);
@@ -49,7 +52,7 @@ function CameraPanel() {
     <Check label="Show the camera’s frame" hint="See the whole set, and drag the frame to aim it" value={s.ui.showCamera} onChange={(v) => s.set({ showCamera: v })} />
     <div class="two">{row('x', 'Looks at x')}{row('y', 'Looks at y')}</div><div class="two">{row('zoom', 'Zoom', { step: 0.05, min: 0.05, max: 20, digits: 2 })}{row('rotation', 'Tilt', { suffix: '°' })}</div><div class="two">{row('shake', 'Shake', { min: 0, max: 400 })}</div>
     <FollowRow />
-    <EaseRow keys={(['x', 'y', 'zoom', 'rotation', 'shake'] as const).flatMap((k) => c[k].keys)} onChange={(ease) => editScene('Change ease', (d) => { for (const k of ['x', 'y', 'zoom', 'rotation', 'shake'] as const) for (const q of d.camera[k].keys) if (q.frame === f) q.ease = ease; })} />
+    <EaseRow keys={(['x', 'y', 'zoom', 'rotation', 'shake'] as const).flatMap((k) => c[k].keys)} onChange={(ease, curve, merge) => editScene('Change how it moves', (d) => { for (const k of ['x', 'y', 'zoom', 'rotation', 'shake'] as const) eased(d.camera[k].keys, f, ease, curve); }, merge ? 'camease' : undefined)} />
     <div class="row-buttons"><Button onClick={() => void tool('animate', { scene: s.scene.id, layer: 'camera', keys: [{ at: 0, zoom: 1 }, { at: s.scene.duration / s.project.fps, zoom: 1.2 }] })}>Slow push in</Button><Button onClick={() => { const p = s.project; void tool('animate', { scene: s.scene.id, layer: 'camera', keys: [{ at: 0, x: p.width * 0.44, zoom: 1.12 }, { at: s.scene.duration / p.fps, x: p.width * 0.56, zoom: 1.12 }] }); }}>Pan across</Button><Button onClick={() => editScene('Reset camera', (d) => { const p = s.project; d.camera = { x: { value: p.width / 2, keys: [] }, y: { value: p.height / 2, keys: [] }, zoom: { value: 1, keys: [] }, rotation: { value: 0, keys: [] }, shake: { value: 0, keys: [] } }; })}>Reset</Button></div>
   </section>;
 }
@@ -63,10 +66,12 @@ function FollowRow() {
     <div class="row-buttons">{CLOSENESS.map((c) => <Button key={c} onClick={() => void tool('follow_with_camera', { scene: s.scene.id, close: c, cuts, ...(cuts && { details }), ...(one && { who: [one.id] }) })}>{NEAR[c]}</Button>)}</div>
     <p class="hint">Sets the camera for the whole scene. When somebody walks elsewhere later, press it again.</p></div>;
 }
-function EaseRow({ keys, onChange }: { keys: { frame: number; ease: Ease }[]; onChange: (e: Ease) => void }) {
-  const here = keys.find((k) => k.frame === studio.ui.frame);
-  return here ? <Select label="From this key on, move" value={here.ease} options={{ linear: 'Steadily', hold: 'Not at all, then jump', in: 'Slow, then fast', out: 'Fast, then slow', inOut: 'Slow at both ends', back: 'With overshoot', bounce: 'With a bounce', elastic: 'Like a rubber band', expo: 'Fast, then a long glide', spring: 'With a spring' } satisfies Record<Ease, string>} onChange={onChange} /> : keys.length ? <p class="hint">Go to a key to choose how it moves ({EASES.length} ways).</p> : null;
+function EaseRow({ keys, onChange }: { keys: Key[]; onChange: (e: Ease, curve?: [number, number, number, number], merge?: boolean) => void }) {
+  const here = keys.find((k) => k.frame === studio.ui.frame), after = keys.some((k) => k.frame > studio.ui.frame);
+  return here ? after ? <div class="ways"><h4>From this key on</h4><CurveBox value={here} onChange={onChange} /></div> : <p class="hint">This is the last key. Nothing moves after it.</p> : keys.length ? <p class="hint">Go to a key to choose how it moves from there.</p> : null;
 }
+/** Gives keys their way of moving. */
+const eased = (keys: Draft<Key>[], frame: number, ease: Ease, curve?: [number, number, number, number]) => { for (const q of keys) if (q.frame === frame) { q.ease = ease; if (ease === 'curve' && curve) q.curve = curve; else delete q.curve; } };
 
 function LayerPanel({ layer }: { layer: Layer }) {
   const s = useStudio(), f = s.ui.frame, fps = s.project.fps, t = layer.transform, set = (label: string, fn: (l: Draft<Layer>) => void, merge?: string) => editLayer(layer.id, label, fn, merge);
@@ -75,13 +80,16 @@ function LayerPanel({ layer }: { layer: Layer }) {
   return <>
     <section><div class="title"><Text label="Layer" value={layer.name} onChange={(v) => set('Rename layer', (l) => { l.name = v; }, 'lname')} /><Button icon="copy" tip="Copy layer (Ctrl+D)" onClick={duplicateLayer} /><Button icon="trash" tip="Delete layer (Delete)" onClick={deleteSelected} /></div></section>
     {isBlock(layer.content) ? <BlockPanel layer={layer} /> : <ContentPanel layer={layer} set={set} />}
-    <HoldPanel layer={layer} />
+    {layer.content.type === 'drawing' && <SpinePanel layer={layer} />}
+    <BelongPanel layer={layer} />
+    <EffectsPanel layer={layer} />
+    {layer.content.type !== 'group' && <HoldPanel layer={layer} />}
     {layer.content.type !== 'character' && <MotionSection layer={layer} />}
     <section><h3>Place</h3>
       <div class="two">{num('x', 'X')}{num('y', 'Y')}</div>
       <div class="two"><AnimNum label={same ? 'Size' : 'Width'} anim={{ value: Math.abs(t.scaleX.value), keys: t.scaleX.keys.map((k) => ({ ...k, value: Math.abs(k.value) })) }} frame={f} step={0.05} min={0.01} digits={2} onChange={(v) => { setProp(layer, 'scaleX', v * Math.sign(sample(t.scaleX, f) || 1)); if (same) setProp(layer, 'scaleY', v * Math.sign(sample(t.scaleY, f) || 1)); }} onKey={(has) => toggleKey(layer, ['scaleX', 'scaleY'], has)} />{num('rotation', 'Turn', { suffix: '°' })}</div>
       <div class="two">{num('opacity', 'Opacity', { step: 0.05, min: 0, max: 1, digits: 2 })}<Num label="Distance" value={layer.depth} step={0.1} min={-2} max={1} digits={2} onChange={(v) => set('Change distance', (l) => { l.depth = v; }, 'depth')} /></div>
-      <EaseRow keys={TRANSFORM_PROPS.flatMap((k) => t[k].keys)} onChange={(ease) => set('Change ease', (l) => { for (const k of TRANSFORM_PROPS) for (const q of l.transform[k].keys) if (q.frame === f) q.ease = ease; })} />
+      <EaseRow keys={TRANSFORM_PROPS.flatMap((k) => t[k].keys)} onChange={(ease, curve, merge) => set('Change how it moves', (l) => { for (const k of TRANSFORM_PROPS) eased(l.transform[k].keys, f, ease, curve); }, merge ? 'ease' : undefined)} />
       <div class="row-buttons"><Button icon="flip" onClick={() => set('Flip', (l) => { const a = l.transform.scaleX; a.value *= -1; for (const k of a.keys) k.value *= -1; })}>Flip</Button><Select label="Blend" value={layer.blend} options={['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const} onChange={(v) => set('Change blend', (l) => { l.blend = v; })} /></div>
       <Num label="Motion blur" value={layer.shutter ?? 0} step={0.25} min={0} max={4} digits={2} onChange={(v) => set('Motion blur', (l) => { if (v) l.shutter = v; else delete l.shutter; }, 'shutter')} />
       <Check label="Ignore the camera" hint="For titles and frames" value={layer.pinned} onChange={(v) => set('Pin', (l) => { l.pinned = v; })} />
@@ -127,8 +135,8 @@ function ContentPanel({ layer, set }: { layer: Layer; set: (label: string, fn: (
     case 'prop': { const d = PROPS[c.kind], drawn = drawnThing(s.project, c); return <section><h3>{d?.label}</h3>{drawn && <><p class="hint">This film has a drawing of it, which shows its own colours everywhere.</p><div class="row-buttons"><Button onClick={() => s.store.update('Built-in look', (p) => { p.things = p.things?.filter((t) => t.look.assetId !== drawn.look.assetId); })}>Use the built-in look</Button></div></>}<div class="colors">{d?.parts.map((part, i) => <Color key={i} label={nice(part)} value={c.colors[i] || d.colors[i]} onChange={(v) => edit('prop', 'Change colour', (x) => { while (x.colors.length <= i) x.colors.push(''); x.colors[i] = v; }, `pc${i}`)} />)}</div>
       <div class="two"><Num label="Own movement" value={c.speed} step={0.25} min={0} max={20} digits={2} onChange={(v) => edit('prop', 'Change speed', (x) => { x.speed = v; }, 'ps')} /><Button onClick={() => edit('prop', 'Rearrange', (x) => { x.seed += 1; })}>Rearrange</Button></div>
       {d?.light && <Check label="The light is on" hint="From the playhead on" value={lightAt(c.light, f, 0) > 0.5} onChange={(on) => edit('prop', on ? 'Light it' : 'Put it out', (x) => { const keys = (x.light ?? [{ frame: 0, on: true }]).filter((k) => k.frame !== f); keys.push({ frame: f, on }); keys.sort((q, w) => q.frame - w.frame); x.light = keys.filter((k, i) => !i || keys[i - 1].on !== k.on); if (x.light.length === 1 && x.light[0].on && !x.light[0].frame) delete x.light; })} />}</section>; }
-    case 'drawing': return <section><h3>Drawing</h3><p class="hint">{c.cels.length === 0 ? 'Choose a pen above the stage and draw.' : `${c.cels.length} ${c.cels.length === 1 ? 'drawing' : 'drawings'}. Each stays until the next one, so go on a few frames and draw again.`}</p>
-      {c.cels.some((x) => x.frame === f - layer.start) && <Button icon="trash" onClick={() => edit('drawing', 'Delete drawing', (x) => { x.cels = x.cels.filter((q) => q.frame !== f - layer.start); })}>Delete the drawing here</Button>}</section>;
+    case 'drawing': return <DrawingPanel layer={layer} />;
+    case 'group': { const kids = s.scene.layers.filter((l) => l.parent === layer.id); return <section><h3>Group</h3>{kids.length ? <><p class="hint">These move, fade and are cut as one.</p><ul class="kids">{[...kids].reverse().map((l) => <li key={l.id}><button type="button" class="link" onClick={() => s.select(l.id)}>{l.name}</button><button type="button" class="mini" title="Take it out of the group" aria-label={`Take ${l.name} out of the group`} onClick={() => goWith(l.id, layer.parent ?? null)}><Icon name="close" size={12} /></button></li>)}</ul><Button onClick={() => { for (const l of kids) goWith(l.id, layer.parent ?? null); deleteSelected(); }}>Take the group apart</Button></> : <p class="hint">It is empty. Choose a layer, and let it go along with this group.</p>}</section>; }
     case 'puppet': return <PuppetPanel layer={layer} c={c} />;
     case 'image': case 'video': { const a = p.assets.find((x) => x.id === c.assetId); return <section><h3>{c.type === 'video' ? 'Video' : 'Picture'}</h3><p class="hint">{a ? `${a.name}${a.provenance.origin === 'gateway' ? ', made by mm-gateway' : ''}` : 'The material is missing.'}</p>{c.type === 'image' && a && <div class="row-buttons"><BringToLife layer={layer} /><Button onClick={() => void tool('cut_out', { asset: a.id }).then((r) => { const made = r as { asset: string; size: [number, number] } | null; if (made) edit('image', 'Cut out', (x) => { x.width = Math.round((x.width * made.size[0]) / (a.width ?? made.size[0])); x.height = Math.round((x.height * made.size[1]) / (a.height ?? made.size[1])); x.assetId = made.asset; }); })}>Cut out the backdrop</Button>{a.mime === 'image/svg+xml' ? <Button icon="export" onClick={() => void studio.media.url(a.id).then(async (url) => { if (url) download(await (await fetch(url)).blob(), fileName(a.name, '.svg')); })}>Save as SVG</Button> : <Button disabled={busy} onClick={() => { setBusy(true); void (async () => { for (const id of new Set([a.id, ...((c.type === 'image' && c.poses) || []).map((q) => q.assetId)])) if (p.assets.some((y) => y.id === id && y.mime !== 'image/svg+xml')) await tool('vectorize', { asset: id, replace: true }); })().finally(() => setBusy(false)); }}>{busy ? 'Drawing outlines…' : 'Turn into vectors'}</Button>}</div>}{c.type === 'image' && a && <DrawingsPanel layer={layer} c={c} />}{c.type === 'image' && a && <DetailsPanel key={a.id} asset={a} />}{c.type === 'video' && <div class="two"><Num label="Skip" suffix="s" digits={2} step={0.1} min={0} value={c.offset} onChange={(v) => edit('video', 'Trim video', (x) => { x.offset = v; }, 'vo')} /><Check label="Loop" value={c.loop} onChange={(v) => edit('video', 'Loop video', (x) => { x.loop = v; })} /></div>}{c.type === 'video' && <Num label="Film frames per picture" value={c.hold ?? 1} min={1} max={12} onChange={(v) => edit('video', 'Hold pictures', (x) => { if (v > 1) x.hold = Math.round(v); else delete x.hold; }, 'vh')} />}{c.type === 'video' && c.time && <><p class="hint">This shot has its own timing, with slow motion or freezes.</p><Button onClick={() => edit('video', 'Play normally', (x) => { delete x.time; })}>Play it normally</Button></>}</section>; }
   }

@@ -40,7 +40,7 @@ describe('a studio with several people', () => {
   });
   it('signs in by password, slows down guessing, and keeps sessions over a restart', async () => {
     const s = await team(), b = s.browser(); expect((await b.post('/house/in', { email: 'bob@fir.example', password: 'wrong wrong wrong' })).data.error).toBe('The address or the password is not right.'); expect((await b.post('/house/in', { email: 'nobody@fir.example', password: 'x' })).data.error).toBe('The address or the password is not right.'); expect((await b.post('/house/in', { email: 'BOB@fir.example', password: `${PASS} maker` })).data.you.name).toBe('Bob');
-    const again = new House(s.house.set); expect((await again.open()).setup).toBeNull(); const token = [...b.jar.values()][0]; expect(again.people.who(token)?.person.name).toBe('Bob'); expect(readFileSync(join(s.dir, 'house/signed-in.json'), 'utf8')).not.toContain(token);
+    await s.house.people['seats'].save(); const again = new House(s.house.set); expect((await again.open()).setup).toBeNull(); const token = [...b.jar.values()][0]; expect(again.people.who(token)?.person.name).toBe('Bob'); expect(readFileSync(join(s.dir, 'house/signed-in.json'), 'utf8')).not.toContain(token);
     for (let i = 0; i < 6; i++) await b.post('/house/in', { email: 'cyd@fir.example', password: `no ${i}` }); expect((await b.post('/house/in', { email: 'cyd@fir.example', password: `${PASS} viewer` })).status).toBe(429); expect((await s.browser().post('/house/join', { word: s.bo.word, password: PASS })).status).toBe(410); await b.post('/house/out'); expect((await b.get('/house/films')).status).toBe(401);
   });
   it('asks for a second step, and takes no code twice', async () => {

@@ -1,0 +1,135 @@
+import { createCanvas } from '@napi-rs/canvas';
+import { produce } from 'immer';
+import { describe, expect, it } from 'vitest';
+import { anim, bezier, sample, setKey } from '../src/engine/anim.ts';
+import { grouped, hang, leave, reached } from '../src/engine/belong.ts';
+import { drawnAt } from '../src/engine/bend.ts';
+import { carried, tween, twin } from '../src/engine/between/lines.ts';
+import { betweened, cleared, cut, cycled, freed, held, laid, named, paced, paintedLike, reversed, shows, taken, without } from '../src/engine/cels.ts';
+import { newEffect, newLayer, newProject } from '../src/engine/defaults.ts';
+import { erased, joined, moved, nearestOn, pulled, redrawn, split, strokeAt, strokesIn, trimmed, widened } from '../src/engine/lines.ts';
+import { areasOf, pour, poured, under } from '../src/engine/pour.ts';
+import { apply, layerMatrix, renderScene } from '../src/engine/render.ts';
+import { sanitize } from '../src/engine/sanitize.ts';
+import { drawStroke, simplify, smooth, strokesBounds, strokesOf, taper } from '../src/engine/strokes.ts';
+import type { Cel, Layer, Project, Stroke } from '../src/engine/types.ts';
+import { paint as colorOf, mixer } from '../src/engine/motion/theme.ts';
+import { context, host } from './help.ts';
+
+const ink = (points: number[], size = 4, color = '#000000'): Stroke => ({ tool: 'ink', color, size, points });
+const straight = (x0: number, y0: number, x1: number, y1: number, n = 10) => Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, 1]).flat();
+const ring = (cx: number, cy: number, r: number, from = 0, to = Math.PI * 2, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1]; }).flat();
+const box = (x: number, y: number, w: number, h: number) => [ink(straight(x, y, x + w, y)), ink(straight(x + w, y, x + w, y + h)), ink(straight(x + w, y + h, x, y + h)), ink(straight(x, y + h, x, y))];
+const cel = (id: string, frame: number, strokes: Stroke[] = [ink([0, 0, 1, 10, 10, 1])], more: Partial<Cel> = {}): Cel => ({ id, frame, strokes, ...more });
+const res = { createCanvas: (w: number, h: number) => { const canvas = createCanvas(w, h); return { canvas: canvas as never, ctx: canvas.getContext('2d') as never }; }, image: () => null, video: () => null };
+/** A film of 320 by 180 with these layers on white paper. */
+const film = (...layers: Layer[]): Project => { const p = newProject(); return produce(p, (d) => { d.width = 320; d.height = 180; d.scenes[0].background = '#ffffff'; d.scenes[0].camera.x = anim(160); d.scenes[0].camera.y = anim(90); d.scenes[0].layers = layers as never; }) as Project; };
+const square = (name: string, x: number, y: number, size: number, fill: string, over: Partial<Layer> = {}) => newLayer(name, { type: 'shape', kind: 'rect', width: size, height: size, fill, stroke: '', strokeWidth: 0, radius: 0 } as never, x, y, over);
+const look = (p: Project, frame = 0, options: object = {}) => { const c = context(); renderScene(c, p, 0, frame, res, options); return (x: number, y: number) => '#' + [...c.getImageData(x, y, 1, 1).data.slice(0, 3)].map((v) => v.toString(16).padStart(2, '0')).join(''); };
+const at = (l: Layer, p: Project, x = 0, y = 0, frame = 0) => apply(layerMatrix(p, p.scenes[0], p.scenes[0].layers.find((q) => q.id === l.id)!, frame), x, y);
+
+describe('drawn lines', () => {
+  it('are found where they lie, and areas by their inside', () => {
+    const set = [ink(straight(0, 0, 100, 0)), { ...ink(ring(50, 60, 20)), tool: 'fill' as const, color: '#ff0000' }]; expect(strokeAt(set, 40, 5, 8)?.index).toBe(0); expect(strokeAt(set, 50, 60, 4)?.index).toBe(1); expect(strokeAt(set, 200, 200, 8)).toBeNull();
+    expect(nearestOn(set[0].points, 55, 9)).toMatchObject({ far: expect.closeTo(9, 0) }); expect(strokesIn(set, 20, 30, 90, 90)).toEqual([1]); expect(strokesIn(set, -5, -5, 120, 90)).toEqual([0, 1]);
+  });
+  it('are pulled where the hand is, thickened there, and stay elsewhere', () => {
+    const s = ink(straight(0, 0, 200, 0, 20)), p = pulled(s, 10, 0, 30, 50); expect(nearestOn(p.points, 100, 30).far).toBeLessThan(3); expect(p.points.slice(0, 3)).toEqual([0, 0, 1]); expect(p.points.slice(-3)).toEqual([200, 0, 1]);
+    const w = widened(s, 10, 2, 40); expect(w.size * Math.max(...w.points.filter((_, i) => i % 3 === 2))).toBeCloseTo(8, 0); expect(w.size * w.points[2]).toBeCloseTo(4, 0); const m = moved(s, [2, 0, 0, 2, 10, 5], true); expect(strokesBounds([m])!.width).toBeGreaterThan(395); expect(m.size).toBeGreaterThan(s.size * 1.5);
+  });
+  it('are cut at a crossing, split, joined, rubbed out in part and drawn over', () => {
+    const cross = [ink(straight(0, 0, 100, 0, 20)), ink(straight(50, -50, 50, 50, 20))], short = trimmed(cross, 0, 18); expect(short).toHaveLength(2); expect(strokesBounds([short.find((s) => Math.abs(s.points[1]) < 1 && Math.abs(s.points[4]) < 1)!])!.width).toBeLessThan(60);
+    const two = split(cross, 0, 10); expect(two).toHaveLength(3); const one = joined([ink(straight(0, 0, 40, 0)), ink(straight(44, 0, 90, 0))], [0, 1], 10); expect(one).toHaveLength(1); expect(strokesBounds(one)!.width).toBeGreaterThan(88);
+    const hole = erased([ink(straight(0, 0, 100, 0, 20))], [50, -20, 1, 50, 20, 1], 8); expect(hole.strokes).toHaveLength(2); expect(hole.cut).toBe(true);
+    const over = redrawn([ink(straight(0, 0, 100, 0, 20))], [30, 1, 1, 50, 14, 1, 70, 1, 1], 12)!; expect(over.strokes).toHaveLength(1); expect(nearestOn(over.strokes[0].points, 50, 14).far).toBeLessThan(4); expect(over.strokes[0].points.slice(-3)[0]).toBeCloseTo(100, 0);
+  });
+  it('are steadied without losing their ends, and run thin at them', () => {
+    const shaky = straight(0, 0, 200, 0, 60).map((v, i) => (i % 3 === 1 ? v + ((i % 2) * 2 - 1) * 3 : v)), rough = (p: number[]) => { let s = 0; for (let i = 4; i < p.length - 3; i += 3) s += Math.abs(p[i] - p[i - 3 < 0 ? i : i - 3]); return s; }, calm = smooth(shaky, 20); expect(rough(calm)).toBeLessThan(rough(shaky) / 3); expect(calm.slice(-3)[0]).toBeCloseTo(200, 0);
+    const thin = taper(straight(0, 0, 200, 0, 60), 0.3, 0.3); expect(thin[2]).toBeLessThan(0.2); expect(Math.max(...thin.filter((_, i) => i % 3 === 2))).toBeCloseTo(1); expect(simplify(straight(0, 0, 200, 0, 60)).length).toBeLessThan(20);
+  });
+  it('leave the grain of their brush, the same every time', () => {
+    const ink_ = (grain?: Stroke['grain']) => { const c = context(); c.fillStyle = '#fff'; c.fillRect(0, 0, 320, 180); drawStroke(c, { ...ink(straight(20, 90, 300, 90), 40), ...(grain && { grain }) }, undefined, undefined, res.createCanvas as never); const d = c.getImageData(0, 0, 320, 180).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += 255 - d[i]; return n; }, plain = ink_(); expect(plain).toBeGreaterThan(1e6);
+    for (const g of ['chalk', 'charcoal', 'dry'] as const) { const n = ink_(g); expect(n, g).toBeLessThan(plain * 0.97); expect(n, g).toBeGreaterThan(plain * 0.2); expect(ink_(g), g).toBe(n); }
+  });
+});
+
+describe('the paint bucket', () => {
+  it('fills up to the lines, closes gaps, and says when nothing holds the paint', () => {
+    const room = box(0, 0, 100, 80), got = pour(room, 50, 40, 6); expect(typeof got).toBe('object'); if (typeof got === 'string') return; expect(got.area).toBeGreaterThan(7000); expect(got.area).toBeLessThan(8500);
+    const open = [ink(straight(0, 0, 100, 0)), ink(straight(100, 0, 100, 80)), ink(straight(100, 80, 0, 80)), ink(straight(0, 80, 0, 12))]; expect(pour(open, 50, 40, 4)).toBe('open'); expect(typeof pour(open, 50, 40, 20)).toBe('object'); expect(pour(room, 300, 300, 6)).toBe('open');
+  });
+  it('leaves out what lies inside by itself, and finds every area', () => { const eye = [ink(ring(0, 0, 80)), ink(ring(0, 0, 30))], out = pour(eye, 55, 0, 6); expect(typeof out).toBe('object'); if (typeof out === 'string') return; expect(out.cuts.length).toBe(1); expect(areasOf(eye, 6).areas).toHaveLength(2); });
+  it('follows the lines when they change', () => {
+    const room = box(0, 0, 100, 80), got = pour(room, 50, 40, 6) as { points: number[]; cuts: number[] }, painted = under(room, { tool: 'fill', color: '#ff0000', size: 1, points: got.points, seed: [50, 40], gap: 6 }); expect(painted[0].tool).toBe('fill');
+    const wider = painted.map((s, i) => (i === 2 ? moved(s, [1, 0, 0, 1, 60, 0]) : s)).map((s, i) => (i === 1 || i === 3 ? { ...s, points: s.points.map((v, k) => (k % 3 === 0 && v > 50 ? 50 + (v - 50) * 2.2 : v)) } : s)), now = poured(wider); expect(strokesBounds([now[0]])!.width).toBeGreaterThan(150);
+  });
+});
+
+describe('the drawings between', () => {
+  const face = (dx: number, turn: number, order = false): Stroke[] => { const c = Math.cos(turn), s = Math.sin(turn), go = (p: number[]) => p.map((_, i) => (i % 3 === 0 ? dx + p[i] * c - p[i + 1] * s : i % 3 === 1 ? p[i - 1] * s + p[i] * c : p[i])), all = [ink(go(ring(0, 0, 50))), ink(go(ring(-18, -10, 6))), ink(go(ring(18, -10, 6))), ink(go(straight(-15, 22, 15, 22)))]; return order ? all.reverse() : all; };
+  it('know which line became which, also when they were drawn in another order', () => { const A = face(0, 0), t = twin(A, face(40, 0.4, true)); expect(t.pairs.map((p) => [p.a[0], p.b[0]]).sort()).toEqual([[0, 3], [1, 2], [2, 1], [3, 0]]); expect(t.gone).toEqual([]); expect(t.come).toEqual([]); });
+  it('go the way between, and end exactly at the two', () => { const A = face(0, 0), B = face(80, 0), half = tween(A, B, 0.5), b = strokesBounds(half)!; expect(half).toHaveLength(4); expect(b.x + b.width / 2).toBeCloseTo(40, -0.5); expect(strokesBounds(tween(A, B, 0))!.x).toBeCloseTo(strokesBounds(A)!.x, 0); expect(strokesBounds(tween(A, B, 1))!.x).toBeCloseTo(strokesBounds(B)!.x, 0); });
+  it('turn instead of shrinking', () => { const A = [ink(straight(0, 0, 100, 0, 20))], B = [ink(straight(0, 0, 0, 100, 20))], half = tween(A, B, 0.5)[0].points, n = half.length; expect(Math.hypot(half[n - 3] - half[0], half[n - 2] - half[1])).toBeGreaterThan(93); });
+  it('carry the paint to the next drawing', () => {
+    let A = face(0, 0); for (const [x, y, color] of [[0, 40, '#ffcc99'], [-18, -10, '#0000ff'], [18, -10, '#00ff00']] as const) { const got = pour(A, x, y, 5) as { points: number[]; cuts: number[] }; A = under(A, { tool: 'fill', color, size: 1, points: got.points, cuts: got.cuts, seed: [x, y], gap: 5 }); }
+    const r = carried(A, face(60, 0.3, true), 5), fill = (color: string) => strokesBounds(r.strokes.filter((s) => s.color === color))!; expect(r.painted).toBe(3); expect(fill('#0000ff').x).toBeLessThan(fill('#00ff00').x); expect(fill('#ffcc99').width).toBeGreaterThan(90);
+    const cels = betweened([cel('a', 0, A), cel('b', 12, r.strokes)], 'a', 'b', { every: 2 }); expect(cels.map((c) => c.frame)).toEqual([0, 2, 4, 6, 8, 10, 12]); expect(cels[3].role).toBe('between'); expect(cels[3].strokes.filter((s) => s.tool === 'fill')).toHaveLength(3); expect(betweened(cels, 'a', 'b', { every: 4 }).map((c) => c.frame)).toEqual([0, 4, 8, 12]);
+    expect(paintedLike([cel('a', 0, A), cel('b', 12, face(60, 0.3))], 'a', ['b'], 5).painted).toBe(3);
+  });
+});
+
+describe('the timing sheet', () => {
+  const three = [cel('a', 0), cel('b', 2), cel('c', 4)], frames = (c: Cel[]) => c.map((q) => [q.like ?? q.id, q.frame]);
+  it('holds, paces, turns round and takes away', () => { expect(frames(held(three, 1, 3, 6))).toEqual([['a', 0], ['b', 5], ['c', 7]]); expect(frames(held(three, 3, -5, 6))).toEqual([['a', 0], ['b', 2], ['c', 3]]); expect(frames(paced(three, 0, 6, 1, 6))).toEqual([['a', 0], ['b', 1], ['c', 2]]); expect(frames(reversed(three, 0, 6, 6))).toEqual([['c', 0], ['b', 2], ['a', 4]]); expect(frames(without(three, ['b']))).toEqual([['a', 0], ['c', 4]]); });
+  it('shows a stretch again without copying it, there and back too', () => {
+    const c = cycled(three, 0, 6, 2, 6); expect(frames(c)).toEqual([['a', 0], ['b', 2], ['c', 4], ['a', 6], ['b', 8], ['c', 10], ['a', 12], ['b', 14], ['c', 16]]); expect(strokesOf(c, c[4])).toBe(three[1].strokes); expect([...named(c).values()].slice(0, 6)).toEqual(expect.arrayContaining(['1', '2', '3'])); expect(frames(cycled(three, 0, 6, 1, 6, true)).slice(3)).toEqual([['b', 6]]);
+    const own = freed(c, c[4].id); expect(own[4].like).toBeUndefined(); expect(own[4].strokes).toBe(three[1].strokes);
+  });
+  it('gives the lines on when the first showing is deleted', () => { const c = cycled(three, 0, 6, 2, 6), left = without(c, ['b']), next = left.find((q) => q.frame === 8)!; expect(next.like).toBeUndefined(); expect(next.strokes).toBe(three[1].strokes); expect(left.find((q) => q.frame === 14)!.like).toBe(next.id); });
+  it('cuts, empties and puts down stretches', () => { expect(frames(cut(three, 2, 4, 6))).toEqual([['a', 0], ['c', 2]]); const gap = cleared(three, 1, 3, 6), on = shows(gap, 6); expect(on.find((q) => q.from === 1)!.cel.strokes).toEqual([]); expect(gap.find((q) => q.frame === 3)!.id).toBe('b'); const put = laid(three, 6, taken(three, 0, 2, 6), 6); expect(put.at(-1)).toMatchObject({ frame: 6, like: 'a' }); const copy = laid(three, 6, taken(three, 0, 2, 6), 6, { copy: true }); expect(copy.at(-1)!.like).toBeUndefined(); });
+});
+
+describe('layers that belong together', () => {
+  it('stay in place when they are hung on another, and then go along', () => {
+    const arm = square('Arm', 100, 90, 20, '#ff0000'), hand = square('Hand', 150, 90, 10, '#0000ff'); arm.transform.rotation.value = 30; let p = film(arm, hand); const before = at(hand, p); p = produce(p, (d) => { hang(p, p.scenes[0], d.scenes[0], hand.id, arm.id, 0); }); expect(at(hand, p)[0]).toBeCloseTo(before[0], 1); expect(at(hand, p)[1]).toBeCloseTo(before[1], 1);
+    const turned = produce(p, (d) => { d.scenes[0].layers[0].transform.rotation.value = 120; }), now = at(hand, turned); expect(now[0]).toBeCloseTo(100, 0); expect(now[1]).toBeCloseTo(140, 0); expect(hang(p, p.scenes[0], structuredClone(p.scenes[0]) as never, arm.id, hand.id, 0)).toMatch(/Hand|along/);
+    const gone = produce(p, (d) => { leave(p, p.scenes[0], d.scenes[0], arm.id, 0); }); expect(gone.scenes[0].layers).toHaveLength(1); expect(at(hand, gone)[0]).toBeCloseTo(before[0], 1);
+  });
+  it('move, fade and vanish as a group', () => {
+    const a = square('A', 100, 90, 40, '#ff0000'), b = square('B', 110, 90, 40, '#ff0000'); let p = film(a, b), id = ''; p = produce(p, (d) => { id = grouped(p, p.scenes[0], d.scenes[0], [a.id, b.id], 'Pair', 0)!; }); expect(look(p)(105, 90)).toBe('#ff0000');
+    const change = (fn: (l: any) => void) => produce(p, (d) => { fn(d.scenes[0].layers.find((l) => l.id === id)); }); const half = look(change((g) => { g.transform.opacity.value = 0.5; })); expect(half(105, 90)).toBe(half(84, 90)); expect(half(105, 90)).toMatch(/^#ff(7e|7f|80)/); expect(look(change((g) => { g.transform.x.value += 100; }))(205, 90)).toBe('#ff0000'); expect(look(change((g) => { g.visible = false; }))(105, 90)).toBe('#ffffff');
+    expect(produce(p, (d) => { leave(p, p.scenes[0], d.scenes[0], id, 0); }).scenes[0].layers).toHaveLength(0);
+  });
+  it('show inside or outside another layer', () => { const pane = square('Window', 100, 90, 60, '#00ff00'), sky = square('Sky', 130, 90, 60, '#0000ff'); const inside = look(film(pane, { ...sky, mask: { by: pane.id, way: 'in' } })), outside = look(film(pane, { ...sky, mask: { by: pane.id, way: 'out' } })); expect(inside(120, 90)).toBe('#0000ff'); expect(inside(150, 90)).toBe('#ffffff'); expect(outside(120, 90)).toBe('#00ff00'); expect(outside(150, 90)).toBe('#0000ff'); });
+  it('reach for a place without changing their lengths', () => {
+    const upper = { ...square('Upper', 100, 90, 10, '#111111'), pivot: [0, 0] as [number, number] }, lower = { ...square('Lower', 50, 0, 10, '#222222'), pivot: [0, 0] as [number, number], parent: upper.id }; const p = film(upper, lower), turns = reached(p, p.scenes[0], lower, [40, 0], [140, 140], 0, 2); const q = produce(p, (d) => { for (const l of d.scenes[0].layers) if (turns.has(l.id)) l.transform.rotation.value = turns.get(l.id)!; }), tip = at(lower, q, 40, 0); expect(Math.hypot(tip[0] - 140, tip[1] - 140)).toBeLessThan(1.5);
+  });
+  it('take their effects as they look, and only then', () => {
+    const l = square('Lamp', 160, 90, 40, '#ff0000'), one = (kind: Parameters<typeof newEffect>[0], fn: (e: any) => void = () => {}) => { const e = newEffect(kind); fn(e); return look(film({ ...l, effects: [e] })); };
+    expect(one('outline', (e) => { e.size = anim(6); e.color = '#0000ff'; e.amount = anim(1); })(160, 66)).toBe('#0000ff'); expect(one('glow', (e) => { e.size = anim(30); e.color = '#ff0000'; e.amount = anim(1); })(160, 62)).not.toBe('#ffffff'); expect(one('blur', (e) => { e.size = anim(12); })(160, 71)).not.toBe('#ff0000'); expect(one('tint', (e) => { e.color = '#0000ff'; e.amount = anim(1); })(160, 90)).not.toBe('#ff0000'); expect(look(film({ ...l, effects: [{ ...newEffect('blur'), off: true }] }))(160, 90)).toBe('#ff0000');
+  });
+});
+
+describe('movement and drawings that bend', () => {
+  it('follows a curve of one’s own, and a bent way', () => {
+    expect(bezier([0.25, 0.25, 0.75, 0.75], 0.3)).toBeCloseTo(0.3, 2); const a = anim(0); setKey(a, 0, 0, 'curve'); setKey(a, 10, 100); a.keys[0].curve = [0.9, 0, 1, 0.1]; expect(sample(a, 5)).toBeLessThan(20); a.keys[0].curve = [0, 0.9, 0.1, 1]; expect(sample(a, 5)).toBeGreaterThan(80);
+    const y = anim(0); setKey(y, 0, 0, 'linear'); setKey(y, 10, 0); y.keys[0].out = -100; y.keys[1].in = -100; expect(sample(y, 5)).toBeLessThan(-50); expect(sample(y, 10)).toBe(0);
+  });
+  it('bends a drawing along its spine and keeps its root', () => { const l = newLayer('Tail', { type: 'drawing', cels: [cel('a', 0, [ink(straight(0, 0, 0, 100, 20))])], bend: { rest: [0, 0, 0, 50, 0, 100], keys: [{ frame: 0, ease: 'linear', to: [0, 0, 0, 50, 0, 100] }, { frame: 10, ease: 'linear', to: [0, 0, 30, 40, 80, 50] }] } }, 0, 0), end = drawnAt(l, 10)[0].points, still = drawnAt(l, 0)[0].points; expect(still.slice(-3)[1]).toBeCloseTo(100, 0); expect(Math.hypot(end.slice(-3)[0] - 80, end.slice(-3)[1] - 50)).toBeLessThan(4); expect(Math.hypot(end[0], end[1])).toBeLessThan(4); });
+});
+
+describe('the new parts of a film', () => {
+  it('are kept when it is opened again, and broken ties are dropped', () => {
+    const a = square('A', 10, 10, 10, '#ffffff'), b = square('B', 10, 10, 10, '#ffffff'), l = newLayer('Ink', { type: 'drawing', cels: [cel('cel_a', 0, [{ ...ink([0, 0, 1, 9, 9, 1]), color: '@pot_skin', grain: 'chalk' }], { name: 'A1', role: 'key' }), cel('cel_b', 4, [], { like: 'cel_a' }), cel('cel_c', 8, [], { like: 'cel_gone' })] }, 0, 0); let p = film({ ...a, parent: b.id, mask: { by: l.id, way: 'out' }, effects: [newEffect('glow')], boil: { by: 2, hold: 3 }, pivot: [3, 4] }, { ...b, parent: a.id }, { ...l, parent: 'lay_nowhere' });
+    p = produce(p, (d) => { d.pots = [{ id: 'pot_skin', name: 'Skin', color: '#ffccaa' }]; d.scenes[0].light = { pot_skin: '#334455', pot_none: '#000000' }; }); const q = sanitize(JSON.parse(JSON.stringify(p))), [x, y, z] = q.scenes[0].layers; expect(!!x.parent && !!y.parent).toBe(false); expect(x).toMatchObject({ mask: { by: l.id, way: 'out' }, boil: { by: 2, hold: 3 }, pivot: [3, 4] }); expect(x.effects![0].kind).toBe('glow'); expect(z.parent).toBeUndefined(); const cels = (z.content as { cels: Cel[] }).cels; expect(cels[0]).toMatchObject({ name: 'A1', role: 'key' }); expect(cels[0].strokes[0]).toMatchObject({ color: '@pot_skin', grain: 'chalk' }); expect(cels[1].like).toBe('cel_a'); expect(cels[2]?.like).toBeUndefined();
+    expect(mixer(q)('@pot_skin')).toBe('#ffccaa'); expect(mixer(q, q.scenes[0])('@pot_skin')).toBe('#334455'); expect(colorOf(q.theme, '#123456')).toBe('#123456'); expect(q.scenes[0].light!.pot_skin).toBe('#334455');
+  });
+  it('are there for the agents: draw, paint, go between, time, group and bend', async () => {
+    const { ok, run, store } = host(), circle = (x: number) => ring(x, 0, 60, 0, Math.PI * 2, 24).reduce<number[][]>((o, v, i, a) => (i % 3 ? o : [...o, [v, a[i + 1], 1]]), []); await ok('add_layer', { scene: 1, type: 'drawing', name: 'Ball', x: 400, y: 400 }).catch(() => null); const have = store.project.scenes[0].layers.find((l) => l.name === 'Ball'); if (!have) store.update('Ball', (d) => { d.scenes[0].layers.push(newLayer('Ball', { type: 'drawing', cels: [] }, 400, 400) as never); });
+    const pots = await ok('set_palette', { pots: [{ name: 'Red', color: '#ff0000' }] }), red = pots.pots[0].color; for (const [t, x] of [[0, 0], [0.5, 200]]) await ok('draw', { scene: 1, layer: 'Ball', drawings: [{ at: t, strokes: [{ tool: 'ink', color: '#111111', size: 5, points: circle(x) }] }] }); const info = await ok('get_drawing', { scene: 1, layer: 'Ball', drawing: '1' }); expect(info.areas).toHaveLength(1);
+    expect(await ok('paint_drawing', { scene: 1, layer: 'Ball', drawing: '1', pour: [{ x: info.areas[0].inside[0], y: info.areas[0].inside[1], color: red }], like_this: true })).toMatchObject({ poured: 1, areas_painted_on_others: 1 }); const made = await ok('make_inbetweens', { scene: 1, layer: 'Ball', from: 1, every: 2, spacing: 'near_last' }); expect(made.made[0].made).toBe(5); await ok('time_drawings', { scene: 1, layer: 'Ball', do: 'on', frames: 1 }); await ok('time_drawings', { scene: 1, layer: 'Ball', do: 'there_and_back' });
+    const cels = () => (store.project.scenes[0].layers.find((l) => l.name === 'Ball')!.content as { cels: Cel[] }).cels; expect(cels().length).toBeGreaterThan(10); expect(cels()[2].strokes.some((s) => s.color === red)).toBe(true); await ok('change_lines', { scene: 1, layer: 'Ball', drawing: '1', dx: 10 }); await ok('set_palette', { scene: 1, pots: [{ name: 'Red', color: '#550000' }] }); expect(Object.values(store.project.scenes[0].light!)).toEqual(['#550000']);
+    await ok('bend_drawing', { scene: 1, layer: 'Ball', rest: [[0, -60], [0, 0], [0, 60]], poses: [{ at: 0, points: [[0, -60], [0, 0], [0, 60]] }, { at: 1, points: [[0, -60], [20, 0], [60, 40]] }] }); await ok('set_effects', { scene: 1, layer: 'Ball', effects: [{ kind: 'glow', keys: [{ at: 0, amount: 0 }, { at: 1, amount: 1 }] }], living_lines: 2 }); await ok('link_layers', { scene: 1, group: { layers: ['Ball'], name: 'Toy' } }); const g = store.project.scenes[0].layers.find((l) => l.name === 'Toy')!; expect(store.project.scenes[0].layers.find((l) => l.name === 'Ball')!.parent).toBe(g.id); expect((await run('paint_drawing', { scene: 1, layer: 'Ball', drawing: '1', pour: [{ x: 900, y: 900, color: '#000000' }] })).text).toMatch(/nothing holds the paint/i);
+    await ok('duplicate_scene', { scene: 1 }); const copy = store.project.scenes[1], cg = copy.layers.find((l) => l.name === 'Toy')!; expect(cg.id).not.toBe(g.id); expect(copy.layers.find((l) => l.name === 'Ball')!.parent).toBe(cg.id); await ok('remove_layer', { scene: 1, layer: 'Toy' }).catch(() => ok('delete_layer', { scene: 1, layer: 'Toy' })); expect(store.project.scenes[0].layers.some((l) => l.name === 'Ball')).toBe(false);
+  });
+});

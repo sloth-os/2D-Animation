@@ -19,10 +19,12 @@ import { canHold } from '../engine/hold.ts';
 import { lookFor } from '../engine/motion/theme.ts';
 import { edgeAt, PROPS, type PropDef } from '../engine/props.ts';
 import { layerCorners } from '../engine/render.ts';
-import { simplify } from '../engine/strokes.ts';
+import { named } from '../engine/cels.ts';
+import { leave } from '../engine/belong.ts';
+import { simplify, taper } from '../engine/strokes.ts';
 import { makeSfx, MOODS, SFX } from '../engine/synth.ts';
 import {
-  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, HAIR_STYLES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSITIONS,
+  ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, GRAINS, HAIR_STYLES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSITIONS,
   type Action, type Character, type Ease, type Expression, type Layer, type Look, type Pcm, type Project, type Scene, type TransitionType,
 } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
@@ -161,7 +163,7 @@ export function insert(store: Store, sceneId: string, layer: Layer, a: any, labe
 }
 
 /** Charts, code and the like as an agent reads them: the text they are made of, and their cues in scene time. */
-function describeBlock(c: Exclude<Layer['content'], { type: 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' | 'puppet' }>, start: number, fps: number) {
+function describeBlock(c: Exclude<Layer['content'], { type: 'group' | 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' | 'puppet' }>, start: number, fps: number) {
   const { type: _t, ...rest } = c, out: Record<string, unknown> = { ...rest }; delete out.set; delete out.cues;
   for (const k of ['colors', 'source', 'title', 'prefix', 'suffix', 'url']) if (out[k] === '' || (Array.isArray(out[k]) && !(out[k] as unknown[]).length)) delete out[k];
   if (isCued(c) && c.cues.length) out.cues = c.cues.map((q) => ({ at: sec(start + q.frame, fps), do: q.do, ...(q.target && { target: q.target }), ...(q.text && { text: q.text.length > 400 ? `${q.text.slice(0, 400)}…` : q.text }) }));
@@ -173,14 +175,14 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   for (const p of Object.keys(t) as (keyof typeof t)[]) if (t[p].keys.length) keys[p] = t[p].keys.map((k) => [sec(k.frame, fps), Math.round(k.value * 100) / 100, k.ease]);
   const q = layerCorners(project, scene, layer, layer.start);
   const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]) }
-    : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), strokes: x.strokes.length })) }
-    : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors, ...(c.light && { light: c.light.map((q) => ({ at: sec(q.frame, fps), on: q.on })) }) } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
+    : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), called: named(c.cels).get(x.id), ...(x.like ? { shown_again: true } : { strokes: x.strokes.length }), ...(x.role && { role: x.role }) })), ...(c.bend && { bends_at: c.bend.keys.map((k) => sec(k.frame, fps)) }) }
+    : c.type === 'group' ? { holds: scene.layers.filter((l) => l.parent === layer.id).map((l) => l.name) } : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors, ...(c.light && { light: c.light.map((q) => ({ at: sec(q.frame, fps), on: q.on })) }) } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
     : c.type === 'puppet' ? { ...(c.set && { set: project.sets?.find((q) => q.id === c.set)?.name ?? c.set, faces: (c.turns ?? []).map((x) => [sec(x.frame + layer.start, fps), x.yaw]), ...(c.wears?.length && { wears: c.wears.map((x) => ({ at: sec(x.frame + layer.start, fps), head: x.head ?? 'auto', left_hand: x.left ?? 'auto', right_hand: x.right ?? 'auto', ...(x.turn && { head_turn: x.turn }), ...(x.pose && { pose: x.pose }) })) }) }), asset: c.assetId, size: [c.width, c.height], facing: c.rig.facing, does: c.acts.map((x) => [sec(x.frame + layer.start, fps), project.motions?.find((m) => m.id === x.act)?.name ?? x.act, x.strength, x.speed]), ...(c.poses.length && { posed_at: c.poses.map((x) => sec(x.frame + layer.start, fps)) }), ...(c.rig.sure !== undefined && { joints_sure: c.rig.sure }), face: !!c.rig.face, ...(c.looks?.length && { looks_at: c.looks.map((x) => sec(x.frame + layer.start, fps)) }), life: c.life, ...(c.hold > 1 && { hold: c.hold }), ...(c.characterId && { speaks_for: project.characters.find((x) => x.id === c.characterId)?.name }) }
     : c.type === 'image' || c.type === 'video' ? { asset: c.assetId, size: [c.width, c.height], ...(c.type === 'video' && c.time && { shows: c.time.keys.map((k) => [sec(k.frame + layer.start, fps), k.value, k.ease]) }), ...(c.type === 'video' && c.hold && { hold: c.hold }), ...(c.type === 'image' && c.poses && { poses: c.poses.map((q) => [sec(q.frame + layer.start, fps), q.assetId, ...(q.bend ? [`bent for ${sec(q.bend.over, fps)} s: ${verdict(q.bend)}`] : [])]) }) } : describeBlock(c, layer.start, fps);
   return {
     id: layer.id, name: layer.name, type: c.type, ...detail, x: now('x'), y: now('y'), scale: now('scaleX'), rotation: now('rotation'), opacity: now('opacity'), depth: layer.depth,
     ...(q && { box_on_screen: [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))].map(Math.round) }),
-    start: sec(layer.start, fps), end: layer.end === null ? null : sec(layer.end, fps), ...(Object.keys(keys).length && { keys }), ...(layer.motion && { enter: layer.motion.enter, exit: layer.motion.exit, loop: layer.motion.loop }), ...(layer.shadow && { shadow: layer.shadow }), ...(layer.held && { held: layer.held.keys.map((k) => ({ at: sec(k.frame, fps), by: k.by ? scene.layers.find((l) => l.id === k.by)?.name ?? k.by : 'nobody', ...(k.by && { hand: k.hand, way: k.way }) })) }), ...(!layer.visible && { hidden: true }), ...(layer.locked && { locked: true }),
+    start: sec(layer.start, fps), end: layer.end === null ? null : sec(layer.end, fps), ...(Object.keys(keys).length && { keys }), ...(layer.motion && { enter: layer.motion.enter, exit: layer.motion.exit, loop: layer.motion.loop }), ...(layer.shadow && { shadow: layer.shadow }), ...(layer.parent && { goes_with: scene.layers.find((l) => l.id === layer.parent)?.name }), ...(layer.mask && { cut_by: scene.layers.find((l) => l.id === layer.mask!.by)?.name, seen: layer.mask.way === 'in' ? 'inside' : 'outside' }), ...(layer.effects?.length && { effects: layer.effects.map((e) => e.kind) }), ...(layer.held && { held: layer.held.keys.map((k) => ({ at: sec(k.frame, fps), by: k.by ? scene.layers.find((l) => l.id === k.by)?.name ?? k.by : 'nobody', ...(k.by && { hand: k.hand, way: k.way }) })) }), ...(!layer.visible && { hidden: true }), ...(layer.locked && { locked: true }),
   };
 }
 const describeClip = (project: Project, c: Project['audio'][number]) => ({
@@ -405,7 +407,7 @@ export const filmTools: Tool[] = [
     name: 'draw', title: 'Draw frame by frame', description: 'Hand-draw on a drawing layer. Each drawing is shown from its time until the next one, so several drawings make frame-by-frame animation. Points are pixels relative to the layer anchor (which is the picture centre for a new layer), as [x, y] or [x, y, pressure 0..1]. Tool "fill" paints the closed outline.',
     parameters: S.obj({
       scene: SCENE, layer: S.str('An existing drawing layer. Without it a new one is made'), ...PLACE,
-      drawings: S.list(S.obj({ at: AT, clear: S.bool('Replace the drawing at this time instead of adding to it. Default true'), strokes: S.list(S.obj({ tool: S.one(['pencil', 'ink', 'marker', 'eraser', 'fill']), color: S.color(), size: S.num(undefined, 0.2, 600), points: S.list(S.list(S.num(), undefined, 2), undefined, 1) }, ['points'])) }, ['at', 'strokes']), undefined, 1),
+      drawings: S.list(S.obj({ at: AT, clear: S.bool('Replace the drawing at this time instead of adding to it. Default true'), strokes: S.list(S.obj({ tool: S.one(['pencil', 'ink', 'marker', 'eraser', 'fill']), color: S.color('#rrggbb, @accent, or a pot of the palette as @pot_… (see set_palette)'), brush: S.one(GRAINS, 'What the brush leaves of the paper. Smooth without it'), thin_ends: S.num('How much of the line runs thin at its ends, 0 to 1', 0, 1), size: S.num(undefined, 0.2, 600), points: S.list(S.list(S.num(), undefined, 2), undefined, 1) }, ['points'])) }, ['at', 'strokes']), undefined, 1),
     }, ['scene', 'drawings']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene);
@@ -419,7 +421,7 @@ export const filmTools: Tool[] = [
           const c = inLayer(d, s.id, layer!.id).content;
           if (c.type !== 'drawing') return;
           for (const drawing of a.drawings) {
-            const frame = Math.round(drawing.at * p.fps), strokes = drawing.strokes.map((k: any) => ({ tool: k.tool ?? 'ink', color: k.color ?? '#222222', size: k.size ?? 6, points: simplify(k.points.flatMap((q: number[]) => [q[0], q[1], clamp(q[2] ?? 1, 0, 1)])) }));
+            const frame = Math.round(drawing.at * p.fps), strokes = drawing.strokes.map((k: any) => ({ tool: k.tool ?? 'ink', color: k.color ?? '#222222', size: k.size ?? 6, points: simplify(taper(k.points.flatMap((q: number[]) => [q[0], q[1], clamp(q[2] ?? 1, 0, 1)]), k.tool === 'fill' ? 0 : (k.thin_ends ?? 0) / 2, k.tool === 'fill' ? 0 : (k.thin_ends ?? 0) / 2)), ...(k.brush && { grain: k.brush }) }));
             const old = c.cels.find((x) => x.frame === frame);
             if (old) old.strokes = drawing.clear === false ? [...old.strokes, ...strokes] : strokes;
             else { c.cels.push({ id: uid('cel'), frame, strokes }); c.cels.sort((x, y) => x.frame - y.frame); }
@@ -520,22 +522,24 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'delete_layer', title: 'Delete a layer', destructive: true, description: 'Delete a layer from a scene. Undo brings it back.', parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id') }, ['scene', 'layer']),
-    run: (a, { store }) => { const s = findScene(store.project, a.scene), l = findLayer(s, a.layer); store.update(`Delete ${l.name}`, (d) => { const x = inScene(d, s.id); x.layers = x.layers.filter((y) => y.id !== l.id); }); return json({ deleted: l.name }); },
+    run: (a, { store }) => { const s = findScene(store.project, a.scene), l = findLayer(s, a.layer); store.update(`Delete ${l.name}`, (d) => { leave(store.project, s, inScene(d, s.id), l.id, l.start); }); return json({ deleted: l.name }); },
   }),
   tool({
     name: 'animate', title: 'Animate a layer or the camera', description: 'Move, scale, turn or fade a layer over time, or move the camera (layer "camera": x, y is the point it looks at, zoom 1 shows the whole picture, 2 is twice as close, shake for impacts). Each key names the values at a time; the ease says how it travels to the next key.',
-    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id, or "camera"'), keys: S.list(S.obj({ at: AT, x: S.num(), y: S.num(), scale: S.num(undefined, 0, 50), scale_x: S.num(), scale_y: S.num(), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1), zoom: S.num('Camera only', 0.05, 20), shake: S.num('Camera only: how far a blow throws the picture about, in pixels. 0 is still, 14 a hit, 40 an explosion. Let it die away with a second key at 0', 0, 400), ease: S.one(EASES) }, ['at']), undefined, 1), replace: S.bool('Remove earlier keys of the same properties first. Default true') }, ['scene', 'layer', 'keys']),
+    parameters: S.obj({ scene: SCENE, layer: S.str('Layer name or id, or "camera"'), keys: S.list(S.obj({ at: AT, x: S.num(), y: S.num(), scale: S.num(undefined, 0, 50), scale_x: S.num(), scale_y: S.num(), rotation: S.num('Degrees'), opacity: S.num(undefined, 0, 1), zoom: S.num('Camera only', 0.05, 20), shake: S.num('Camera only: how far a blow throws the picture about, in pixels. 0 is still, 14 a hit, 40 an explosion. Let it die away with a second key at 0', 0, 400), ease: S.one(EASES), curve: S.list(S.num(), 'With ease "curve": two handles as x1, y1, x2, y2, as in CSS cubic-bezier. y may leave 0 to 1, for a wind-up or an overshoot'), arc: S.num('With x and y: how many pixels the way to the next key bends to the left of its straight line, as a thrown ball or a swinging hand goes. Negative bends to the right') }, ['at']), undefined, 1), replace: S.bool('Remove earlier keys of the same properties first. Default true') }, ['scene', 'layer', 'keys']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), camera = a.layer.toLowerCase() === 'camera' && !s.layers.some((l) => l.name.toLowerCase() === 'camera'), layer = camera ? null : findLayer(s, a.layer);
       const names = camera ? ({ x: ['x'], y: ['y'], zoom: ['zoom'], rotation: ['rotation'], shake: ['shake'] } as Record<string, string[]>) : ({ x: ['x'], y: ['y'], scale: ['scaleX', 'scaleY'], scale_x: ['scaleX'], scale_y: ['scaleY'], rotation: ['rotation'], opacity: ['opacity'] } as Record<string, string[]>);
       let count = 0;
-      for (const k of a.keys) for (const prop of Object.keys(k)) if (prop !== 'at' && prop !== 'ease' && !names[prop]) fail(camera ? `The camera has no "${prop}". It has x, y, zoom, rotation and shake.` : `A layer has no "${prop}".`);
+      for (const k of a.keys) for (const prop of Object.keys(k)) if (prop !== 'at' && prop !== 'ease' && prop !== 'curve' && prop !== 'arc' && !names[prop]) fail(camera ? `The camera has no "${prop}". It has x, y, zoom, rotation and shake.` : `A layer has no "${prop}".`);
       store.update(camera ? 'Move the camera' : `Animate ${layer!.name}`, (d) => {
         const target = (camera ? inScene(d, s.id).camera : inLayer(d, s.id, layer!.id).transform) as Record<string, ReturnType<typeof anim>>, cleared = new Set<string>();
         for (const k of a.keys) for (const [prop, into] of Object.entries(names)) if (k[prop] != null) for (const name of into) {
           if (a.replace !== false && !cleared.has(name)) { target[name] = anim(target[name].value); cleared.add(name); }
-          setKey(target[name], Math.round(k.at * p.fps), k[prop], (k.ease ?? 'inOut') as Ease); count++;
+          setKey(target[name], Math.round(k.at * p.fps), k[prop], (k.curve ? 'curve' : k.ease ?? 'inOut') as Ease); if (k.curve?.length === 4) target[name].keys.find((q) => q.frame === Math.round(k.at * p.fps))!.curve = k.curve; count++;
         }
+        // A bent way: both of its handles stand off to the side.
+        const sorted = [...a.keys].filter((k: any) => k.x != null && k.y != null).sort((x: any, y: any) => x.at - y.at); sorted.forEach((k: any, i: number) => { const n = sorted[i + 1]; if (!k.arc || !n) return; const dx = n.x - k.x, dy = n.y - k.y, l = Math.hypot(dx, dy) || 1, side = [(dy / l) * k.arc * 1.333, (-dx / l) * k.arc * 1.333]; (['x', 'y'] as const).forEach((q, j) => { const from = target[q].keys.find((z) => z.frame === Math.round(k.at * p.fps)), to = target[q].keys.find((z) => z.frame === Math.round(n.at * p.fps)), third = (j ? dy : dx) / 3; if (from) from.out = Math.round((third + side[j]) * 10) / 10; if (to) to.in = Math.round((-third + side[j]) * 10) / 10; }); });
       });
       return count ? json({ keys: count }) : fail('Give at least one value to animate, such as x or opacity.');
     },
@@ -661,7 +665,7 @@ export function mediaLayer(p: Project, m: Project['assets'][number], a: { x?: nu
 export function copyScene(s: Scene, name: string): Scene {
   const copy = structuredClone(s) as Scene;
   // Whoever holds something in the copy is the copy of the one who held it.
-  const fresh = new Map(copy.layers.map((l) => [l.id, uid('lay')])); return { ...copy, id: uid('scn'), name, layers: copy.layers.map((l) => ({ ...l, id: fresh.get(l.id)!, ...(l.held && { held: { ...l.held, keys: l.held.keys.map((k) => ({ ...k, by: k.by && (fresh.get(k.by) ?? null) })) } }) })) };
+  const fresh = new Map(copy.layers.map((l) => [l.id, uid('lay')])); return { ...copy, id: uid('scn'), name, layers: copy.layers.map((l) => ({ ...l, id: fresh.get(l.id)!, ...(l.held && { held: { ...l.held, keys: l.held.keys.map((k) => ({ ...k, by: k.by && (fresh.get(k.by) ?? null) })) } }), ...(l.parent && { parent: fresh.get(l.parent) }), ...(l.mask && { mask: { ...l.mask, by: fresh.get(l.mask.by) ?? '' } }) })) };
 }
 export function removeScene(d: Draft<Project>, id: string) { d.scenes = d.scenes.filter((x) => x.id !== id); d.audio = d.audio.filter((c) => c.sceneId !== id); }
 
@@ -674,6 +678,7 @@ export function changeFps(d: Draft<Project>, fps: number) {
     for (const l of s.layers) {
       l.start = f(l.start); if (l.end !== null) l.end = Math.max(l.start + 1, f(l.end)); Object.values(l.transform).forEach(keys); for (const q of l.held?.keys ?? []) { q.frame = f(q.frame); q.over = f(q.over); }
       if (l.content.type === 'drawing') { const seen = new Set<number>(); l.content.cels = l.content.cels.filter((c) => { c.frame = f(c.frame); return !seen.has(c.frame) && !!seen.add(c.frame); }); }
+      if (l.content.type === 'drawing' && l.content.bend) keys(l.content.bend); for (const e of l.effects ?? []) { keys(e.amount); keys(e.size); } if (l.boil) l.boil.hold = Math.max(1, f(l.boil.hold));
       if (l.motion) { l.motion.enterFrames = Math.max(1, f(l.motion.enterFrames)); l.motion.exitFrames = Math.max(1, f(l.motion.exitFrames)); }
       if ('cues' in l.content) for (const c of l.content.cues) c.frame = f(c.frame);
       if (l.content.type === 'video' && l.content.time) keys(l.content.time);

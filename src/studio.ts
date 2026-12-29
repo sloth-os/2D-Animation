@@ -7,12 +7,12 @@ import { filmLength, locate, spans } from './engine/film.ts';
 import { mouthFromAudio } from './engine/lipsync.ts';
 import { mixdown } from './engine/mix.ts';
 import { figureAt, isBusy } from './engine/hold.ts';
-import { caption, layerMatrix, renderFilm, renderScene, videosAt } from './engine/render.ts';
+import { caption, layerMatrix, renderFilm, renderScene, videosAt, type Matrix } from './engine/render.ts';
 import type { Dab } from './engine/rig/bones.ts';
 import { boneNamed } from './engine/rig/parts.ts';
 import { bonesFor, drawWeights, faceFor, heldFrame, partsOf, placed } from './engine/rig/puppet.ts';
 import { sanitize } from './engine/sanitize.ts';
-import type { Asset, BrushTool, Layer, Project, Provenance, Scene } from './engine/types.ts';
+import type { Asset, BrushTool, Grain, Layer, Project, Provenance, Scene } from './engine/types.ts';
 import { blobToDataUri, GatewayClient, type GatewayModel, type GatewayVoice, type Modality } from './gateway/client.ts';
 import { JobQueue, type Job } from './gateway/jobs.ts';
 import { placeResult, voiceLine } from './gateway/place.ts';
@@ -41,10 +41,32 @@ import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
 import type { GatewayHost } from './tools/gateway-tools.ts';
 import { allTools } from './tools/registry.ts';
 
-export type ToolName = 'select' | 'note' | BrushTool | 'pan';
+/** line: change drawn lines. pour: the paint bucket. drop: take a colour from the picture. bend: the spine of a drawing. */
+export type ToolName = 'select' | 'note' | BrushTool | 'pan' | 'line' | 'pour' | 'drop' | 'bend';
+const DRAWS: ToolName[] = ['pencil', 'ink', 'marker', 'fill', 'pour'];
+export const LINE_WAYS = ['pull', 'move', 'width', 'redraw', 'trim'] as const;
+export type LineWay = (typeof LINE_WAYS)[number];
+/** How the drawing board lies: how much closer than the whole picture, where its middle is, and whether it is turned or seen in a mirror. */
+export interface Board { zoom: number; x: number; y: number; turn: number; flip: boolean }
+export const FLAT: Board = { zoom: 1, x: 0, y: 0, turn: 0, flip: false };
 export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | 'production' | 'layers' | 'team' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
+  board: Board;
+  /** The brush: what it leaves of the paper, how steady the hand is made (0 to 10), how much of a line's ends run thin, and whether the eraser cuts lines or paints over them. */
+  grain: '' | Grain; steady: number; thin: number; cuts: boolean;
+  /** Lines in hand: of which drawing, and which of its strokes. */
+  picked: { cel: string; list: number[] } | null; lineWay: LineWay; reach: number; /** The widest gap in the lines that paint does not run through. */ gap: number;
+  /** A stretch of the sheet in hand, in frames of its layer. */
+  /** Whether the spine of a drawing is laid anew, on the drawing as it was drawn, or posed at this moment. */
+  spine: 'pose' | 'lay';
+  /** Layers in hand beside the first. */
+  more: string[];
+  sel: { layer: string; from: number; to: number } | null; /** Whether the timing sheet stands beside the picture, and whether curves stand in place of the tracks. */ sheet: boolean; curves: boolean; /** Groups that are folded up in the timeline. */ folded: string[];
+  /** How many drawings shine through, before and after, and which lie on the light table. */
+  before: number; after: number; table: string[];
+  /** The brush that was in hand before another tool. */
+  last: ToolName;
   tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The drawing of the picture layer in hand for which it is shown by hand where things go. */ pins: { layer: string; frame: number } | null; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null; /** The weight brush, while it is in hand. */ weights: { bone: string; way: Dab['way']; size: number; strength: number } | null;
   playing: false | 'scene' | 'film'; loop: boolean; left: 'library' | 'material' | 'sound' | 'generate'; right: 'inspect' | 'crew' | 'script';
   /** Which part of Production was open last. */
@@ -76,7 +98,7 @@ export class Studio implements GatewayHost {
   store = new Store();
   media = new Media();
   ui: Ui = {
-    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, pins: null, playing: false, loop: true,
+    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, board: FLAT, grain: '', steady: 3, thin: 0, cuts: true, picked: null, lineWay: 'pull', reach: 90, gap: 14, spine: 'pose', more: [], sel: null, sheet: false, curves: false, folded: [], before: 2, after: 1, table: [], last: 'ink', tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, pins: null, playing: false, loop: true,
     left: 'library', right: 'inspect', desk: 'notes', dialog: null, toast: null,
   };
   settings: Settings = structuredClone(DEFAULTS);
@@ -125,7 +147,7 @@ export class Studio implements GatewayHost {
   }
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   emit() { this.version++; for (const fn of [...this.listeners]) fn(); }
-  set(patch: Partial<Ui>) { this.ui = { ...this.ui, ...patch }; this.emit(); }
+  set(patch: Partial<Ui>) { this.ui = { ...this.ui, ...patch, ...(patch.tool && DRAWS.includes(patch.tool) && { last: patch.tool }) }; this.emit(); }
   note(text: string, kind: 'info' | 'error' = 'info', action?: { label: string; run: () => void }) {
     const toast = { text, kind, action }; this.set({ toast });
     setTimeout(() => { if (this.ui.toast === toast) this.set({ toast: null }); }, kind === 'error' || action ? 9000 : 4000);
@@ -479,7 +501,7 @@ export class Studio implements GatewayHost {
   }
 
   // Editing -----------------------------------------------------------------------------------------------------
-  select(layerId: string | null) { this.set({ layerId, clipId: null, camera: false, fixing: null, weights: null, pins: null, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
+  select(layerId: string | null) { this.set({ more: [], ...(layerId !== this.ui.layerId && { picked: null, sel: null }), layerId, clipId: null, camera: false, fixing: null, weights: null, pins: null, ...(layerId && this.ui.right === 'script' ? { right: 'inspect' as const } : {}) }); }
   /** True while the playhead sits where a scene can be seen whole, and nobody has moved it. Then playing starts from the scene's beginning. */
   private resting = false;
   /** Look at a scene. One whose layers all arrive would be blank on its first frame, so it is shown in the middle. */
@@ -542,15 +564,32 @@ export class Studio implements GatewayHost {
   stop() { this.playToken++; if (this.ui.playing) { this.media.follow([], false); this.set({ playing: false }); } }
 
   /** Draw the stage as the person sees it now. */
-  draw(ctx: CanvasRenderingContext2D, scale: number, live?: { layerId: string; draw: (ctx: CanvasRenderingContext2D) => void }) {
+  draw(ctx: CanvasRenderingContext2D, port: { width: number; height: number; m: Matrix }, live?: { layerId: string; draw: (ctx: CanvasRenderingContext2D) => void }) {
+    if (this.ui.playing) { this.drawPlaying(ctx, port); return; }
     const u = this.ui, p = u.fixing && !u.playing ? asDrawn(this.project, u.fixing) : this.project, index = this.sceneIndex, drawing = this.layer?.content.type === 'drawing' && u.onion && !u.playing;
     this.media.beginFrame();
-    const film = u.playing === 'film' ? this.filmFrame : spans(p)[index].start + u.frame;
-    this.media.follow(videosAt(p, film), !!u.playing);
-    if (u.playing === 'film') renderFilm(ctx, p, this.filmFrame, this.media, { scale });
-    else renderScene(ctx, p, index, u.frame, this.media, { scale, live, ignoreCamera: u.showCamera && !u.playing, ...(drawing && { onion: { layerId: this.layer!.id, before: 2, after: 1 } }) });
-    if (u.playing !== 'film' && p.captions && !u.showCamera) caption(ctx, p, film, scale);
-    const l = this.layer; if (u.weights && !u.playing && l?.content.type === 'puppet') { const order = this.puppetParts(l); if (order) { const [w, h] = l.content.rig.size; ctx.save(); ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.transform(...layerMatrix(p, this.scene, l, u.frame, u.showCamera)); ctx.scale(l.content.width / w, l.content.height / h); ctx.translate(-w / 2, -h / 2); drawWeights(ctx, order, boneNamed(u.weights.bone)); ctx.restore(); } }
+    const film = spans(p)[index].start + u.frame; this.media.follow(videosAt(p, film), false);
+    renderScene(ctx, p, index, u.frame, this.media, { port, live, ignoreCamera: u.showCamera, ...(drawing && { onion: { layerId: this.layer!.id, before: u.before, after: u.after, table: u.table } }) });
+    if (p.captions && !u.showCamera) caption(ctx, p, film, port.m);
+    const l = this.layer; if (u.weights && l?.content.type === 'puppet') { const order = this.puppetParts(l); if (order) { const [w, h] = l.content.rig.size; ctx.save(); ctx.setTransform(...port.m); ctx.transform(...layerMatrix(p, this.scene, l, u.frame, u.showCamera)); ctx.scale(l.content.width / w, l.content.height / h); ctx.translate(-w / 2, -h / 2); drawWeights(ctx, order, boneNamed(u.weights.bone)); ctx.restore(); } }
+  }
+  /** Pictures of the film that have been drawn while it played, so that the second time round costs nothing. */
+  private reel: { of: unknown[]; pictures: Map<number, ImageBitmap>; held: number } = { of: [], pictures: new Map(), held: 0 };
+  /** How many pictures a second really came, while it plays. */
+  pace = 0; private ticks: number[] = [];
+  private drawPlaying(ctx: CanvasRenderingContext2D, port: { width: number; height: number; m: Matrix }) {
+    const u = this.ui, p = this.project, index = this.sceneIndex, whole = u.playing === 'film', film = whole ? this.filmFrame : spans(p)[index].start + u.frame, videos = videosAt(p, film), across = Math.hypot(port.m[0], port.m[1]) * p.width, k = Math.min(across * 0.75, 1600) / p.width, w = Math.max(2, Math.round(p.width * k)), h = Math.max(2, Math.round(p.height * k));
+    this.media.beginFrame(); this.media.follow(videos, true); const now = performance.now(); this.ticks = [...this.ticks.filter((t) => now - t < 1000), now]; this.pace = this.ticks.length;
+    // The whole film shows how scenes run into each other; a scene by itself does not. So their pictures are kept apart.
+    const of = [p, this.media.pictures, w, h, whole], reel = this.reel; if (of.some((x, i) => x !== reel.of[i])) { for (const x of reel.pictures.values()) x.close(); this.reel = { of, pictures: new Map(), held: 0 }; }
+    let picture: CanvasImageSource | undefined = this.reel.pictures.get(film);
+    if (!picture) {
+      const sheet = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h), to = sheet.getContext('2d') as CanvasRenderingContext2D;
+      if (whole) renderFilm(to, p, film, this.media, { scale: k }); else { renderScene(to, p, index, u.frame, this.media, { scale: k }); if (p.captions) caption(to, p, film, k); }
+      // About half a gigabyte of pictures at most. A film with moving pictures of a camera in it is drawn as it comes.
+      if (sheet instanceof OffscreenCanvas && !videos.length && this.reel.held < 5e8) { const kept = sheet.transferToImageBitmap(); this.reel.pictures.set(film, kept); this.reel.held += w * h * 4; picture = kept; } else picture = sheet;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, port.width, port.height); ctx.setTransform(...port.m); ctx.imageSmoothingEnabled = true; ctx.drawImage(picture, 0, 0, p.width, p.height); ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
   /** The parts of a puppet as they stand at this moment, in dots of its drawing. */
   puppetParts(l: Layer) {

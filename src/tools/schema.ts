@@ -17,7 +17,7 @@ export interface Schema {
 }
 
 /** A hex colour, a colour of the film's theme, or nothing at all for "none". */
-const COLOR = '^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|@(bg|surface|text|muted|accent2?|c[1-8]))?$';
+const COLOR = '^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|@(bg|surface|text|muted|accent2?|c[1-8]|pot_[A-Za-z0-9_-]{1,40}))?$';
 
 export function validate(schema: Schema, value: unknown, path = ''): string | null {
   const where = path || 'arguments';

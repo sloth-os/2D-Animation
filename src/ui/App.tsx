@@ -3,19 +3,20 @@ import { sample } from '../engine/anim.ts';
 import { TRANSFORM_PROPS } from '../engine/types.ts';
 import { download, fileName } from '../export/other.ts';
 import { EXTENSION } from '../storage/package.ts';
-import type { ToolName, Ui } from '../studio.ts';
+import { FLAT, type ToolName, type Ui } from '../studio.ts';
 import { Button, Icon, studio, useStudio } from './common.tsx';
 import { Crew, Script } from './Crew.tsx';
 import { Dialogs } from './Dialogs.tsx';
-import { deleteSelected, duplicateLayer, editLayer, newCel, setProp, toggleKey } from './edit.ts';
+import { copy, deleteSelected, duplicateLayer, editLayer, group, inView, newCel, paste, pick, setProp, step as stepCel, toggleKey } from './edit.ts';
 import { Inspector } from './Inspector.tsx';
 import { SharedPill, SignIn, YouPill } from './House.tsx';
 import { LeftPanel } from './Panels.tsx';
-import { isBrush, Stage } from './Stage.tsx';
+import { Stage } from './Stage.tsx';
+import { ToolOptions } from './Draw.tsx';
+import { Sheet } from './Sheet.tsx';
 import { Timeline } from './Timeline.tsx';
 
-const TOOLS: [ToolName, string, string][] = [['select', 'Select and move', 'V'], ['pencil', 'Pencil', 'P'], ['ink', 'Ink', 'B'], ['marker', 'Marker', 'M'], ['eraser', 'Eraser', 'E'], ['fill', 'Fill: draw around the shape', 'F']];
-const SWATCHES = ['#2a2433', '#ffffff', '#e63946', '#ff8a5b', '#ffd166', '#5cab7d', '#3d7ea6', '#7b6cc4', '#8a5a3b', '#f1c8a0'];
+const TOOLS: [ToolName, string, string][] = [['select', 'Select and move', 'V'], ['pencil', 'Pencil', 'P'], ['ink', 'Ink', 'B'], ['marker', 'Marker', 'M'], ['eraser', 'Eraser', 'E'], ['fill', 'Fill: draw around the shape', 'F'], ['pour', 'Paint bucket: fill what lines close in', 'G'], ['line', 'Change lines that are drawn', 'L'], ['bend', 'Bend a drawing by its spine', 'S'], ['drop', 'Take a colour from the picture', 'I']];
 
 export async function saveFile() { try { download(await studio.pack(), fileName(studio.project.name, EXTENSION)); studio.did('pack', studio.project.name); } catch { studio.note('The film file could not be made.', 'error'); } }
 
@@ -54,9 +55,9 @@ function Desk() {
         {TOOLS.map(([t, label, key]) => <Button key={t} icon={t} tip={`${label} (${key})`} on={ui.tool === t} onClick={() => s.set({ tool: t })} />)}
         <Button icon="note" tip="Write a note on the picture (T)" on={ui.tool === 'note'} onClick={() => s.set({ tool: ui.tool === 'note' ? 'select' : 'note' })} />
         <Button icon="camera" tip="Show the camera’s frame (C)" on={ui.showCamera} onClick={() => s.set({ showCamera: !ui.showCamera, ...(!ui.showCamera && { camera: true, layerId: null, clipId: null, right: 'inspect' as const }) })} />
-        {isBrush(ui.tool) && <span class="brush-options">{SWATCHES.map((c) => <button type="button" key={c} class={`swatch ${ui.color === c ? 'on' : ''}`} style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={ui.color === c} onClick={() => s.set({ color: c })} />)}<input type="color" aria-label="Any colour" value={ui.color} onInput={(e) => s.set({ color: e.currentTarget.value })} /><input type="range" aria-label="Brush size" min="1" max="120" value={ui.size} onInput={(e) => s.set({ size: Number(e.currentTarget.value) })} /><output>{ui.size}</output></span>}
+        <ToolOptions />
       </div>
-      <Stage />
+      <div class="desk-row"><Stage />{ui.sheet && <Sheet />}</div>
     </main>
     <aside class="panel right" aria-label="Details">
       <nav class="tabs" role="tablist">{([['inspect', 'settings', 'Details'], ['crew', 'crew', 'AI crew'], ['script', 'text', 'Script']] as [Ui['right'], string, string][]).map(([id, icon, label]) => <button key={id} type="button" role="tab" aria-selected={ui.right === id} class={ui.right === id ? 'on' : ''} onClick={() => s.set({ right: id })}><Icon name={icon} size={17} /><span>{label}</span>{id === 'crew' && (s.approvals.length > 0 || s.team?.waiting) && <em>!</em>}</button>)}</nav>
@@ -88,7 +89,8 @@ function keys(e: KeyboardEvent) {
   if (typing || s.ui.dialog) return;
   const done = (fn: () => void) => { e.preventDefault(); fn(); };
   if (mod) {
-    if (key === 'z') done(() => (e.shiftKey ? s.store.redo() : s.store.undo())); else if (key === 'y') done(() => s.store.redo()); else if (key === 'd') done(duplicateLayer);
+    if (key === 'z') done(() => (e.shiftKey ? s.store.redo() : s.store.undo())); else if (key === 'y') done(() => s.store.redo()); else if (key === 'd') done(duplicateLayer); else if (key === 'g') done(group);
+    else if (key === 'c' || key === 'x') { if (!String(getSelection() ?? '') && copy(key === 'x')) e.preventDefault(); } else if (key === 'v') { if (paste(e.shiftKey)) e.preventDefault(); } else if (key === 'a' && s.ui.tool === 'line') done(() => pick((inView()?.strokes ?? []).map((_, i) => i)));
     return;
   }
   if (e.altKey && key.startsWith('arrow') && s.layer && !s.layer.locked) {
@@ -112,7 +114,14 @@ function keys(e: KeyboardEvent) {
     case '[': done(() => s.set({ size: Math.max(1, Math.round(s.ui.size * 0.8)) })); break;
     case ']': done(() => s.set({ size: Math.min(120, Math.max(s.ui.size + 1, Math.round(s.ui.size * 1.25))) })); break;
     case 't': done(() => s.set({ tool: 'note' })); break;
-    case 'escape': done(() => { if (s.ui.tool !== 'select') s.set({ tool: 'select' }); else s.select(null); }); break;
+    case ',': case '<': done(() => stepCel(-1)); break;
+    case '.': case '>': done(() => stepCel(1)); break;
+    case '0': done(() => s.set({ board: FLAT })); break;
+    case '+': case '=': done(() => s.set({ board: { ...s.ui.board, zoom: Math.min(40, s.ui.board.zoom * 1.25) } })); break;
+    case '-': case '_': done(() => s.set({ board: { ...s.ui.board, zoom: Math.max(0.1, s.ui.board.zoom / 1.25) } })); break;
+    case 'r': done(() => s.set({ board: { ...s.ui.board, turn: (s.ui.board.turn + (e.shiftKey ? -15 : 15) + 360) % 360 } })); break;
+    case 'x': done(() => s.set({ board: { ...s.ui.board, flip: !s.ui.board.flip } })); break;
+    case 'escape': done(() => { if (s.ui.picked) { s.set({ picked: null }); return; } if (s.ui.sel) { s.set({ sel: null }); return; } if (s.ui.tool !== 'select') s.set({ tool: 'select' }); else s.select(null); }); break;
     default: { const t = TOOLS.find(([, , k]) => k.toLowerCase() === key); if (t) done(() => s.set({ tool: t[0] })); }
   }
 }
