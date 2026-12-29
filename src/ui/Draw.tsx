@@ -7,7 +7,7 @@ import { joined } from '../engine/lines.ts';
 import { areasOf, pour, under } from '../engine/pour.ts';
 import { mixer, THEMES } from '../engine/motion/theme.ts';
 import { isLine, simplify, smooth, sourceOf, strokesOf } from '../engine/strokes.ts';
-import { ROLES, type CelRole, type Ease, type Layer, type Pot, type Stroke } from '../engine/types.ts';
+import { ROLES, type Cel, type CelRole, type Ease, type Layer, type Pot, type Stroke } from '../engine/types.ts';
 import type { LineWay } from '../studio.ts';
 import { Button, Check, Icon, Num, Select, studio, Text, useStudio } from './common.tsx';
 import { copy, deletePicked, editCels, editLayer, editScene, editStrokes, inView, newCel, pick, picked } from './edit.ts';
@@ -48,7 +48,8 @@ const CHARTS: Record<string, { name: string; way: Ease; curve?: [number, number,
 function Betweens({ layer }: { layer: Layer }) {
   const s = useStudio(), v = inView(layer), [chart, setChart] = useState('even'), [every, setEvery] = useState(2), [tie, setTie] = useState<number | null>(null); if (!v || !v.cel) return null;
   // From the key before the playhead to the next one: drawings made here before are not keys.
-  const keys = v.cels.filter((c) => c.role !== 'between'), a = [...keys].reverse().find((c) => c.frame <= v.own), b = keys.find((c) => a && c.frame > a.frame && strokesOf(v.cels, c).length); if (!a || !b) return <p class="hint">Draw another one further on, and the drawings between the two can be made for you.</p>;
+  // On the last key it is the way that led there.
+  const keys = v.cels.filter((c) => c.role !== 'between'), after = (c?: Cel) => c && keys.find((q) => q.frame > c.frame && strokesOf(v.cels, q).length), now = [...keys].reverse().find((c) => c.frame <= v.own), a = after(now) ? now : keys[keys.indexOf(now!) - 1], b = after(a); if (!a || !b) return <p class="hint">Draw another one further on, and the drawings between the two can be made for you.</p>;
   const A = strokesOf(v.cels, a), B = strokesOf(v.cels, b); if (!A.some(isLine) || !B.some(isLine)) return null; const names = named(v.cels), room = b.frame - a.frame, t = twin(A, B, a.pairs), unsure = t.pairs.filter((q) => q.doubt > 0.5).length + t.gone.length + t.come.length, list = picked(), here = v.source === sourceOf(v.cels, a) ? 'a' : v.source === sourceOf(v.cels, b) ? 'b' : null;
   const make = (told = a.pairs) => { const c = CHARTS[chart], n = Math.ceil(room / every) - 1; if (n < 1) { s.note(`There is no room between them. Put them more than ${every} frames apart.`); return; } editCels('Make the drawings between', (cels) => betweened(cels, a.id, b.id, { every, way: c.way, curve: c.curve, told })); s.note(`${n} ${n === 1 ? 'drawing' : 'drawings'} made between ${names.get(a.id)} and ${names.get(b.id)}. They are lines like any others.`); };
   const say = () => { if (tie === null || here !== 'b' || list.length !== 1) return; const told: [number, number][] = [...(a.pairs ?? []).filter(([x, y]) => x !== tie && y !== list[0]), [tie, list[0]]]; setTie(null); editCels('Say which line it is', (cels) => cels.map((c) => (c.id === a.id ? { ...c, pairs: told } : c))); if (v.cels.some((c) => c.role === 'between' && c.frame > a.frame && c.frame < b.frame)) make(told); };
