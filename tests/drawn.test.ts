@@ -57,6 +57,11 @@ it('names an empty beginning, a seat in the air, and a rock that is not sat on',
   await use('delete_layer', { scene: 1, layer: 'Juna' }); await use('add_prop', { scene: 1, kind: 'rock', name: 'Rock', x: 620, y: 620, scale: 1.4 }); await use('place_character', { scene: 1, character: 'Juna', x: 600, y: 500, action: 'sit' }); expect(says()).not.toMatch(/sits on nothing|does not sit on/);
   await use('update_layer', { scene: 1, layer: 'Juna', y: 580 }); expect(says()).toMatch(/"Juna" does not sit on "Rock"/);
 }, 40_000);
+it('counts the steps of somebody who comes in later by the scene', async () => {
+  const { h, use } = await cast(), says = () => checkFilm(h.store.project).map((i) => i.text).join('\n'); await use('update_scene', { scene: 1, seconds: 9 }); await use('place_character', { scene: 1, character: 'Juna', x: 1400, y: 634, start: 2 });
+  await use('direct_character', { scene: 1, character: 'Juna', cues: [{ at: 2, action: 'walk', move_to_x: 800, move_seconds: 3 }, { at: 5, action: 'wave' }] }); expect(says()).not.toMatch(/walks on the spot/);
+  await use('direct_character', { scene: 1, character: 'Juna', cues: [{ at: 2, action: 'walk', move_to_x: 800, move_seconds: 3 }, { at: 8, action: 'wave' }] }); expect(says()).toMatch(/walks on the spot from 5/);
+}, 40_000);
 it('notices a body that was drawn with its head', () => {
   const paint = (rows: [number, string][]) => { const c = createCanvas(80, 100), g = c.getContext('2d'); let y = 0; for (const [n, fill] of rows) { g.fillStyle = fill; g.fillRect(0, y, 80, n); y += n; } return g.getImageData(0, 0, 80, 100) as never; }, head = paint([[100, '#8a5a3b']]);
   expect(hasHead(paint([[30, '#8a5a3b'], [70, '#3f6b45']]), head)).toBe(true); expect(hasHead(paint([[100, '#3f6b45']]), head)).toBe(false); expect(hasHead(paint([[100, '#8a5a3b']]), head)).toBe(false);

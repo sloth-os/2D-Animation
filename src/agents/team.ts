@@ -258,7 +258,10 @@ ${TOGETHER}`, tools);
     const film = () => this.o.host.store.project;
     for (let round = 0; round < rounds; round++) {
       const found = Map.groupBy(checkFilm(film()).filter((i) => i.scene && !/^(Sound|The line|Two lines)/.test(i.text)), (i) => film().scenes[parseInt(i.scene!) - 1]?.id ?? ''), wrong = ids.filter((id) => found.has(id)); if (!wrong.length) return;
-      await each(wrong, AT_ONCE, async (id) => { const s = film().scenes.find((x) => x.id === id); if (s) await this.job('animator', `The studio measured scene "${s.name}" (id ${id}) and found faults. Put each right in the way it says, look at that moment, and change nothing else. Leave one alone only when the note asks for just that.\n${found.get(id)!.map((i) => `- ${i.text}`).join('\n')}\nThe note: ${s.note}`); });
+      // What is missing in a set is put there first, by whoever has the tools for it.
+      const set = /^It is night in this place/; await each(wrong.filter((id) => found.get(id)!.some((i) => set.test(i.text))), AT_ONCE, async (id) => { const s = film().scenes.find((x) => x.id === id)!; await this.job('layout', `Something is missing in scene "${s.name}" (id ${id}). Put it there, look at the scene once, and change nothing else.\n${found.get(id)!.filter((i) => set.test(i.text)).map((i) => `- ${i.text}`).join('\n')}\nThe note: ${s.note}`); });
+      for (const id of wrong) found.set(id, found.get(id)!.filter((i) => !set.test(i.text)));
+      await each(wrong.filter((id) => found.get(id)!.length), AT_ONCE, async (id) => { const s = film().scenes.find((x) => x.id === id); if (s) await this.job('animator', `The studio measured scene "${s.name}" (id ${id}) and found faults. Put each right in the way it says, look at that moment, and change nothing else. Leave one alone only when the note asks for just that.\n${found.get(id)!.map((i) => `- ${i.text}`).join('\n')}\nThe note: ${s.note}`); });
     }
   }
   private async enter(stage: number, pause: boolean) {

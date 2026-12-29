@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { Headless } from '../server/headless.ts';
+import { checkFilm } from '../src/engine/check.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
 import { drawnThing, undrawn } from '../src/engine/things.ts';
 import { colorWord, planSheets, thingsPrompt } from '../src/pose/things.ts';
@@ -61,3 +62,9 @@ it('plans sheets, keeps what is lit beside what is out, and asks in words', () =
   expect(['#e8d8a0', '#c0392b', '#8d8f9c', '#6d4c41', '#8a5a3b', '#3a86ff', '#ffbe0b', '#ffffff', '#3b3f51'].map(colorWord)).toEqual(['cream', 'red', 'grey', 'brown', 'brown', 'blue', 'golden yellow', 'white', 'dark blue']);
 });
 it('takes the drawing of its own colours, or else one of its kind', () => { const a = { kind: 'gift', colors: ['#ff0000', '#ffffff'], look: { assetId: 'a', box: [0, 0, 1, 1] } }, b = { ...a, colors: ['#0000ff', '#ffffff'], look: { assetId: 'b', box: [0, 0, 1, 1] } }, p = { things: [a, b] } as never; expect(['#0000FF', '#ff0000', '#123456'].map((c) => drawnThing(p, { kind: 'gift', colors: [c, '#ffffff'] })!.look.assetId)).toEqual(['b', 'a', 'a']); expect(drawnThing(p, { kind: 'chair', colors: [] })).toBeUndefined(); });
+it('names a thing that a note speaks of and that is not there, and a night that is over too early', async () => {
+  const { h, use, add } = await film(), says = () => checkFilm(h.store.project).map((i) => i.text).join('\n'), night = (scene: number) => use('add_shape', { scene, shape: 'rect', name: 'Night', x: 640, y: 360, width: 1400, height: 800, fill: '#3a4a86' }).then(() => use('update_layer', { scene, layer: 'Night', blend: 'multiply' }));
+  const id = (await add(blocks([['#c08040', 0, 0, 1920, 1080]]), 'Room')).id; await use('add_media', { scene: 1, asset: id, name: 'Room', fill_picture: true }); await use('add_prop', { scene: 1, kind: 'letter', name: 'Letter' }); await night(1); await use('add_scene', { name: 'Later', seconds: 3, note: 'Closer on Mina, who reads the letter' }); await use('add_media', { scene: 2, asset: id, name: 'Room', fill_picture: true });
+  expect(says()).toMatch(/The note speaks of a letter, and there is none in this scene. Add the one of scene 1/); expect(says()).toMatch(/It is night in this place in scene 1, and day again here/);
+  await use('add_prop', { scene: 2, kind: 'letter', name: 'Letter' }); await night(2); expect(says()).not.toMatch(/note speaks|It is night/); await use('delete_layer', { scene: 2, layer: 'Night' }); await use('update_scene', { scene: 2, note: 'The next morning, with the letter' }); expect(says()).not.toMatch(/It is night/);
+}, 40_000);
