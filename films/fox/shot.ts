@@ -5,7 +5,7 @@ import { at as turned, drawn, way, type Coat, type P, type Parts, type Pose } fr
 
 /** One shot of the film: everything in it is made with the studio's own tools, as an animator would press its buttons. */
 export interface Brush { p: number[][]; size: number; color: string; grain?: Grain; tool?: Stroke['tool'] }
-export interface Key { at: number; pose: Pose; /** How long the way into this pose takes. Without it, it is there at once. */ by?: number; every?: number; spacing?: 'even' | 'both_ends' | 'near_first' | 'near_last' }
+export interface Key { at: number; pose: Pose; /** How long the way into this pose takes. Without it, it is there at once. */ by?: number; every?: number; /** The paint on the tip of her tail. */ tip?: string; spacing?: 'even' | 'both_ends' | 'near_first' | 'near_last' }
 type Any = Record<string, unknown>;
 const FPS = 24;
 const snap = (t: number) => Math.round(t * FPS) / FPS;
@@ -15,8 +15,8 @@ const bristles = (b: Brush): number[][] => { const w = way(b.p, false, Math.max(
 const asked = (b: Brush, points: number[][]) => ({ tool: b.tool ?? 'ink', color: b.color, size: b.size, ...(b.grain && { brush: b.grain }), points });
 
 export class Shot {
-  d: Director; name: string; sound: Shot['add'];
-  constructor(d: Director, name: string) { this.d = d; this.name = name; this.sound = this.add; }
+  d: Director; name: string;
+  constructor(d: Director, name: string) { this.d = d; this.name = name; }
   do = (tool: string, a: Any = {}) => this.d.do(tool, { scene: this.name, ...a });
   scene() { return this.d.h.store.project.scenes.find((s) => s.name === this.name)!; }
   layer(name: string) { return this.scene().layers.find((l) => l.name === name)!; }
@@ -30,17 +30,17 @@ export class Shot {
     if (from <= 0) drawings.shift(); await this.do('draw', { name, x: 0, y: 0, ...o, drawings });
   }
   /** The fox: her key drawings, painted with the bucket, and the drawings between them made by the studio. */
-  async fox(name: string, x: number, y: number, size: number, keys: Key[], coat: Coat, o: Any & { pencil?: boolean; boil?: number } = {}) {
-    const { pencil, boil = 1.1, ...place } = o, list: (Key & { hold?: boolean })[] = [];
-    keys.forEach((k, i) => { if (i && k.by && snap(k.at - k.by) > snap(keys[i - 1].at)) list.push({ at: k.at - k.by, pose: keys[i - 1].pose, hold: true }); list.push(k); });
-    const made = list.map((k) => drawn(k.pose, coat)), names: string[] = [];
+  async fox(name: string, x: number, y: number, size: number, keys: Key[], coat: Coat, o: Any & { pencil?: boolean; boil?: number; mirror?: boolean } = {}) {
+    const { pencil, mirror, boil = 1.1, ...place } = o, sx = mirror ? -size : size, list: (Key & { hold?: boolean })[] = [];
+    keys.forEach((k, i) => { if (i && k.by && snap(k.at - k.by) > snap(keys[i - 1].at)) list.push({ at: k.at - k.by, pose: keys[i - 1].pose, tip: keys[i - 1].tip, hold: true }); list.push(k); });
+    const made = list.map((k) => drawn(k.pose, k.tip ? { ...coat, tip: k.tip } : coat)), names: string[] = [];
     for (const part of ['tail', 'far', 'body', 'head'] as (keyof Parts)[]) {
-      const layer = `${name} ${part}`, own = list.map((k, i) => ({ k, i, s: made[i].parts[part], pour: made[i].pour[part], id: JSON.stringify(made[i].parts[part]) })); names.push(layer);
+      const layer = `${name} ${part}`, own = list.map((k, i) => ({ k, i, s: made[i].parts[part], pour: made[i].pour[part], id: JSON.stringify([made[i].parts[part], made[i].pour[part].map((q) => q[2])]) })); names.push(layer);
       // A part that does not move is not drawn again. It needs its drawing once more only where a way begins.
       const used = own.filter((q, i) => { const last = own[i - 1], next = own[i + 1]; if (!last) return true; if (q.k.hold) return next.id !== q.id && last.id === q.id; return q.id !== last.id; });
-      const shape = (s: Stroke) => ({ tool: pencil && s.color === coat.line && s.tool === 'ink' ? 'pencil' : s.tool, color: s.color, size: r1(s.size * size), points: Array.from({ length: s.points.length / 3 }, (_, i) => [r1(s.points[i * 3] * size), r1(s.points[i * 3 + 1] * size), s.points[i * 3 + 2]]) });
+      const shape = (s: Stroke) => ({ tool: pencil && s.color === coat.line && s.tool === 'ink' ? 'pencil' : s.tool, color: s.color, size: r1(s.size * size * (pencil && s.color === coat.line && s.tool === 'ink' ? 1.7 : 1)), points: Array.from({ length: s.points.length / 3 }, (_, i) => [r1(s.points[i * 3] * sx), r1(s.points[i * 3 + 1] * size), s.points[i * 3 + 2]]) });
       await this.do('draw', { name: layer, x, y, ...place, drawings: used.map((q) => ({ at: snap(q.k.at), strokes: q.s.map(shape) })) });
-      for (const q of used) { const r = await this.do('paint_drawing', { layer, at: snap(q.k.at), gap: 7 * size, pour: q.pour.map(([px, py, color]) => ({ x: r1(px * size), y: r1(py * size), color })) }); if (r.open?.length && process.env.LOUD) console.log(layer, q.k.at, JSON.stringify(r.open)); }
+      for (const q of used) { const r = await this.do('paint_drawing', { layer, at: snap(q.k.at), gap: 7 * size, pour: q.pour.map(([px, py, color]) => ({ x: r1(px * sx), y: r1(py * size), color })) }); if (r.open?.length && process.env.LOUD) console.log(layer, q.k.at, JSON.stringify(r.open)); }
       for (let i = 1; i < used.length; i++) { const q = used[i], a = used[i - 1]; if (!q.k.by || q.k.hold) continue; const c = (this.layer(layer).content as { cels: Parameters<typeof named>[0] }).cels, names2 = named(c), at = (t: number) => names2.get(c.filter((z) => z.frame <= Math.round(t * FPS)).at(-1)!.id)!; const u = at(a.k.at), v = at(q.k.at); if (u === v || Math.round((q.k.at - a.k.at) * FPS) <= (q.k.every ?? 2)) continue; await this.do('make_inbetweens', { layer, from: u, to: v, every: q.k.every ?? 2, spacing: q.k.spacing ?? 'both_ends' }); }
       if (boil) await this.do('set_effects', { layer, living_lines: boil });
     }

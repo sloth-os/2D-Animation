@@ -56,9 +56,10 @@ export function laid(cels: Cel[], at: number, strip: Strip, end: number, how: { 
   const fresh = new Map<string, string>(), out = [...base]; for (const q of strip.cels) { const key = q.cel.like ?? q.cel.id, here = !how.copy && (base.some((c) => c.id === key && !c.like)); if (here) { out.push({ id: uid('cel'), frame: at + q.at, strokes: [], like: key }); continue; } const known = fresh.get(key); if (known) { out.push({ id: uid('cel'), frame: at + q.at, strokes: [], like: known }); continue; } const id = uid('cel'); fresh.set(key, id); out.push({ id, frame: at + q.at, strokes: q.strokes, ...(q.cel.role && { role: q.cel.role }), ...(!how.copy && q.cel.name && { name: q.cel.name }) }); }
   return sorted(out, cels);
 }
-/** Repeats a stretch right after itself, as a walk is repeated. The drawings are shown again, not copied. */
+/** Repeats a stretch right after itself, as a walk is repeated. The drawings are shown again, not copied. A last drawing that only stays because nothing comes after it stays as long as the one before it. */
 export function cycled(cels: Cel[], from: number, to: number, times: number, end: number, back = false): Cel[] {
-  const strip = taken(cels, from, to, end); let out = cels, at = to; for (let i = 0; i < times; i++) { const s = back && i % 2 === 0 ? turned(strip) : strip; out = laid(out, at, s, Math.max(end, at + s.length)); at += s.length; } return out;
+  const open = to >= end; if (open) { const inside = shows(cels, end).filter((s) => s.from >= from && s.from < to), last = inside.at(-1), before = inside.at(-2); if (last && before) to = Math.min(to, last.from + before.to - before.from); }
+  const strip = taken(cels, from, to, end); let out = cels, at = to; for (let i = 0; i < times; i++) { const s = back && i % 2 === 0 ? turned(strip) : strip; out = laid(out, at, s, Math.max(end, at + s.length)); at += s.length; } return open ? out.filter((c) => !(c.frame === at && c.like)) : out;
 }
 /** The same strip from its end to its beginning, without showing the drawing at the turn twice. */
 function turned(s: Strip): Strip { const n = s.cels.length; if (n < 3) return s; const long = s.cels.map((q, i) => (s.cels[i + 1]?.at ?? s.length) - q.at), order = s.cels.map((_, i) => i).slice(1, -1).reverse(), cels: Strip['cels'] = []; let at = 0; for (const i of order) { cels.push({ ...s.cels[i], at }); at += long[i]; } return { length: at, cels }; }

@@ -65,7 +65,7 @@ Every one of these can be used by an AI agent too, with the same functions behin
 
 ## What was tested
 
-- 34 automated tests for this core alone, among all the others. One of them makes thousands of random edits on the timing sheet and checks after each that no drawing was lost, changed or put in a wrong place.
+- 36 automated tests for this core alone, among all the others. One of them makes thousands of random edits on the timing sheet and checks after each that no drawing was lost, changed or put in a wrong place.
 - `scripts/drawing-check.ts` draws a scene in Chrome before every publish: a ring with a gap, a pot, the bucket, a second ring, the drawings between, paint for all, a pot that changes, a drawing shown again, an XDTS file, a pulled line, a turned board, a group and an effect. The picture itself says whether each worked.
 - The same script plays a scene with 360 long lines a frame, redrawn on twos, and counts the pictures: 24 a second, from the first round on, in Chrome on GitHub's machine without a graphics card.
 
