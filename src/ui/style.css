@@ -223,3 +223,4 @@ dialog { border: 0; padding: 0; background: none; color: inherit; margin: auto; 
 
 @media (max-width: 900px) { .tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
 .overlay .guide { stroke: var(--mint); opacity: 0.55; }
+.brush-options > * { flex: none; } .slider select { min-width: 78px; }
