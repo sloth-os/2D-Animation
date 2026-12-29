@@ -21,6 +21,7 @@ export async function runTool<H extends ToolHost>(tools: Tool<H>[], name: string
   if (!tool) return { text: `There is no tool "${name}".`, isError: true };
   const input = tool.external ? args ?? {} : dropNulls(args ?? {}), bad = tool.external ? null : validate(tool.parameters, input);
   if (bad) return { text: bad, isError: true };
+  if (host.store?.locked && !tool.readOnly) return { text: `${host.store.locked} The film can only be looked at.`, isError: true };
   try { return await tool.run(input, host); }
   catch (error) {
     if (host.signal?.aborted) return { text: 'Stopped.', isError: true };

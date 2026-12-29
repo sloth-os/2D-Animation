@@ -1,4 +1,5 @@
 import { layeredHere } from '../export/deliver.ts';
+import { SharedFilms, TeamDialog } from './House.tsx';
 import { LayersDialog } from './Layers.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BRAINS, listModels, type Brain } from '../agents/models.ts';
@@ -26,7 +27,7 @@ export function Dialogs() {
   const s = useStudio(), d = s.ui.dialog, close = () => s.set({ dialog: null });
   if (!d) return null;
   if (typeof d === 'object') return <CharacterDialog id={d.character} onClose={close} />;
-  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} />, review: <ReviewDialog onClose={close} />, production: <Production onClose={close} />, layers: <LayersDialog onClose={close} /> }[d];
+  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} />, review: <ReviewDialog onClose={close} />, production: <Production onClose={close} />, layers: <LayersDialog onClose={close} />, team: <TeamDialog onClose={close} /> }[d];
 }
 
 function Films({ onClose }: { onClose: () => void }) {
@@ -43,9 +44,10 @@ function Films({ onClose }: { onClose: () => void }) {
     <h3>Samples to take apart</h3>
     <div class="samples">{(Object.keys(SAMPLES) as SampleId[]).map((id) => <button type="button" key={id} onClick={() => void sampleFilm(id).then((f) => s.open(f)).catch(() => s.note('The sample could not be read. Load the page again.', 'error'))}><Icon name={SAMPLES[id].icon} size={18} /><b>{SAMPLES[id].name}</b><span>{SAMPLES[id].about}</span></button>)}
       {BIG_SAMPLES.map((b) => <button type="button" key={b.name} onClick={() => void bigSample(b, (note) => s.note(note)).then((f) => s.openFile(f, true)).catch((e) => s.note(e instanceof Error ? e.message : 'The film could not be fetched.', 'error'))}><Icon name={b.icon} size={18} /><b>{b.name}</b><span>{b.about}</span></button>)}</div>
+    {s.you && <SharedFilms onClose={onClose} />}
     <h3>On this device</h3>
-    {films === null ? <p class="hint">Reading…</p> : films.length === 0 ? <p class="blank">No films yet.</p> : <div class="films">{films.map((f) => <div class={`film ${f.id === s.project.id ? 'on' : ''}`} key={f.id}>
-      <button type="button" onClick={() => (f.id === s.project.id ? onClose() : void s.open(f.project))}>{f.poster ? <img src={f.poster} alt="" /> : <span class="ph" />}<b>{f.name}</b><small>{f.scenes} {f.scenes === 1 ? 'scene' : 'scenes'}, {Math.round(f.seconds)}s · {new Date(f.updatedAt).toLocaleDateString()}</small></button>
+    {films === null ? <p class="hint">Reading…</p> : films.filter((f) => !f.shared || f.shared.left).length === 0 ? <p class="blank">No films yet.</p> : <div class="films">{films.filter((f) => !f.shared || f.shared.left).map((f) => <div class={`film ${f.id === s.project.id ? 'on' : ''}`} key={f.id}>
+      <button type="button" onClick={() => (f.id === s.project.id ? onClose() : f.shared ? void s.openShared(f.id).catch((e) => s.note(e.message, 'error')) : void s.open(f.project))}>{f.poster ? <img src={f.poster} alt="" /> : <span class="ph" />}<b>{f.name}</b><small>{f.scenes} {f.scenes === 1 ? 'scene' : 'scenes'}, {Math.round(f.seconds)}s · {new Date(f.updatedAt).toLocaleDateString()}</small></button>
       {ask === f.id ? <span class="sure"><Button kind="danger" onClick={async () => { await s.deleteFilm(f.id); setAsk(null); await load(); }}>Delete for good</Button><Button onClick={() => setAsk(null)}>Keep</Button></span> : <Button icon="trash" kind="quiet" tip={`Delete ${f.name}`} onClick={() => setAsk(f.id)} />}
     </div>)}</div>}
     <p class="hint">Films are kept in this browser{s.keeper ? ', and their material on your server too' : ''}. Clearing the browser’s data removes them, so save a file of anything you care about.</p>
@@ -67,7 +69,7 @@ function Export({ onClose }: { onClose: () => void }) {
       const o = { height: h, onProgress, signal: stop.signal };
       const blob = video ? await exportVideo(p, s.media, { ...o, kind, sound }) : kind === 'gif' ? await exportGif(p, s.media, o) : kind === 'frames' ? await exportFrames(p, s.media, { ...o, transparent: clear }) : kind === 'sound' ? exportSound(p, s.media) : kind === 'srt' ? new Blob([subtitles(p)], { type: 'text/plain' }) : kind === 'psd' ? new Blob([await layeredHere(p, s.media, p.scenes.indexOf(s.scene), s.ui.frame, h) as Uint8Array<ArrayBuffer>], { type: 'image/vnd.adobe.photoshop' }) : await s.pack();
       const name = fileName(p.name, { mp4: '.mp4', webm: '.webm', gif: '.gif', frames: '-frames.zip', sound: '.wav', srt: '.srt', psd: ` ${s.scene.name}.psd`, file: EXTENSION }[kind]);
-      setMade({ blob, url: URL.createObjectURL(blob), name }); download(blob, name);
+      setMade({ blob, url: URL.createObjectURL(blob), name }); download(blob, name); s.did(kind === 'file' ? 'pack' : 'export', name);
     } catch (e) { if (!stop.signal.aborted) setError(e instanceof Error ? e.message : 'The export failed.'); }
     setRun(null);
   };

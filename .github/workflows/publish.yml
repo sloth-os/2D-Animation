@@ -28,6 +28,10 @@ jobs:
           npm start > out-server.log 2>&1 & for i in $(seq 30); do curl -fs http://localhost:5178/ > /dev/null && break; sleep 1; done
           node scripts/smoke.ts
         env: { STUDIO_FILES: "${{ runner.temp }}/files" }
+      - name: Share it between three people in Chrome
+        run: |
+          STUDIO_HOUSE="${{ runner.temp }}/house" STUDIO_DAV=off PORT=5179 npm start > out-house.log 2>&1 & for i in $(seq 30); do curl -fs http://localhost:5179/ > /dev/null && break; sleep 1; done; sleep 1
+          node scripts/house-check.ts http://localhost:5179 out-house.log
       - name: Open the asset folder with other programs
         run: |
           (sudo apt-get update && sudo apt-get install -yq litmus rclone davfs2) > /dev/null

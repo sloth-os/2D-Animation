@@ -26,6 +26,9 @@ const HELP = `2D Animation Studio
                                               LLM_BASE_URL, so that a camera that cuts can show it
 
 Environment: HOST, PORT, STUDIO_ALLOWED_HOSTS, MM_GATEWAY_URL, MM_GATEWAY_KEY, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, STUDIO_MCP_SERVERS,
+             STUDIO_HOUSE (a folder: accounts and shared films for several people), STUDIO_URL, STUDIO_PROXY, STUDIO_SECOND_STEP,
+             STUDIO_IDLE_HOURS, STUDIO_PASSWORDS, STUDIO_OIDC_ISSUER, STUDIO_OIDC_CLIENT, STUDIO_OIDC_SECRET, STUDIO_OIDC_NAME,
+             STUDIO_OIDC_DOMAINS, STUDIO_OIDC_JOIN,
              STUDIO_FILES, STUDIO_DAV (on, read, off), STUDIO_DAV_USER, STUDIO_DAV_PASSWORD,
              STUDIO_WEBDAV_URL, STUDIO_WEBDAV_USER, STUDIO_WEBDAV_PASSWORD, STUDIO_WEBDAV_TOKEN, STUDIO_WEBDAV_HOSTS`;
 
@@ -55,13 +58,14 @@ async function main() {
 
   const dist = join(fileURLToPath(new URL('..', import.meta.url)), 'dist');
   if (!existsSync(join(dist, 'index.html'))) throw new Error('The studio is not built yet. Run: npm run build');
-  const app = createApp({ config, dist, call, film: open }), server = createServer((req, res) => void app.handler(req, res));
+  let house: import('./house/house.ts').House | null = null, setup: string | null = null; if (config.house) { const { House } = await import('./house/house.ts'); house = new House(config.house); setup = (await house.open()).setup; }
+  const app = createApp({ config, dist, call, film: open, house }), server = createServer((req, res) => void app.handler(req, res));
   const url = `http://localhost:${config.port}`;
   server.on('error', async (error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE' && stdio) { serveStdio(await through(`${url}/mcp`)); return; }
     console.error(error.code === 'EADDRINUSE' ? `Port ${config.port} is in use. Is the studio already running at ${url}? Set PORT to use another.` : error.message); process.exit(1);
   });
-  server.listen(config.port, config.host, () => { say(`2D Animation Studio: ${url}\nMCP endpoint:        ${url}/mcp${film ? ` (working on ${film})` : ' (works on the film open in the browser)'}\nAsset folder:        ${davState(config).on ? `${url}/dav/ (WebDAV, files in ${config.files})` : davState(config).why}\nmm-gateway:          ${config.gatewayUrl || 'none'}`); if (stdio) serveStdio(() => mcpServer(allTools, app.bridge.call.bind(app.bridge))); });
+  server.listen(config.port, config.host, () => { say(`2D Animation Studio: ${url}\nMCP endpoint:        ${url}/mcp${film ? ` (working on ${film})` : ' (works on the film open in the browser)'}\nAsset folder:        ${davState(config).on ? `${url}/dav/ (WebDAV, files in ${config.files})` : davState(config).why}\nmm-gateway:          ${config.gatewayUrl || 'none'}`); if (house) say(`People and films:    ${config.house!.dir}${setup ? `\n\nNobody has an account yet. Open this address once to make the first one:\n${config.house!.url || url}/#setup=${setup}` : ''}`); if (stdio) serveStdio(() => mcpServer(allTools, app.bridge.call.bind(app.bridge))); });
 }
 
 /** Another studio server already runs here: pass calls on to it. */

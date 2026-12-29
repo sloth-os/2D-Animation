@@ -10,8 +10,8 @@ export interface Made { name: string; what: string; size: number }
 /** One delivery at a time. It goes on when its window is closed, and works from the film as it was when it began. */
 export class Dispatch {
   run: { what: string; done: number; total: number; film: string } | null = null; records: { name: string; record: DeliveryRecord }[] = []; folder: Folder | null = null; made: Made[] = []; error = '';
-  private stopper: AbortController | null = null; private changed: () => void;
-  constructor(changed: () => void) { this.changed = changed; }
+  private stopper: AbortController | null = null; private changed: () => void; private done: (text: string) => void;
+  constructor(changed: () => void, done: (text: string) => void = () => {}) { this.changed = changed; this.done = done; }
   async start(p: Project, media: Media, order: Order, id: string, variants: Variant[] = [{ view: null, tongue: null }]) {
     if (this.run) return; this.error = ''; let folder: Folder;
     // The folder is asked for first, while the browser still counts the click.
@@ -26,6 +26,7 @@ export class Dispatch {
         const record = await deliverHere(variant(p, v), media, order, watch, { signal: stop.signal, progress: (what, done, total) => { this.run = { what: many ? `${name} (${i + 1} of ${variants.length}): ${what}` : what, done, total, film: p.name }; const now = Date.now(); if (now - told > 150 || done === total) { told = now; this.changed(); } } });
         this.records = [...this.records, { name: many ? name : '', record }]; this.made = [...this.made, ...made.slice(before).map((m) => ({ ...m, what: record.files.find((f) => into + f.name === m.name)?.what ?? '' }))];
       }
+      this.done(`${id}, ${made.length} files`);
     } catch (e) { if (!stop.signal.aborted) { console.error(e); this.error = e instanceof Error ? e.message : 'The delivery could not be finished.'; } }
     window.removeEventListener('beforeunload', leave); this.run = null; this.changed();
   }

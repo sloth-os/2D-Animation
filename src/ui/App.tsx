@@ -9,6 +9,7 @@ import { Crew, Script } from './Crew.tsx';
 import { Dialogs } from './Dialogs.tsx';
 import { deleteSelected, duplicateLayer, editLayer, newCel, setProp, toggleKey } from './edit.ts';
 import { Inspector } from './Inspector.tsx';
+import { SharedPill, SignIn, YouPill } from './House.tsx';
 import { LeftPanel } from './Panels.tsx';
 import { isBrush, Stage } from './Stage.tsx';
 import { Timeline } from './Timeline.tsx';
@@ -16,9 +17,10 @@ import { Timeline } from './Timeline.tsx';
 const TOOLS: [ToolName, string, string][] = [['select', 'Select and move', 'V'], ['pencil', 'Pencil', 'P'], ['ink', 'Ink', 'B'], ['marker', 'Marker', 'M'], ['eraser', 'Eraser', 'E'], ['fill', 'Fill: draw around the shape', 'F']];
 const SWATCHES = ['#2a2433', '#ffffff', '#e63946', '#ff8a5b', '#ffd166', '#5cab7d', '#3d7ea6', '#7b6cc4', '#8a5a3b', '#f1c8a0'];
 
-export async function saveFile() { try { download(await studio.pack(), fileName(studio.project.name, EXTENSION)); } catch { studio.note('The film file could not be made.', 'error'); } }
+export async function saveFile() { try { download(await studio.pack(), fileName(studio.project.name, EXTENSION)); studio.did('pack', studio.project.name); } catch { studio.note('The film file could not be made.', 'error'); } }
 
-export function App() {
+export function App() { return useStudio().outside ? <SignIn /> : <Desk />; }
+function Desk() {
   const s = useStudio(), ui = s.ui, [view, setView] = useState<'stage' | 'left' | 'right'>('stage'), online = useOnline();
   useEffect(() => {
     // After a click with a pointer, give the keyboard back to the stage, so Space plays instead of pressing the button again.
@@ -33,11 +35,12 @@ export function App() {
       <button type="button" class="brand" onClick={() => s.set({ dialog: 'films' })} title="Your films"><Icon name="menu" /><b>Films</b></button>
       <input class="film-name" aria-label="Film name" value={s.project.name} onInput={(e) => s.store.update('Rename film', (d) => { d.name = e.currentTarget.value; }, 'fname')} />
       <span class={`save ${s.saveState}`} role="status">{{ saved: 'Saved here', saving: 'Saving…', failed: 'Not saved: this browser’s storage is full or blocked' }[s.saveState]}</span>
-      <span class="grow" />
+      <SharedPill /><span class="grow" />
       {!online && <span class="pill" title="Everything but generation and online models works">Offline</span>}
       {s.settings.store.where !== 'browser' && <StorePill />}
       <button type="button" class={`pill dot ${s.gatewayState.status}`} title="mm-gateway" onClick={() => s.set({ dialog: 'settings' })}><i />Gateway</button>
       {s.bridge !== 'off' && <button type="button" class="pill dot on" title="MCP clients can work on this film" onClick={() => s.set({ dialog: 'settings' })}><i />MCP</button>}
+      <YouPill />
       <Button icon="undo" tip={`Undo${s.store.past.length ? `: ${s.store.past.at(-1)!.label}` : ''} (Ctrl+Z)`} disabled={!s.store.past.length || s.store.grouping} onClick={() => s.store.undo()} /><Button icon="redo" tip="Redo (Ctrl+Shift+Z)" disabled={!s.store.future.length || s.store.grouping} onClick={() => s.store.redo()} />
       <Button icon="settings" tip="Settings" onClick={() => s.set({ dialog: 'settings' })} /><Button icon="help" tip="How to make a film" onClick={() => s.set({ dialog: 'help' })} />
       <Button icon="film" tip="Delivery, and all that stands around a film" onClick={() => s.set({ dialog: 'production' })}>{s.dispatch.run ? `Making ${Math.round((s.dispatch.run.done / Math.max(1, s.dispatch.run.total)) * 100)}%` : 'Production'}</Button>

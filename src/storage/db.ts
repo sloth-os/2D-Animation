@@ -1,7 +1,7 @@
 import type { Project } from '../engine/types.ts';
 
 /** Films, material and settings kept in this browser with IndexedDB. Nothing here leaves the device. */
-export interface FilmRecord { id: string; name: string; updatedAt: number; seconds: number; scenes: number; poster?: string; project: Project }
+export interface FilmRecord { id: string; name: string; updatedAt: number; seconds: number; scenes: number; poster?: string; project: Project; /** A film of a shared studio: which save this copy came from, and whether something in it has not gone back yet. */ shared?: { rev: number; left: boolean } }
 export interface StoredBlob { id: string; blob: Blob }
 
 const NAME = '2d-animation-studio', VERSION = 1;

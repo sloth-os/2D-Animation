@@ -33,12 +33,13 @@ export class Dav {
     void Promise.all([assets.sweep(), deliverables.sweep()]).catch(() => {});
   }
 
-  async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  /** `known`: whoever asks is signed in to the studio already, and needs no other password. */
+  async handle(req: IncomingMessage, res: ServerResponse, known = false): Promise<void> {
     const state = davState(this.config); res.setHeader('x-content-type-options', 'nosniff');
-    if (!state.on) { this.text(res, 403, state.why); return; }
+    if (!state.on && !(known && !this.config.davOff)) { this.text(res, 403, state.why); return; }
     const method = req.method ?? 'GET';
     if (method === 'OPTIONS') { res.writeHead(200, { dav: '1, 2', 'ms-author-via': 'DAV', allow: ALLOW, 'content-length': 0 }).end(); return; }
-    if (!(await this.allowed(req, res))) return;
+    if (!known && !(await this.allowed(req, res))) return;
     try { await this.route(method, req, res); }
     catch (e) {
       const code = (e as NodeJS.ErrnoException).code, status = e instanceof Refused ? e.status : e instanceof BadXml ? 400 : code === 'ENOENT' ? 404 : code === 'ENOSPC' ? 507 : code === 'EACCES' || code === 'EPERM' ? 403 : code === 'ENAMETOOLONG' ? 414 : 500;

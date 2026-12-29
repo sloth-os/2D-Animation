@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'preact/hooks';
+import { download, fileName } from '../export/other.ts';
+import { print } from '../notes/versions.ts';
+import { ROLE_NAMES, type OutLink, type RecordLine, type SharedFilm, type Somebody, type You } from '../storage/house.ts';
+import { Button, Check, Dialog, Icon, Select, studio, Text, useStudio } from './common.tsx';
+
+const say = (e: unknown) => (e instanceof Error ? e.message : 'That did not work.'), when = (iso: string) => new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const word = () => /^#(setup|join)=([\w-]+)$/.exec(location.hash);
+const forget = () => history.replaceState(null, '', location.pathname + location.search);
+
+/** Before anything of the studio is seen: who are you? */
+export function SignIn() {
+  const s = useStudio(), h = s.companion!.house!, [way] = useState(() => word()), [email, setEmail] = useState(''), [name, setName] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState(''), [need, setNeed] = useState(false), [why, setWhy] = useState(() => { const t = /^#trouble=(.+)$/.exec(location.hash); if (t) { forget(); try { return decodeURIComponent(t[1]); } catch { return ''; } } return ''; }), [busy, setBusy] = useState(false), [step, setStep] = useState(way?.[1] ?? 'in');
+  useEffect(() => { if (step === 'join' && way) s.house?.call('GET', `join?word=${way[2]}`).then((p) => { setName(p.name); setEmail(p.email); }, (e) => { setWhy(say(e)); setStep('in'); forget(); }); }, []);
+  const go = async (e: Event) => {
+    e.preventDefault(); if (busy) return; setBusy(true); setWhy(''); try { if (step === 'in') await s.house!.call('POST', 'in', { email, password, code }); else await s.house!.call('POST', step, { word: way![2], name, email, password }); forget(); setPassword(''); setCode(''); await s.signedIn(); }
+    catch (x) { const more = (x as { more?: { need?: string } }).more; if (more?.need === 'code') setNeed(true); if (!(more?.need === 'code' && !code)) setWhy(say(x)); } setBusy(false);
+  };
+  if (h.must === 'second') return <main class="door"><div class="sheet"><h1>One more step</h1><p>This studio asks everybody for a code from an authenticator app as well.</p><Second onDone={() => void s.signedIn()} /><Button kind="quiet" onClick={() => void s.signOut()}>Sign out</Button></div></main>;
+  return <main class="door"><form class="sheet" onSubmit={go}><h1>{step === 'setup' ? 'Set up your studio' : step === 'join' ? `Welcome${name ? `, ${name}` : ''}` : '2D Animation Studio'}</h1>
+    {step === 'setup' && <p>You will be its first administrator. Afterwards you invite the others.</p>}{step === 'join' && <p>Choose a password for {email || 'your account'}.</p>}
+    {step === 'in' && h.service && <><a class="btn primary" href="/house/service">Sign in with {h.service}</a>{h.password && <p class="hint">Or with a password:</p>}</>}
+    {(h.password || step !== 'in') && <>{step !== 'in' && <Text label="Your name" value={name} onChange={setName} />}{step !== 'join' && <label class="field"><span>E-mail</span><input type="email" autocomplete="username" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} /></label>}
+      <label class="field"><span>Password</span><input type="password" autocomplete={step === 'in' ? 'current-password' : 'new-password'} required minLength={step === 'in' ? undefined : 12} value={password} onInput={(e) => setPassword(e.currentTarget.value)} />{step !== 'in' && <small>At least 12 characters. A few words in a row are fine.</small>}</label>
+      {need && <label class="field"><span>Code from your authenticator app</span><input inputMode="numeric" autocomplete="one-time-code" autofocus value={code} onInput={(e) => setCode(e.currentTarget.value)} /></label>}<Button type="submit" kind="primary" disabled={busy}>{step === 'in' ? 'Sign in' : 'Begin'}</Button></>}
+    {why && <p class="hint bad" role="alert">{why}</p>}{h.setup && step === 'in' && <p class="hint">Nobody has an account here yet. The server printed an address when it started; open that one.</p>}
+  </form></main>;
+}
+
+/** Whether the open film is on the server, and whose hands it is in. */
+export function SharedPill() {
+  const s = useStudio(), x = s.shared; if (!x) return null; const text = !x.mine ? (x.may ? 'Only to look at' : 'You can watch and comment') : x.state === 'saved' ? 'On the server' : x.state === 'saving' ? 'Going to the server' : x.state === 'away' ? 'Server away' : 'Changed elsewhere';
+  return <><span class={`pill dot ${x.state === 'saved' && x.mine ? 'on' : x.state === 'saving' ? 'checking' : 'unreachable'}`} title={s.store.locked ?? (x.why || 'Others see what you save')} role="status"><i />{text}</span>{!x.mine && x.may && <Button onClick={() => void s.takeOver()}>Take it over</Button>}</>;
+}
+export function YouPill() { const s = useStudio(), y = s.you; return y ? <button type="button" class="pill" title={`${y.name}, ${ROLE_NAMES[y.role]}`} onClick={() => s.set({ dialog: 'team' })}><Icon name="crew" size={15} />{y.name}</button> : null; }
+
+/** Films that lie on the studio's server. */
+export function SharedFilms({ onClose }: { onClose: () => void }) {
+  const s = useStudio(), y = s.you!, [list, setList] = useState<SharedFilm[] | null>(null), [why, setWhy] = useState(''), [ask, setAsk] = useState<string | null>(null), [who, setWho] = useState<SharedFilm | null>(null), [busy, setBusy] = useState(''), load = () => s.house!.films().then(setList, (e) => setWhy(say(e))); useEffect(() => { void load(); }, []);
+  const share = async () => { setBusy('Sending it'); try { await s.share((n, all) => setBusy(all ? `Sending ${n} of ${all} files` : 'Sending it')); await load(); } catch (e) { setWhy(say(e)); } setBusy(''); };
+  return <><h3>On the studio’s server</h3>{why && <p class="hint bad" role="alert">{why}</p>}
+    {!list ? !why && <p class="hint">Reading…</p> : list.length === 0 ? <p class="blank">No films there yet.</p> : <div class="films">{list.map((f) => <div class={`film ${s.shared && f.id === s.project.id ? 'on' : ''}`} key={f.id}>
+      <button type="button" onClick={() => (s.shared && f.id === s.project.id ? onClose() : void s.openShared(f.id).catch((e) => setWhy(say(e))))}>{f.poster ? <img src={f.poster} alt="" /> : <span class="ph" />}<b>{f.name}</b><small>{f.held && f.held !== y.name ? `${f.held} is working on it` : `${f.by}, ${when(f.at)}`}{f.members ? `, ${f.members.length + 1} see it` : ''}</small></button>
+      {ask === f.id ? <span class="sure"><Button kind="danger" onClick={async () => { try { await s.house!.call('DELETE', `films/${f.id}`); if (f.id === s.project.id) await s.newFilm(); } catch (e) { setWhy(say(e)); } setAsk(null); await load(); }}>Put it away</Button><Button onClick={() => setAsk(null)}>Keep</Button></span> : (y.role === 'admin' || f.maker === y.id) && <><Button icon="crew" kind="quiet" tip={`Who sees ${f.name}`} onClick={() => setWho(f)} /><Button icon="trash" kind="quiet" tip={`Put ${f.name} away. An administrator can bring it back`} onClick={() => setAsk(f.id)} /></>}
+    </div>)}</div>}
+    {who && <Members film={who} onDone={() => { setWho(null); void load(); }} />}
+    {y.role !== 'viewer' && !s.shared && <div class="row-buttons"><Button icon="export" disabled={!!busy} onClick={() => void share()}>{busy || `Put “${s.project.name}” on the server`}</Button><span class="hint">Then the others can open it. One person works on it at a time.</span></div>}</>;
+}
+function Members({ film, onDone }: { film: SharedFilm; onDone: () => void }) {
+  const s = useStudio(), [people, setPeople] = useState<Somebody[]>([]), [all, setAll] = useState(!film.members), [some, setSome] = useState(film.members ?? []), [why, setWhy] = useState(''); useEffect(() => { void s.house!.call<Somebody[]>('GET', 'people').then(setPeople, (e) => setWhy(say(e))); }, []);
+  return <section class="look"><b>Who sees “{film.name}”</b><Check label="Everybody in the studio" value={all} onChange={setAll} />{!all && <div class="checks">{people.filter((p) => p.role !== 'admin' && p.id !== film.maker).map((p) => <Check key={p.id} label={p.name} value={some.includes(p.id)} onChange={(v) => setSome(v ? [...some, p.id] : some.filter((x) => x !== p.id))} />)}<p class="hint">Whoever made it and the administrators always see it.</p></div>}{why && <p class="hint bad">{why}</p>}<div class="row-buttons"><Button kind="primary" onClick={() => void s.house!.call('PATCH', `films/${film.id}`, { members: all ? null : some }).then(onDone, (e) => setWhy(say(e)))}>Save</Button><Button kind="quiet" onClick={onDone}>Never mind</Button></div></section>;
+}
+
+/** Approve the version that is there, or not. */
+export function MyWord() {
+  const s = useStudio(), p = s.project, [words, setWords] = useState(''), [open, setOpen] = useState(false), give = async (verdict: 'approved' | 'changes') => { await s.say({ approvals: [{ by: s.you!.name, at: new Date().toISOString(), verdict, version: p.job?.version || 'v1', print: await print(p), ...(words.trim() && { words: words.trim() }) }] }, 'Give your word'); setWords(''); setOpen(false); };
+  if (!open) return <div class="row-buttons"><Button icon="check" onClick={() => setOpen(true)}>Approve it, or ask for changes</Button></div>;
+  return <section class="look"><b>Your word on {p.job?.version || 'this version'}</b><Text label="Anything to add" value={words} onChange={setWords} /><div class="row-buttons"><Button kind="primary" onClick={() => void give('approved')}>Approve it</Button><Button onClick={() => void give('changes')}>It needs changes</Button><Button kind="quiet" onClick={() => setOpen(false)}>Never mind</Button></div></section>;
+}
+/** Links that were given to people outside. */
+export function LinkList() {
+  const s = useStudio(), [list, setList] = useState<OutLink[]>([]), load = () => s.house!.call<OutLink[]>('GET', `films/${s.project.id}/links`).then(setList, () => {}); useEffect(() => { void load(); }, [s.linksMade, s.project.notes, s.project.approvals]); const on = list.filter((l) => l.ready && !l.ended && Date.parse(l.until) > Date.now()); if (!on.length) return null;
+  return <ul class="files">{on.map((l) => <li key={l.id}><span><b>Link for {l.who}, {l.version}</b><small>Until {when(l.until)}, opened {l.opened} {l.opened === 1 ? 'time' : 'times'}, {l.notes} {l.notes === 1 ? 'note' : 'notes'}{l.locked ? ', with a passcode' : ''}</small></span><Button onClick={() => void s.house!.call('DELETE', `links/${l.id}`).then(load, (e) => s.note(say(e), 'error'))}>End it</Button></li>)}</ul>;
+}
+
+/** The second step at signing in: a code from an app on the phone. */
+function Second({ onDone }: { onDone: () => void }) {
+  const s = useStudio(), [got, setGot] = useState<{ secret: string; address: string } | null>(null), [code, setCode] = useState(''), [password, setPassword] = useState(''), [why, setWhy] = useState(''); useEffect(() => { void s.house!.call('POST', 'second', {}).then(setGot, (e) => setWhy(say(e))); }, []); if (!got) return <p class="hint">{why || 'Reading…'}</p>;
+  return <form class="look" onSubmit={(e) => { e.preventDefault(); void s.house!.call('POST', 'second', { secret: got.secret, code, password }).then(onDone, (x) => setWhy(say(x))); }}><p>Add an account in your authenticator app and type this key into it, or <a href={got.address}>open it on this device</a>.</p><code class="block">{got.secret.match(/.{4}/g)!.join(' ')}</code>{s.you?.second && <Text label="Your password" type="password" value={password} onChange={setPassword} />}<Text label="The code it shows now" value={code} onChange={setCode} /><div class="row-buttons"><Button type="submit" kind="primary" disabled={code.replace(/\s/g, '').length !== 6}>Switch it on</Button></div>{why && <p class="hint bad" role="alert">{why}</p>}</form>;
+}
+
+export function TeamDialog({ onClose }: { onClose: () => void }) {
+  const s = useStudio(), y = s.you, tabs = [['you', 'settings', 'You'], ...(y?.role === 'admin' ? [['people', 'crew', 'People'], ['record', 'text', 'Record'], ['away', 'trash', 'Put away']] : [])], [at, setAt] = useState(y?.role === 'admin' ? 'people' : 'you'); if (!y) return null;
+  return <Dialog title="The studio" wide onClose={onClose}><nav class="tabs" role="tablist">{tabs.map(([id, icon, name]) => <button key={id} type="button" role="tab" aria-selected={at === id} class={at === id ? 'on' : ''} onClick={() => setAt(id)}><Icon name={icon} size={17} /><span>{name}</span></button>)}</nav>{at === 'you' && <Me y={y} />}{at === 'people' && <People y={y} />}{at === 'record' && <Record_ />}{at === 'away' && <Away />}</Dialog>;
+}
+function Me({ y }: { y: You }) {
+  const s = useStudio(), h = s.house!, [old, setOld] = useState(''), [fresh, setFresh] = useState(''), [second, setSecond] = useState(false), [why, setWhy] = useState(''), [keys, setKeys] = useState<{ id: string; name: string; at: string; used?: string }[]>([]), [name, setName] = useState(''), [key, setKey] = useState(''), load = () => y.role !== 'viewer' && void h.call('GET', 'keys').then(setKeys, () => {}); useEffect(() => { load(); }, []); const run = (p: Promise<unknown>, done: () => void) => void p.then(() => { setWhy(''); done(); }, (e) => setWhy(say(e)));
+  return <div class="desk"><div class="verdict good"><b>{y.name}</b><span class="hint">{y.email}, {ROLE_NAMES[y.role]}</span><div class="row-buttons"><Button onClick={() => void s.signOut()}>Sign out</Button></div></div>{why && <p class="hint bad" role="alert">{why}</p>}
+    {s.companion?.house?.password && <section class="look"><b>Password</b><div class="two"><Text label="The one you have" type="password" value={old} onChange={setOld} /><Text label="A new one" type="password" value={fresh} onChange={setFresh} hint="At least 12 characters" /></div><div class="row-buttons"><Button disabled={!old || !fresh} onClick={() => run(h.call('POST', 'password', { old, password: fresh }), () => { setOld(''); setFresh(''); s.note('Your password is changed. Other devices are signed out.'); })}>Change it</Button></div></section>}
+    {s.companion?.house?.password && <section class="look"><b>Second step</b>{second ? <Second onDone={() => { setSecond(false); s.note('From now on you need a code as well.'); y.second = true; s.emit(); }} /> : <><p class="hint">{y.second ? 'It is on: signing in needs a code from your authenticator app.' : 'A code from an app on your phone, so that a password alone opens nothing.'}</p><div class="row-buttons"><Button onClick={() => setSecond(true)}>{y.second ? 'Use another phone' : 'Switch it on'}</Button></div></>}</section>}
+    {y.role !== 'viewer' && <section class="look"><b>Keys for programs</b><p class="hint">An agent or a script that speaks MCP works for you with a key: <code>{location.origin}/mcp</code>, with the key as its bearer token. It reaches only the film that you have open.</p>{keys.map((k) => <div class="row-buttons" key={k.id}><span class="grow">{k.name}<small class="hint"> made {when(k.at)}{k.used ? `, used on ${k.used}` : ', never used'}</small></span><Button onClick={() => run(h.call('DELETE', `keys/${k.id}`), load)}>Take it away</Button></div>)}{key && <><code class="block">{key}</code><p class="hint">It is shown only now.</p></>}<div class="keep-line"><Text label="What it is for" value={name} onChange={setName} /><Button disabled={!name.trim()} onClick={() => run(h.call('POST', 'keys', { name }).then((k) => setKey(k.key)), () => { setName(''); load(); })}>Make a key</Button></div></section>}</div>;
+}
+const ROLES = Object.entries(ROLE_NAMES).map(([id, name]) => ({ id: id as You['role'], name }));
+function People({ y }: { y: You }) {
+  const s = useStudio(), h = s.house!, [list, setList] = useState<Somebody[]>([]), [name, setName] = useState(''), [email, setEmail] = useState(''), [role, setRole] = useState<You['role']>('maker'), [way, setWay] = useState<{ name: string; address: string } | null>(null), [why, setWhy] = useState(''), load = () => h.call<Somebody[]>('GET', 'people').then(setList, (e) => setWhy(say(e))); useEffect(() => { void load(); }, []);
+  const show = (who: string, w: string) => setWay({ name: who, address: `${location.origin}/#join=${w}` }), change = (p: Somebody, o: object) => { setWhy(''); void h.call('PATCH', `people/${p.id}`, o).then((r) => { if (r.word) show(p.name, r.word); return load(); }, (e) => { setWhy(say(e)); void load(); }); };
+  return <div class="desk"><form class="look" onSubmit={(e) => { e.preventDefault(); setWhy(''); void h.call('POST', 'people', { name, email, role }).then((r) => { show(name, r.word); setName(''); setEmail(''); return load(); }, (x) => setWhy(say(x))); }}><b>Invite somebody</b><div class="three"><Text label="Name" value={name} onChange={setName} /><Text label="E-mail" value={email} onChange={setEmail} /><Select label="May" value={role} options={ROLES} onChange={setRole} /></div><div class="row-buttons"><Button type="submit" kind="primary" disabled={!name.trim() || !email.trim()}>Invite</Button></div></form>
+    {way && <div class="verdict good"><b>Send {way.name} this address</b><code class="block">{way.address}</code><span class="hint">It works once, for a week.{s.companion?.house?.password ? '' : ' Or they sign in with your own service.'}</span></div>}{why && <p class="hint bad" role="alert">{why}</p>}
+    <table class="sheet-table"><tbody>{list.map((p) => <tr key={p.id}><td><b>{p.name}</b>{p.id === y.id && ', you'}<small>{p.email}{p.off ? ', switched off' : p.waiting ? ', has not come in yet' : p.second ? ', with a second step' : ''}</small></td><td><Select label="May" value={p.role} options={ROLES} onChange={(v) => change(p, { role: v })} /></td><td><div class="row-buttons">{!p.off && <Button onClick={() => change(p, { invite: true })}>New invitation</Button>}{p.second && <Button onClick={() => change(p, { second: false })}>Lost their phone</Button>}{p.id !== y.id && <Button kind={p.off ? undefined : 'danger'} onClick={() => change(p, { off: !p.off })}>{p.off ? 'Switch on' : 'Switch off'}</Button>}</div></td></tr>)}</tbody></table></div>;
+}
+function Record_() {
+  const s = useStudio(), [got, setGot] = useState<{ list: RecordLine[]; lines: number; broken: number | null } | null>(null), [why, setWhy] = useState(''); useEffect(() => { void s.house!.call('GET', 'record').then(setGot, (e) => setWhy(say(e))); }, []); if (!got) return <p class="hint">{why || 'Reading…'}</p>;
+  return <div class="desk"><div class={`verdict ${got.broken ? 'blocker' : 'good'}`}><b>{got.broken ? `The record was changed at line ${got.broken}` : `The record is whole, ${got.lines} lines`}</b><span class="hint">Every line holds the mark of the one before it, so one that is changed or taken out shows.</span><div class="row-buttons"><Button icon="export" onClick={() => void fetch('/house/record?csv=1').then((r) => r.blob()).then((b) => download(b, fileName('Studio', ' record.csv')))}>Save all of it as a table</Button></div></div>
+    <table class="sheet-table"><tbody>{got.list.map((e) => <tr key={e.n}><td>{when(e.at)}<small>{e.ip}</small></td><td>{e.name || 'Somebody'}</td><td>{e.what}{e.filmName ? `: ${e.filmName}` : ''}{e.text && <small>{e.text}</small>}</td></tr>)}</tbody></table>{got.lines > got.list.length && <p class="hint">The newest {got.list.length}. The table holds all.</p>}</div>;
+}
+function Away() {
+  const s = useStudio(), [list, setList] = useState<SharedFilm[] | null>(null), load = () => s.house!.call<SharedFilm[]>('GET', 'away').then(setList, () => setList([])); useEffect(() => { void load(); }, []); if (!list) return <p class="hint">Reading…</p>;
+  return list.length ? <ul class="files">{list.map((f) => <li key={f.id}><span><b>{f.name}</b><small>{f.by}, {when(f.at)}</small></span><Button onClick={() => void s.house!.call('POST', `away/${f.id}`, {}).then(load, (e) => studio.note(say(e), 'error'))}>Bring it back</Button></li>)}</ul> : <p class="blank">No film was put away.</p>;
+}

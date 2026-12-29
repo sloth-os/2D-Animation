@@ -31,6 +31,8 @@ import { bringPsd, known, told } from './psd/film.ts';
 import { readPsd, type Psd } from './psd/read.ts';
 import { swapAsset } from './state/swap.ts';
 import { poseInBrowser, videoPictures } from './pose/browser.ts';
+import { takeIn } from './notes/notes.ts';
+import { House, HouseError, type HouseInfo, type Saying } from './storage/house.ts';
 import { Desk } from './review/desk.ts';
 import { Dispatch } from './export/dispatch.ts';
 import { Finder } from './review/finder.ts';
@@ -40,7 +42,7 @@ import type { GatewayHost } from './tools/gateway-tools.ts';
 import { allTools } from './tools/registry.ts';
 
 export type ToolName = 'select' | 'note' | BrushTool | 'pan';
-export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | 'production' | 'layers' | { character: string };
+export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | 'production' | 'layers' | 'team' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
   tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The drawing of the picture layer in hand for which it is shown by hand where things go. */ pins: { layer: string; frame: number } | null; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null; /** The weight brush, while it is in hand. */ weights: { bone: string; way: Dab['way']; size: number; strength: number } | null;
@@ -56,7 +58,7 @@ export interface Settings {
   /** Where the material of all films is kept. */
   store: StoreSettings;
 }
-export interface Companion { version: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[]; /** The asset folder this server keeps, and how other programs reach it. */ files?: { on: boolean; why: string; address: string; password: boolean; write: boolean; film: boolean }; /** What it can do to reach somebody else's WebDAV server. */ webdav?: RelayInfo }
+export interface Companion { version: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[]; /** The asset folder this server keeps, and how other programs reach it. */ files?: { on: boolean; why: string; address: string; password: boolean; write: boolean; film: boolean }; /** What it can do to reach somebody else's WebDAV server. */ webdav?: RelayInfo; /** Accounts, when several people share this server. */ house?: HouseInfo }
 export type GatewayState = { status: 'off' | 'checking' | 'on' | 'unreachable'; detail: string; models: GatewayModel[]; voices: GatewayVoice[] };
 
 const DEFAULTS: Settings = {
@@ -92,7 +94,7 @@ export class Studio implements GatewayHost {
   /** Why their server is not in use though they chose it. */
   storeWhy = '';
   desk = new Desk(this);
-  dispatch = new Dispatch(() => this.emit());
+  dispatch = new Dispatch(() => this.emit(), (text) => this.did('deliver', text));
   finder = new Finder(this);
   sound = (id: string) => this.media.sound(id);
   sight: NonNullable<GatewayHost['sight']> = { kit: browserKit, image: (id) => { const image = this.media.image(id); return image ? { image, width: image.width, height: image.height } : null; } };
@@ -110,7 +112,8 @@ export class Studio implements GatewayHost {
   private frameHost: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 
   constructor() {
-    this.media.absent = async (a) => (this.keeper ? this.keeper.fetch(a) : null);
+    this.media.absent = async (a) => (this.shared ? await this.house!.material(this.project.id, a.id) : null) ?? (this.keeper ? this.keeper.fetch(a) : null);
+    this.store.refused = (why) => { if (this.ui.toast?.text !== why) this.note(why, 'error', this.shared?.may ? { label: 'Take it over', run: () => void this.takeOver() } : undefined); };
     this.jobs = new JobQueue({
       client: () => this.client, film: () => this.store.project, save: (blob, meta, filmId) => this.keep(blob, meta, filmId),
       finished: (job, assets) => { placeResult(this.store, job, assets, this.media.sound); this.note(`"${job.title}" is ready.`); },
@@ -137,6 +140,62 @@ export class Studio implements GatewayHost {
       this.ui = { ...u, sceneId: s.id, frame: Math.min(u.frame, s.duration - 1), layerId: this.layer?.id ?? null, clipId: this.project.audio.some((c) => c.id === u.clipId) ? u.clipId : null };
   }
 
+  // A studio with several people ----------------------------------------------------------------------------------
+  house: House | null = null; linksMade = 0;
+  /** The open film, when it lies on a server that others share. */
+  shared: { rev: number; /** Whether this window may change it. */ mine: boolean; /** Whether it could. */ may: boolean; by: string; state: 'saved' | 'saving' | 'away' | 'clash'; why: string } | null = null;
+  /** The film as the server has it. */
+  private pushed: Project | null = null; private pushing: Promise<void> | null = null; private pusher: ReturnType<typeof setTimeout> | undefined; private beat: ReturnType<typeof setInterval> | undefined;
+  get you() { return this.companion?.house?.you ?? null; }
+  /** Nobody is signed in, though this server asks for it. */
+  get outside() { const h = this.companion?.house; return !!h && (!h.you || !!h.must); }
+  private openHouse() { const h = this.companion?.house; if (!h) return; this.house ??= new House(() => { if (this.companion?.house?.you) { this.companion.house.you = null; this.emit(); } }); if (h.you && this.settings.name !== h.you.name) void this.saveSettings({ name: h.you.name }); }
+  /** After somebody signed in or out: everything that depends on who they are. */
+  async signedIn() { await this.findCompanion(); this.openHouse(); if (this.outside) return; this.openStore(); void this.connectGateway(); void this.connectServers(); this.connectMcpClients(); const f = await db.get<FilmRecord>('films', this.project.id).catch(() => undefined); if (f?.shared) await this.openShared(f.id).catch((e) => this.note(e.message, 'error')); else this.set({ dialog: 'films' }); }
+  async signOut() { await this.pushNow(); if (this.shared) this.house!.let(this.project.id); await this.house!.call('POST', 'out', {}).catch(() => {}); const left = this.project !== this.pushed; this.leaveShared();
+    // On a computer that others use too, films of the studio do not stay behind. What never reached the server does.
+    for (const f of await this.films().catch(() => [])) if (f.shared && !f.shared.left && !(left && f.id === this.project.id)) await db.delete('films', f.id).catch(() => {}); clearTimeout(this.saver); this.stop(); this.media.clear(); this.store.load(newProject()); clearTimeout(this.saver); this.saveState = 'saved'; await sweepBlobs().catch(() => 0); await this.findCompanion(); this.set({ dialog: null }); }
+  /** Tell the studio's record what was made here. */
+  did(what: 'export' | 'deliver' | 'copy' | 'pack', text: string) { if (this.house && this.you) this.house.did(what, this.shared ? this.project.id : null, text); }
+  private leaveShared() { clearInterval(this.beat); clearTimeout(this.pusher); if (this.shared) this.house?.let(this.project.id); this.shared = null; this.store.locked = null; }
+  private lookOnly(why: string | null) { this.store.locked = why; if (this.shared) this.shared.mine = !why; }
+  /** Open a film of the studio's server, and hold it while it is open, unless somebody else does. */
+  async openShared(id: string, take = false) {
+    const h = this.house!; if (this.shared) await this.pushNow(); const local = await db.get<FilmRecord>('films', id).catch(() => undefined), { meta, film, said } = await h.film(id), may = this.you!.role !== 'viewer', hold = may ? await h.hold(id, take) : { mine: false, by: meta.by }, left = !!local?.shared?.left;
+    // Work that never reached the server is not lost: it goes on where it was, or becomes a film of its own.
+    if (left && local!.shared!.rev !== meta.rev) { const copy = { ...local!.project, id: uid('prj'), name: `${local!.project.name}, my changes` }; await db.put('films', { ...local!, id: copy.id, name: copy.name, project: copy, shared: undefined } as unknown as FilmRecord); this.note(`${meta.by} changed this film while you were away. What you did is kept as “${copy.name}”.`, 'error'); }
+    this.leaveShared(); await this.open(left && local!.shared!.rev === meta.rev && hold.mine ? local!.project : film, false, () => { this.pushed = left && local!.shared!.rev === meta.rev && hold.mine ? null : this.project; this.shared = { rev: meta.rev, mine: hold.mine, may, by: hold.by ?? '', state: 'saved', why: '' }; });
+    this.lookOnly(hold.mine ? null : may ? `${hold.by} is working on this film.` : 'You can watch this film and write notes.'); this.beat = setInterval(() => void this.pulse(), 20_000); await this.saveNow(); if (said.notes.length || said.approvals.length) this.hear(said); this.emit();
+  }
+  async takeOver() { try { await this.openShared(this.project.id, true); this.note('The film is yours to work on now.'); } catch (e) { this.note(e instanceof Error ? e.message : 'That did not work.', 'error'); } }
+  /** Put the open film on the server, for the others. */
+  async share(progress?: (done: number, all: number) => void) {
+    const film = this.project, versions = await this.versions.list(); const rev = await this.house!.save(film, 0, (id) => this.blobOf(film, id), { poster: await this.poster().catch(() => undefined), progress }); for (const v of versions) { for (const id of await this.house!.call<string[]>('POST', `films/${film.id}/lacks`, { ids: v.project.assets.map((a) => a.id) })) { const b = await this.blobOf(v.project, id); if (b) await this.house!.call('PUT', `films/${film.id}/material/${id}`, b); } await this.house!.keep(v).catch(() => {}); }
+    await this.house!.hold(film.id); this.shared = { rev, mine: true, may: true, by: this.you!.name, state: 'saved', why: '' }; this.pushed = film; clearInterval(this.beat); this.beat = setInterval(() => void this.pulse(), 20_000); await this.saveNow();
+  }
+  private async blobOf(p: Project, id: string) { const a = p.assets.find((x) => x.id === id); return a ? this.material(a) : null; }
+  /** Words from people who do not hold the film. They go into it like any other change, but not into undo. */
+  private hear(said: Saying) { const n = this.project.notes?.length ?? 0; this.store.absorb((d) => { takeIn(d as Project, said); }); const more = (this.project.notes?.length ?? 0) - n; if (more > 0) this.note(`${more} new ${more === 1 ? 'note' : 'notes'} from ${[...new Set(said.notes.map((x) => x.by))].slice(0, 3).join(', ')}.`); }
+  private async pulse() {
+    const x = this.shared, id = this.project.id; if (!x) return; try {
+      const r = await this.house!.hold(id); if (this.shared !== x || this.project.id !== id) return; if (x.state === 'away') { x.state = 'saved'; this.push(); }
+      if (x.mine && !r.mine) { if (this.project !== this.pushed) await this.pushNow(); if (x.state !== 'clash') { this.lookOnly(`${r.by} has taken this film over.`); this.note(this.store.locked!, 'error'); } } else if (!x.mine && r.mine) { if (r.rev !== x.rev) { await this.openShared(id); return; } this.lookOnly(null); x.by = this.you!.name; this.note('Nobody else is working on this film any more. You can change it now.'); }
+      if (!x.mine && r.rev !== x.rev) { const { film, meta } = await this.house!.film(id); if (this.shared !== x) return; x.rev = meta.rev; this.store.absorb((d) => { for (const k of Object.keys(d) as (keyof Project)[]) if (!(k in film)) delete d[k]; Object.assign(d, sanitize(film)); }); this.pushed = this.project; await this.media.load(this.project); } if (r.said.notes.length || r.said.approvals.length) this.hear(r.said); this.emit();
+    } catch (e) { if (this.shared === x && e instanceof HouseError && (e.status === 0 || e.status >= 500)) { x.state = 'away'; x.why = e.message; this.emit(); } else if (this.shared === x && e instanceof HouseError && e.status === 404) { this.lookOnly('This film is no longer on the server.'); this.emit(); } }
+  }
+  private push() { if (!this.shared?.mine) return; clearTimeout(this.pusher); this.pusher = setTimeout(() => void this.pushNow(), 2500); }
+  /** Bring what changed to the server. One save at a time, each knowing the one before. */
+  async pushNow(): Promise<void> {
+    clearTimeout(this.pusher); if (this.pushing) await this.pushing; const x = this.shared, film = this.project; if (!x?.mine || x.state === 'clash' || film === this.pushed) return;
+    this.pushing = (async () => {
+      x.state = 'saving'; this.emit(); try { x.rev = await this.house!.save(film, x.rev, (id) => this.blobOf(film, id), { poster: await this.poster().catch(() => undefined) }); x.state = 'saved'; if (this.shared === x) this.pushed = film; const f = await db.get<FilmRecord>('films', film.id); if (f && this.shared === x) await db.put('films', { ...f, shared: { rev: x.rev, left: this.project !== film } } as FilmRecord); if (this.shared === x && this.project !== film) this.push(); }
+      catch (e) { const h = e instanceof HouseError ? e : null; if (h?.status === 409 || h?.status === 423) { x.state = 'clash'; x.why = h.message; this.lookOnly(h.message); this.note(`${h.message} What you did is kept on this device; open the film again to go on.`, 'error', { label: 'Open it again', run: () => void this.openShared(film.id) }); } else { x.state = 'away'; x.why = h?.message ?? 'The film could not be saved on the server.'; } }
+      this.emit();
+    })(); await this.pushing; this.pushing = null;
+  }
+  /** Notes and approvals from somebody who does not hold the film go to the server; else they go into the film. */
+  async say(c: Partial<Saying>, label = 'Add a note') { const add = (d: Project) => { takeIn(d, { notes: c.notes ?? [], approvals: c.approvals ?? [] }); }; if (!this.shared || this.shared.mine) { this.store.update(label, (d) => add(d as Project)); return; } try { const got = await this.house!.call<Saying>('POST', `films/${this.project.id}/said`, c); this.store.absorb((d) => { takeIn(d as Project, got); }); } catch (e) { this.note(e instanceof Error ? e.message : 'The note could not be sent.', 'error'); } }
+
   // Starting up -------------------------------------------------------------------------------------------------
   async start() {
     const saved = await db.get<Partial<Settings>>('settings', 'settings').catch(() => undefined);
@@ -144,12 +203,14 @@ export class Studio implements GatewayHost {
     const last = await db.get<string>('settings', 'lastFilm').catch(() => undefined), film = last ? await db.get<FilmRecord>('films', last).catch(() => undefined) : undefined;
     if (film) try { await this.open(film.project, false); } catch (error) { console.error(error); this.note(`"${film.name}" could not be opened. It is still kept here.`, 'error'); this.set({ sceneId: this.project.scenes[0].id, dialog: 'films' }); } else this.set({ sceneId: this.project.scenes[0].id, dialog: 'films' });
     await this.jobs.restore().catch(() => {});
-    await this.findCompanion(); this.openStore();
+    await this.findCompanion(); this.openHouse(); if (this.outside) { this.set({ dialog: null }); return this.later(); } this.openStore(); if (film?.shared && this.house) await this.openShared(film.id).catch(() => { this.shared = null; }); this.later();
+    void this.connectGateway(); void this.connectServers(); this.connectMcpClients();
+  }
+  private later() {
     const back = () => this.keeper?.poke(), seen = () => { if (document.visibilityState === 'visible') this.keeper?.glance(); };
     window.addEventListener('online', back); document.addEventListener('visibilitychange', seen);
-    void this.connectGateway(); void this.connectServers(); this.connectMcpClients();
     window.addEventListener('online', () => void this.connectGateway());
-    window.addEventListener('pagehide', () => void this.saveNow());
+    window.addEventListener('pagehide', () => { void this.saveNow(); if (this.shared) this.house?.let(this.project.id); });
   }
   private async findCompanion() {
     try {
@@ -213,7 +274,7 @@ export class Studio implements GatewayHost {
     }
   }
   /** Material from the browser, or from the server when it is only there. */
-  async material(a: Asset): Promise<Blob | null> { return (await db.get<StoredBlob>('blobs', a.id))?.blob ?? await this.keeper?.fetch(a) ?? null; }
+  async material(a: Asset): Promise<Blob | null> { return (await db.get<StoredBlob>('blobs', a.id))?.blob ?? (this.shared ? await this.house!.material(this.project.id, a.id) : null) ?? await this.keeper?.fetch(a) ?? null; }
   /** File a finished video or a review. It waits in the browser while the server is away. */
   async deliver(path: string, blob: Blob): Promise<{ path: string; waiting: boolean }> {
     if (!this.shelf) throw new Error(this.storeWhy || 'There is no folder for this.'); if (!this.keeper) return { ...(await this.shelf.put(path, blob, true)), waiting: false };
@@ -229,31 +290,31 @@ export class Studio implements GatewayHost {
     const project = this.project;
     try {
       const poster = await this.poster().catch(() => undefined);
-      const record: FilmRecord = { id: project.id, name: project.name, updatedAt: Date.now(), seconds: filmLength(project) / project.fps, scenes: project.scenes.length, poster, project };
+      const record: FilmRecord = { id: project.id, name: project.name, updatedAt: Date.now(), seconds: filmLength(project) / project.fps, scenes: project.scenes.length, poster, project, ...(this.shared && { shared: { rev: this.shared.rev, left: project !== this.pushed && (this.shared.mine || this.shared.state === 'clash') } }) };
       await db.put('films', record); await db.set('lastFilm', project.id);
-      if (this.project === project) this.saveState = 'saved';
+      if (this.project === project) this.saveState = 'saved'; if (this.shared?.mine && record.shared?.left) this.push();
     } catch { this.saveState = 'failed'; }
     this.emit();
   }
   private async poster() { const s = this.project.scenes.findIndex((x) => x.layers.length); return s < 0 ? undefined : `data:image/jpeg;base64,${(await this.renderFrame(s, Math.floor(this.project.scenes[s].duration / 2), 320)).data}`; }
   versions = {
-    list: async () => (await db.versions<Version>(this.project.id).catch(() => [])).sort((a, b) => a.at.localeCompare(b.at)),
+    list: async () => this.shared ? this.house!.versions(this.project.id) : (await db.versions<Version>(this.project.id).catch(() => [])).sort((a, b) => a.at.localeCompare(b.at)),
     keep: async (o: { name?: string; note?: string; by?: string } = {}) => {
-      const { version, fresh } = await keepVersion(this.project, await this.versions.list(), { by: this.settings.name, ...o }); if (fresh) await db.put('versions', version);
+      const { version, fresh } = await keepVersion(this.project, await this.versions.list(), { by: this.settings.name, ...o }); if (fresh) { if (this.shared) { if (!this.shared.mine) throw new Error(this.store.locked ?? 'This film can only be looked at.'); await this.pushNow(); await this.house!.keep(version); } else await db.put('versions', version); }
       if (this.project.job?.version !== version.name) this.store.update('Name the version', (d) => { d.job = { ...d.job, version: version.name }; }); this.emit(); return version;
     },
     back: async (v: Version) => { this.store.update(`Go back to ${v.name}`, (d) => goBack(d as Project, v)); await this.media.load(this.project); this.emit(); },
-    forget: async (v: Version) => { await db.delete('versions', v.id); this.emit(); },
+    forget: async (v: Version) => { if (this.shared) await this.house!.call('DELETE', `films/${v.filmId}/versions/${v.id}`); else await db.delete('versions', v.id); this.emit(); },
   };
   films() { return db.all<FilmRecord>('films').then((all) => all.sort((a, b) => b.updatedAt - a.updatedAt)); }
-  async open(film: Project, save = true) {
+  async open(film: Project, save = true, joined?: () => void) {
     // A film kept by an earlier version of the studio lacks what came later. It is filled in here, as for a film file.
     const project = sanitize(film);
     if (this.team?.busy) this.team.stop();
-    if (this.saveState !== 'saved') await this.saveNow();
+    if (this.saveState !== 'saved') await this.saveNow(); if (this.shared) { await this.pushNow(); this.leaveShared(); }
     this.stop(); this.media.clear(); this.team = null;
     this.ui = { ...this.ui, sceneId: project.scenes[0].id, frame: settled(project.scenes[0]), layerId: null, clipId: null, camera: false, dialog: null };
-    this.resting = this.ui.frame > 0; this.store.load(project); clearTimeout(this.saver); this.saveState = 'saved'; this.emit();
+    this.resting = this.ui.frame > 0; this.store.load(project); joined?.(); clearTimeout(this.saver); this.saveState = 'saved'; this.emit();
     if (save) await this.saveNow(); else await db.set('lastFilm', project.id).catch(() => {});
     await this.media.load(project);
     // The first save came before the pictures were there to be in its poster.
@@ -262,7 +323,7 @@ export class Studio implements GatewayHost {
   newFilm(extra: Partial<Project> = {}) { return this.open(newProject(extra)); }
   async deleteFilm(id: string) {
     await db.delete('films', id); for (const v of await db.versions<Version>(id).catch(() => [])) await db.delete('versions', v.id);
-    if (id === this.project.id) { clearTimeout(this.saver); this.saveState = 'saved'; const next = (await this.films())[0]; await (next ? this.open(next.project) : this.newFilm()); }
+    if (id === this.project.id) { if (this.shared) this.leaveShared(); clearTimeout(this.saver); this.saveState = 'saved'; const next = (await this.films())[0]; await (next ? this.open(next.project) : this.newFilm()); }
     await sweepBlobs(this.project.assets.map((a) => a.id));
     this.emit();
   }

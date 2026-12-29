@@ -239,6 +239,25 @@ Drop a `.psd` or `.psb` on the studio (8 or 16 bits, RGB, grey or CMYK) and ever
 - **Languages:** everything spoken and written goes to a translator as a table and comes back, or the crew translates it. The first voices can stay under new captions, or each language gets voices of its own with the mouths moving to them. The studio says which recording is too long for its place.
 - **Brand:** the client's colours, letters (TTF, OTF or WOFF), words that must or must not appear, and how the logo is shown. The film is held against them while you work and in every delivery. A brand file opens in any film.
 
+## A studio with several people
+
+Give the server a folder with `STUDIO_HOUSE`, and people have accounts, films lie on the server, and the server keeps a record of who did what.
+
+```bash
+STUDIO_HOUSE=/srv/studio STUDIO_URL=https://studio.example STUDIO_PROXY=yes HOST=0.0.0.0 npm start
+```
+
+It prints an address once. Whoever opens it makes the first administrator, who invites the others. Put a proxy with TLS in front, such as Caddy or nginx.
+
+- **Three roles.** Administrators see to people and the record, makers make films, viewers watch, write notes and approve. A film is for everybody or only for the people it names.
+- **One film, one pair of hands.** Whoever opens a film holds it; the others see it change and can write notes, or take it over. Nobody's work is written over: a save that comes too late becomes a film of its own.
+- **Links for clients.** A review copy can go out as a link, with an end and a passcode. What the client writes arrives in the film by itself, and the link shows them nothing else.
+- **Signing in.** With a password of 12 characters or more and a code from an authenticator app (`STUDIO_SECOND_STEP=everybody` asks everybody for it), or with the studio's own service by OpenID Connect, such as Okta, Entra or Google Workspace. Use the address of your own tenant, never one that is common to all.
+- **The record.** Every sign-in, film, note, approval, link and delivery, with the time and the address it came from. Each line holds the mark of the one before, so a line that is changed or taken out shows. Administrators save it as a table.
+- **Programs.** Everybody can make keys for their own agents and scripts. A key reaches only the film that its person has open.
+
+Everything lies in that folder as plain files: back it up as you back up any other. Passwords, keys, sessions and links are kept only as hashes. Films that are put away can be brought back; nothing is deleted.
+
 ## Plan the shots
 
 **Production**, then **Shots**, lists every scene with a number that stays when the film is cut anew (010, 020, and 015 for one put in between).
@@ -350,13 +369,27 @@ You can also give the crew tools from other MCP servers, in Settings or with `ST
 | `STUDIO_WEBDAV_URL`, `STUDIO_WEBDAV_USER`, `STUDIO_WEBDAV_PASSWORD`, `STUDIO_WEBDAV_TOKEN` | A WebDAV folder for material whose sign-in only the server knows |
 | `STUDIO_DAV` | `read` to let other programs only read the asset folder, `off` to close it |
 
-Apart from the asset folder's password, the server has no accounts of its own. If you set `HOST` to listen beyond this computer, put it behind something that signs people in.
+For several people:
+
+| Variable | Meaning |
+|---|---|
+| `STUDIO_HOUSE` | The folder for people, films, links and the record. Without it the server has no accounts |
+| `STUDIO_URL` | The address people use, such as `https://studio.example` |
+| `STUDIO_PROXY` | `yes` when a proxy in front says where requests come from. Only then is it believed |
+| `STUDIO_SECOND_STEP` | `everybody` to ask everybody for a code from an app |
+| `STUDIO_IDLE_HOURS` | After how many hours without use a session ends. 12 unless you say otherwise, and a week at most |
+| `STUDIO_OIDC_ISSUER`, `STUDIO_OIDC_CLIENT`, `STUDIO_OIDC_SECRET`, `STUDIO_OIDC_NAME` | The studio's own sign-in service. Give it `STUDIO_URL` + `/house/service/back` as the address to come back to |
+| `STUDIO_OIDC_DOMAINS`, `STUDIO_OIDC_JOIN` | People with these e-mail endings get an account by themselves, as `viewer` or `maker` |
+| `STUDIO_PASSWORDS` | `off` to let people in only through that service |
+
+Without `STUDIO_HOUSE` the server has no accounts, apart from the asset folder's password. If you set `HOST` to listen beyond this computer, use `STUDIO_HOUSE`, or put it behind something that signs people in.
 
 ## What has been tested
 
-- 315 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 329 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
+- A shared studio in Chrome, on each push: an administrator sets it up and invites somebody, a film goes from hand to hand, a client opens a link with a passcode, writes and approves, and the record knows all of it.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.
 - Saving material on a real Nextcloud, on each push, with a line cut in the middle. Apache, WsgiDAV and rclone were tried by hand.
 - Each Docker image, on a real amd64 or arm64 machine before it is published: the page, MCP, and a film rendered to MP4 and reviewed, and the asset folder with its password.

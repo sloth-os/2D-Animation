@@ -15,6 +15,9 @@ export class Store {
   future: Step[] = [];
   /** Rises with every change; cheap to compare. */
   version = 0;
+  /** Why the film may only be looked at now. Changes are then turned away, and `refused` hears of it. */
+  locked: string | null = null;
+  refused: ((why: string) => void) | null = null;
   private listeners = new Set<() => void>();
   private group: { base: Project; label: string; version: number } | null = null;
 
@@ -25,6 +28,7 @@ export class Store {
 
   /** Change the film. Changes with the same `merge` key within a second and a half undo together (a drag). */
   update(label: string, fn: (draft: Draft<Project>) => void, merge?: string) {
+    if (this.locked) { this.refused?.(this.locked); return; }
     const next = produce(this.project, (d) => { fn(d); });
     if (next === this.project) return;
     const last = this.past[this.past.length - 1], now = Date.now();
@@ -51,7 +55,7 @@ export class Store {
   get grouping() { return this.group !== null; }
 
   undo(): string | null {
-    if (this.group) return null;
+    if (this.group || this.locked) return null;
     const step = this.past.pop();
     if (!step) return null;
     this.future.push({ project: this.project, label: step.label, at: Date.now() });
@@ -59,12 +63,14 @@ export class Store {
     return step.label;
   }
   redo(): string | null {
-    const step = this.group ? undefined : this.future.pop();
+    const step = this.group || this.locked ? undefined : this.future.pop();
     if (!step) return null;
     this.past.push({ project: this.project, label: step.label, at: Date.now() });
     this.project = step.project; this.emit();
     return step.label;
   }
+  /** Take over what came from outside, such as a colleague's note, without a step to undo. */
+  absorb(fn: (draft: Draft<Project>) => void) { const next = produce(this.project, (d) => { fn(d); }); if (next === this.project) return; this.project = next; this.emit(); }
   load(project: Project) {
     this.group = null; this.past = []; this.future = [];
     this.project = freeze(project, true); this.emit();
