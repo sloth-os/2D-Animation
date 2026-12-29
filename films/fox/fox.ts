@@ -8,7 +8,7 @@ import { spline } from '../../src/engine/strokes.ts';
 export type P = [number, number];
 export interface Pose {
   hip: P; shoulder: P; /** Near hind, near fore, far hind, far fore: where the paw stands, and how far its toes hang (degrees). */
-  feet: [number, number, number?][]; head: P; turn?: number; look?: P; eye?: 'open' | 'shut' | 'happy' | 'wide' | 'sad'; mouth?: 'rest' | 'smile' | 'open' | 'flat'; ears?: number; tail: P[]; fat?: number; nod?: number; squash?: number;
+  feet: [number, number, number?][]; head: P; turn?: number; look?: P; eye?: 'open' | 'shut' | 'happy' | 'wide' | 'sad'; mouth?: 'rest' | 'smile' | 'open' | 'flat'; ears?: number; tail: P[]; fat?: number; /** Where the head looks: 1 to the right, -1 back over her shoulder, and between them on its way round. */ face?: number;
 }
 export const INK = '#3a2630', COAT = '#f07f3c', CREAM = '#fff3dc', SOCK = '#5b3440', EARS = '#b9505a', FAR = '#c9602f';
 export interface Coat { line: string; coat: string; cream: string; sock: string; ear: string; far: string; tip: string }
@@ -60,9 +60,9 @@ export interface Parts { tail: Stroke[]; far: Stroke[]; body: Stroke[]; head: St
 export type Pour = [number, number, string][];
 export function drawn(q: Pose, c: Coat = RED): { parts: Parts; pour: Record<keyof Parts, Pour>; tip: P } {
   const [nh, nf, fh, ff] = q.feet, fat = q.fat ?? 1, H = hind(q.hip, nh), F = fore(q.shoulder, nf), H2 = hind([q.hip[0] + 6, q.hip[1] + 4], fh, 0.92), F2 = fore([q.shoulder[0] + 4, q.shoulder[1] + 2], ff, 0.92), mid: P = [(q.hip[0] + q.shoulder[0]) / 2, (q.hip[1] + q.shoulder[1]) / 2 + 4];
-  const neck: P = [q.head[0] - 26, q.head[1] + 26], torso: Limb = [[q.hip[0], q.hip[1], 40 * fat], [mid[0], mid[1], 38 * fat], [q.shoulder[0], q.shoulder[1], 38 * fat], [neck[0], neck[1], 27]];
+  const neck: P = [q.head[0] - 26 * (q.face ?? 1), q.head[1] + 26], torso: Limb = [[q.hip[0], q.hip[1], 40 * fat], [mid[0], mid[1], 38 * fat], [q.shoulder[0], q.shoulder[1], 38 * fat], [neck[0], neck[1], 27]];
   const skin = around([torso, H.limb, F.limb], [q.hip[0] - 40, q.hip[1] - 8]);
-  const low2 = q.hip[1] > -70, s1 = low2 ? way([[nh[0] - 14, nh[1] - 24], [nh[0] - 8, nh[1] - 12], [nh[0] - 14, nh[1] + 1]]) : sock(H, 0.25), s2 = sock(F, 0.35), front: P = [q.shoulder[0] + 38, q.shoulder[1] - 4], bibTop: P = [neck[0] + 27, neck[1] + 4], bib = way([[bibTop[0] - 14, bibTop[1] - 16], [q.shoulder[0] + 14, q.shoulder[1] - 26], [q.shoulder[0] + 10, q.shoulder[1] + 14], [q.shoulder[0] + 20, q.shoulder[1] + 30]]); void front;
+  const low2 = q.hip[1] > -70, s1 = low2 ? way([[nh[0] - 14, nh[1] - 24], [nh[0] - 8, nh[1] - 12], [nh[0] - 14, nh[1] + 1]]) : sock(H, 0.25), s2 = sock(F, 0.35), front: P = [q.shoulder[0] + 38, q.shoulder[1] - 4], bibTop: P = [q.head[0] + 1, q.head[1] + 30], bib = way([[bibTop[0] - 14, bibTop[1] - 16], [q.shoulder[0] + 14, q.shoulder[1] - 26], [q.shoulder[0] + 10, q.shoulder[1] + 14], [q.shoulder[0] + 20, q.shoulder[1] + 30]]); void front;
   const thigh = way([[q.hip[0] + 8, q.hip[1] - 26], [q.hip[0] + 36, q.hip[1] + 4], [H.limb[1][0] + 19, H.limb[1][1] + 2]]);
   const body = [ring(skin, c.line), ink(thigh, c.line, 5, 0.1), ink(onto(s1, skin), c.sock, 3, 0.8), ink(onto(s2, skin), c.sock, 3, 0.8), ink(onto(bib, skin), c.coat, 3, 0.8)];
   const skins = [around([H2.limb], [q.hip[0], q.hip[1] - 34]), around([F2.limb], [q.shoulder[0], q.shoulder[1] - 24])], s3 = sock(H2, 0.25), s4 = sock(F2, 0.35), far = [ring(skins[0], c.line, 5.5), ink(onto(s3, skins[0]), c.sock, 3, 0.8), ring(skins[1], c.line, 5.5), ink(onto(s4, skins[1]), c.sock, 3, 0.8)];
@@ -73,7 +73,7 @@ export function drawn(q: Pose, c: Coat = RED): { parts: Parts; pour: Record<keyo
   const tailRing = [...L, ...R.reverse()], k = Math.round((n - 1) * 0.68), m = norm(k), W = wide(k / (n - 1)) - 1, back = Math.round((n - 1) * 0.58), front2 = Math.round((n - 1) * 0.76), zig = way([[mids[k][0] + m[0] * W, mids[k][1] + m[1] * W], [mids[front2][0] + m[0] * W * 0.45, mids[front2][1] + m[1] * W * 0.45, 1], [mids[back][0] + m[0] * W * 0.1, mids[back][1] + m[1] * W * 0.1, 1], [mids[front2][0] - m[0] * W * 0.35, mids[front2][1] - m[1] * W * 0.35, 1], [mids[k][0] - m[0] * W, mids[k][1] - m[1] * W]], false, 5);
   const tail = [ring([...tailRing, tailRing[0]], c.line), ink(onto(zig, tailRing), c.coat, 3, 0.8)], tipIn = mids[Math.round((n - 1) * 0.88)], tailIn = mids[Math.round((n - 1) * 0.35)];
   // The head, in its own place, then turned.
-  const T = (p: number[]): number[] => { const v = at([p[0], p[1]], q.turn ?? 0, q.head); return p[2] ? [...v, 1] : v; }, e = q.ears ?? 0, ear = (p: P, by: P): number[] => { const v = at([p[0] - by[0], p[1] - by[1]], -e, by); return T([v[0], v[1], 1]); }, far2 = way([T([12, -52]), T([22, -78]), ear([44, -116], [30, -56]), T([54, -74]), T([54, -36])], false);
+  const face = q.face ?? 1, T = (p: number[]): number[] => { const v = at([p[0] * face, p[1]], (q.turn ?? 0) * Math.sign(face), q.head); return p[2] ? [...v, 1] : v; }, e = q.ears ?? 0, ear = (p: P, by: P): number[] => { const v = at([p[0] - by[0], p[1] - by[1]], -e, by); return T([v[0], v[1], 1]); }, far2 = way([T([12, -52]), T([22, -78]), ear([44, -116], [30, -56]), T([54, -74]), T([54, -36])], false);
   const skull = way([T([-42, -44, 1]), T([-52, -78]), ear([-44, -124], [-20, -56]), T([-10, -92]), T([12, -58, 1]), T([36, -50]), T([56, -26]), T([78, -4]), T([106, 6]), T([110, 18]), ...(q.mouth === 'open' ? [T([96, 28, 1]), T([84, 50]), T([58, 56]), T([32, 54])] : [T([92, 30]), T([62, 40]), T([32, 48])]), T([8, 58]), T([-22, 70, 1]), T([-28, 54, 1]), T([-58, 52, 1]), T([-54, 32, 1]), T([-74, 14, 1]), T([-64, -10]), T([-56, -30])], true);
   const cheek = way([T([88, 1]), T([64, 7]), T([44, 22]), T([18, 22]), T([-10, 12]), T([-34, 26]), T([-50, 42])]), inner = way([T([-32, -62, 1]), ear([-39, -104], [-20, -56]), T([-10, -68, 1]), T([-20, -57])], true);
   const ears1 = (u: number): P => { const v = ear([-20 - 23 * u, -56 - 64 * u], [-20, -56]); return [v[0], v[1]]; };
@@ -101,3 +101,11 @@ export function walk(u: number, base: Pose = STAND, long = 34): Pose {
   const bob = Math.sin(u * Math.PI * 4) * 4, sway = Math.sin(u * Math.PI * 2);
   return { ...base, hip: [base.hip[0], base.hip[1] - bob], shoulder: [base.shoulder[0], base.shoulder[1] + bob], head: [base.head[0], base.head[1] + bob * 0.8], turn: (base.turn ?? 0) + sway * 2.5, ears: (base.ears ?? 0) - bob, feet: [foot(-60, 0), foot(54, 0.75), foot(-44, 0.5, -4), foot(72, 0.25, -4)], tail: base.tail.map(([x, y], i) => [x + sway * i * 2, y + Math.sin(u * Math.PI * 4 - i * 0.9) * i * 5] as P) };
 }
+
+export const PAPER = '#f8f2e4', GRAPHITE = '#5d5862';
+/** Not painted yet: only pencil, and the paper she is drawn on. */
+export const PENCIL: Coat = { line: GRAPHITE, coat: PAPER, cream: PAPER, sock: PAPER, ear: PAPER, far: PAPER, tip: PAPER };
+export const wet = (c: Coat, tip: string): Coat => ({ ...c, tip });
+/** She ducks before a leap, flies, and lands. */
+export const DUCK: Pose = { ...STAND, hip: [-60, -88], shoulder: [48, -80], head: [92, -146], turn: 6, ears: 14, tail: [[-92, -98], [-142, -84], [-190, -92], [-226, -128]] };
+export const LEAP: Pose = { ...STAND, hip: [-58, -118], shoulder: [54, -142], feet: [[-112, -24, 66], [116, -78, 24], [-92, -32, 66], [134, -88, 24]], head: [110, -218], turn: -8, eye: 'happy', mouth: 'smile', tail: [[-88, -122], [-138, -108], [-190, -100], [-240, -116]] };
