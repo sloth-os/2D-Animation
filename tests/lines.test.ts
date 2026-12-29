@@ -5,7 +5,7 @@ import { anim, bezier, sample, setKey } from '../src/engine/anim.ts';
 import { grouped, hang, leave, reached } from '../src/engine/belong.ts';
 import { bentStroke, drawnAt, spineAt } from '../src/engine/bend.ts';
 import { carried, tween, twin } from '../src/engine/between/lines.ts';
-import { betweened, cleared, cut, cycled, freed, held, laid, named, paced, paintedLike, reversed, shows, taken, without } from '../src/engine/cels.ts';
+import { betweened, cleared, cut, cycled, freed, held, laid, named, paced, paintedLike, reversed, shows, taken, widened as widenedSheet, without } from '../src/engine/cels.ts';
 import { newEffect, newLayer, newProject } from '../src/engine/defaults.ts';
 import { erased, joined, moved, nearestOn, pulled, redrawn, split, strokeAt, strokesIn, trimmed, widened } from '../src/engine/lines.ts';
 import { areasOf, pour, poured, under } from '../src/engine/pour.ts';
@@ -110,6 +110,20 @@ describe('timing sheets that travel', () => {
     const other = 'exchangeDigitalTimeSheet Save Data\n' + JSON.stringify({ version: 10, header: {}, timeTables: [{ name: 'x', duration: 20, timeTableHeaders: [{ fieldId: 0, names: ['A', 'New'] }], fields: [{ fieldId: 0, tracks: [{ trackNo: 0, frames: [{ frame: 0, data: [{ id: 0, values: ['2'] }] }, { frame: 4, data: [{ id: 0, values: ['SYMBOL_HYPHEN'] }] }] }, { trackNo: 1, frames: [{ frame: 1, data: [{ id: 0, values: ['7'] }] }] }] }] }] }), q = produce(p, (d) => { r = timedAs(d, d.scenes[0].id, readXdts(other)[0]); }) as Project; expect(r).toEqual({ timed: ['A'], fresh: ['New'], toDraw: 1, unused: ['A 1'] }); expect(q.scenes[0].duration).toBe(20); expect(() => readXdts('{}')).toThrow(/XDTS/); expect(() => readXdts('exchangeDigitalTimeSheet Save Data\n{')).toThrow(/damaged/);
   });
   it('lie on paper and in a table', () => { const t = sheetTable(p, 0).split('\r\n'); expect(t[0]).toMatch(/^.?Frame,A,'=B$/); expect(t[4]).toBe('4,2,'); expect(t).toHaveLength(14); const page = sheetPage(p, 0); expect(page).toContain('class="key"'); expect(page.match(/<section>/g)).toHaveLength(1); });
+});
+
+describe('any edits in any order', () => {
+  it('never lose, change or misplace a drawing on the sheet', () => {
+    let seed = 11; const R = (n: number) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+    for (let run = 0; run < 800; run++) {
+      let c: Cel[] = Array.from({ length: 1 + R(6) }, (_, i) => cel(`c${run}_${i}`, i * 2 + R(2), [ink([i, i, 1, 9, 9, 1], 1, `#00000${i}`)])); const log: string[] = [];
+      for (let k = 0; k < 8; k++) {
+        const a = R(28), b = a + 1 + R(10), op = R(9), had = new Set(shows(c, 30).map((q) => JSON.stringify(strokesOf(c, q.cel)))); log.push(`${op}:${a}-${b}`);
+        c = [() => held(c, a, R(9) - 4, 30), () => paced(c, a, b, 1 + R(3), 30), () => cleared(c, a, b, 30), () => cut(c, a, b, 30), () => widenedSheet(c, a, 1 + R(5)), () => laid(c, R(30), taken(c, a, b, 30), 30, { insert: !R(2), copy: !R(3) }), () => cycled(c, a, b, 1 + R(3), 30, !R(2)), () => reversed(c, a, b, 30), () => without(c, c.length ? [c[R(c.length)].id] : [])][op]();
+        const say = log.join(' '); expect(c.every((x, i) => x.frame >= 0 && (!i || x.frame > c[i - 1].frame)), say).toBe(true); expect(new Set(c.map((x) => x.id)).size, say).toBe(c.length); expect(c.every((x) => !x.like || c.some((y) => y.id === x.like && !y.like)), say).toBe(true); expect(shows(c, 30).every((q) => { const t = JSON.stringify(strokesOf(c, q.cel)); return t === '[]' || had.has(t); }), say).toBe(true);
+      }
+    }
+  });
 });
 
 describe('layers that belong together', () => {
