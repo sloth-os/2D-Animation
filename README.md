@@ -38,7 +38,8 @@ For development, `npm run dev` serves the app and the server together with live 
 | | Offline | Needs |
 |---|---|---|
 | Drawing, characters, sets, weather, text, camera | Yes | |
-| Frame by frame drawing, keyframes, onion skin, lip sync | Yes | |
+| Frame by frame drawing: lines that can be changed, brushes, a paint bucket, palettes, in-between drawings, a timing sheet, scans turned into lines | Yes | |
+| Keyframes, curves, groups, masks, effects, bones, lip sync | Yes | |
 | Motion graphics: charts, diagrams, code, formulas, curves, app screens, themes, 17 ready-made scenes | Yes | |
 | Sound effects, music and microphone recording | Yes | |
 | Saving, film files, MP4, WebM, GIF, PNG frames, WAV, SRT | Yes | A browser with WebCodecs for fast video export |
@@ -61,6 +62,17 @@ Nothing pretends to be generated. When mm-gateway is out of reach, the app says 
 4. Under **Sound**, type a line. The mouth follows the words. Then record it with the microphone.
 5. Add scenes, choose how each one comes in, and press **Film**.
 6. Press **Export**, or **Production** when it goes to a client.
+
+## Draw frame by frame
+
+1. Pick a pen and draw. **Steady** takes the shake out, and a brush leaves its grain. With **Change lines** (L) you pull a line, thicken it, draw over a part of it or cut off what sticks out.
+2. Start a **palette** and pour paint with the **bucket** (G). It closes gaps up to the size you choose, and the paint follows when a line changes. Change a pot, and every drawing changes; give a scene its own light, and only that scene does.
+3. Go on a few frames, press **N** and draw the next pose. **Make between** draws what lies between the two as lines you can change. **Paint like this one** colours them all.
+4. Open the **Sheet** to time drawings: on ones or twos, held, repeated, there and back. Type a drawing's number to show it again. Sheets go out and come back as XDTS, and print on paper.
+5. Drew on paper? **Bring in scans** turns the pages into lines, without the paper.
+6. **Goes with** hangs a hand on an arm, **Is cut by** shows a layer only inside another, and effects add glow, shadow sides, lit edges, outlines and more. **Bend** gives a drawing a spine.
+
+How it works, how it compares with the leading tools, and what it cannot do yet: [docs/CORE.md](docs/CORE.md).
 
 ## Make motion graphics, data stories, explainers, promos and demos
 

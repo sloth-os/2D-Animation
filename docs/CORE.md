@@ -1,0 +1,73 @@
+# Drawing, painting, timing and rigging
+
+What studios pay the leading 2D tools for is not one feature. It is that a drawing can be made, corrected, painted, timed and moved without starting over. This page says what the studio does there, how it works, how it was tested, and what the others still do better.
+
+## What the market asks
+
+Toon Boom Harmony is the tool most large 2D studios work in. Its Premium edition is listed at $143 a month or $1,161 a year for each seat, Advanced at $79 or $606, Essentials at $31 or $259 (Toon Boom's shop, December 2026). TVPaint is the paperless standard for hand-drawn films. Moho is known for bone rigs. In reviews, people praise Harmony's depth and name its price first among the complaints. The hours go into three steps that nobody sees on screen: cleaning up lines, drawing in-betweens, and painting.
+
+Before this work the studio could draw frame by frame, but a drawn line could not be changed, there was no paint bucket, no palette, no timing sheet, no groups, masks or effects, and movement had seven fixed curves.
+
+## What it does now
+
+| Step | In the studio |
+|---|---|
+| Rough and clean lines | Pens with a steadier, thin ends, five brushes that leave their grain, straight lines with Shift. Every line stays a line: pull it, thicken it in one place, draw over a part of it, cut it at a crossing, join, smooth, recolour |
+| Drawings on paper | Scans and photos become lines. Uneven light, yellowed paper and dust go away, coloured pencil keeps its colour, and lines that cross stay whole |
+| Paint | A bucket that closes gaps up to a size you choose and tells areas apart where a gap is narrow. Paint runs under the line and follows it when the line changes. *All that is bare* fills every closed area at once |
+| Palettes | Pots for the whole film. A changed pot changes every drawing, and each scene may have a light of its own, such as night |
+| In-betweens | The studio finds out which line became which, also when they were drawn in another order or in other pieces, and draws what lies between as real lines, with their paint. Limbs swing instead of shrinking. You can say which line is which |
+| Paint for all | Every area of the other drawings gets the colour that the same area has on the one you painted |
+| Timing | A sheet with a column for every layer and the words beside the frames. On ones, twos, threes; hold, insert, take out, repeat, there and back, turn round. Type a number to show a drawing again. XDTS out and in, a table, and a page to print |
+| Seeing through | As many drawings before and after as you like, and a light table for any others |
+| The board | Zoom, turn and mirror the paper, with keys, a wheel or two fingers |
+| Rigs | Layers hang on each other around a point you set, and a hand pulls its arm along. Groups move, fade and take effects as one. A layer can be cut by another. A drawing bends along a spine |
+| Movement | Curves with handles, a curve editor, and paths that are bent on the picture itself |
+| Effects | Blur, glow, shadow side, lit edge, outline, tint, colours and ripple, each with keys, and lines that live |
+| Playing | Finished pictures are kept, so a heavy scene plays at its speed after the first round |
+
+Every one of these can be used by an AI agent too, with the same functions behind it: `get_drawing`, `change_lines`, `paint_drawing`, `make_inbetweens`, `time_drawings`, `trace_drawings`, `exchange_sheet`, `set_palette`, `link_layers`, `set_effects` and `bend_drawing`. No model is asked and nothing is paid for any of it.
+
+## Beside the leading tools
+
+*Yes* means the tool does it, *part* that it does some of it. The others are described from their own pages and manuals; they were not run here.
+
+| | This studio | Harmony Premium | TVPaint Pro | Moho Pro |
+|---|---|---|---|---|
+| Price | Free and open, paid licence for closed use | $1,161 a year | One-time licence | One-time licence |
+| Runs in a browser, on any system, offline | Yes | No | No | No |
+| Lines that can be changed after drawing | Yes | Yes | No, it paints dots | Yes |
+| In-betweens drawn by the program, as lines | Yes, included | With Ember, an add-on paid by credits | No | Between points of one shape |
+| Painting other drawings like one | Yes | Part | Yes | Not needed |
+| Scans turned into lines | Yes | Yes | Cleans them, keeps dots | Part |
+| Timing sheet, XDTS | Yes | Yes | Yes | No |
+| Natural brushes | Five grains | Hundreds, also from Photoshop | The best of all | Yes |
+| Bone rigs and warps | Bones with weights, spines, chains | Yes, deeper, with a node view and master controllers | Puppet and warp | The deepest |
+| 3D space, particles, node compositing | Depth by parallax, weather, effects in a list | Yes | Part | Part |
+| AI crew, voices, charts, app demos, captions, delivery checks, shot list | Yes | No | No | No |
+| Several people in one film at once | No, one at a time with the others looking on | With Harmony Server | No | No |
+
+## How it works
+
+- **Lines** (`src/engine/strokes.ts`, `lines.ts`). A line is a spline through its points with a width at each. Bending one adds points only where it is pulled.
+- **The bucket** (`pour.ts`). Lines are drawn on a grid and each empty dot learns how far the nearest line is. Water rises from the widest places, and two pools stay apart where the opening between them is narrower than the gap you allow. The paint keeps the place it was poured at, so it can be poured again whenever a line changes.
+- **In-betweens** (`between/lines.ts`). Lines are paired by place, size, bend and neighbours, all at once and not one by one. Pieces that belong to one line are put together first. Each line then turns along a spiral from its old place to its new one, and ends that touched go on touching. The idea of guiding from strokes comes from *BetweenIT* (Whited and others, 2010).
+- **Scans** (`trace.ts`). The brightest dots of every part of the page are its paper. What is darker is ink; faint ink counts where it hangs on darker ink. The ink is thinned to its middle and followed, and at a crossing each line goes on in its own direction.
+- **Sheets** (`src/export/times.ts`). XDTS is a first line and then JSON.
+
+## What was tested
+
+- 29 automated tests for this core alone, among all the others.
+- `scripts/drawing-check.ts` draws a scene in Chrome before every publish: a ring with a gap, a pot, the bucket, a second ring, the drawings between, paint for all, a pot that changes, a drawing shown again, an XDTS file, a pulled line, a turned board, a group and an effect. The picture itself says whether each worked.
+- The same script plays 360 long lines a frame and counts the pictures.
+
+## What is still missing
+
+- The studio is new. No production has gone through it, and studios trust a tool for its years as much as for its features.
+- The files of Harmony, TVPaint and Moho cannot be opened. Layered Photoshop files, OpenTimelineIO and XDTS are the bridges. The XDTS files follow the published structure but were not opened in the other programs.
+- In-betweens are for drawings that show the same thing. A head that turns far, or a hand that opens, still needs an artist's breakdown between the keys.
+- No node view, no 3D models or 3D camera, no particles beyond weather and splashes, no Photoshop brushes, no master controllers for whole rigs.
+- Pens were tested with a mouse and in code, not with a tablet on a desk.
+- One person changes a film at a time.
+
+Sources: [Toon Boom's shop](https://shop.toonboom.com), the edition table and release notes in Toon Boom's help centre, TVPaint's and Moho's own pages, G2's reviews of Harmony, and the README and format notes of [SehataKuro/xdts](https://github.com/SehataKuro/xdts) for XDTS. Read in December 2026.
