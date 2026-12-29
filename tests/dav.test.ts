@@ -60,6 +60,8 @@ describe('the asset folder', () => {
     for (const p of ['/dav/Assets/..%2f..%2fa.2dfilm', '/dav/Assets/%5c..', '/dav/Assets/a%00', '/dav/Assets/%ff', '/dav/Assets/a#b']) expect(await raw(p), p).toBe(400); for (const p of ['/dav/Assets/%2e%2e/%2e%2e/a.2dfilm', '/dav/.studio/', '/dav/files']) expect(await raw(p), p).toBe(404);
     await writeFile(join(dir, 'secret.txt'), 's'); await symlink(dir, join(dir, 'files/Assets/link')); expect((await dav('GET', '/Assets/link/secret.txt')).status).toBe(404); expect((await dav('PUT', '/Assets/link/x.txt', {}, 'x')).status).toBe(409); expect(await names('/Assets')).not.toContain('/dav/Assets/link/');
     expect((await dav('PROPFIND', '/', { depth: '0' }, '<!DOCTYPE a [<!ENTITY b SYSTEM "file:///etc/passwd">]><a>&b;</a>')).status).toBe(400); expect(() => parseXml('<a><b></a></b>')).toThrow(BadXml);
+    // A long text of beginnings is refused as fast as a short one.
+    const t0 = performance.now(); for (const bad of ['<', '<a', '<!--', '<a b="', '<?', '<a '.padEnd(30)]) expect(() => parseXml(bad.repeat(Math.floor(262144 / bad.length)))).toThrow(BadXml); expect(performance.now() - t0).toBeLessThan(2000);
     expect(await new Promise((done) => request(`${base}/`, { headers: { origin: 'https://evil.example' } }, (r) => { r.resume(); done(r.statusCode); }).end())).toBe(403);
   });
   it('wants a password when other computers can reach it', async () => {

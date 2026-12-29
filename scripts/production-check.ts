@@ -5,12 +5,15 @@
  * Run: npm run build && npm start, then node scripts/production-check.ts http://localhost:5178 (needs ffmpeg)
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
 import { readPsd } from '../src/psd/read.ts';
 import { writePsd } from '../src/psd/write.ts';
 
-const base = process.argv[2], chrome = await chromium.launch({ channel: 'chrome' }), context = await chrome.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }), errors: string[] = []; mkdirSync('out', { recursive: true });
+// A lasting profile: a private window has too little room for a master.
+const base = process.argv[2], context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'chrome-')), { channel: 'chrome', viewport: { width: 1440, height: 900 }, acceptDownloads: true }), errors: string[] = []; mkdirSync('out', { recursive: true });
 const watch = (p: Page) => { p.setDefaultTimeout(20_000); p.on('pageerror', (e) => errors.push(e.stack ?? e.message)); return p; }, page = watch(await context.newPage()), shot = (n: string) => page.screenshot({ path: `out/production-${n}.png` }), dialog = page.locator('dialog[open]');
 // A window that asks for a folder cannot be answered here, so the files go into the browser's own store, as in Safari and Firefox.
 await page.addInitScript(() => { delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker; });
@@ -35,4 +38,4 @@ try {
   const mov = await saved(() => wide.getByRole('button').click(), 'master.mov'), probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', mov]).toString()).streams, v = probe.find((s: { codec_type: string }) => s.codec_type === 'video'); if (v.codec_name !== 'prores' || v.profile !== 'HQ' || v.width !== 1280 || v.color_space !== 'bt709' || !probe.some((s: { codec_name: string }) => s.codec_name === 'pcm_s24le')) throw new Error(`The master is not what it should be: ${JSON.stringify(probe)}`); execFileSync('ffmpeg', ['-v', 'error', '-xerror', '-i', mov, '-f', 'null', '-']); const page_ = dialog.locator('.outcome').first(); writeFileSync('out/delivery.txt', await page_.innerText()); console.log(`Master: ${v.codec_name} ${v.profile}, ${v.width} × ${v.height}, ${v.r_frame_rate}, ${v.nb_frames} pictures. ${(await page_.locator('.verdict').innerText()).replace(/\s+/g, ' ')}`);
   if (errors.length) throw new Error(`Errors on the page:\n${errors.join('\n')}`);
 } catch (e) { await shot('trouble').catch(() => {}); console.error((await page.locator('.toast, .bad, dialog[open] .verdict').allInnerTexts().catch(() => [])).join(' | '), errors.join('\n'), (await dialog.innerText({ timeout: 1000 }).catch(() => 'No window is open.')).replace(/\s+/g, ' ').slice(0, 2500)); throw e; }
-finally { await chrome.close(); }
+finally { await context.close(); }

@@ -10,6 +10,8 @@ export class Book<T> {
   private file: string; private last: Promise<void> = Promise.resolve(); private dirty = false; data: T;
   constructor(file: string, empty: T) { this.file = file; this.data = empty; }
   async open() { this.data = (await get<T>(this.file)) ?? this.data; return this; }
+  /** Save when nobody waits for it. A full disk is said in the server's own words and does not stop it. */
+  later() { this.save().catch((e) => console.error('[house]', e instanceof Error ? e.message : e)); }
   save(): Promise<void> { if (this.dirty) return this.last; this.dirty = true; return (this.last = this.last.catch(() => {}).then(() => { this.dirty = false; return put(this.file, JSON.stringify(this.data, null, 1)); })); }
 }
 /** Work on one thing at a time, thing by thing. */

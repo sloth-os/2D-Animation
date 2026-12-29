@@ -365,7 +365,7 @@ You can also give the crew tools from other MCP servers, in Settings or with `ST
 | `STUDIO_MCP_SERVERS` | `{"name": {"url": "...", "headers": {}}}` |
 | `STUDIO_FILES` | Where the asset folder is. `2D Animation Studio` in your home folder unless you say otherwise |
 | `STUDIO_DAV_PASSWORD`, `STUDIO_DAV_USER` | The password and name for the asset folder. Needed when other computers can reach the server. The name is `studio` unless you say otherwise |
-| `STUDIO_WEBDAV_HOSTS` | WebDAV servers the editor may reach through this one, with commas, when others can open the studio. On your own computer every server is allowed |
+| `STUDIO_WEBDAV_HOSTS` | WebDAV servers the editor may reach through this one, with commas, when others can open the studio. On your own computer, with no `STUDIO_HOUSE`, every server is allowed |
 | `STUDIO_WEBDAV_URL`, `STUDIO_WEBDAV_USER`, `STUDIO_WEBDAV_PASSWORD`, `STUDIO_WEBDAV_TOKEN` | A WebDAV folder for material whose sign-in only the server knows |
 | `STUDIO_DAV` | `read` to let other programs only read the asset folder, `off` to close it |
 
@@ -379,6 +379,7 @@ For several people:
 | `STUDIO_SECOND_STEP` | `everybody` to ask everybody for a code from an app |
 | `STUDIO_IDLE_HOURS` | After how many hours without use a session ends. 12 unless you say otherwise, and a week at most |
 | `STUDIO_OIDC_ISSUER`, `STUDIO_OIDC_CLIENT`, `STUDIO_OIDC_SECRET`, `STUDIO_OIDC_NAME` | The studio's own sign-in service. Give it `STUDIO_URL` + `/house/service/back` as the address to come back to |
+| `STUDIO_OIDC_TRUST` | `yes` believes an e-mail address that the service does not call confirmed, as Microsoft's often does not. Only for a service in which nobody can choose their own address |
 | `STUDIO_OIDC_DOMAINS`, `STUDIO_OIDC_JOIN` | People with these e-mail endings get an account by themselves, as `viewer` or `maker` |
 | `STUDIO_PASSWORDS` | `off` to let people in only through that service |
 
@@ -386,7 +387,7 @@ Without `STUDIO_HOUSE` the server has no accounts, apart from the asset folder's
 
 ## What has been tested
 
-- 330 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 334 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - A shared studio in Chrome, on each push: an administrator sets it up and invites somebody, a film goes from hand to hand, a client opens a link with a passcode, writes and approves, and the record knows all of it.

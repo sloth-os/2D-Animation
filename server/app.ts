@@ -39,7 +39,7 @@ export function createApp(o: AppOptions) {
     const api = /^\/(mcp|studio|bridge|gateway|llm|mcp-out|dav|dav-out|house|r)(\/|$)/.test(path);
     if (!trusted(req, config)) { send(res, 403, { error: 'This address is not allowed to use the studio server.' }); return true; }
     if (house && /^\/(house|r)\//.test(path)) { await house.handle(req, res, url); return true; }
-    const who = house?.who(req) ?? null, open = !house || (!!who && !who.must && who.person.role !== 'viewer');
+    const who = house?.who(req) ?? null, open = !house || (!!who && !who.must && who.person.role !== 'viewer' && (!who.key || path === '/mcp'));
     // Windows asks the top of the server first whether it speaks WebDAV at all.
     if (/^\/dav(\/|$)/.test(path) || (path === '/' && ['OPTIONS', 'PROPFIND'].includes(req.method ?? ''))) { if (path === '/') req.url = '/dav/'; if (house && !open && !config.davPassword) { req.resume(); send(res, 401, { error: 'Sign in first.' }); return true; } await dav.handle(req, res, !!house && open); return true; }
     if (!api) return o.dist ? serve(o.dist, path, req, res, !!house) : false;
@@ -112,7 +112,7 @@ async function relay(req: IncomingMessage, res: ServerResponse, target: string, 
   const headers: Record<string, string> = {}, stop = new AbortController();
   for (const h of FORWARD) if (typeof req.headers[h] === 'string') headers[h] = req.headers[h];
   // A page's key is meant for the gateway or a tool server, never for wherever a finished file is stored.
-  if (extra === FILE) delete headers.authorization;
+  if (extra === FILE || /^Bearer\s+studio_/i.test(headers.authorization ?? '')) delete headers.authorization;
   for (const [h, v] of Object.entries(req.headers)) if (h.startsWith('mcp-param-') && typeof v === 'string') headers[h] = v;
   // The server's own credential wins over anything the page sent.
   for (const [k, v] of Object.entries(extra)) headers[k.toLowerCase()] = v;

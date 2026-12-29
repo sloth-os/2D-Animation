@@ -27,7 +27,7 @@ export class Dispatch {
         this.records = [...this.records, { name: many ? name : '', record }]; this.made = [...this.made, ...made.slice(before).map((m) => ({ ...m, what: record.files.find((f) => into + f.name === m.name)?.what ?? '' }))];
       }
       this.done(`${id}, ${made.length} files`);
-    } catch (e) { if (!stop.signal.aborted) { console.error(e); this.error = e instanceof Error ? e.message : 'The delivery could not be finished.'; } }
+    } catch (e) { if (!stop.signal.aborted) { console.error(e); this.error = e instanceof DOMException && e.name === 'QuotaExceededError' ? (folder.picked ? 'The disk has no more room for the files.' : 'This browser has no more room for the files. Make fewer versions at once or a smaller picture, or use Chrome or Edge on a computer, which write straight into a folder of yours.') : e instanceof Error ? e.message : 'The delivery could not be finished.'; } }
     window.removeEventListener('beforeunload', leave); this.run = null; this.changed();
   }
   stop() { this.stopper?.abort(); }
