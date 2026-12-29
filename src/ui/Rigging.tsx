@@ -1,6 +1,7 @@
 import type { Draft } from 'immer';
 import { useState } from 'preact/hooks';
 import { removeKey, sample, setKey, setValue } from '../engine/anim.ts';
+import { pieceOf } from '../engine/pieces.ts';
 import { stanceOf, strike } from '../engine/stances.ts';
 import { newEffect } from '../engine/defaults.ts';
 import { EFFECT_NAMES } from '../engine/effects.ts';
@@ -16,7 +17,7 @@ export function BelongPanel({ layer }: { layer: Layer }) {
     <div class="two"><Select label="Moves along with" value={layer.parent ?? ''} options={[{ id: '', name: 'Nothing' }, ...others.map((l) => ({ id: l.id, name: name(l) }))]} onChange={(id) => goWith(layer.id, id || null)} />
       <Select label="Is cut by" value={layer.mask?.by ?? ''} options={[{ id: '', name: 'Nothing' }, ...scene.layers.filter((l) => l.id !== layer.id).reverse().map((l) => ({ id: l.id, name: name(l) }))]} onChange={(by) => editLayer(layer.id, 'Cut by another layer', (l) => { if (by) l.mask = { by, way: l.mask?.way ?? 'in' }; else delete l.mask; })} /></div>
     {layer.mask && <Select label="Of it is seen" value={layer.mask.way} options={{ in: 'Only what lies inside', out: 'Only what lies outside' }} onChange={(way) => editLayer(layer.id, 'Cut by another layer', (l) => { if (l.mask) l.mask.way = way; })} />}
-    <div class="row-buttons"><Button icon="group" tip="A new group with the layers in hand. Hold Shift and click to take several (Ctrl+G)" onClick={group}>{s.ui.more.length ? `Group these ${s.ui.more.length + 1}` : 'Put in a group'}</Button></div>
+    <div class="row-buttons"><Button icon="group" tip="A new group with the layers in hand. Hold Shift and click to take several (Ctrl+G)" onClick={group}>{s.ui.more.length ? `Group these ${s.ui.more.length + 1}` : 'Put in a group'}</Button><Button icon="copy" tip="It lies in the Library from now on, with all that hangs on it" onClick={() => void s.keepPiece(pieceOf(s.project, scene, [layer.id, ...s.ui.more], layer.name)).then((x) => s.note(`${x.name} is kept for every film. You find it in the Library.`)).catch((e) => s.note(e instanceof Error ? e.message : String(e), 'error'))}>Keep for other films</Button></div>
     {kids.length > 0 && <p class="hint">{kids.length === 1 ? `"${kids[0].name}" goes` : `${kids.length} layers go`} along with it.</p>}
     {layer.parent && <p class="hint">Hold Ctrl and drag its end on the picture, and what it hangs on turns to follow, as an arm follows a hand.</p>}
   </section>;

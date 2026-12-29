@@ -1,3 +1,4 @@
+import { scenesOf } from '../engine/pieces.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { characterBounds, drawCharacter } from '../engine/character.ts';
 import { drawProp, PROPS } from '../engine/props.ts';
@@ -44,6 +45,14 @@ function PropPicture({ kind }: { kind: string }) {
   return <canvas ref={ref} aria-hidden="true" />;
 }
 
+/** What was kept for every film: figures with all their parts, drawings, whole scenes. */
+function Pieces() {
+  const s = useStudio(), all = s.kept, input = useRef<HTMLInputElement>(null), say = (e: unknown) => s.note(e instanceof Error ? e.message : String(e), 'error');
+  return <section><h3>Your pieces <small>for every film</small></h3>
+    {all.length > 0 ? <div class="grid">{all.map((x) => <div class="tile who" key={x.id}><button type="button" title={x.scenes ? `Put ${x.name} after this scene` : `Put ${x.name} in this scene, from the playhead on`} onClick={() => void s.usePiece(x.file, x.scenes ? 'scenes' : 'layers').catch(say)}><img src={x.picture} alt="" /><span>{x.name}</span></button><button type="button" class="corner" title={`Forget ${x.name}`} aria-label={`Forget ${x.name}`} onClick={() => { void s.forgetPiece(x.id); s.note(`${x.name} is no longer kept. Films that use it still have it.`, 'info', { label: 'Undo', run: () => void s.restorePiece(x) }); }}><Icon name="trash" size={13} /></button></div>)}</div> : <p class="hint">Choose a figure or a drawing and press Keep for other films. It comes with all that hangs on it.</p>}
+    <div class="row-buttons"><Button icon="plus" tip="This scene with everything in it, for other films" onClick={() => void s.keepPiece({ ...scenesOf(s.project, [s.scene.id]), name: s.scene.name }).then((x) => s.note(`${x.name} is kept.`)).catch(say)}>Keep this scene</Button><Button tip="All scenes of another film file come after this one" onClick={() => input.current!.click()}>Scenes of a film</Button><input ref={input} type="file" hidden accept=".2dfilm,.json,application/zip" onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void s.usePiece(f, 'scenes').then((ids) => s.note(`${ids.length} ${ids.length === 1 ? 'scene' : 'scenes'} came in.`)).catch(say); }} /></div>
+  </section>;
+}
 function Library() {
   const s = useStudio(), p = s.project, [find, setFind] = useState(''), match = (label: string) => label.toLowerCase().includes(find.trim().toLowerCase());
   const group = (g: string) => Object.entries(PROPS).filter(([k, d]) => d.group === g && (match(d.label) || match(k)));
@@ -56,6 +65,7 @@ function Library() {
     {!find && !!p.sets?.length && <section><h3>Character sets</h3><div class="grid">{p.sets.map((q) => <button type="button" class="tile" key={q.id} title={`Put ${q.name} in this scene`} onClick={() => add('place_set', { set: q.id })}><Drawn asset={(q.pieces.find((x) => x.for === 'head') ?? q.views[0]).assetId} /><span>{q.name}</span></button>)}</div></section>}
     {!find && <section><h3>Draw and write</h3><div class="row-buttons"><Button icon="pencil" onClick={() => { drawingLayer(); s.set({ tool: 'ink' }); }}>Drawing layer</Button><Button icon="text" onClick={() => add('add_text', { text: 'Your title' })}>Text</Button></div>
       <div class="row-buttons">{(['rect', 'ellipse', 'star', 'heart', 'bubble', 'line', 'arrow'] as const).map((k) => <Button key={k} onClick={() => add('add_shape', { shape: k })}>{nice(k)}</Button>)}</div></section>}
+    {!find && <Pieces />}
     {!find && <MotionKit />}
     {(['scenery', 'object', 'weather', 'action', 'motion'] as const).map((g) => { const items = group(g); return items.length > 0 && <section key={g}><h3>{{ scenery: 'Sets and scenery', object: 'Objects', weather: 'Weather and light', action: 'Action and impact', motion: 'Moving backgrounds and accents' }[g]}</h3><div class="grid">{items.map(([k, d]) => <button type="button" class="tile" key={k} title={`Add ${d.label}`} onClick={() => add('add_prop', { kind: k, ...(g === 'object' && { y: Math.round(p.height * 0.88 - d.size[1] / 2) }) })}><PropPicture kind={k} /><span>{d.label}</span></button>)}</div></section>; })}
   </>;

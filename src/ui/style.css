@@ -219,3 +219,4 @@ dialog { border: 0; padding: 0; background: none; color: inherit; margin: auto; 
 @media (max-width: 900px) { .sheet { position: absolute; inset: 0; width: 100%; z-index: 20; } .desk-row { position: relative; } }
 
 .sheet-files { display: flex; gap: 4px; padding: 4px 8px 8px; flex-wrap: wrap; }
+.tile img { width: 104px; height: 62px; object-fit: contain; }

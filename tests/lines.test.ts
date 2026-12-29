@@ -17,6 +17,7 @@ import { paint as colorOf, mixer } from '../src/engine/motion/theme.ts';
 import { readXdts, sheetPage, sheetTable, timedAs, toXdts } from '../src/export/times.ts';
 import { fitted, traced } from '../src/engine/trace.ts';
 import { otherSide, stanceOf, strike } from '../src/engine/stances.ts';
+import { pieceOf, putPiece, putScenes, scenesOf } from '../src/engine/pieces.ts';
 import { context, host } from './help.ts';
 
 const ink = (points: number[], size = 4, color = '#000000'): Stroke => ({ tool: 'ink', color, size, points });
@@ -147,6 +148,15 @@ describe('poses of a rig', () => {
     const two = produce(whole, (d) => { strike(whole.scenes[0], d.scenes[0], whole.scenes[0].layers[3], { ...pose, parts: pose.parts.map((q) => ({ ...q, rotation: 0 })) }, 10); }); expect(get(two, 4, 0)).toBe(60); expect(get(two, 4, 10)).toBe(0); expect(sanitize(JSON.parse(JSON.stringify({ ...p, stances: [pose] }))).stances).toEqual([pose]);
   });
   it('are there for the agents', async () => { const { ok, run, store } = host(film(...rig(100), ...rig(220).map((l) => (l.parent ? l : { ...l, name: 'Twin' })))); await ok('rig_poses', { scene: 1, layer: 'Body', keep: { name: 'Rest' } }); await ok('animate', { scene: 1, layer: store.project.scenes[0].layers[1].id, keys: [{ at: 0, rotation: 45 }] }); await ok('rig_poses', { scene: 1, layer: 'Body', keep: { name: 'Up' } }); const r = await ok('rig_poses', { scene: 1, layer: 'Twin', take: [{ pose: 'rest', at: 0 }, { pose: 'Up', at: 1, amount: 1.2 }] }); expect(r.poses).toEqual(['Rest', 'Up']); expect(get(store.project, 4, 0)).toBe(0); expect(get(store.project, 4, 24)).toBe(54); expect((await run('rig_poses', { scene: 1, layer: 'Twin', take: [{ pose: 'Jump', at: 0 }] })).text).toMatch(/no pose "Jump"/); });
+});
+
+describe('pieces for other films', () => {
+  it('come with all that hangs on them, with their colours and cast, and move in time as a whole', () => {
+    const body = square('Body', 160, 90, 40, '#111111', { start: 10 }), arm = { ...square('Arm', 30, 0, 10, '#222222', { start: 10 }), parent: body.id }, ink_ = newLayer('Ink', { type: 'drawing', cels: [cel('cel_i', 0, [{ ...ink([0, 0, 1, 9, 9, 1]), color: '@pot_a' }])] }, 0, 0, { start: 12 }), other = square('Other', 0, 0, 9, '#333333'); setKey(body.transform.x, 20, 200); let p = film(body, { ...arm, mask: { by: ink_.id, way: 'in' } }, ink_, other); p = { ...p, pots: [{ id: 'pot_a', name: 'Skin', color: '#ffccaa' }, { id: 'pot_b', name: 'Hat', color: '#00ff00' }] };
+    const piece = pieceOf(p, p.scenes[0], [body.id], 'Doll'); expect(piece.scenes[0].layers.map((l) => l.name)).toEqual(['Body', 'Arm', 'Ink']); expect(piece.pots).toEqual([p.pots![0]]); expect(piece.scenes[0].layers[0].start).toBe(0); expect(piece.scenes[0].layers[0].transform.x.keys[0].frame).toBe(10); expect(sanitize(JSON.parse(JSON.stringify(piece))).scenes[0].layers).toHaveLength(3);
+    let into = produce(film(square('Ground', 0, 0, 9, '#444444')), (d) => { d.width = 640; d.height = 360; d.pots = [{ id: 'pot_z', name: 'skin', color: '#FFCCAA' }]; }) as Project, top: string[] = []; into = produce(into, (d) => { top = putPiece(d, piece, d.scenes[0].id, 5); }); const [, b, a, i] = into.scenes[0].layers; expect(top).toEqual([b.id, i.id]); expect(b.id).not.toBe(body.id); expect(a.parent).toBe(b.id); expect(a.mask!.by).toBe(i.id); expect(b.start).toBe(5); expect(b.transform.x.keys[0]).toMatchObject({ frame: 15, value: 400 }); expect(b.transform.scaleX.value).toBe(2); expect((i.content as any).cels[0].strokes[0].color).toBe('@pot_z'); expect(into.pots).toHaveLength(1);
+    const two = scenesOf(p, [p.scenes[0].id]); let made: string[] = []; into = produce(into, (d) => { made = putScenes(d, two, 0); }); expect(into.scenes.map((s) => s.id)).toEqual([into.scenes[0].id, made[0]]); expect(into.scenes[1].layers).toHaveLength(4); expect(into.scenes[1].layers[1].parent).toBe(into.scenes[1].layers[0].id);
+  });
 });
 
 describe('the new parts of a film', () => {

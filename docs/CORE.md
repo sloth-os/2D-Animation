@@ -23,11 +23,12 @@ Before this work the studio could draw frame by frame, but a drawn line could no
 | The board | Zoom, turn and mirror the paper, with keys, a wheel or two fingers |
 | Rigs | Layers hang on each other around a point you set, and a hand pulls its arm along. Groups move, fade and take effects as one. A layer can be cut by another. A drawing bends along a spine |
 | Poses | Keep how a rig stands and take it on later: whole, in part, past it, or mirrored, on every figure whose layers have the same names |
+| Pieces | A figure with all its parts, a drawing or a whole scene is kept in the Library for every film, with its material, cast and colours. Scenes of another film file come in the same way |
 | Movement | Curves with handles, a curve editor, and paths that are bent on the picture itself |
 | Effects | Blur, glow, shadow side, lit edge, outline, tint, colours and ripple, each with keys, and lines that live |
 | Playing | Finished pictures are kept, so a heavy scene plays at its speed after the first round |
 
-Every one of these can be used by an AI agent too, with the same functions behind it: `get_drawing`, `change_lines`, `paint_drawing`, `make_inbetweens`, `time_drawings`, `trace_drawings`, `exchange_sheet`, `set_palette`, `link_layers`, `rig_poses`, `set_effects` and `bend_drawing`. No model is asked and nothing is paid for any of it.
+Every one of these can be used by an AI agent too, with the same functions behind it: `get_drawing`, `change_lines`, `paint_drawing`, `make_inbetweens`, `time_drawings`, `trace_drawings`, `exchange_sheet`, `set_palette`, `link_layers`, `rig_poses`, `use_piece`, `set_effects` and `bend_drawing`. No model is asked and nothing is paid for any of it.
 
 ## Beside the leading tools
 
@@ -59,7 +60,7 @@ Every one of these can be used by an AI agent too, with the same functions behin
 
 ## What was tested
 
-- 31 automated tests for this core alone, among all the others.
+- 32 automated tests for this core alone, among all the others.
 - `scripts/drawing-check.ts` draws a scene in Chrome before every publish: a ring with a gap, a pot, the bucket, a second ring, the drawings between, paint for all, a pot that changes, a drawing shown again, an XDTS file, a pulled line, a turned board, a group and an effect. The picture itself says whether each worked.
 - The same script plays a scene with 360 long lines a frame, redrawn on twos, and counts the pictures: 24 a second, from the first round on, in Chrome on GitHub's machine without a graphics card.
 

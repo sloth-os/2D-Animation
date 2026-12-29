@@ -19,13 +19,13 @@ import { canHold } from '../engine/hold.ts';
 import { lookFor } from '../engine/motion/theme.ts';
 import { edgeAt, PROPS, type PropDef } from '../engine/props.ts';
 import { layerCorners } from '../engine/render.ts';
-import { named } from '../engine/cels.ts';
+import { named, without } from '../engine/cels.ts';
 import { leave } from '../engine/belong.ts';
 import { simplify, taper } from '../engine/strokes.ts';
 import { makeSfx, MOODS, SFX } from '../engine/synth.ts';
 import {
   ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, GRAINS, HAIR_STYLES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSITIONS,
-  type Action, type Character, type Ease, type Expression, type Layer, type Look, type Pcm, type Project, type Scene, type TransitionType,
+  type Action, type Cel, type Character, type Ease, type Expression, type Layer, type Look, type Pcm, type Project, type Scene, type TransitionType,
 } from '../engine/types.ts';
 import type { Store } from '../state/store.ts';
 import type { VectorOptions } from '../engine/vectorize.ts';
@@ -61,9 +61,12 @@ export interface ToolHost {
   rigging?: Rigging;
   /** The pictures of the material, to be looked at with a ruler on them. */
   sight?: Sight;
+  /** Pieces that are kept for every film: figures with all their parts, and scenes. */
+  pieces?: Pieces;
   /** Match two drawings beside the studio, so that one can be bent into the other. */
   match?(pair: Pair): Promise<Matching>;
 }
+export interface Pieces { list(): Promise<{ id: string; name: string; scenes: number; layers: number }[]>; keep(o: { scene: string; layers?: string[]; name: string }): Promise<{ id: string; name: string }>; use(id: string, at: { scene: string; frame: number }): Promise<string[]> }
 export interface Tool<H extends ToolHost = ToolHost> {
   name: string;
   title: string;
@@ -677,7 +680,7 @@ export function changeFps(d: Draft<Project>, fps: number) {
     Object.values(s.camera).forEach(keys);
     for (const l of s.layers) {
       l.start = f(l.start); if (l.end !== null) l.end = Math.max(l.start + 1, f(l.end)); Object.values(l.transform).forEach(keys); for (const q of l.held?.keys ?? []) { q.frame = f(q.frame); q.over = f(q.over); }
-      if (l.content.type === 'drawing') { const seen = new Set<number>(); l.content.cels = l.content.cels.filter((c) => { c.frame = f(c.frame); return !seen.has(c.frame) && !!seen.add(c.frame); }); }
+      if (l.content.type === 'drawing') { const seen = new Set<number>(), gone: string[] = []; for (const c of l.content.cels) { c.frame = f(c.frame); if (seen.has(c.frame)) gone.push(c.id); else seen.add(c.frame); } if (gone.length) l.content.cels = without(l.content.cels as Cel[], gone) as Draft<Cel[]>; }
       if (l.content.type === 'drawing' && l.content.bend) keys(l.content.bend); for (const e of l.effects ?? []) { keys(e.amount); keys(e.size); } if (l.boil) l.boil.hold = Math.max(1, f(l.boil.hold));
       if (l.motion) { l.motion.enterFrames = Math.max(1, f(l.motion.enterFrames)); l.motion.exitFrames = Math.max(1, f(l.motion.exitFrames)); }
       if ('cues' in l.content) for (const c of l.content.cues) c.frame = f(c.frame);

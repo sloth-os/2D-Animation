@@ -23,6 +23,11 @@ import { Store } from './state/store.ts';
 import { db, sweepBlobs, type FilmRecord, type StoredBlob } from './storage/db.ts';
 import { goBack, keepVersion, type Version } from './notes/versions.ts';
 import { packFilm, unpackFilm } from './storage/package.ts';
+import { pieceOf, putPiece, putScenes, scenesOf } from './engine/pieces.ts';
+import { changeFps } from './tools/film-tools.ts';
+
+const PIECE = 'piece:';
+export interface KeptPiece { id: string; name: string; at: number; /** More than none when it is whole scenes and not layers. */ scenes: number; layers: number; picture: string; file: Blob }
 import { assetFile, kindOfName, TYPES, ending } from './storage/kinds.ts';
 import { Shelf, type ShelfFile } from './storage/shelf.ts';
 import { idIn, Keeper, shownName, type Newer } from './storage/keeper.ts';
@@ -364,6 +369,29 @@ export class Studio implements GatewayHost {
     await this.open(copy ? { ...project, id } : project); this.keeper?.poke();
     if (missing.length) this.note(`This file does not hold: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}`, 'error');
   }
+
+  // Pieces: what is kept for every film ---------------------------------------------------------------------------
+  /** Kept in this browser, each as a small film file with a picture of it. */
+  private piecesNow: KeptPiece[] | null = null;
+  get kept(): KeptPiece[] { if (!this.piecesNow) { this.piecesNow = []; void this.readPieces(); } return this.piecesNow; }
+  private async readPieces() { const keys = (await db.keys('settings').catch(() => [])).map(String).filter((k) => k.startsWith(PIECE)), all = await Promise.all(keys.map((k) => db.get<KeptPiece>('settings', k).catch(() => undefined))); this.piecesNow = all.filter((x): x is KeptPiece => !!x?.file).sort((a, b) => b.at - a.at); this.emit(); }
+  async keepPiece(film: Project): Promise<KeptPiece> {
+    const material = new Map<string, Uint8Array>(); for (const a of film.assets) { const blob = await this.material(a).catch(() => null); if (blob) material.set(a.id, new Uint8Array(await blob.arrayBuffer())); }
+    const h = 180, w = Math.round((h * film.width) / film.height), c = document.createElement('canvas'), whole = film.scenes.length > 1 || film.audio.length > 0; c.width = w; c.height = h; const ctx = c.getContext('2d')!; renderScene(ctx, film, 0, Math.floor(film.scenes[0].duration / 2), this.media, { scale: h / film.height, captions: false, transparent: !whole });
+    const one: KeptPiece = { id: `${PIECE}${uid('pc')}`, name: film.name, at: Date.now(), scenes: whole ? film.scenes.length : 0, layers: film.scenes[0].layers.length, picture: c.toDataURL('image/webp', 0.8), file: new Blob([packFilm(film, material) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }) }; await db.set(one.id, one); this.piecesNow = [one, ...(this.piecesNow ?? [])]; this.emit(); return one;
+  }
+  async restorePiece(x: KeptPiece) { await db.set(x.id, x); await this.readPieces(); }
+  async forgetPiece(id: string) { await db.delete('settings', id); this.piecesNow = this.kept.filter((x) => x.id !== id); this.emit(); }
+  /** Uses a piece, or another film: its scenes come after this one, or its layers into this scene. */
+  async usePiece(file: Blob, as: 'layers' | 'scenes', at: { scene: string; frame: number } = { scene: this.scene.id, frame: this.ui.frame }): Promise<string[]> {
+    const { project: read, material } = unpackFilm(new Uint8Array(await file.arrayBuffer())), film = structuredClone(read); if (film.fps !== this.project.fps) changeFps(film, this.project.fps); for (const a of film.assets) { const bytes = material.get(a.id); if (bytes && !this.project.assets.some((x) => x.id === a.id)) await this.putBlob(a.id, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime })); }
+    let ids: string[] = []; this.store.update(as === 'layers' ? `Bring in ${film.name}` : `Bring in scenes of ${film.name}`, (d) => { ids = as === 'layers' ? putPiece(d, film, at.scene, at.frame) : putScenes(d, film, d.scenes.findIndex((s) => s.id === at.scene)); }); for (const a of film.assets) void this.media.ensure(a); this.keeper?.poke(); if (as === 'layers') this.select(ids.at(-1) ?? null); else this.goScene(ids[0]); return ids;
+  }
+  pieces: NonNullable<GatewayHost['pieces']> = {
+    list: async () => { await this.readPieces(); return this.kept.map(({ id, name, scenes, layers }) => ({ id, name, scenes, layers })); },
+    keep: async ({ scene, layers, name }) => { const s = this.project.scenes.find((x) => x.id === scene)!; return this.keepPiece(layers ? pieceOf(this.project, s, layers, name) : { ...scenesOf(this.project, [scene]), name }); },
+    use: async (id, at) => { const p = this.kept.find((x) => x.id === id)!; return this.usePiece(p.file, p.scenes ? 'scenes' : 'layers', at); },
+  };
 
   // Material ----------------------------------------------------------------------------------------------------
   private async keep(blob: Blob, meta: { name: string; kind: Asset['kind']; provenance: Provenance }, filmId = this.project.id, file?: ShelfFile): Promise<Asset> {
