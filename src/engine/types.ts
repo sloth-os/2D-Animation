@@ -302,6 +302,10 @@ export interface Provenance {
   /** The file in the asset folder it was taken from, and which version of it. */
   file?: { path: string; etag: string };
 }
+/** Whose a piece of material is, and on what terms it may be used. */
+export interface Rights { owner?: string; licence?: string; /** Until when it may be used, as a day. */ until?: string; /** The person whose face or voice it is, and where their consent is kept. */ person?: string; consent?: string }
+/** What a client calls the film. It stands on the slate and in the names of delivered files. */
+export interface Job { client?: string; code?: string; version?: string }
 export interface Asset {
   id: string;
   name: string;
@@ -313,6 +317,7 @@ export interface Asset {
   seconds?: number;
   createdAt: string;
   provenance: Provenance;
+  rights?: Rights;
   /** What can be seen in the picture, by name. */
   details?: Detail[];
 }
@@ -326,6 +331,9 @@ export interface Project {
   height: number;
   fps: number;
   captions: boolean;
+  /** The language it is spoken and written in, such as en or pt-BR. */
+  language?: string;
+  job?: Job;
   /** Logline, script and style notes. */
   script: string;
   style: string;

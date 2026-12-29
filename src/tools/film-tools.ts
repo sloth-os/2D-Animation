@@ -1,3 +1,4 @@
+import type { DeliveryRecord } from '../deliver/papers.ts';
 import { seatHeight } from '../engine/character.ts';
 import { upright } from '../engine/animal.ts';
 import { loudness, truePeak } from '../review/loudness.ts';
@@ -36,6 +37,10 @@ export interface ToolHost {
   /** Draw a frame of a scene as a PNG or JPEG. */
   renderFrame?(sceneIndex: number, frame: number, width: number): Promise<ToolImage>;
   signal?: AbortSignal;
+  /** One recording of the material. */
+  sound?(assetId: string): Pcm | null;
+  /** Make a delivery in a folder of its own. */
+  deliverTo?(to: string, height?: number): Promise<{ folder: string; record: DeliveryRecord }>;
   /** The whole sound of the film as it will be heard. */
   mix?(film?: Project): Promise<Pcm | null>;
   /** Go through the finished picture and sound of the film, or of some frames of it, frame by frame. */

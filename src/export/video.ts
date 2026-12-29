@@ -1,7 +1,7 @@
 import { filmLength } from '../engine/film.ts';
 import { mixdown } from '../engine/mix.ts';
 import { renderFilm, videosAt } from '../engine/render.ts';
-import type { Project } from '../engine/types.ts';
+import type { Pcm, Project } from '../engine/types.ts';
 import type { Media } from '../state/media.ts';
 
 export type VideoKind = 'mp4' | 'webm';
@@ -10,6 +10,8 @@ export interface ExportOptions {
   height: number;
   from?: number; to?: number;
   sound: boolean;
+  /** The finished sound, when it has been mixed for a destination. */
+  pcm?: Pcm;
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
 }
@@ -17,6 +19,8 @@ export interface Capability { kind: VideoKind; video: string; audio: string | nu
 
 const VIDEO = { mp4: ['avc', 'hevc', 'av1', 'vp9'], webm: ['vp9', 'av1', 'vp8'] } as const, AUDIO = { mp4: ['aac', 'opus'], webm: ['opus', 'vorbis'] } as const;
 const sizeFor = (p: Project, height: number) => { const even = (n: number) => Math.max(2, Math.round(n / 2) * 2); return { width: even((p.width * height) / p.height), height: even(height) }; };
+
+const cut = (pcm: Pcm, from: number, to: number): Pcm => ({ sampleRate: pcm.sampleRate, channels: pcm.channels.map((c) => c.slice(Math.round(from * pcm.sampleRate), Math.round(to * pcm.sampleRate))) });
 
 /** What this browser can encode at this size. Empty when it has no WebCodecs encoder. */
 export async function capabilities(p: Project, height: number): Promise<Capability[]> {
@@ -49,7 +53,7 @@ export async function exportVideo(p: Project, media: Media, o: ExportOptions): P
       o.signal?.throwIfAborted();
       if (sound && f >= heard) {
         // Sound goes in a second ahead of the picture, so the file is interleaved and memory stays small.
-        const end = Math.min(to, heard + p.fps * 2), pcm = mixdown(p, media.sound, heard, end), n = pcm.channels[0].length, buffer = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: pcm.sampleRate });
+        const end = Math.min(to, heard + p.fps * 2), pcm = o.pcm ? cut(o.pcm, heard / p.fps, end / p.fps) : mixdown(p, media.sound, heard, end), n = pcm.channels[0].length, buffer = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: pcm.sampleRate });
         pcm.channels.forEach((c, i) => buffer.copyToChannel(c as Float32Array<ArrayBuffer>, i)); await sound.add(buffer); heard = end;
       }
       await media.seek(videosAt(p, f)); media.beginFrame(); renderFilm(ctx, p, f, media, { scale });
@@ -72,7 +76,7 @@ async function recordVideo(p: Project, media: Media, o: ExportOptions): Promise<
   canvas.width = size.width; canvas.height = size.height;
   const ctx = canvas.getContext('2d')!, stream = canvas.captureStream(p.fps), audio = new AudioContext({ sampleRate: 48000 }), dest = audio.createMediaStreamDestination(), source = audio.createBufferSource();
   if (o.sound && p.audio.length) {
-    const pcm = mixdown(p, media.sound, from, to), buffer = audio.createBuffer(2, pcm.channels[0].length, 48000);
+    const pcm = o.pcm ? cut(o.pcm, from / p.fps, to / p.fps) : mixdown(p, media.sound, from, to), buffer = audio.createBuffer(2, pcm.channels[0].length, 48000);
     pcm.channels.forEach((c, i) => buffer.copyToChannel(c as Float32Array<ArrayBuffer>, i)); source.buffer = buffer; source.connect(dest); stream.addTrack(dest.stream.getAudioTracks()[0]);
   }
   const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 }), parts: Blob[] = [];

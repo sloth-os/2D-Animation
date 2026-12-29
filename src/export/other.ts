@@ -56,4 +56,4 @@ export function download(blob: Blob, name: string) {
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-export const fileName = (film: string, ext: string) => `${film.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80) || 'film'}${ext}`;
+export { fileName } from './name.ts';

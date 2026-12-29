@@ -28,6 +28,7 @@ import { cleanAddress, locked, NO_STORE, placeFor, serverKey, tryStore, type Rel
 import { swapAsset } from './state/swap.ts';
 import { poseInBrowser, videoPictures } from './pose/browser.ts';
 import { Desk } from './review/desk.ts';
+import { Dispatch } from './export/dispatch.ts';
 import { Finder } from './review/finder.ts';
 import { browserKit } from './review/browser.ts';
 import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
@@ -35,11 +36,13 @@ import type { GatewayHost } from './tools/gateway-tools.ts';
 import { allTools } from './tools/registry.ts';
 
 export type ToolName = 'select' | BrushTool | 'pan';
-export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | { character: string };
+export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | 'production' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
   tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The drawing of the picture layer in hand for which it is shown by hand where things go. */ pins: { layer: string; frame: number } | null; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null; /** The weight brush, while it is in hand. */ weights: { bone: string; way: Dab['way']; size: number; strength: number } | null;
   playing: false | 'scene' | 'film'; loop: boolean; left: 'library' | 'material' | 'sound' | 'generate'; right: 'inspect' | 'crew' | 'script';
+  /** Which part of Production was open last. */
+  desk: string;
   dialog: Dialog; toast: { text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } } | null;
 }
 export interface Settings {
@@ -66,7 +69,7 @@ export class Studio implements GatewayHost {
   media = new Media();
   ui: Ui = {
     sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, pins: null, playing: false, loop: true,
-    left: 'library', right: 'inspect', dialog: null, toast: null,
+    left: 'library', right: 'inspect', desk: 'deliver', dialog: null, toast: null,
   };
   settings: Settings = structuredClone(DEFAULTS);
   companion: Companion | null = null;
@@ -83,7 +86,9 @@ export class Studio implements GatewayHost {
   /** Why their server is not in use though they chose it. */
   storeWhy = '';
   desk = new Desk(this);
+  dispatch = new Dispatch(() => this.emit());
   finder = new Finder(this);
+  sound = (id: string) => this.media.sound(id);
   sight: NonNullable<GatewayHost['sight']> = { kit: browserKit, image: (id) => { const image = this.media.image(id); return image ? { image, width: image.width, height: image.height } : null; } };
   /** Material whose file in the asset folder has changed since it was taken from there. */
   newer: Newer[] = [];

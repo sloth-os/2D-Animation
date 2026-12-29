@@ -40,6 +40,7 @@ export function App() {
       {s.bridge !== 'off' && <button type="button" class="pill dot on" title="MCP clients can work on this film" onClick={() => s.set({ dialog: 'settings' })}><i />MCP</button>}
       <Button icon="undo" tip={`Undo${s.store.past.length ? `: ${s.store.past.at(-1)!.label}` : ''} (Ctrl+Z)`} disabled={!s.store.past.length || s.store.grouping} onClick={() => s.store.undo()} /><Button icon="redo" tip="Redo (Ctrl+Shift+Z)" disabled={!s.store.future.length || s.store.grouping} onClick={() => s.store.redo()} />
       <Button icon="settings" tip="Settings" onClick={() => s.set({ dialog: 'settings' })} /><Button icon="help" tip="How to make a film" onClick={() => s.set({ dialog: 'help' })} />
+      <Button icon="film" tip="Delivery, and all that stands around a film" onClick={() => s.set({ dialog: 'production' })}>{s.dispatch.run ? `Making ${Math.round((s.dispatch.run.done / Math.max(1, s.dispatch.run.total)) * 100)}%` : 'Production'}</Button>
       <Button icon="eye" tip="Review the film before you send it" onClick={() => { if (!s.desk.busy && s.desk.subject.kind === 'file') s.desk.choose({ kind: 'film' }); s.set({ dialog: 'review' }); }}>Review</Button>
       <Button icon="export" kind="primary" onClick={() => s.set({ dialog: 'export' })}>Export</Button>
     </header>

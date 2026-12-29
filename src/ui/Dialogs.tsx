@@ -14,6 +14,7 @@ import { allTools } from '../tools/registry.ts';
 import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio } from './common.tsx';
 import { Templates } from './Blocks.tsx';
 import { Portrait } from './Panels.tsx';
+import { Production } from './Production.tsx';
 import { ReviewDialog } from './Review.tsx';
 
 /** A size people can read: small files in kB, the rest in MB. */
@@ -23,7 +24,7 @@ export function Dialogs() {
   const s = useStudio(), d = s.ui.dialog, close = () => s.set({ dialog: null });
   if (!d) return null;
   if (typeof d === 'object') return <CharacterDialog id={d.character} onClose={close} />;
-  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} />, review: <ReviewDialog onClose={close} /> }[d];
+  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} />, review: <ReviewDialog onClose={close} />, production: <Production onClose={close} /> }[d];
 }
 
 function Films({ onClose }: { onClose: () => void }) {

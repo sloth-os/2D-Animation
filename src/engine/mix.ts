@@ -24,27 +24,34 @@ export function clipPcm(clip: AudioClip, fps: number, lookup: AudioLookup): Pcm 
 
 /**
  * Holds the loudest moments just under the top, so that a film can be loud without crackling. It looks 5 ms ahead,
- * turns both sides down together before a peak arrives, and lets go again within a tenth of a second.
+ * turns both sides down together before a peak arrives, and lets go again within a tenth of a second. The answer is how
+ * much every sample is turned down, or null when nothing has to be: stems are turned down by the same, so they still add up.
  */
-function limit(left: Float32Array, right: Float32Array) {
-  const top = 0.72, n = left.length, ahead = Math.round(RATE * 0.005), free = 1 - Math.exp(-1 / (RATE * 0.06));
-  let loud = false; for (let i = 0; i < n && !loud; i++) loud = Math.abs(left[i]) > top || Math.abs(right[i]) > top; if (!loud) return;
+export function limiter(left: Float32Array, right: Float32Array, top: number): Float32Array | null {
+  const n = left.length, ahead = Math.round(RATE * 0.005), free = 1 - Math.exp(-1 / (RATE * 0.06));
+  let loud = false; for (let i = 0; i < n && !loud; i++) loud = Math.abs(left[i]) > top || Math.abs(right[i]) > top; if (!loud) return null;
   // The smallest gain that any sample of the next 5 ms needs, and the average of the last 5 ms of that: it is down in time, and moves smoothly.
   // A loudspeaker draws a curve through the samples, which can rise above them: the middle between two is looked at too.
   const high = (c: Float32Array, i: number) => Math.max(Math.abs(c[i]), i > 0 && i + 2 < n ? Math.abs(9 * (c[i] + c[i + 1]) - c[i - 1] - c[i + 2]) / 16 : 0);
-  const need = (i: number) => (i < n ? Math.min(1, top / Math.max(1e-9, high(left, i), high(right, i))) : 1), size = ahead + 1;
+  const need = (i: number) => (i < n ? Math.min(1, top / Math.max(1e-9, high(left, i), high(right, i))) : 1), size = ahead + 1, out = new Float32Array(n);
   const queue = new Int32Array(size + 1), values = new Float32Array(size + 1), last = new Float32Array(size).fill(1); let head = 0, tail = 0, sum = size, held = 1;
   const push = (i: number) => { const v = need(i); while (tail !== head && values[(tail + size) % (size + 1)] >= v) tail = (tail + size) % (size + 1); queue[tail] = i; values[tail] = v; tail = (tail + 1) % (size + 1); };
   for (let i = 0; i < ahead; i++) push(i);
   for (let i = 0; i < n; i++) {
     push(i + ahead); while (queue[head] < i) head = (head + 1) % (size + 1);
     const least = values[head]; held = least < held ? least : held + (least - held) * free;
-    const at = i % size; sum += held - last[at]; last[at] = held; const gain = Math.min(1, sum / size);
-    left[i] = Math.max(-0.84, Math.min(0.84, left[i] * gain)); right[i] = Math.max(-0.84, Math.min(0.84, right[i] * gain));
+    const at = i % size; sum += held - last[at]; last[at] = held; out[i] = Math.min(1, sum / size);
   }
+  return out;
 }
 /** Mix a stretch of the film (frames) to 48 kHz stereo. Music steps back while someone speaks. */
 export function mixdown(project: Project, lookup: AudioLookup, from = 0, to = filmLength(project)): Pcm {
+  const pcm = mixRaw(project, lookup, from, to), [left, right] = pcm.channels, down = limiter(left, right, 0.72), hold = (v: number) => Math.max(-0.84, Math.min(0.84, v));
+  if (down) for (let i = 0; i < left.length; i++) { left[i] = hold(left[i] * down[i]); right[i] = hold(right[i] * down[i]); }
+  return pcm;
+}
+/** The same before its peaks are held, of all clips or of some: a stem steps back where the whole mix does. */
+export function mixRaw(project: Project, lookup: AudioLookup, from = 0, to = filmLength(project), pick?: (clip: AudioClip) => boolean): Pcm {
   const fps = project.fps, n = Math.max(1, Math.round(((to - from) / fps) * RATE)), left = new Float32Array(n), right = new Float32Array(n);
   const all = spans(project);
   const placed = project.audio.flatMap((clip) => { const at = clipStart(project, clip, all); return at === null ? [] : [{ clip, at }]; });
@@ -56,6 +63,7 @@ export function mixdown(project: Project, lookup: AudioLookup, from = 0, to = fi
     return 1 - 0.6 * k;
   };
   for (const { clip, at } of placed) {
+    if (pick && !pick(clip)) continue;
     const pcm = clipPcm(clip, fps, lookup);
     if (!pcm || !pcm.channels[0]?.length) continue;
     const start = Math.round(((at - from) / fps) * RATE), length = Math.round((clip.duration / fps) * RATE);
@@ -74,7 +82,6 @@ export function mixdown(project: Project, lookup: AudioLookup, from = 0, to = fi
       right[start + i] += (r[a] + (r[b] - r[a]) * k) * v;
     }
   }
-  limit(left, right);
   return { sampleRate: RATE, channels: [left, right] };
 }
 

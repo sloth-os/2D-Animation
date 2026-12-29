@@ -16,6 +16,9 @@ const HELP = `2D Animation Studio
   node server/main.ts --film my.2dfilm        The same, but MCP clients work on this file, with no browser
   node server/main.ts --stdio [--film FILE]   Speak MCP over stdin and stdout, for clients that start their servers
   node server/main.ts render FILE OUT.mp4 [HEIGHT]   Render a film to video (needs ffmpeg)
+  node server/main.ts deliver FILE DIR --to WHO [--height N] [--without stems,textless,captions,cut,papers]
+                                              Make everything WHO asks for: the master, stems, captions, slate and papers.
+                                              WHO is tv-america, tv-europe, streaming, editing or social (needs ffmpeg)
   node server/main.ts review FILE [--out DIR] [--look quick|normal|thorough] [--brief TEXT]
                                               Review a finished video or a film: every frame is measured, and with
                                               --look the model in LLM_BASE_URL looks at pictures from it
@@ -38,6 +41,7 @@ async function main() {
     await h.render(output, height ? Number(height) : undefined, (n, total) => { if (n % 24 === 0 || n === total) process.stderr.write(`\r${n}/${total} frames`); });
     process.stderr.write(`\nSaved ${output}\n`); return;
   }
+  if (args[0] === 'deliver') { const { deliverCommand } = await import('./deliver-command.ts'); process.exitCode = await deliverCommand(args.slice(1)); return; }
   if (args[0] === 'details') { const { detailsCommand } = await import('./details-command.ts'); await detailsCommand(args.slice(1), config); return; }
   if (args[0] === 'review') { const { reviewCommand } = await import('./review-command.ts'); process.exitCode = await reviewCommand(args.slice(1), config); return; }
 

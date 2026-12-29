@@ -60,7 +60,7 @@ Nothing pretends to be generated. When mm-gateway is out of reach, the app says 
 3. Turn on **Auto key**, go to a later frame and move something. It travels there. Or pick a pen and draw, go on a few frames, press N and draw again.
 4. Under **Sound**, type a line. The mouth follows the words. Then record it with the microphone.
 5. Add scenes, choose how each one comes in, and press **Film**.
-6. Press **Export**.
+6. Press **Export**, or **Production** when it goes to a client.
 
 ## Make motion graphics, data stories, explainers, promos and demos
 
@@ -191,6 +191,26 @@ node films/christmas/scenes.ts --sound film.wav
 
 There are 172 main poses and three drawings on the way from each to the next, all made by an image model as sheets of four: about four new drawings a second while somebody moves. The camera, the light and the air move in all 24 frames. All pictures and voices together cost $12.05 at list price, trial and redraws included.
 
+## Deliver to a broadcaster, a streaming service or an editing room
+
+**Production**, then **Delivery**, makes everything one kind of buyer asks for and measures it against what they ask.
+
+| Who gets it | Picture | Sound | Beside it |
+| --- | --- | --- | --- |
+| Television, America | ProRes 422 HQ, 23.976, BT.709, bars and slate, film at 01:00:00:00 | −24 LKFS, stems | Textless copy, SCC and SRT captions, cue sheet |
+| Television, Europe | ProRes 422 HQ, slate | −23 LUFS, stems | Textless copy, IMSC 1.1 and SRT, cue sheet |
+| Streaming service | ProRes 422 HQ, 23.976 | Voices at −27 LUFS, stems | Textless copy, IMSC 1.1 and SRT, cue sheet |
+| Editing room | ProRes 4444 with see-through paper, and every shot by itself | Stems, and every sound by itself | The cut as OpenTimelineIO, FCP 7 XML and CMX 3600 |
+| Social and web | H.264 MP4 with captions in the picture | −14 LUFS | SRT and WebVTT |
+
+Stems are dialogue, narration, music, effects, music and effects, and each character alone. They add up to the mix. All of it is made on your own device, the ProRes too, or without a browser:
+
+```bash
+node server/main.ts deliver my.2dfilm out/ --to tv-america
+```
+
+It ends with 2 when something does not measure as it is asked for. The rules come from public delivery documents; a buyer's own sheet always wins. [What studios ask for, and what was built](docs/STUDIOS.md).
+
 ## Review a film before you send it
 
 Press **Review**, then **Check it**. The studio goes through every frame and the whole sound on your own device, and finds black gaps, frames that do not belong, flashing that may set off seizures, streaked edges, sound that is too quiet or crackles, and files that will not play everywhere. Then, if you like, a model that sees pictures looks at moments from the whole film and answers plain questions, such as whether an arm is missing. Every doubt gets a second look. It works on the open film and on any video file, and from a terminal:
@@ -249,7 +269,7 @@ For a client that starts its own servers, on a film file and with no browser:
 
 Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
 
-There are 76 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
+There are 79 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
 
 Render a film file to video without a browser (needs `ffmpeg`):
 
@@ -290,7 +310,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 266 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 278 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.

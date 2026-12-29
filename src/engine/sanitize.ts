@@ -161,12 +161,16 @@ function thing(v: unknown): DrawnThing | null {
   const o = obj(v), kind = str(o.kind, '', 40), part = (x: unknown): ThingPart | null => { const q = obj(x), b = list(q.box), id = str(q.assetId, '', 64); return id ? { assetId: id, box: [num(b[0], -0.5, -5, 5), num(b[1], -0.5, -5, 5), num(b[2], 1, 0.01, 10), num(b[3], 1, 0.01, 10)] } : null; }, look = part(o.look), lit = part(o.lit);
   return look && Object.hasOwn(PROPS, kind) && drawable(kind) ? { kind, colors: list(o.colors, 8).map((c) => color(c, '')), look, ...(lit && drawable(kind)!.lit && { lit }) } : null;
 }
+/** Only the words that were filled in. */
+const words = <T extends string>(v: unknown, keys: readonly T[], max = 400): Partial<Record<T, string>> | undefined => { const o = obj(v), out: Partial<Record<T, string>> = {}; for (const k of keys) if (typeof o[k] === 'string' && (o[k] as string).trim()) out[k] = (o[k] as string).trim().slice(0, max); return Object.keys(out).length ? out : undefined; };
+const rights = (v: unknown) => words(v, ['owner', 'licence', 'until', 'person', 'consent'] as const);
 const asset = (v: unknown): Asset | null => {
   const o = obj(v), p = obj(o.provenance), id = str(o.id, '', 64);
   if (!/^[\w-]+$/.test(id)) return null;
   const maybe = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined), text = (x: unknown, max = 4000) => (typeof x === 'string' ? x.slice(0, max) : undefined);
   return {
     id, name: str(o.name, 'Material', 200), kind: one(o.kind, ['image', 'audio', 'video'] as const, 'image'), mime: str(o.mime, 'application/octet-stream', 100), size: num(o.size, 0, 0, 1e12), width: maybe(o.width), height: maybe(o.height), seconds: maybe(o.seconds), createdAt: str(o.createdAt, '', 40),
+    ...(rights(o.rights) && { rights: rights(o.rights) }),
     provenance: { origin: one(p.origin, ['imported', 'recorded', 'gateway', 'rendered'] as const, 'imported'), taskId: text(p.taskId, 200), model: text(p.model, 200), prompt: text(p.prompt), costUsd: maybe(p.costUsd), gateway: text(p.gateway, 300), ...(text(obj(p.file).path, 1000) && { file: { path: text(obj(p.file).path, 1000)!, etag: text(obj(p.file).etag, 200) ?? '' } }) },
     ...(list(o.details).length ? { details: list(o.details, 60).map(obj).map((d) => { const x = num(d.x, 0, 0, 1), y = num(d.y, 0, 0, 1); return { name: str(d.name, 'Detail', 80), x, y, width: num(d.width, 0.1, 0, 1 - x), height: num(d.height, 0.1, 0, 1 - y) }; }) } : {}),
   };
@@ -184,7 +188,7 @@ export function sanitize(input: unknown): Project {
   const base = { width: int(o.width, 1280, 64, 4096), height: int(o.height, 720, 64, 4096), fps: int(o.fps, 24, 1, 60) };
   const scenes = unique(list(o.scenes, 1000).map((s) => scene(s, base)), 'scn');
   return newProject({
-    ...base, id: str(o.id, '', 64) || uid('prj'), name: str(o.name, 'Untitled film', 200), captions: bool(o.captions, false), script: str(o.script, '', 200000), style: str(o.style, '', 8000),
+    ...base, id: str(o.id, '', 64) || uid('prj'), name: str(o.name, 'Untitled film', 200), captions: bool(o.captions, false), ...(typeof o.language === 'string' && /^[a-z]{2,3}(-[a-z\d]{2,8})*$/i.test(o.language) && { language: o.language }), ...(words(o.job, ['client', 'code', 'version'] as const, 120) && { job: words(o.job, ['client', 'code', 'version'] as const, 120) }), script: str(o.script, '', 200000), style: str(o.style, '', 8000),
     characters: unique(list(o.characters, 200).map(character), 'chr'), scenes: scenes.length ? scenes.map((s) => ({ ...s, layers: unique(s.layers, 'lay') })) : [newScene(base, { name: 'Scene 1' })],
     audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}), ...(list(o.things).length ? { things: list(o.things, 200).map(thing).filter((t) => t !== null) } : {}), ...(list(o.motions).length ? { motions: list(o.motions, 200).map(copied).filter((m) => m !== null) } : {}), ...(list(o.sets).length ? { sets: list(o.sets, 100).map(castSet).filter((s) => s !== null) } : {}),
   });
