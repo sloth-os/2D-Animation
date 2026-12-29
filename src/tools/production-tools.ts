@@ -11,6 +11,7 @@ import { entries, missing, tooLong, type Tongue } from '../engine/tongue.ts';
 import type { Project } from '../engine/types.ts';
 import { shotOf, VIEW_MODES } from '../engine/view.ts';
 import { inOrder, makeNote } from '../notes/notes.ts';
+import { planOf, rows, setSteps, setTask, standing, STATES } from '../notes/shots.ts';
 import { compare } from '../notes/versions.ts';
 import { AT, fail, findScene, json, SCENE, sec, tool, type Tool } from './film-tools.ts';
 import { S } from './schema.ts';
@@ -43,6 +44,16 @@ export const productionTools: Tool[] = [
     name: 'settle_note', title: 'Answer or settle a note', description: 'Say what was done about a note. `done` marks it as seen to; without it the note stays open and only gets the answer, for instance why it cannot be done.',
     parameters: S.obj({ id: S.str('From get_notes'), answer: S.str('One plain sentence'), done: S.bool(), by: S.str() }, ['id', 'answer']),
     run: (a, { store }) => { if (!store.project.notes?.some((n) => n.id === a.id)) fail(`There is no note "${a.id}". get_notes lists them.`); store.update('Settle a note', (d) => { const n = d.notes!.find((x) => x.id === a.id)!; if (a.answer.trim()) (n.answers ??= []).push({ by: by(a.by), at: new Date().toISOString(), text: a.answer.trim() }); if (a.done) n.state = 'done'; }); return json({ open: store.project.notes!.filter((n) => n.state === 'open').length }); },
+  }),
+  tool({
+    name: 'get_shots', title: 'Read the shot list', readOnly: true, description: 'Every shot with its number, how each step of its work stands, who has it and until when, what is late, what changed after it was called done, and how much each person has before them.',
+    parameters: S.obj({ who: S.str('Only this person’s work'), open_only: S.bool('Leave out what is done') }),
+    run: (a, { store }) => { const list = rows(store.project), s = standing(list); return json({ done: `${s.done} of ${s.tasks}`, late: s.late, changed_since_done: s.changed, people: s.people.map((x) => ({ ...x, who: x.who || 'nobody yet' })), steps: planOf(store.project).steps, shots: list.map((r) => ({ shot: r.code, scene: r.scene, name: r.name, seconds: r.seconds, ...(r.notes && { open_notes: r.notes }), ...(r.words && { words: r.words }), work: r.tasks.filter(({ task: t }) => (!a.who || t.who?.toLowerCase() === a.who.toLowerCase()) && (!a.open_only || (t.state !== 'done' && t.state !== 'none'))).map((t) => ({ step: t.step, state: t.task.state, ...(t.task.who && { who: t.task.who }), ...(t.task.due && { due: t.task.due }), ...(t.task.days && { days: t.task.days }), ...(t.late && { late: true }), ...(t.changed && { changed_since: true }) })) })).filter((r) => r.work.length) }); },
+  }),
+  tool({
+    name: 'set_shots', title: 'Plan the shots', description: 'Say how work on shots stands, who does it, and until when, or give the film other steps. Only write down people and days that the person gave you.',
+    parameters: S.obj({ steps: S.list(S.str(), 'The steps every shot goes through, in order, such as Layout, Animation, Picture, Sound. Leave out to keep them'), set: S.list(S.obj({ scenes: S.list(S.ref('Scene id, name or number'), 'All scenes if left out'), step: S.str(), state: S.one(STATES, 'todo, doing, review: somebody looks at it, again: to be done anew, done, none: not needed'), who: S.str(), due: S.str('Such as 2027-01-15'), days: S.num('How many days of work it is', 0, 1000) }, ['step'])) }),
+    run: (a, { store }) => { store.update('Plan the shots', (d) => { const p = d as Project; if (a.steps) setSteps(p, a.steps); for (const x of a.set ?? []) setTask(p, x.scenes ? x.scenes.map((s: string) => findScene(p, s).id) : p.scenes.map((s) => s.id), planOf(p).steps.find((s) => s.toLowerCase() === x.step.toLowerCase()) ?? x.step, x); }); const s = standing(rows(store.project)); return json({ done: `${s.done} of ${s.tasks}`, late: s.late }); },
   }),
   tool({
     name: 'keep_version', title: 'Keep a version', description: 'Keep the film as it stands now, so that anybody can go back to it or see what changed since. Do it before a large change and before something is sent out.',

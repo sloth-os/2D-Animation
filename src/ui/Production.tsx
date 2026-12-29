@@ -7,10 +7,11 @@ import type { Project } from '../engine/types.ts';
 import { download } from '../export/other.ts';
 import { BrandTab, languageName, SizesTab, TonguesTab } from './Adapt.tsx';
 import { RightsTab } from './Rights.tsx';
+import { ShotsTab } from './Shots.tsx';
 import { NotesTab, VersionsTab, YourName } from './Notes.tsx';
 import { Button, Check, Dialog, Icon, Select, Text, useStudio } from './common.tsx';
 
-const TABS = [['notes', 'note', 'Notes'], ['versions', 'copy', 'Versions'], ['sizes', 'screen', 'Sizes'], ['tongues', 'text', 'Languages'], ['brand', 'spark', 'Brand'], ['rights', 'lock', 'Rights'], ['deliver', 'export', 'Delivery']] as const;
+const TABS = [['notes', 'note', 'Notes'], ['shots', 'film', 'Shots'], ['versions', 'copy', 'Versions'], ['sizes', 'screen', 'Sizes'], ['tongues', 'text', 'Languages'], ['brand', 'spark', 'Brand'], ['rights', 'lock', 'Rights'], ['deliver', 'export', 'Delivery']] as const;
 export type Desk = (typeof TABS)[number][0];
 export const fileSize = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : bytes < 1073741824 ? `${(bytes / 1048576).toFixed(1)} MB` : `${(bytes / 1073741824).toFixed(2)} GB`);
 
@@ -19,7 +20,7 @@ export function Production({ onClose }: { onClose: () => void }) {
   const s = useStudio(), [at, setAt] = useState<Desk>(s.ui.desk as Desk), open = s.project.notes?.filter((n) => n.state === 'open').length;
   return <Dialog title="Production" wide onClose={onClose}>
     {TABS.length > 1 && <nav class="tabs" role="tablist">{TABS.map(([id, icon, name]) => <button key={id} type="button" role="tab" aria-selected={at === id} class={at === id ? 'on' : ''} onClick={() => { setAt(id); s.ui.desk = id; }}><Icon name={icon} size={17} /><span>{name}</span>{id === 'notes' && !!open && <em>{open}</em>}</button>)}</nav>}
-    {at === 'notes' && <><YourName /><NotesTab /></>}{at === 'versions' && <VersionsTab />}{at === 'sizes' && <SizesTab />}{at === 'tongues' && <TonguesTab />}{at === 'brand' && <BrandTab />}{at === 'rights' && <RightsTab />}{at === 'deliver' && <Delivery />}
+    {at === 'notes' && <><YourName /><NotesTab /></>}{at === 'shots' && <ShotsTab />}{at === 'versions' && <VersionsTab />}{at === 'sizes' && <SizesTab />}{at === 'tongues' && <TonguesTab />}{at === 'brand' && <BrandTab />}{at === 'rights' && <RightsTab />}{at === 'deliver' && <Delivery />}
   </Dialog>;
 }
 

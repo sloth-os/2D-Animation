@@ -1,3 +1,4 @@
+import type { Plan } from '../notes/shots.ts';
 import type { Hand, MachineRules } from '../deliver/rights.ts';
 import type { Brand } from './brand.ts';
 import type { Tongue } from './tongue.ts';
@@ -351,6 +352,8 @@ export interface Project {
   /** The language it is spoken and written in, such as en or pt-BR. */
   language?: string;
   job?: Job;
+  /** Every shot with its number, its work, who has it and until when. */
+  plan?: Plan;
   /** Logline, script and style notes. */
   script: string;
   style: string;

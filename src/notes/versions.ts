@@ -5,7 +5,7 @@ import type { Layer, Project, Scene } from '../engine/types.ts';
 export interface Version { id: string; filmId: string; name: string; note: string; at: string; by: string; project: Project; print: string }
 
 /** The film without what was said about it: notes, approvals and papers do not make another film. */
-const bare = (p: Project) => { const { notes: _n, approvals: _a, job: _j, hands: _h, machines: _m, ...rest } = p; return { ...rest, assets: rest.assets.map(({ rights: _r, ...a }) => a) }; };
+const bare = (p: Project) => { const { notes: _n, approvals: _a, job: _j, hands: _h, machines: _m, plan: _p, ...rest } = p; return { ...rest, assets: rest.assets.map(({ rights: _r, ...a }) => a) }; };
 /** A mark that two films share only when nothing in them differs. */
 export async function print(p: Project): Promise<string> { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(bare(p)))); return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 
@@ -15,10 +15,10 @@ export const nextName = (have: Pick<Version, 'name'>[]) => `v${Math.max(0, ...ha
 export async function keepVersion(p: Project, have: Version[], o: { name?: string; note?: string; by?: string } = {}): Promise<{ version: Version; fresh: boolean }> {
   const mark = await print(p), last = have.find((v) => v.print === mark); if (last && !o.name && !o.note) return { version: last, fresh: false };
   let name = o.name?.trim() || nextName(have); if (have.some((v) => v.name === name)) throw new Error(`There is a version called ${name} already.`);
-  const { notes: _n, approvals: _a, ...project } = p; return { version: { id: `ver_${mark.slice(0, 10)}${Date.now().toString(36)}`, filmId: p.id, name, note: o.note?.trim() ?? '', at: new Date().toISOString(), by: o.by ?? '', project, print: mark }, fresh: true };
+  const { notes: _n, approvals: _a, plan: _p, ...project } = p; return { version: { id: `ver_${mark.slice(0, 10)}${Date.now().toString(36)}`, filmId: p.id, name, note: o.note?.trim() ?? '', at: new Date().toISOString(), by: o.by ?? '', project, print: mark }, fresh: true };
 }
 /** Go back to a version. What was said about the film stays. */
-export const goBack = (d: Project, v: Version) => { const { notes, approvals } = d, clean = structuredClone(v.project) as Project; for (const k of Object.keys(d) as (keyof Project)[]) if (!(k in clean)) delete d[k]; Object.assign(d, clean, { id: d.id, ...(notes && { notes }), ...(approvals && { approvals }) }); };
+export const goBack = (d: Project, v: Version) => { const { notes, approvals, plan } = d, clean = structuredClone(v.project) as Project; for (const k of Object.keys(d) as (keyof Project)[]) if (!(k in clean)) delete d[k]; Object.assign(d, clean, { id: d.id, ...(notes && { notes }), ...(approvals && { approvals }), ...(plan && { plan }) }); };
 
 export interface Change { /** The scene as it is numbered in the newer film, or in the older one when it is gone. */ scene: number | null; sceneId: string | null; kind: 'added' | 'gone' | 'moved' | 'changed'; text: string }
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
