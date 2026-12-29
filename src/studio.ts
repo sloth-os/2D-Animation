@@ -20,6 +20,7 @@ import { connectMcp, type McpConnection, type McpServerSettings } from './mcp/cl
 import { kindOf, measure, Media } from './state/media.ts';
 import { Store } from './state/store.ts';
 import { db, sweepBlobs, type FilmRecord, type StoredBlob } from './storage/db.ts';
+import { goBack, keepVersion, type Version } from './notes/versions.ts';
 import { packFilm, unpackFilm } from './storage/package.ts';
 import { assetFile, kindOfName, TYPES, ending } from './storage/kinds.ts';
 import { Shelf, type ShelfFile } from './storage/shelf.ts';
@@ -35,7 +36,7 @@ import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
 import type { GatewayHost } from './tools/gateway-tools.ts';
 import { allTools } from './tools/registry.ts';
 
-export type ToolName = 'select' | BrushTool | 'pan';
+export type ToolName = 'select' | 'note' | BrushTool | 'pan';
 export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | 'production' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
@@ -46,6 +47,8 @@ export interface Ui {
   dialog: Dialog; toast: { text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } } | null;
 }
 export interface Settings {
+  /** What the person is called in notes and versions. */
+  name: string;
   gatewayUrl: string; gatewayKey: string; brain: BrainSettings; rememberKeys: boolean; askBeforeSpending: boolean; mcpServers: McpServerSettings[]; mcpOn: boolean;
   /** Where the material of all films is kept. */
   store: StoreSettings;
@@ -54,7 +57,7 @@ export interface Companion { version: string; gateway: boolean; llm: { model: st
 export type GatewayState = { status: 'off' | 'checking' | 'on' | 'unreachable'; detail: string; models: GatewayModel[]; voices: GatewayVoice[] };
 
 const DEFAULTS: Settings = {
-  gatewayUrl: '', gatewayKey: '', brain: { brain: 'local', model: '', key: '', baseUrl: 'http://localhost:11434/v1', images: false }, rememberKeys: false, askBeforeSpending: true, mcpServers: [], mcpOn: true, store: NO_STORE,
+  name: '', gatewayUrl: '', gatewayKey: '', brain: { brain: 'local', model: '', key: '', baseUrl: 'http://localhost:11434/v1', images: false }, rememberKeys: false, askBeforeSpending: true, mcpServers: [], mcpOn: true, store: NO_STORE,
 };
 
 /** The frame at which a scene looks like itself: its middle when its layers build up, else its first. */
@@ -69,7 +72,7 @@ export class Studio implements GatewayHost {
   media = new Media();
   ui: Ui = {
     sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, pins: null, playing: false, loop: true,
-    left: 'library', right: 'inspect', desk: 'deliver', dialog: null, toast: null,
+    left: 'library', right: 'inspect', desk: 'notes', dialog: null, toast: null,
   };
   settings: Settings = structuredClone(DEFAULTS);
   companion: Companion | null = null;
@@ -230,6 +233,15 @@ export class Studio implements GatewayHost {
     this.emit();
   }
   private async poster() { const s = this.project.scenes.findIndex((x) => x.layers.length); return s < 0 ? undefined : `data:image/jpeg;base64,${(await this.renderFrame(s, Math.floor(this.project.scenes[s].duration / 2), 320)).data}`; }
+  versions = {
+    list: async () => (await db.versions<Version>(this.project.id).catch(() => [])).sort((a, b) => a.at.localeCompare(b.at)),
+    keep: async (o: { name?: string; note?: string; by?: string } = {}) => {
+      const { version, fresh } = await keepVersion(this.project, await this.versions.list(), { by: this.settings.name, ...o }); if (fresh) await db.put('versions', version);
+      if (this.project.job?.version !== version.name) this.store.update('Name the version', (d) => { d.job = { ...d.job, version: version.name }; }); this.emit(); return version;
+    },
+    back: async (v: Version) => { this.store.update(`Go back to ${v.name}`, (d) => goBack(d as Project, v)); await this.media.load(this.project); this.emit(); },
+    forget: async (v: Version) => { await db.delete('versions', v.id); this.emit(); },
+  };
   films() { return db.all<FilmRecord>('films').then((all) => all.sort((a, b) => b.updatedAt - a.updatedAt)); }
   async open(film: Project, save = true) {
     // A film kept by an earlier version of the studio lacks what came later. It is filled in here, as for a film file.
@@ -246,7 +258,7 @@ export class Studio implements GatewayHost {
   }
   newFilm(extra: Partial<Project> = {}) { return this.open(newProject(extra)); }
   async deleteFilm(id: string) {
-    await db.delete('films', id);
+    await db.delete('films', id); for (const v of await db.versions<Version>(id).catch(() => [])) await db.delete('versions', v.id);
     if (id === this.project.id) { clearTimeout(this.saver); this.saveState = 'saved'; const next = (await this.films())[0]; await (next ? this.open(next.project) : this.newFilm()); }
     await sweepBlobs(this.project.assets.map((a) => a.id));
     this.emit();
@@ -254,13 +266,15 @@ export class Studio implements GatewayHost {
   async pack(): Promise<Blob> {
     const material = new Map<string, Uint8Array>();
     for (const a of this.project.assets) { const blob = await this.material(a).catch(() => null); if (blob) material.set(a.id, new Uint8Array(await blob.arrayBuffer())); }
-    return new Blob([packFilm(this.project, material) as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
+    const versions = await this.versions.list(); for (const a of versions.flatMap((v) => v.project.assets)) if (!material.has(a.id)) { const blob = await this.material(a).catch(() => null); if (blob) material.set(a.id, new Uint8Array(await blob.arrayBuffer())); }
+    return new Blob([packFilm(this.project, material, versions) as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
   }
   /** `copy` opens it as a film of its own, so that an earlier copy keeps its changes. */
   async openFile(file: Blob, copy = false) {
-    const { project, material, missing } = unpackFilm(new Uint8Array(await file.arrayBuffer()));
-    for (const a of project.assets) { const bytes = material.get(a.id); if (bytes) await this.putBlob(a.id, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime })); }
-    await this.open(copy ? { ...project, id: uid('prj') } : project); this.keeper?.poke();
+    const { project, material, missing, versions } = unpackFilm(new Uint8Array(await file.arrayBuffer())), id = copy ? uid('prj') : project.id;
+    for (const v of versions) await db.put('versions', { ...v, filmId: id, ...(copy && { id: `${v.id}-${id.slice(-6)}` }) } as Version).catch(() => {});
+    for (const a of new Map([project, ...versions.map((v) => v.project)].flatMap((p) => p.assets).map((a) => [a.id, a])).values()) { const bytes = material.get(a.id); if (bytes) await this.putBlob(a.id, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime })); }
+    await this.open(copy ? { ...project, id } : project); this.keeper?.poke();
     if (missing.length) this.note(`This file does not hold: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}`, 'error');
   }
 
@@ -389,6 +403,11 @@ export class Studio implements GatewayHost {
   private playToken = 0;
   /** Film frame shown while the whole film plays. */
   filmFrame = 0;
+  /** Draw a moment of any film that shares this one's material, such as an older version of it. */
+  async drawFilm(canvas: HTMLCanvasElement, p: Project, frame: number, scale: number) {
+    await Promise.all(p.assets.filter((a) => a.kind !== 'audio').map((a) => this.media.ensure(a).catch(() => {})));
+    canvas.width = Math.round(p.width * scale); canvas.height = Math.round(p.height * scale); const ctx = canvas.getContext('2d')!; this.media.beginFrame(); renderFilm(ctx, p, frame, this.media, { scale });
+  }
   play(mode: 'scene' | 'film' = 'scene') {
     if (this.ui.playing) { this.stop(); return; }
     if (this.resting) this.seek(0);

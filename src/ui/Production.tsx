@@ -3,18 +3,19 @@ import { DESTINATIONS, type DestinationId } from '../deliver/destinations.ts';
 import { filmLength } from '../engine/film.ts';
 import type { Project } from '../engine/types.ts';
 import { download } from '../export/other.ts';
+import { NotesTab, VersionsTab, YourName } from './Notes.tsx';
 import { Button, Check, Dialog, Icon, Select, Text, useStudio } from './common.tsx';
 
-const TABS = [['deliver', 'export', 'Delivery']] as const;
+const TABS = [['notes', 'note', 'Notes'], ['versions', 'copy', 'Versions'], ['deliver', 'export', 'Delivery']] as const;
 export type Desk = (typeof TABS)[number][0];
 export const fileSize = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} kB` : bytes < 1073741824 ? `${(bytes / 1048576).toFixed(1)} MB` : `${(bytes / 1073741824).toFixed(2)} GB`);
 
 /** What stands around a film in a studio: who it is for, what is agreed, and what leaves the house. */
 export function Production({ onClose }: { onClose: () => void }) {
-  const s = useStudio(), [at, setAt] = useState<Desk>(s.ui.desk as Desk);
+  const s = useStudio(), [at, setAt] = useState<Desk>(s.ui.desk as Desk), open = s.project.notes?.filter((n) => n.state === 'open').length;
   return <Dialog title="Production" wide onClose={onClose}>
-    {TABS.length > 1 && <nav class="tabs" role="tablist">{TABS.map(([id, icon, name]) => <button key={id} type="button" role="tab" aria-selected={at === id} class={at === id ? 'on' : ''} onClick={() => { setAt(id); s.ui.desk = id; }}><Icon name={icon} size={17} /><span>{name}</span></button>)}</nav>}
-    {at === 'deliver' && <Delivery />}
+    {TABS.length > 1 && <nav class="tabs" role="tablist">{TABS.map(([id, icon, name]) => <button key={id} type="button" role="tab" aria-selected={at === id} class={at === id ? 'on' : ''} onClick={() => { setAt(id); s.ui.desk = id; }}><Icon name={icon} size={17} /><span>{name}</span>{id === 'notes' && !!open && <em>{open}</em>}</button>)}</nav>}
+    {at === 'notes' && <><YourName /><NotesTab /></>}{at === 'versions' && <VersionsTab />}{at === 'deliver' && <Delivery />}
   </Dialog>;
 }
 

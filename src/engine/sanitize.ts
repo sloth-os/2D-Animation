@@ -13,7 +13,7 @@ import { boneNamed, BONES } from './rig/parts.ts';
 import type { CastSet, Piece, View } from './rig/set.ts';
 import {
   ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, CHARTS, DEVICES, EASES, EXPRESSIONS, FLOWS, HAIR_STYLES, LANGUAGES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSFORM_PROPS, TRANSITIONS,
-  type Anim, type Asset, type AudioClip, type Cel, type Character, type Content, type Cue, type Formula, type Layer, type Motion, type Project, type Scene,
+  type Anim, type Approval, type Asset, type AudioClip, type Cel, type Character, type Content, type Cue, type Formula, type Layer, type Motion, type Note, type Project, type Scene,
   type SoundSource, type Stroke, type Theme,
 } from './types.ts';
 
@@ -180,6 +180,14 @@ const unique = <T extends { id: string }>(items: T[], prefix: string): T[] => {
   return items.map((item) => { if (seen.has(item.id)) item = { ...item, id: uid(prefix) }; seen.add(item.id); return item; });
 };
 
+const say = (v: unknown, max = 4000) => str(v, '', max).trim();
+export const note = (v: unknown): Note | null => {
+  const o = obj(v), text = say(o.text), part = (x: unknown) => Math.round(num(x, 0, 0, 1) * 1e4) / 1e4, lines = list(o.lines, 60).map((l) => list(l, 2000).map(part)).filter((l) => l.length >= 4).map((l) => l.slice(0, l.length & ~1)); if (!text && !lines.length) return null;
+  const answers = list(o.answers, 100).map((a) => ({ by: say(obj(a).by, 80), at: say(obj(a).at, 40), text: say(obj(a).text) })).filter((a) => a.text);
+  return { id: /^[\w-]{1,64}$/.test(String(o.id)) ? String(o.id) : uid('nte'), sceneId: typeof o.sceneId === 'string' && o.sceneId ? o.sceneId.slice(0, 64) : null, frame: int(o.frame, 0, 0, 1e6), text, by: say(o.by, 80) || 'Somebody', at: say(o.at, 40), state: one(o.state, ['open', 'done', 'kept'] as const, 'open'),
+    ...(Array.isArray(o.spot) && o.spot.length === 2 && { spot: [part(o.spot[0]), part(o.spot[1])] as [number, number] }), ...(lines.length && { lines }), ...(say(o.version, 120) && { version: say(o.version, 120) }), ...(answers.length && { answers }) };
+};
+export const approval = (v: unknown): Approval | null => { const o = obj(v), by = say(o.by, 80); return by && (o.verdict === 'approved' || o.verdict === 'changes') ? { by, at: say(o.at, 40), verdict: o.verdict, version: say(o.version, 120), print: say(o.print, 80), ...(say(o.words) && { words: say(o.words) }) } : null; };
 /** Turn any JSON into a film that the editor can open. Files come from anywhere, so nothing in them is trusted. */
 export function sanitize(input: unknown): Project {
   const o = obj(input);
@@ -190,6 +198,6 @@ export function sanitize(input: unknown): Project {
   return newProject({
     ...base, id: str(o.id, '', 64) || uid('prj'), name: str(o.name, 'Untitled film', 200), captions: bool(o.captions, false), ...(typeof o.language === 'string' && /^[a-z]{2,3}(-[a-z\d]{2,8})*$/i.test(o.language) && { language: o.language }), ...(words(o.job, ['client', 'code', 'version'] as const, 120) && { job: words(o.job, ['client', 'code', 'version'] as const, 120) }), script: str(o.script, '', 200000), style: str(o.style, '', 8000),
     characters: unique(list(o.characters, 200).map(character), 'chr'), scenes: scenes.length ? scenes.map((s) => ({ ...s, layers: unique(s.layers, 'lay') })) : [newScene(base, { name: 'Scene 1' })],
-    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}), ...(list(o.things).length ? { things: list(o.things, 200).map(thing).filter((t) => t !== null) } : {}), ...(list(o.motions).length ? { motions: list(o.motions, 200).map(copied).filter((m) => m !== null) } : {}), ...(list(o.sets).length ? { sets: list(o.sets, 100).map(castSet).filter((s) => s !== null) } : {}),
+    audio: unique(list(o.audio, 2000).map(clip), 'aud'), assets: list(o.assets, 5000).map(asset).filter((a) => a !== null), ...(o.theme ? { theme: theme(o.theme) } : {}), ...(list(o.notes).length ? { notes: unique(list(o.notes, 5000).map(note).filter((n) => n !== null), 'nte') } : {}), ...(list(o.approvals).length ? { approvals: list(o.approvals, 500).map(approval).filter((a) => a !== null) } : {}), ...(list(o.things).length ? { things: list(o.things, 200).map(thing).filter((t) => t !== null) } : {}), ...(list(o.motions).length ? { motions: list(o.motions, 200).map(copied).filter((m) => m !== null) } : {}), ...(list(o.sets).length ? { sets: list(o.sets, 100).map(castSet).filter((s) => s !== null) } : {}),
   });
 }

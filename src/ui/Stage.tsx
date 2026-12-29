@@ -5,6 +5,7 @@ import { apply, cameraMatrix, contentBox, invert, isShown, layerCorners, layerMa
 import { drawStroke, simplify } from '../engine/strokes.ts';
 import type { BrushTool, Ctx, Layer, Stroke } from '../engine/types.ts';
 import { drag, studio, useStudio } from './common.tsx';
+import { NoteForm, NotePins } from './Notes.tsx';
 import { PinHandles } from './Between.tsx';
 import { PuppetHandles } from './Puppet.tsx';
 import { addStroke, drawingLayer, editLayer, editScene } from './edit.ts';
@@ -14,7 +15,7 @@ export const isBrush = (t: string): t is BrushTool => BRUSHES.includes(t as Brus
 
 export function Stage() {
   const s = useStudio(), p = s.project, ui = s.ui, box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
-  const [fit, setFit] = useState({ w: 640, h: 360 }), live = useRef<{ layer: Layer; stroke: Stroke } | null>(null), dirty = useRef(true), [hover, setHover] = useState<[number, number] | null>(null);
+  const [fit, setFit] = useState({ w: 640, h: 360 }), live = useRef<{ layer: Layer; stroke: Stroke } | null>(null), dirty = useRef(true), [hover, setHover] = useState<[number, number] | null>(null), [note, setNote] = useState<[number, number] | null>(null);
 
   useLayoutEffect(() => {
     const measure = () => { const r = box.current!.getBoundingClientRect(), pad = r.width < 700 ? 8 : 28, k = Math.min((r.width - pad) / p.width, (r.height - pad) / p.height); setFit({ w: Math.max(80, Math.floor(p.width * k)), h: Math.max(45, Math.floor(p.height * k)) }); };
@@ -44,6 +45,7 @@ export function Stage() {
     if (e.button !== 0 || ui.playing) { if (ui.playing) s.stop(); return; }
     const [x, y] = at(e);
     if (isBrush(ui.tool)) { brush(e, ui.tool); return; }
+    if (ui.tool === 'note') { e.preventDefault(); setNote([Math.max(0, Math.min(1, x / p.width)), Math.max(0, Math.min(1, y / p.height))]); return; }
     const hit = pick(p, s.scene, ui.frame, x, y, whole);
     if (hit?.id !== ui.layerId) s.select(hit?.id ?? null);
     if (hit) moveLayer(e, hit);
@@ -115,8 +117,10 @@ export function Stage() {
         </g>}
         {layer?.content.type === 'puppet' && !layer.content.set && corners && !layer.locked && <PuppetHandles layer={layer} c={layer.content} matrix={layerMatrix(p, s.scene, layer, ui.frame, whole)} scale={scale} at={at} />}
         {ui.pins && ui.pins.layer === layer?.id && layer.content.type === 'image' && !ui.playing && <PinHandles key={`${layer.id}-${ui.pins.frame}`} layer={layer} c={layer.content} frame={ui.pins.frame} matrix={layerMatrix(p, s.scene, layer, ui.frame, whole)} scale={scale} at={at} />}
+        <NotePins scale={scale} />
         {hover && isBrush(ui.tool) && <circle class="brush" cx={hover[0] / scale} cy={hover[1] / scale} r={Math.max(2 / scale, (ui.size * (layer ? Math.abs(sample(layer.transform.scaleX, ui.frame)) : 1)) / 2)} stroke-width={1.2 / scale} />}
       </svg>
+      {note && ui.tool === 'note' && <NoteForm key={note.join()} spot={note} onDone={() => setNote(null)} />}
       {!s.scene.layers.length && !ui.playing && <div class="empty-note">This scene is empty. Pick a set or a character on the left, or just draw.</div>}
     </div>
   </div>;

@@ -13,6 +13,9 @@ import type { Asset, Pcm, Project } from '../src/engine/types.ts';
 import { deliver, type Order, type PictureJob } from '../src/deliver/deliver.ts';
 import { destination } from '../src/deliver/destinations.ts';
 import { fileName } from '../src/export/name.ts';
+import { burn, type Burn } from '../src/notes/burn.ts';
+import { base64, pageData, reviewPageParts } from '../src/notes/page.ts';
+import { keepVersion, print, type Version } from '../src/notes/versions.ts';
 import { drawLeader, leaderSeconds } from '../src/deliver/leader.ts';
 import { toBroadcastWav } from '../src/deliver/sound.ts';
 import { base, toTimecode } from '../src/deliver/timecode.ts';
@@ -40,6 +43,12 @@ type Napi = typeof import('@napi-rs/canvas');
 export class Headless implements GatewayHost {
   store = new Store(newProject());
   material = new Map<string, Uint8Array>();
+  /** Kept versions, which lie in the film's own file. */
+  private kept: Version[] = [];
+  versions: NonNullable<GatewayHost['versions']> = {
+    list: async () => this.kept,
+    keep: async (o) => { const { version, fresh } = await keepVersion(this.store.project, this.kept, o); if (fresh) { this.kept.push(version); this.saved = -1; } this.store.update('Name the version', (d) => { d.job = { ...d.job, version: version.name }; }); this.saved = -1; await this.flush(); return version; },
+  };
   jobs: JobQueue;
   private client: GatewayClient | null;
   private images = new Map<string, unknown>();
@@ -68,8 +77,8 @@ export class Headless implements GatewayHost {
     const h = new Headless(file, napi, gateway);
     await h.ready();
     if (existsSync(file)) {
-      const { project, material } = unpackFilm(new Uint8Array(await readFile(file)));
-      h.material = material; h.store.load(project);
+      const { project, material, versions } = unpackFilm(new Uint8Array(await readFile(file)));
+      h.material = material; h.kept = versions; h.store.load(project);
       for (const a of project.assets) if (material.has(a.id)) await h.decode(a).catch((e) => console.error(`"${a.name}" could not be read: ${e.message}`));
     }
     // A burst of changes is written once.
@@ -97,7 +106,7 @@ export class Headless implements GatewayHost {
     if (this.saved === this.store.version) return;
     this.saved = this.store.version;
     // Write beside the film and swap, so a crash never leaves half a film.
-    await writeFile(`${this.file}.part`, packFilm(this.store.project, this.material)); await rename(`${this.file}.part`, this.file);
+    await writeFile(`${this.file}.part`, packFilm(this.store.project, this.material, this.kept)); await rename(`${this.file}.part`, this.file);
   }
   /** Wait until the film on disk is up to date. */
   async flush() { if (this.later) clearTimeout(this.later); this.later = null; this.saving = this.saving.then(() => this.save()); await this.saving; }
@@ -179,23 +188,27 @@ export class Headless implements GatewayHost {
   }
 
   /** Render the film to a video file. ffmpeg picks the codecs from the file name. */
-  async render(out: string, height?: number, progress?: (done: number, total: number) => void) {
+  async render(out: string, height?: number, progress?: (done: number, total: number) => void, marks?: Burn) {
     const p = this.store.project, scale = (height ?? p.height) / p.height, even = (n: number) => Math.round(n / 2) * 2;
     const w = even(p.width * scale), h = even(p.height * scale), dir = await mkdtemp(join(tmpdir(), 'film-')), wav = join(dir, 'sound.wav');
     try {
       await writeFile(wav, toWav(mixdown(p, (id) => this.sounds.get(id) ?? null)));
       const codec = /\.webm$/i.test(out) ? ['-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '30', '-c:a', 'libopus'] : ['-c:v', 'libx264', '-crf', '18', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart'];
-      await this.encode(p, { width: w, height: h, rate: String(p.fps), args: ['-i', wav, ...codec, ...COLOR, '-pix_fmt', 'yuv420p', out], progress });
+      await this.encode(p, { width: w, height: h, rate: String(p.fps), args: ['-i', wav, ...codec, ...COLOR, '-pix_fmt', 'yuv420p', out], progress, over: marks && ((ctx, f) => burn(ctx, p, f, w, h, marks)) });
     } finally { for (const v of this.videos.values()) v.close(); await rm(dir, { recursive: true, force: true }); }
   }
+  /** A page to watch the film on and write notes, with the film in it. */
+  async reviewCopy(out: string, o: { height?: number; words?: string; burn?: Burn; progress?: (done: number, total: number) => void } = {}) {
+    const dir = await mkdtemp(join(tmpdir(), 'copy-')), file = join(dir, 'film.mp4'); try { await this.render(file, o.height ?? 720, o.progress, o.burn); const p = this.store.project, [head, tail] = reviewPageParts(pageData(p, await print(p), { words: o.words, old: true }), null); await writeFile(out, [head, ...base64(await readFile(file)), tail].join('')); } finally { await rm(dir, { recursive: true, force: true }); }
+  }
   /** Draw every frame of a film and hand it to ffmpeg, after a leader if there is one. */
-  private async encode(p: Project, o: { width: number; height: number; rate: string; args: string[]; clear?: boolean; scene?: number; before?: { frames: number; draw(ctx: CanvasRenderingContext2D, frame: number): void }; progress?: (done: number, total: number) => void }) {
+  private async encode(p: Project, o: { width: number; height: number; rate: string; args: string[]; clear?: boolean; scene?: number; over?(ctx: CanvasRenderingContext2D, frame: number): void; before?: { frames: number; draw(ctx: CanvasRenderingContext2D, frame: number): void }; progress?: (done: number, total: number) => void }) {
     const film = o.scene === undefined ? filmLength(p) : p.scenes[o.scene].duration, shot = o.scene === undefined ? 0 : spans(p)[o.scene].start, options = { scale: o.height / p.height, transparent: o.clear }, lead = o.before?.frames ?? 0, total = lead + film, canvas = this.napi.createCanvas(o.width, o.height), ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${o.width}x${o.height}`, '-r', o.rate, '-i', 'pipe:0', ...o.args], { stdio: ['pipe', 'inherit', 'inherit'] });
     const ended = new Promise<void>((resolve, reject) => { ff.on('error', () => reject(new Error('ffmpeg is needed to render a video, and it is not installed.'))); ff.on('close', (code) => (code ? reject(new Error(`ffmpeg stopped (${code}).`)) : resolve())); });
     ended.catch(() => {}); ff.stdin.on('error', () => {});
     for (let f = 0; f < total; f++) {
-      if (f < lead) o.before!.draw(ctx, f); else { await this.seek(shot + f - lead, p); if (o.scene === undefined) renderFilm(ctx, p, f - lead, this.resources, options); else renderScene(ctx, p, o.scene, f - lead, this.resources, options); }
+      if (f < lead) o.before!.draw(ctx, f); else { await this.seek(shot + f - lead, p); if (o.scene === undefined) renderFilm(ctx, p, f - lead, this.resources, options); else renderScene(ctx, p, o.scene, f - lead, this.resources, options); o.over?.(ctx, f - lead); }
       const data = ctx.getImageData(0, 0, o.width, o.height).data;
       if (!ff.stdin.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength))) await Promise.race([once(ff.stdin, 'drain'), ended]);
       o.progress?.(f + 1, total);

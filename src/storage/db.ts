@@ -5,9 +5,11 @@ export interface FilmRecord { id: string; name: string; updatedAt: number; secon
 export interface StoredBlob { id: string; blob: Blob }
 
 const NAME = '2d-animation-studio', VERSION = 1;
+/** Kept versions of films lie in a database of their own, for the same reason as below. */
+const KEPT = `${NAME}-versions`;
 /** What is saved on a server is written down in a database of its own, so that a tab with an older studio keeps working. */
 const SYNC = `${NAME}-sync`;
-export type StoreName = 'films' | 'blobs' | 'jobs' | 'settings' | 'sync';
+export type StoreName = 'films' | 'blobs' | 'jobs' | 'settings' | 'sync' | 'versions';
 const databases = new Map<string, Promise<IDBDatabase>>();
 
 function open(name: string): Promise<IDBDatabase> {
@@ -16,6 +18,7 @@ function open(name: string): Promise<IDBDatabase> {
     const request = indexedDB.open(name, VERSION), wait = setTimeout(() => { databases.delete(name); reject(new Error('The browser’s storage does not answer.')); }, 5000);
     request.onupgradeneeded = () => {
       const db = request.result;
+      if (name === KEPT) { db.createObjectStore('versions', { keyPath: 'id' }).createIndex('film', 'filmId'); return; }
       if (name === SYNC) { db.createObjectStore('sync', { keyPath: 'id' }); return; }
       for (const name of ['films', 'blobs', 'jobs']) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' });
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings');
@@ -26,7 +29,7 @@ function open(name: string): Promise<IDBDatabase> {
   databases.set(name, opened); return opened;
 }
 async function run<T>(name: StoreName, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
-  const db = await open(name === 'sync' ? SYNC : NAME);
+  const db = await open(name === 'sync' ? SYNC : name === 'versions' ? KEPT : NAME);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(name, mode), request = fn(tx.objectStore(name));
     // A write is safe only once its transaction completes.
@@ -37,6 +40,8 @@ async function run<T>(name: StoreName, mode: IDBTransactionMode, fn: (s: IDBObje
 export const db = {
   get: <T>(name: StoreName, key: string) => run<T | undefined>(name, 'readonly', (s) => s.get(key)),
   all: <T>(name: StoreName) => run<T[]>(name, 'readonly', (s) => s.getAll()),
+  /** The kept versions of one film. */
+  versions: <T>(film: string) => run<T[]>('versions', 'readonly', (s) => s.index('film').getAll(film)),
   put: (name: Exclude<StoreName, 'settings'>, value: { id: string }) => run(name, 'readwrite', (s) => s.put(value)),
   set: (key: string, value: unknown) => run('settings', 'readwrite', (s) => s.put(value, key)),
   delete: (name: StoreName, key: string) => run(name, 'readwrite', (s) => s.delete(key)),
@@ -47,6 +52,7 @@ export const db = {
 export async function sweepBlobs(keep: Iterable<string> = []): Promise<number> {
   const used = new Set(keep);
   for (const film of await db.all<FilmRecord>('films')) for (const a of film.project.assets) used.add(a.id);
+  for (const v of await db.all<{ project: Project }>('versions').catch(() => [])) for (const a of v.project.assets) used.add(a.id);
   const stale = (await db.keys('blobs')).filter((k) => !used.has(String(k)));
   for (const k of stale) await db.delete('blobs', String(k));
   return stale.length;

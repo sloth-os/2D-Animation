@@ -1,3 +1,4 @@
+import type { Version } from '../notes/versions.ts';
 import type { DeliveryRecord } from '../deliver/papers.ts';
 import { seatHeight } from '../engine/character.ts';
 import { upright } from '../engine/animal.ts';
@@ -37,6 +38,8 @@ export interface ToolHost {
   /** Draw a frame of a scene as a PNG or JPEG. */
   renderFrame?(sceneIndex: number, frame: number, width: number): Promise<ToolImage>;
   signal?: AbortSignal;
+  /** Kept versions of the film, the newest last. */
+  versions?: { list(): Promise<Version[]>; keep(o: { name?: string; note?: string }): Promise<Version> };
   /** One recording of the material. */
   sound?(assetId: string): Pcm | null;
   /** Make a delivery in a folder of its own. */

@@ -304,6 +304,19 @@ export interface Provenance {
 }
 /** Whose a piece of material is, and on what terms it may be used. */
 export interface Rights { owner?: string; licence?: string; /** Until when it may be used, as a day. */ until?: string; /** The person whose face or voice it is, and where their consent is kept. */ person?: string; consent?: string }
+/** What somebody said about a moment of the film, and what became of it. */
+export interface Note {
+  id: string;
+  /** The scene and the frame inside it, so that a note stays with its picture when the film is cut anew. Null when it is about the whole film. */
+  sceneId: string | null; frame: number;
+  /** A spot in the picture, and what was drawn on it, in parts of its width and height. */
+  spot?: [number, number]; lines?: number[][];
+  text: string; by: string; at: string; state: 'open' | 'done' | 'kept';
+  /** The version they were looking at. */
+  version?: string; answers?: { by: string; at: string; text: string }[];
+}
+/** Somebody's word on one version. `print` says which film exactly, so that a later change shows. */
+export interface Approval { by: string; at: string; verdict: 'approved' | 'changes'; words?: string; version: string; print: string }
 /** What a client calls the film. It stands on the slate and in the names of delivered files. */
 export interface Job { client?: string; code?: string; version?: string }
 export interface Asset {
@@ -347,6 +360,8 @@ export interface Project {
   sets?: CastSet[];
   /** Things of the prop box that have been drawn for this film. */
   things?: DrawnThing[];
+  notes?: Note[];
+  approvals?: Approval[];
   /** Colours and letters for the whole film. A colour written as @accent follows it. */
   theme?: Theme;
 }

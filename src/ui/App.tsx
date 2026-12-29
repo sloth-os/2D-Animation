@@ -49,6 +49,7 @@ export function App() {
     <main>
       <div class="tools" role="toolbar" aria-label="Tools">
         {TOOLS.map(([t, label, key]) => <Button key={t} icon={t} tip={`${label} (${key})`} on={ui.tool === t} onClick={() => s.set({ tool: t })} />)}
+        <Button icon="note" tip="Write a note on the picture (T)" on={ui.tool === 'note'} onClick={() => s.set({ tool: ui.tool === 'note' ? 'select' : 'note' })} />
         <Button icon="camera" tip="Show the camera’s frame (C)" on={ui.showCamera} onClick={() => s.set({ showCamera: !ui.showCamera, ...(!ui.showCamera && { camera: true, layerId: null, clipId: null, right: 'inspect' as const }) })} />
         {isBrush(ui.tool) && <span class="brush-options">{SWATCHES.map((c) => <button type="button" key={c} class={`swatch ${ui.color === c ? 'on' : ''}`} style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={ui.color === c} onClick={() => s.set({ color: c })} />)}<input type="color" aria-label="Any colour" value={ui.color} onInput={(e) => s.set({ color: e.currentTarget.value })} /><input type="range" aria-label="Brush size" min="1" max="120" value={ui.size} onInput={(e) => s.set({ size: Number(e.currentTarget.value) })} /><output>{ui.size}</output></span>}
       </div>
@@ -107,6 +108,7 @@ function keys(e: KeyboardEvent) {
     case 'c': done(() => s.set({ showCamera: !s.ui.showCamera })); break;
     case '[': done(() => s.set({ size: Math.max(1, Math.round(s.ui.size * 0.8)) })); break;
     case ']': done(() => s.set({ size: Math.min(120, Math.max(s.ui.size + 1, Math.round(s.ui.size * 1.25))) })); break;
+    case 't': done(() => s.set({ tool: 'note' })); break;
     case 'escape': done(() => { if (s.ui.tool !== 'select') s.set({ tool: 'select' }); else s.select(null); }); break;
     default: { const t = TOOLS.find(([, , k]) => k.toLowerCase() === key); if (t) done(() => s.set({ tool: t[0] })); }
   }

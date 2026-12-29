@@ -47,6 +47,7 @@ export function Timeline() {
       <div class="inner" style={{ width: `${HEAD + width}px` }}>
         <div class="row ruler"><div class="head">{scene.name}</div><div class="lane" style={{ width: `${width}px` }} onPointerDown={scrub}>
           {ticks.map((f) => <span key={f} class="tick" style={{ left: `${f * px}px` }}>{Math.round((f / p.fps) * 10) / 10}s</span>)}
+          {p.notes?.filter((n) => n.sceneId === scene.id && n.state === 'open').map((n) => <button type="button" key={n.id} class="note-dot" style={{ left: `${(n.frame + 0.5) * px}px` }} title={`${n.by}: ${n.text}`} aria-label={`Note by ${n.by}`} onPointerDown={(e) => { e.stopPropagation(); s.seek(n.frame); }} />)}
           <div class="end" style={{ left: `${scene.duration * px}px` }} title="Drag to change the scene’s length" onPointerDown={(e) => { e.stopPropagation(); const from = scene.duration; drag(e, (dx) => editScene('Change scene length', (d) => { d.duration = Math.max(2, Math.round(from + dx / px)); }, 'length')); }} />
         </div></div>
         <div class={`row ${ui.camera ? 'selected' : ''}`}>

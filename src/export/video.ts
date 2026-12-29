@@ -12,6 +12,8 @@ export interface ExportOptions {
   sound: boolean;
   /** The finished sound, when it has been mixed for a destination. */
   pcm?: Pcm;
+  /** Something written over each picture, such as whose copy it is. */
+  over?: (ctx: CanvasRenderingContext2D, frame: number, width: number, height: number) => void;
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
 }
@@ -56,7 +58,7 @@ export async function exportVideo(p: Project, media: Media, o: ExportOptions): P
         const end = Math.min(to, heard + p.fps * 2), pcm = o.pcm ? cut(o.pcm, heard / p.fps, end / p.fps) : mixdown(p, media.sound, heard, end), n = pcm.channels[0].length, buffer = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: pcm.sampleRate });
         pcm.channels.forEach((c, i) => buffer.copyToChannel(c as Float32Array<ArrayBuffer>, i)); await sound.add(buffer); heard = end;
       }
-      await media.seek(videosAt(p, f)); media.beginFrame(); renderFilm(ctx, p, f, media, { scale });
+      await media.seek(videosAt(p, f)); media.beginFrame(); renderFilm(ctx, p, f, media, { scale }); o.over?.(ctx, f, size.width, size.height);
       await video.add((f - from) / p.fps, 1 / p.fps);
       o.onProgress?.(f - from + 1, total);
       // Let the page breathe: the progress bar and the Stop button need it.
@@ -90,7 +92,7 @@ async function recordVideo(p: Project, media: Media, o: ExportOptions): Promise<
       await new Promise((r) => requestAnimationFrame(r));
       const f = from + Math.max(0, Math.floor((audio.currentTime - t0) * p.fps));
       if (f >= to) break;
-      media.follow(videosAt(p, f), true); media.beginFrame(); renderFilm(ctx, p, f, media, { scale }); o.onProgress?.(f - from + 1, to - from);
+      media.follow(videosAt(p, f), true); media.beginFrame(); renderFilm(ctx, p, f, media, { scale }); o.over?.(ctx, f, size.width, size.height); o.onProgress?.(f - from + 1, to - from);
     }
   } finally { if (recorder.state !== 'inactive') recorder.stop(); await stopped; await audio.close(); }
   return new Blob(parts, { type: mime.split(';')[0] });
