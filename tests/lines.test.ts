@@ -16,6 +16,7 @@ import type { Cel, Layer, Project, Stroke } from '../src/engine/types.ts';
 import { paint as colorOf, mixer } from '../src/engine/motion/theme.ts';
 import { readXdts, sheetPage, sheetTable, timedAs, toXdts } from '../src/export/times.ts';
 import { fitted, traced } from '../src/engine/trace.ts';
+import { otherSide, stanceOf, strike } from '../src/engine/stances.ts';
 import { context, host } from './help.ts';
 
 const ink = (points: number[], size = 4, color = '#000000'): Stroke => ({ tool: 'ink', color, size, points });
@@ -136,6 +137,16 @@ describe('movement and drawings that bend', () => {
     const y = anim(0); setKey(y, 0, 0, 'linear'); setKey(y, 10, 0); y.keys[0].out = -100; y.keys[1].in = -100; expect(sample(y, 5)).toBeLessThan(-50); expect(sample(y, 10)).toBe(0);
   });
   it('bends a drawing along its spine and keeps its root', () => { const l = newLayer('Tail', { type: 'drawing', cels: [cel('a', 0, [ink(straight(0, 0, 0, 100, 20))])], bend: { rest: [0, 0, 0, 50, 0, 100], keys: [{ frame: 0, ease: 'linear', to: [0, 0, 0, 50, 0, 100] }, { frame: 10, ease: 'linear', to: [0, 0, 30, 40, 80, 50] }] } }, 0, 0), end = drawnAt(l, 10)[0].points, still = drawnAt(l, 0)[0].points; expect(still.slice(-3)[1]).toBeCloseTo(100, 0); expect(Math.hypot(end.slice(-3)[0] - 80, end.slice(-3)[1] - 50)).toBeLessThan(4); expect(Math.hypot(end[0], end[1])).toBeLessThan(4); });
+});
+
+describe('poses of a rig', () => {
+  const rig = (x: number) => { const body = { ...square('Body', x, 90, 40, '#111111'), pivot: [0, 0] as [number, number] }, l = { ...square('Left arm', -30, 0, 10, '#222222'), parent: body.id, pivot: [0, 0] as [number, number] }, r = { ...square('Right arm', 30, 0, 10, '#333333'), parent: body.id, pivot: [0, 0] as [number, number] }; return [body, l, r]; }, get = (p: Project, k: number, f = 0) => sample(p.scenes[0].layers[k].transform.rotation, f);
+  it('are kept, taken on in part and in a mirror, by another figure too', () => {
+    const a = rig(100), b = rig(220); let p = film(...a, ...b); p = produce(p, (d) => { d.scenes[0].layers[1].transform.rotation.value = 60; d.scenes[0].layers[0].transform.rotation.value = 10; }); const pose = stanceOf(p.scenes[0], p.scenes[0].layers[0], 0, 'Wave'); expect(pose.parts.map((q) => q.layer)).toEqual(['Body', 'Left arm', 'Right arm']); expect(otherSide('Left arm')).toBe('right arm'); expect(otherSide('arm_L')).toBe('arm_r'); expect(otherSide('Body')).toBe('Body');
+    const on = (o: object, f = 0) => produce(p, (d) => { const r = strike(p.scenes[0], d.scenes[0], p.scenes[0].layers[3], pose, f, o); expect(r).toEqual({ set: 3, missing: [] }); }) as Project; const whole = on({}); expect(get(whole, 4)).toBe(60); expect(sample(whole.scenes[0].layers[3].transform.x, 0)).toBe(220); expect(get(on({ amount: 0.5 }), 4)).toBe(30); const m = on({ mirror: true }); expect(get(m, 5)).toBe(-60); expect(get(m, 4)).toBeCloseTo(0); expect(get(m, 3)).toBe(-10); expect(sample(m.scenes[0].layers[5].transform.x, 0)).toBe(30);
+    const two = produce(whole, (d) => { strike(whole.scenes[0], d.scenes[0], whole.scenes[0].layers[3], { ...pose, parts: pose.parts.map((q) => ({ ...q, rotation: 0 })) }, 10); }); expect(get(two, 4, 0)).toBe(60); expect(get(two, 4, 10)).toBe(0); expect(sanitize(JSON.parse(JSON.stringify({ ...p, stances: [pose] }))).stances).toEqual([pose]);
+  });
+  it('are there for the agents', async () => { const { ok, run, store } = host(film(...rig(100), ...rig(220).map((l) => (l.parent ? l : { ...l, name: 'Twin' })))); await ok('rig_poses', { scene: 1, layer: 'Body', keep: { name: 'Rest' } }); await ok('animate', { scene: 1, layer: store.project.scenes[0].layers[1].id, keys: [{ at: 0, rotation: 45 }] }); await ok('rig_poses', { scene: 1, layer: 'Body', keep: { name: 'Up' } }); const r = await ok('rig_poses', { scene: 1, layer: 'Twin', take: [{ pose: 'rest', at: 0 }, { pose: 'Up', at: 1, amount: 1.2 }] }); expect(r.poses).toEqual(['Rest', 'Up']); expect(get(store.project, 4, 0)).toBe(0); expect(get(store.project, 4, 24)).toBe(54); expect((await run('rig_poses', { scene: 1, layer: 'Twin', take: [{ pose: 'Jump', at: 0 }] })).text).toMatch(/no pose "Jump"/); });
 });
 
 describe('the new parts of a film', () => {

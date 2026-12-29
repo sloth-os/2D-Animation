@@ -1,11 +1,13 @@
 import type { Draft } from 'immer';
+import { useState } from 'preact/hooks';
 import { removeKey, sample, setKey, setValue } from '../engine/anim.ts';
+import { stanceOf, strike } from '../engine/stances.ts';
 import { newEffect } from '../engine/defaults.ts';
 import { EFFECT_NAMES } from '../engine/effects.ts';
 import { followers } from '../engine/render.ts';
-import { EFFECTS, type Effect, type EffectKind, type Layer } from '../engine/types.ts';
-import { AnimNum, Button, Color, Icon, Num, Select, studio, useStudio } from './common.tsx';
-import { editLayer, goWith, group } from './edit.ts';
+import { EFFECTS, type Effect, type EffectKind, type Layer, type RigPose } from '../engine/types.ts';
+import { AnimNum, Button, Check, Color, Icon, Num, Select, studio, useStudio } from './common.tsx';
+import { editLayer, editScene, goWith, group } from './edit.ts';
 
 /** What a layer goes along with, what cuts it, and the group it is in. */
 export function BelongPanel({ layer }: { layer: Layer }) {
@@ -18,6 +20,17 @@ export function BelongPanel({ layer }: { layer: Layer }) {
     {kids.length > 0 && <p class="hint">{kids.length === 1 ? `"${kids[0].name}" goes` : `${kids.length} layers go`} along with it.</p>}
     {layer.parent && <p class="hint">Hold Ctrl and drag its end on the picture, and what it hangs on turns to follow, as an arm follows a hand.</p>}
   </section>;
+}
+
+/** Poses that are kept for the whole film, and taken on by any figure that is built alike. */
+export function StancePanel({ layer }: { layer: Layer }) {
+  const s = useStudio(), kids = followers(s.scene, layer.id), all = s.project.stances ?? [], [amount, setAmount] = useState(100), [mirror, setMirror] = useState(false); if (!kids.length) return null;
+  const keep = () => { const made = stanceOf(s.scene, layer, s.ui.frame, `Pose ${all.length + 1}`); s.store.update('Keep a pose', (d) => { (d.stances ??= []).push(made as Draft<RigPose>); }); s.note(`${made.name} is kept, with ${made.parts.length} parts.`); };
+  const take = (q: RigPose) => { let r!: ReturnType<typeof strike>; editScene(`Take on ${q.name}`, (d) => { r = strike(s.scene, d, layer, q, s.ui.frame, { amount: amount / 100, mirror }); }); if (r.missing.length) s.note(`${r.set} parts took it on. Not found here: ${r.missing.slice(0, 4).join(', ')}.`); };
+  const edit = (id: string, fn: (q: Draft<RigPose>) => void, merge?: string) => s.store.update('Name a pose', (d) => { const q = d.stances?.find((x) => x.id === id); if (q) fn(q); }, merge);
+  return <section><h3>Poses <small>of {layer.name} and what hangs on it</small></h3>{all.length > 0 && <><ul class="pots">{all.map((q) => <li key={q.id}><button type="button" class="mini" title={`Take on ${q.name} at the playhead`} aria-label={`Take on ${q.name}`} onClick={() => take(q)}><Icon name="play" size={13} /></button><input aria-label="Name of the pose" value={q.name} onInput={(e) => { const name = e.currentTarget.value.slice(0, 60); edit(q.id, (x) => { x.name = name; }, `stance-${q.id}`); }} /><button type="button" class="mini" title="Remove this pose" aria-label={`Remove ${q.name}`} onClick={() => s.store.update('Remove a pose', (d) => { d.stances = d.stances?.filter((x) => x.id !== q.id); if (!d.stances?.length) delete d.stances; })}><Icon name="trash" size={13} /></button></li>)}</ul>
+      <div class="two"><Num label="How far" value={amount} min={-50} max={150} step={5} suffix="%" onChange={setAmount} /><Check label="Mirrored" value={mirror} onChange={setMirror} /></div></>}
+    <div class="row-buttons"><Button icon="plus" tip="Keep how it stands now. Any figure whose layers have the same names can take it on" onClick={keep}>Keep this pose</Button></div></section>;
 }
 
 /** Which numbers each effect has, and what they mean. */

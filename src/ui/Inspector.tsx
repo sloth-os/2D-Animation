@@ -14,7 +14,7 @@ import { DetailsPanel } from './Details.tsx';
 import { HoldPanel } from './Hold.tsx';
 import { CurveBox } from './Curves.tsx';
 import { DrawingPanel } from './Draw.tsx';
-import { BelongPanel, EffectsPanel, SpinePanel } from './Rigging.tsx';
+import { BelongPanel, StancePanel, EffectsPanel, SpinePanel } from './Rigging.tsx';
 import { BringToLife, PuppetPanel } from './Puppet.tsx';
 import { AnimNum, Button, Check, Color, Icon, nice, Num, Select, studio, Text, useStudio, lettersOf } from './common.tsx';
 import { deleteSelected, duplicateLayer, editClip, editLayer, editScene, goWith, setCamera, setLineText, setProp, toggleCameraKey, toggleKey, tool } from './edit.ts';
@@ -81,7 +81,7 @@ function LayerPanel({ layer }: { layer: Layer }) {
     <section><div class="title"><Text label="Layer" value={layer.name} onChange={(v) => set('Rename layer', (l) => { l.name = v; }, 'lname')} /><Button icon="copy" tip="Copy layer (Ctrl+D)" onClick={duplicateLayer} /><Button icon="trash" tip="Delete layer (Delete)" onClick={deleteSelected} /></div></section>
     {isBlock(layer.content) ? <BlockPanel layer={layer} /> : <ContentPanel layer={layer} set={set} />}
     {layer.content.type === 'drawing' && <SpinePanel layer={layer} />}
-    <BelongPanel layer={layer} />
+    <BelongPanel layer={layer} /><StancePanel layer={layer} />
     <EffectsPanel layer={layer} />
     {layer.content.type !== 'group' && <HoldPanel layer={layer} />}
     {layer.content.type !== 'character' && <MotionSection layer={layer} />}

@@ -7,6 +7,7 @@ import { twin } from '../engine/between/lines.ts';
 import { moved } from '../engine/lines.ts';
 import { areasOf, pour, poured, under } from '../engine/pour.ts';
 import { isLine, sourceOf, strokesBounds, strokesOf, widthOf } from '../engine/strokes.ts';
+import { stanceOf, strike } from '../engine/stances.ts';
 import { fitted } from '../engine/trace.ts';
 import { EASES, EFFECTS, GRAINS, type Cel, type Ease, type Effect, type EffectKind, type Layer, type Project, type Scene, type Stroke } from '../engine/types.ts';
 import { readXdts, sheetTable, timedAs, toXdts } from '../export/times.ts';
@@ -111,6 +112,17 @@ export const drawTools: Tool[] = [
         for (const c of a.cut ?? []) { const { sc } = now(), l = findLayer(sc, c.layer), by = c.by ? findLayer(sc, c.by) : null; if (by?.id === l.id) fail('A layer cannot be cut by itself.'); store.update(`Cut ${l.name}`, (d) => { const x = inLayer(d, s.id, l.id); if (by) x.mask = { by: by.id, way: c.show === 'outside' ? 'out' : 'in' }; else delete x.mask; }); }
       } finally { if (own) store.end(); }
       return json({ ...out, ok: true });
+    },
+  },
+  {
+    name: 'rig_poses', title: 'Keep and take on poses of a rig', description: 'Keep how a layer and everything that hangs on it stands at a moment, as a pose of the whole film, and take it on later: whole, in part, or mirrored, on this figure or on any other whose layers have the same names. Drawings that are swapped, such as hands, and bent spines are part of it; where the figure stands is not. Without keep, take or remove it lists the poses.',
+    parameters: S.obj({ scene: SCENE, layer: S.str('The uppermost layer of the rig: the group or the body'), keep: S.obj({ name: S.str(), at: AT }, ['name']), take: S.list(S.obj({ pose: S.str('Name or id'), at: AT, amount: S.num('0 to 1, how far towards the pose. 1.1 to 1.3 overshoots it', -0.5, 1.5), mirror: S.bool('Left becomes right, by the names of the layers'), ease: S.one(EASES) }, ['pose', 'at'])), remove: S.str('Pose, by name or id') }, []),
+    run: (a, { store }) => {
+      const p = store.project, find = (r: string) => (store.project.stances ?? []).find((x) => x.id === r || x.name.toLowerCase() === r.toLowerCase()) ?? fail(`There is no pose "${r}". There are: ${(store.project.stances ?? []).map((x) => x.name).join(', ') || 'none'}`), out: Record<string, unknown> = {}; if ((a.keep || a.take) && (a.scene == null || !a.layer)) fail('Say which scene and which layer.');
+      if (a.remove) { const q = find(a.remove); store.update('Remove a pose', (d) => { d.stances = d.stances!.filter((x) => x.id !== q.id); if (!d.stances.length) delete d.stances; }); }
+      if (a.keep) { const s = findScene(p, a.scene), l = findLayer(s, a.layer), made = stanceOf(s, l, Math.round((a.keep.at ?? 0) * p.fps), a.keep.name); store.update('Keep a pose', (d) => { d.stances = [...(d.stances ?? []).filter((x) => x.name.toLowerCase() !== made.name.toLowerCase()), made]; }); out.kept = { pose: made.name, parts: made.parts.length }; }
+      if (a.take) { const own = !store.grouping; if (own) store.begin('Take on poses'); try { out.taken = a.take.map((t: Any) => { const q = find(t.pose), s = findScene(store.project, a.scene), l = findLayer(s, a.layer); let r!: ReturnType<typeof strike>; store.update(`Take on ${q.name}`, (d) => { r = strike(s, inScene(d, s.id), l, q, Math.round(t.at * p.fps), t); }); return { pose: q.name, at: t.at, parts: r.set, ...(r.missing.length && { not_on_this_figure: r.missing }) }; }); } finally { if (own) store.end(); } }
+      return json({ ...out, poses: (store.project.stances ?? []).map((x) => x.name) });
     },
   },
   {

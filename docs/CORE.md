@@ -22,30 +22,32 @@ Before this work the studio could draw frame by frame, but a drawn line could no
 | Seeing through | As many drawings before and after as you like, and a light table for any others |
 | The board | Zoom, turn and mirror the paper, with keys, a wheel or two fingers |
 | Rigs | Layers hang on each other around a point you set, and a hand pulls its arm along. Groups move, fade and take effects as one. A layer can be cut by another. A drawing bends along a spine |
+| Poses | Keep how a rig stands and take it on later: whole, in part, past it, or mirrored, on every figure whose layers have the same names |
 | Movement | Curves with handles, a curve editor, and paths that are bent on the picture itself |
 | Effects | Blur, glow, shadow side, lit edge, outline, tint, colours and ripple, each with keys, and lines that live |
 | Playing | Finished pictures are kept, so a heavy scene plays at its speed after the first round |
 
-Every one of these can be used by an AI agent too, with the same functions behind it: `get_drawing`, `change_lines`, `paint_drawing`, `make_inbetweens`, `time_drawings`, `trace_drawings`, `exchange_sheet`, `set_palette`, `link_layers`, `set_effects` and `bend_drawing`. No model is asked and nothing is paid for any of it.
+Every one of these can be used by an AI agent too, with the same functions behind it: `get_drawing`, `change_lines`, `paint_drawing`, `make_inbetweens`, `time_drawings`, `trace_drawings`, `exchange_sheet`, `set_palette`, `link_layers`, `rig_poses`, `set_effects` and `bend_drawing`. No model is asked and nothing is paid for any of it.
 
 ## Beside the leading tools
 
-*Yes* means the tool does it, *part* that it does some of it. The others are described from their own pages and manuals; they were not run here.
+*Yes* means the tool does it, *part* that it does some of it. The others are described from their own pages and manuals, and were not run here. *Not listed* means that the pages read do not name it.
 
 | | This studio | Harmony Premium | TVPaint Pro | Moho Pro |
 |---|---|---|---|---|
-| Price | Free and open, paid licence for closed use | $1,161 a year | One-time licence | One-time licence |
+| Price | Free and open, paid licence for closed use | $1,161 a year | By country, on request for studios | $399.99 once |
 | Runs in a browser, on any system, offline | Yes | No | No | No |
-| Lines that can be changed after drawing | Yes | Yes | No, it paints dots | Yes |
-| In-betweens drawn by the program, as lines | Yes, included | With Ember, an add-on paid by credits | No | Between points of one shape |
-| Painting other drawings like one | Yes | Part | Yes | Not needed |
-| Scans turned into lines | Yes | Yes | Cleans them, keeps dots | Part |
-| Timing sheet, XDTS | Yes | Yes | Yes | No |
+| Lines that can be changed after drawing | Yes | Yes | No, it paints pixels | Yes |
+| In-betweens of redrawn drawings, as lines | Yes | Not listed; a breakdown assistant for cut-outs, and drawings morphed by hand-set hints | Between puppet poses, in pixels | Between poses of the same shape |
+| Painting other drawings like one | Yes | Ember Colouring, an add-on for studios | Yes, smart colour layers | Not listed |
+| Scans turned into lines | Yes, as lines with a middle and a width | Yes, as shapes | Cleans them, keeps pixels | Not listed |
+| Timing sheet | Yes, with XDTS, a table and paper | Yes, printed too; its manual names no XDTS | Yes, with XDTS and PDF | Not listed |
 | Natural brushes | Five grains | Hundreds, also from Photoshop | The best of all | Yes |
 | Bone rigs and warps | Bones with weights, spines, chains | Yes, deeper, with a node view and master controllers | Puppet and warp | The deepest |
 | 3D space, particles, node compositing | Depth by parallax, weather, effects in a list | Yes | Part | Part |
-| AI crew, voices, charts, app demos, captions, delivery checks, shot list | Yes | No | No | No |
-| Several people in one film at once | No, one at a time with the others looking on | With Harmony Server | No | No |
+| AI | A crew that works in the film with the same tools, on a model of your choice | Ember add-on: colouring, masks, larger pictures | Not listed | Not listed |
+| Charts, app demos, captions, delivery checks, shot list in one place | Yes | Not listed; a separate product for producers | Not listed | Not listed |
+| Several people in one film at once | No, one at a time with the others looking on | With Harmony Server | Not listed | Not listed |
 
 ## How it works
 
@@ -57,16 +59,16 @@ Every one of these can be used by an AI agent too, with the same functions behin
 
 ## What was tested
 
-- 29 automated tests for this core alone, among all the others.
+- 31 automated tests for this core alone, among all the others.
 - `scripts/drawing-check.ts` draws a scene in Chrome before every publish: a ring with a gap, a pot, the bucket, a second ring, the drawings between, paint for all, a pot that changes, a drawing shown again, an XDTS file, a pulled line, a turned board, a group and an effect. The picture itself says whether each worked.
-- The same script plays 360 long lines a frame and counts the pictures.
+- The same script plays a scene with 360 long lines a frame, redrawn on twos, and counts the pictures: 24 a second, from the first round on, in Chrome on GitHub's machine without a graphics card.
 
 ## What is still missing
 
 - The studio is new. No production has gone through it, and studios trust a tool for its years as much as for its features.
 - The files of Harmony, TVPaint and Moho cannot be opened. Layered Photoshop files, OpenTimelineIO and XDTS are the bridges. The XDTS files follow the published structure but were not opened in the other programs.
 - In-betweens are for drawings that show the same thing. A head that turns far, or a hand that opens, still needs an artist's breakdown between the keys.
-- No node view, no 3D models or 3D camera, no particles beyond weather and splashes, no Photoshop brushes, no master controllers for whole rigs.
+- No node view, no 3D models or 3D camera, no particles beyond weather and splashes, no Photoshop brushes, no sliders that drive a whole rig.
 - Pens were tested with a mouse and in code, not with a tablet on a desk.
 - One person changes a film at a time.
 

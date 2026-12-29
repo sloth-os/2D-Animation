@@ -70,7 +70,7 @@ Nothing pretends to be generated. When mm-gateway is out of reach, the app says 
 3. Go on a few frames, press **N** and draw the next pose. **Make between** draws what lies between the two as lines you can change. **Paint like this one** colours them all.
 4. Open the **Sheet** to time drawings: on ones or twos, held, repeated, there and back. Type a drawing's number to show it again. Sheets go out and come back as XDTS, and print on paper.
 5. Drew on paper? **Bring in scans** turns the pages into lines, without the paper.
-6. **Goes with** hangs a hand on an arm, **Is cut by** shows a layer only inside another, and effects add glow, shadow sides, lit edges, outlines and more. **Bend** gives a drawing a spine.
+6. **Goes with** hangs a hand on an arm, **Is cut by** shows a layer only inside another, and effects add glow, shadow sides, lit edges, outlines and more. **Bend** gives a drawing a spine. **Keep this pose** remembers how a figure stands, for every figure built alike.
 
 How it works, how it compares with the leading tools, and what it cannot do yet: [docs/CORE.md](docs/CORE.md).
 
@@ -344,7 +344,7 @@ For a client that starts its own servers, on a film file and with no browser:
 
 Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
 
-There are 106 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
+There are 107 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
 
 Render a film file to video without a browser (needs `ffmpeg`):
 
@@ -409,7 +409,7 @@ The studio is open: free for anything, paid client work too, under the [GNU AGPL
 
 ## What has been tested
 
-- 365 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 367 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - A shared studio in Chrome, on each push: an administrator sets it up and invites somebody, a film goes from hand to hand, a client opens a link with a passcode, writes and approves, and the record knows all of it.

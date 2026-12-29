@@ -75,6 +75,9 @@ export interface Cel {
   pairs?: [number, number][];
 }
 /** A pot of paint: change it, and everything painted from it changes. */
+/** A part of a kept pose. Where the figure itself stands is not kept. */
+export interface RigPart { layer: string; root?: true; x: number; y: number; rotation: number; scaleX: number; scaleY: number; bend?: number[]; drawing?: string }
+export interface RigPose { id: string; name: string; parts: RigPart[] }
 export interface Pot { id: string; name: string; color: string }
 
 export const SHAPES = ['rect', 'ellipse', 'line', 'arrow', 'polygon', 'star', 'heart', 'bubble'] as const;
@@ -435,6 +438,8 @@ export interface Project {
   theme?: Theme;
   /** The palette the drawings are painted from. */
   pots?: Pot[];
+  /** Poses of rigs, for every figure whose layers have the same names. */
+  stances?: RigPose[];
 }
 export interface Theme { name: string; bg: string; surface: string; text: string; muted: string; accent: string; accent2: string; font: string; palette: string[] }
 
