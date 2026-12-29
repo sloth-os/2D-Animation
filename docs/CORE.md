@@ -19,6 +19,7 @@ Before this work the studio could draw frame by frame, but a drawn line could no
 | In-betweens | The studio finds out which line became which, also when they were drawn in another order or in other pieces, and draws what lies between as real lines, with their paint. Limbs swing instead of shrinking. You can say which line is which |
 | Paint for all | Every area of the other drawings gets the colour that the same area has on the one you painted |
 | Timing | A sheet with a column for every layer and the words beside the frames. On ones, twos, threes; hold, insert, take out, repeat, there and back, turn round. Type a number to show a drawing again. XDTS out and in, a table, and a page to print |
+| Guides | A mirror line down the middle, or a point that every line runs to |
 | Seeing through | As many drawings before and after as you like, and a light table for any others |
 | The board | Zoom, turn and mirror the paper, with keys, a wheel or two fingers |
 | Rigs | Layers hang on each other around a point you set, and a hand pulls its arm along. Groups move, fade and take effects as one. A layer can be cut by another. A drawing bends along a spine |

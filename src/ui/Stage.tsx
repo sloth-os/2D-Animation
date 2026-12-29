@@ -110,13 +110,15 @@ export function Stage() {
     });
   };
   const brush = (e: PointerEvent, tool: BrushTool) => {
-    const target = drawingLayer(), scene = studio.scene, m = layerMatrix(studio.project, scene, target, ui.frame, whole), inv = invert(m), pen = e.pointerType === 'pen', near = scale * (Math.hypot(m[0], m[1]) || 1);
+    const target = drawingLayer(), scene = studio.scene, m = layerMatrix(studio.project, scene, target, ui.frame, whole), m2 = m, inv = invert(m), pen = e.pointerType === 'pen', near = scale * (Math.hypot(m[0], m[1]) || 1);
     if (ui.frame < target.start || !isShown(target, ui.frame)) { s.note('This layer is not on show at this frame.'); return; }
     const grain = tool !== 'eraser' && tool !== 'fill' && ui.grain ? { grain: ui.grain } : {}, stroke: Stroke = { tool, color: ui.color, size: ui.size, points: [], ...grain }, all = stroke.points, rope = tool === 'fill' ? 0 : ((ui.steady ** 1.5) * 1.1) / near; let tip: [number, number, number] | null = null, hand: [number, number, number] | null = null;
     const put = (x: number, y: number, q: number) => { const n = all.length; if (n && Math.hypot(x - all[n - 3], y - all[n - 2]) < 0.6 / Math.min(1, near)) { all[n - 1] = Math.max(all[n - 1], q); return; } all.push(x, y, q); };
+    // With a point that lines run to, the pen can only go towards it or away from it.
+    const goal = ui.guide === 'point' && tool !== 'eraser' && tool !== 'fill' ? ui.vanish ?? [p.width / 2, p.height / 2] : null, f0 = at(e), long = goal ? Math.hypot(goal[0] - f0[0], goal[1] - f0[1]) : 0, led = (q: [number, number]): [number, number] => { if (!goal || long < 1) return q; const ux = (goal[0] - f0[0]) / long, uy = (goal[1] - f0[1]) / long, k = (q[0] - f0[0]) * ux + (q[1] - f0[1]) * uy; return [f0[0] + ux * k, f0[1] + uy * k]; };
     const add = (m: PointerEvent) => {
       const events = m.getCoalescedEvents?.() ?? []; for (const c of events.length ? events : [m]) {
-        const [x, y] = apply(inv, ...at(c)), q = pen ? 0.12 + 0.88 * c.pressure ** 0.8 : 1; hand = [x, y, q]; if (m.shiftKey && all.length) { all.splice(3); all.push(x, y, q); tip = [x, y, q]; continue; }
+        const [x, y] = apply(inv, ...led(at(c))), q = pen ? 0.12 + 0.88 * c.pressure ** 0.8 : 1; hand = [x, y, q]; if (m.shiftKey && all.length) { all.splice(3); all.push(x, y, q); tip = [x, y, q]; continue; }
         // The pen hangs on a short rope behind the hand, so that small shakes do not reach it.
         if (!tip) { tip = [x, y, q]; put(x, y, q); continue; } const d = Math.hypot(x - tip[0], y - tip[1]); if (d <= rope) continue; const k = (d - rope) / d; tip = [tip[0] + (x - tip[0]) * k, tip[1] + (y - tip[1]) * k, tip[2] + (q - tip[2]) * (rope ? 0.4 : 1)]; put(...tip);
       }
@@ -128,7 +130,7 @@ export function Stage() {
     const stop = (m: PointerEvent) => {
       if (m.pointerId !== e.pointerId) return; const straight = all.length === 6 && m.shiftKey; end(); if (m.type !== 'pointerup' || !all.length) return;
       // At the end the pen catches up with the hand.
-      if (rope && hand && !straight) put(...hand); if (tool === 'fill' && all.length < 9) return; let points = straight ? all : smooth(all, (1.5 + ui.steady * 1.6) / near); if (tool !== 'fill' && tool !== 'eraser' && ui.thin) points = taper(points, ui.thin * 0.5, ui.thin * 0.5); addStroke(target.id, { ...stroke, points: simplify(points, 0.32 / Math.max(0.3, near)) });
+      if (rope && hand && !straight) put(...hand); if (tool === 'fill' && all.length < 9) return; let points = straight ? all : smooth(all, (1.5 + ui.steady * 1.6) / near); if (tool !== 'fill' && tool !== 'eraser' && ui.thin) points = taper(points, ui.thin * 0.5, ui.thin * 0.5); const made = { ...stroke, points: simplify(points, 0.32 / Math.max(0.3, near)) }; if (ui.guide !== 'mirror') { addStroke(target.id, made); return; } const other: number[] = []; for (let i = 0; i < made.points.length; i += 3) { const [fx, fy] = apply(m2, made.points[i], made.points[i + 1]); other.push(...apply(inv, p.width - fx, fy), made.points[i + 2]); } studio.store.begin('Draw both sides'); try { addStroke(target.id, made); addStroke(target.id, { ...made, points: other }); } finally { studio.store.end(); }
     };
     abort.current = end; c.addEventListener('pointermove', move); c.addEventListener('pointerup', stop); c.addEventListener('pointercancel', stop);
   };
@@ -167,6 +169,8 @@ export function Stage() {
         <rect class="lens" x={-p.width / 2 / lens.zoom} y={-p.height / 2 / lens.zoom} width={p.width / lens.zoom} height={p.height / lens.zoom} stroke-width={3 / scale} onPointerDown={moveCamera} />
         <circle class="handle" cx={p.width / 2 / lens.zoom} cy={p.height / 2 / lens.zoom} r={8 / scale} stroke-width={2 / scale} onPointerDown={zoomCamera} />
       </g>}
+      {!ui.playing && isBrush(ui.tool) && ui.guide === 'mirror' && <line class="guide" x1={p.width / 2} y1={0} x2={p.width / 2} y2={p.height} stroke-width={1.2 / scale} stroke-dasharray={`${7 / scale} ${6 / scale}`} />}
+      {!ui.playing && isBrush(ui.tool) && ui.guide === 'point' && (() => { const [vx, vy] = ui.vanish ?? [p.width / 2, p.height / 2]; return <g>{Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return <line key={i} class="guide" x1={vx + Math.cos(a) * (18 / scale)} y1={vy + Math.sin(a) * (18 / scale)} x2={vx + Math.cos(a) * p.width * 1.5} y2={vy + Math.sin(a) * p.width * 1.5} stroke-width={0.8 / scale} />; })}<circle class="handle stop" cx={vx} cy={vy} r={7 / scale} onPointerDown={(e) => { e.stopPropagation(); pull(e, (dx, dy) => studio.set({ vanish: [Math.round(vx + dx), Math.round(vy + dy)] })); }}><title>Lines run to this point. Drag it, also outside the picture</title></circle></g>; })()}
       {others.map(({ id, c }) => <g key={id} class="sel other" stroke-width={1.4 / scale}><polygon points={c.map((q) => q.join(',')).join(' ')} /></g>)}
       {!ui.playing && ui.tool === 'select' && <PathHandles scale={scale} at={at} whole={whole} />}
       {corners && top && above && anchor && <g class={layer?.locked ? 'sel locked' : 'sel'} stroke-width={1.6 / scale}>

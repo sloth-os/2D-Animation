@@ -47,7 +47,7 @@ export function Sheet() {
   const i = p.scenes.indexOf(scene), input = useRef<HTMLInputElement>(null), save = (text: string, type: string, end: string) => download(new Blob([text], { type }), fileName(`${p.name} ${i + 1} ${scene.name}`, end));
   const bring = (text: string) => { const sheet = readXdts(text)[0]; let r!: ReturnType<typeof timedAs>; s.store.update('Bring in a timing sheet', (d) => { r = timedAs(d, scene.id, sheet); }); s.note(`${r.timed.length + r.fresh.length} columns are timed.${r.toDraw ? ` ${r.toDraw} drawings are still to be drawn.` : ''}${r.unused.length ? ` Not on the sheet: ${r.unused.slice(0, 4).join(', ')}.` : ''}`); };
   const tight = range ? range[1] - range[0] : 0;
-  return <aside class="sheet" aria-label="Timing sheet">
+  return <aside class="timing" aria-label="Timing sheet" style={{ '--cols': layers.length + (lines.length ? 1 : 0) } as never}>
     <div class="sheet-tools" role="toolbar" aria-label="Timing">
       <span class="seg" role="group" aria-label="Every drawing stays for">{[1, 2, 3, 4].map((k) => <button type="button" key={k} disabled={!busy} title={`Every drawing in the stretch stays for ${k} ${k === 1 ? 'frame' : 'frames'}`} onClick={() => act(`On ${k}s`, (c, a, b, end) => paced(c, sel ? a : 0, sel ? b : end, k, end))}>{k}s</button>)}</span>
       <Button icon="minus" tip="One frame shorter, and what follows moves up" disabled={!busy} onClick={() => act('Shorter', (c, a, _b, end) => held(c, a, -1, end), true)} /><Button icon="plus" tip="One frame longer, and what follows moves down" disabled={!busy} onClick={() => act('Longer', (c, a, _b, end) => held(c, a, 1, end), true)} />
