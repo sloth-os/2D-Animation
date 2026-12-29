@@ -95,6 +95,8 @@ export function areasOf(strokes: Stroke[], gap: number, least = 20): { areas: Ar
   return { areas, at: (x, y) => { const c = cell(g, x, y); return c < 0 || of[c] < 0 ? -1 : id[of[c]]; } };
 }
 /** Paint goes under the lines, and over the paint that is there. */
+/** Black spots of a scan, such as a nose or a boot. They lie above the lines, so paint goes under them. */
+export const spotsOf = (strokes: Stroke[]): Stroke[] => { const line = strokes.findIndex(isLine); return line < 0 ? [] : strokes.filter((s, i) => i > line && s.tool === 'fill' && !s.seed); };
 export function under(strokes: Stroke[], paint: Stroke): Stroke[] { let i = 0; strokes.forEach((s, k) => { if (s.tool === 'fill') i = k + 1; }); const line = strokes.findIndex(isLine); if (line >= 0 && line < i) i = line; return [...strokes.slice(0, i), paint, ...strokes.slice(i)]; }
 /** After the lines have changed, what was poured is poured again from the same place. What no longer holds paint keeps the shape it had. */
 export function poured(strokes: Stroke[]): Stroke[] {

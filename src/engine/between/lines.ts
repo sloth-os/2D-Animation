@@ -1,5 +1,5 @@
 import { clamp, lerp } from '../anim.ts';
-import { areasOf, pour, under } from '../pour.ts';
+import { spotsOf, areasOf, pour, under } from '../pour.ts';
 import { within } from '../lines.ts';
 import { even, isLine, lineOf, ringsOf, simplify, strokesBounds, widthOf } from '../strokes.ts';
 import type { Stroke } from '../types.ts';
@@ -223,8 +223,8 @@ export function tween(A: Stroke[], B: Stroke[], t: number, told?: [number, numbe
   const a = A.filter((s) => s.tool === 'fill'), b = B.filter((s) => s.tool === 'fill'); if (!a.length && !b.length) return drawn;
   const there = thin(now), gap = Math.max(10, ...[...a, ...b].map((s) => s.gap ?? 0)), poured = a.some((s) => s.seed) || b.some((s) => s.seed), loose = (t <= 0.5 && a.length) || !b.length ? a : b, f = loose === a ? (fa ??= field(thin(prep.ways.map((w) => w.a)), there)) : (fb ??= field(thin(prep.ways.map((w) => w.b)), there));
   // What was painted by hand, around no line, goes along with the lines near it.
-  let done = drawn; for (const s of loose) if (!s.seed) { const points = s.points.slice(); for (let i = 0; i < points.length; i += 3) [points[i], points[i + 1]] = f(points[i], points[i + 1]).map((v) => Math.round(v * 10) / 10); done = under(done, { ...s, points }); }
-  return poured ? colored(done, gap, [{ fills: a.filter((s) => s.seed), f: a.length ? (fa ??= flow('a')) : f, weight: 1 - t }, { fills: b.filter((s) => s.seed), f: b.length ? (fb ??= flow('b')) : f, weight: t }]).strokes : done;
+  const top = new Set(spotsOf(loose === a ? A : B)), spots: Stroke[] = []; let done = drawn; for (const s of loose) if (!s.seed) { const points = s.points.slice(); for (let i = 0; i < points.length; i += 3) [points[i], points[i + 1]] = f(points[i], points[i + 1]).map((v) => Math.round(v * 10) / 10); if (top.has(s)) spots.push({ ...s, points }); else done = under(done, { ...s, points }); }
+  return [...(poured ? colored(done, gap, [{ fills: a.filter((s) => s.seed), f: a.length ? (fa ??= flow('a')) : f, weight: 1 - t }, { fills: b.filter((s) => s.seed), f: b.length ? (fb ??= flow('b')) : f, weight: t }]).strokes : done), ...spots];
 }
 const whole = (s: Stroke) => { let a = 0; ringsOf(s).forEach((r) => { let q = 0; for (let i = 0, j = r.length - 3; i < r.length; j = i, i += 3) q += r[j] * r[i + 1] - r[i] * r[j + 1]; a += q / 2; }); return a; };
 
@@ -246,6 +246,6 @@ function colored(strokes: Stroke[], gap: number, from: { fills: Stroke[]; f: Flo
 }
 /** Paints a drawing as another one is painted: every closed area gets the colour of the area it came from. */
 export function carried(A: Stroke[], B: Stroke[], gap: number, told?: [number, number][]): { strokes: Stroke[]; painted: number; left: number } {
-  const fills = A.filter((s) => s.tool === 'fill'), lines = B.filter((s) => s.tool !== 'fill'); if (!fills.length) return { strokes: B, painted: 0, left: 0 }; const pairs = match(A, B, told), prep = pairs.length ? prepare(pairs, 100) : null;
+  const mine = new Set(spotsOf(A)), fills = A.filter((s) => s.tool === 'fill' && !mine.has(s)), lines = [...B.filter((s) => s.tool !== 'fill'), ...spotsOf(B)]; if (!fills.length) return { strokes: B, painted: 0, left: 0 }; const pairs = match(A, B, told), prep = pairs.length ? prepare(pairs, 100) : null;
   return colored(lines, gap, [{ fills, f: prep ? field(thin(prep.ways.map((w) => w.a)), thin(prep.ways.map((w) => w.b))) : (x, y) => [x, y], weight: 1 }]);
 }

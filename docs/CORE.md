@@ -2,6 +2,10 @@
 
 What studios pay the leading 2D tools for is not one feature. It is that a drawing can be made, corrected, painted, timed and moved without starting over. This page says what the studio does there, how it works, how it was tested, and what the others still do better.
 
+![A pencil drawing of a fox, the lines taken from it, the painted drawing, three drawings between made by the studio, and the last drawing with the paint that followed](pencil-to-film.webp)
+
+*A test page made to look like pencil on uneven paper, then what the studio's own functions made of it: its lines, the paint poured by a click in each area, three drawings between, and the second key drawing with its colours carried over. No picture model was used. The arm and the tail cross here, and between them the lines tangle a little on the way: such places still want an artist's eye.*
+
 ## What the market asks
 
 Toon Boom Harmony is the tool most large 2D studios work in. Its Premium edition is listed at $143 a month or $1,161 a year for each seat, Advanced at $79 or $606, Essentials at $31 or $259 (Toon Boom's shop, December 2026). TVPaint is the paperless standard for hand-drawn films. Moho is known for bone rigs. In reviews, people praise Harmony's depth and name its price first among the complaints. The hours go into three steps that nobody sees on screen: cleaning up lines, drawing in-betweens, and painting.
@@ -13,7 +17,7 @@ Before this work the studio could draw frame by frame, but a drawn line could no
 | Step | In the studio |
 |---|---|
 | Rough and clean lines | Pens with a steadier, thin ends, five brushes that leave their grain, straight lines with Shift. Every line stays a line: pull it, thicken it in one place, draw over a part of it, cut it at a crossing, join, smooth, recolour |
-| Drawings on paper | Scans and photos become lines. Uneven light, yellowed paper and dust go away, coloured pencil keeps its colour, and lines that cross stay whole |
+| Drawings on paper | Scans and photos become lines. Uneven light, yellowed paper and dust go away, small eyes and noses stay, coloured pencil keeps its colour, and lines that cross stay whole |
 | Paint | A bucket that closes gaps up to a size you choose and tells areas apart where a gap is narrow. Paint runs under the line and follows it when the line changes. *All that is bare* fills every closed area at once |
 | Palettes | Pots for the whole film. A changed pot changes every drawing, and each scene may have a light of its own, such as night |
 | In-betweens | The studio finds out which line became which, also when they were drawn in another order or in other pieces, and draws what lies between as real lines, with their paint. Limbs swing instead of shrinking. You can say which line is which |
@@ -61,7 +65,7 @@ Every one of these can be used by an AI agent too, with the same functions behin
 
 ## What was tested
 
-- 33 automated tests for this core alone, among all the others. One of them makes thousands of random edits on the timing sheet and checks after each that no drawing was lost, changed or put in a wrong place.
+- 34 automated tests for this core alone, among all the others. One of them makes thousands of random edits on the timing sheet and checks after each that no drawing was lost, changed or put in a wrong place.
 - `scripts/drawing-check.ts` draws a scene in Chrome before every publish: a ring with a gap, a pot, the bucket, a second ring, the drawings between, paint for all, a pot that changes, a drawing shown again, an XDTS file, a pulled line, a turned board, a group and an effect. The picture itself says whether each worked.
 - The same script plays a scene with 360 long lines a frame, redrawn on twos, and counts the pictures: 24 a second, from the first round on, in Chrome on GitHub's machine without a graphics card.
 
