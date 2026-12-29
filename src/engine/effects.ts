@@ -4,7 +4,7 @@ import type { Make, Mixer } from './strokes.ts';
 import type { Ctx, Effect, EffectKind } from './types.ts';
 
 /** What can be done to the finished picture of a layer. Everything is worked out with plain drawing and plain numbers, so it looks the same in every browser and on a server. */
-export const EFFECT_NAMES: Record<EffectKind, string> = { blur: 'Blur', glow: 'Glow', shade: 'Shadow side', rim: 'Lit edge', outline: 'Outline', tint: 'Tint', color: 'Colours', wave: 'Wave' };
+export const EFFECT_NAMES: Record<EffectKind, string> = { blur: 'Blur', glow: 'Glow', shade: 'Shadow side', rim: 'Lit edge', outline: 'Outline', tint: 'Tint', color: 'Colours', wave: 'Ripple' };
 export interface Sheet { canvas: CanvasImageSource; ctx: Ctx }
 interface At { w: number; h: number; /** Output pixels for a pixel of the film. */ k: number; frame: number; fps: number; make: Make; mix: Mixer }
 
