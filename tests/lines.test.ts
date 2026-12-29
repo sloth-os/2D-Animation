@@ -14,6 +14,7 @@ import { sanitize } from '../src/engine/sanitize.ts';
 import { drawStroke, simplify, smooth, strokesBounds, strokesOf, taper } from '../src/engine/strokes.ts';
 import type { Cel, Layer, Project, Stroke } from '../src/engine/types.ts';
 import { paint as colorOf, mixer } from '../src/engine/motion/theme.ts';
+import { readXdts, sheetPage, sheetTable, timedAs, toXdts } from '../src/export/times.ts';
 import { context, host } from './help.ts';
 
 const ink = (points: number[], size = 4, color = '#000000'): Stroke => ({ tool: 'ink', color, size, points });
@@ -87,6 +88,16 @@ describe('the timing sheet', () => {
   });
   it('gives the lines on when the first showing is deleted', () => { const c = cycled(three, 0, 6, 2, 6), left = without(c, ['b']), next = left.find((q) => q.frame === 8)!; expect(next.like).toBeUndefined(); expect(next.strokes).toBe(three[1].strokes); expect(left.find((q) => q.frame === 14)!.like).toBe(next.id); });
   it('cuts, empties and puts down stretches', () => { expect(frames(cut(three, 2, 4, 6))).toEqual([['a', 0], ['c', 2]]); const gap = cleared(three, 1, 3, 6), on = shows(gap, 6); expect(on.find((q) => q.from === 1)!.cel.strokes).toEqual([]); expect(gap.find((q) => q.frame === 3)!.id).toBe('b'); const put = laid(three, 6, taken(three, 0, 2, 6), 6); expect(put.at(-1)).toMatchObject({ frame: 6, like: 'a' }); const copy = laid(three, 6, taken(three, 0, 2, 6), 6, { copy: true }); expect(copy.at(-1)!.like).toBeUndefined(); });
+});
+
+describe('timing sheets that travel', () => {
+  const p = produce(film(newLayer('A', { type: 'drawing', cels: [cel('a', 0, undefined, { role: 'key' }), cel('b', 3), cel('c', 6, [], { like: 'a' }), cel('e', 9, [])] }, 0, 0), newLayer('=B', { type: 'drawing', cels: [cel('x', 0, undefined, { name: 'B1' })] }, 0, 0, { start: 2, end: 10 })), (d) => { d.scenes[0].duration = 12; }) as Project;
+  it('are written as other programs read them', () => { const t = toXdts(p, 0); expect(t.split('\n')).toHaveLength(2); expect(t.startsWith('exchangeDigitalTimeSheet Save Data\n{')).toBe(true); const o = JSON.parse(t.split('\n')[1]), f = o.timeTables[0].fields[0]; expect(o.version).toBe(5); expect(o.timeTables[0]).toMatchObject({ duration: 12, timeTableHeaders: [{ fieldId: 0, names: ['A', '=B'] }] }); expect(f.fieldId).toBe(0); expect(f.tracks[0].frames.map((q: any) => [q.frame, q.data[0].id, q.data[0].values[0]])).toEqual([[0, 0, '1'], [3, 0, '2'], [6, 0, '1'], [9, 0, 'SYMBOL_NULL_CELL']]); expect(f.tracks[1].frames.map((q: any) => [q.frame, q.data[0].values[0]])).toEqual([[0, 'SYMBOL_NULL_CELL'], [2, 'B1'], [10, 'SYMBOL_NULL_CELL']]); });
+  it('come back as they went, and leave places for drawings that are missing', () => {
+    let r: any; const same = produce(p, (d) => { r = timedAs(d, d.scenes[0].id, readXdts(toXdts(p, 0))[0]); }) as Project; expect(r).toMatchObject({ timed: ['A', '=B'], fresh: [], toDraw: 0, unused: [] }); expect(toXdts(same, 0)).toBe(toXdts(p, 0)); expect(strokesOf((same.scenes[0].layers[0].content as any).cels, (same.scenes[0].layers[0].content as any).cels[2])).toHaveLength(1);
+    const other = 'exchangeDigitalTimeSheet Save Data\n' + JSON.stringify({ version: 10, header: {}, timeTables: [{ name: 'x', duration: 20, timeTableHeaders: [{ fieldId: 0, names: ['A', 'New'] }], fields: [{ fieldId: 0, tracks: [{ trackNo: 0, frames: [{ frame: 0, data: [{ id: 0, values: ['2'] }] }, { frame: 4, data: [{ id: 0, values: ['SYMBOL_HYPHEN'] }] }] }, { trackNo: 1, frames: [{ frame: 1, data: [{ id: 0, values: ['7'] }] }] }] }] }] }), q = produce(p, (d) => { r = timedAs(d, d.scenes[0].id, readXdts(other)[0]); }) as Project; expect(r).toEqual({ timed: ['A'], fresh: ['New'], toDraw: 1, unused: ['A 1'] }); expect(q.scenes[0].duration).toBe(20); expect(() => readXdts('{}')).toThrow(/XDTS/); expect(() => readXdts('exchangeDigitalTimeSheet Save Data\n{')).toThrow(/damaged/);
+  });
+  it('lie on paper and in a table', () => { const t = sheetTable(p, 0).split('\r\n'); expect(t[0]).toMatch(/^.?Frame,A,'=B$/); expect(t[4]).toBe('4,2,'); expect(t).toHaveLength(14); const page = sheetPage(p, 0); expect(page).toContain('class="key"'); expect(page.match(/<section>/g)).toHaveLength(1); });
 });
 
 describe('layers that belong together', () => {

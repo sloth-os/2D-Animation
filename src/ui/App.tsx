@@ -16,7 +16,7 @@ import { ToolOptions } from './Draw.tsx';
 import { Sheet } from './Sheet.tsx';
 import { Timeline } from './Timeline.tsx';
 
-const TOOLS: [ToolName, string, string][] = [['select', 'Select and move', 'V'], ['pencil', 'Pencil', 'P'], ['ink', 'Ink', 'B'], ['marker', 'Marker', 'M'], ['eraser', 'Eraser', 'E'], ['fill', 'Fill: draw around the shape', 'F'], ['pour', 'Paint bucket: fill what lines close in', 'G'], ['line', 'Change lines that are drawn', 'L'], ['bend', 'Bend a drawing by its spine', 'S'], ['drop', 'Take a colour from the picture', 'I']];
+const TOOLS: [ToolName, string, string][] = [['select', 'Select and move', 'V'], ['pencil', 'Pencil', 'P'], ['ink', 'Ink', 'B'], ['marker', 'Marker', 'M'], ['eraser', 'Eraser', 'E'], ['fill', 'Fill: draw around the shape', 'F'], ['pour', 'Paint bucket: fill the area between lines', 'G'], ['line', 'Change lines that are drawn', 'L'], ['bend', 'Bend a drawing by its spine', 'S'], ['drop', 'Take a colour from the picture', 'I']];
 
 export async function saveFile() { try { download(await studio.pack(), fileName(studio.project.name, EXTENSION)); studio.did('pack', studio.project.name); } catch { studio.note('The film file could not be made.', 'error'); } }
 

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { cleared, cut, cycled, held, laid, named, paced, reversed, shows, widened } from '../engine/cels.ts';
 import { TRANSFORM_PROPS, type Cel, type Layer } from '../engine/types.ts';
 import { spans } from '../engine/film.ts';
+import { readXdts, sheetPage, sheetTable, timedAs, toXdts } from '../export/times.ts';
+import { fileName } from '../export/name.ts';
+import { download } from '../export/other.ts';
 import { Button, nice, useStudio } from './common.tsx';
 import { copy, editCels, inView, paste } from './edit.ts';
 
@@ -41,6 +44,8 @@ export function Sheet() {
     if (/^[0-9a-zA-Z]$/.test(k) && (typed || /[0-9]/.test(k))) { stop(); setTyped((t) => (t + k).slice(0, 6)); } else if (k === 'Enter') { stop(); enter(); } else if (k === 'Backspace' && typed) { stop(); setTyped((t) => t.slice(0, -1)); } else if (k === 'Escape') { stop(); setTyped(''); s.set({ sel: null }); }
     else if (k === 'ArrowDown' || k === 'ArrowUp') { stop(); s.seek(ui.frame + (k === 'ArrowDown' ? 1 : -1)); } else if (k === 'ArrowLeft' || k === 'ArrowRight') { stop(); const i = layers.findIndex((l) => l.id === ui.layerId), to = layers[i + (k === 'ArrowRight' ? 1 : -1)]; if (to) s.select(to.id); }
   };
+  const i = p.scenes.indexOf(scene), input = useRef<HTMLInputElement>(null), save = (text: string, type: string, end: string) => download(new Blob([text], { type }), fileName(`${p.name} ${i + 1} ${scene.name}`, end));
+  const bring = (text: string) => { const sheet = readXdts(text)[0]; let r!: ReturnType<typeof timedAs>; s.store.update('Bring in a timing sheet', (d) => { r = timedAs(d, scene.id, sheet); }); s.note(`${r.timed.length + r.fresh.length} columns are timed.${r.toDraw ? ` ${r.toDraw} drawings are still to be drawn.` : ''}${r.unused.length ? ` Not on the sheet: ${r.unused.slice(0, 4).join(', ')}.` : ''}`); };
   const tight = range ? range[1] - range[0] : 0;
   return <aside class="sheet" aria-label="Timing sheet">
     <div class="sheet-tools" role="toolbar" aria-label="Timing">
@@ -58,5 +63,7 @@ export function Sheet() {
       </div>)}</div>
     </div>
     <p class="hint">Drag over frames to choose a stretch. Type the number of a drawing and press Enter to show it there.</p>
+    <div class="sheet-files"><Button icon="export" tip="A file that Clip Studio Paint, TVPaint and OpenToonz open" onClick={() => save(toXdts(p, i), 'application/json', '.xdts')}>XDTS</Button><Button tip="A row for every frame, for a spreadsheet" onClick={() => save(sheetTable(p, i), 'text/csv', '.csv')}>Table</Button><Button tip="A page to print, six seconds to a sheet of paper" onClick={() => save(sheetPage(p, i), 'text/html', '.html')}>To print</Button><Button tip="Time the drawings of this scene as an XDTS file says" onClick={() => input.current!.click()}>Bring in</Button>
+      <input ref={input} type="file" hidden accept=".xdts" onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void f.text().then(bring).catch((x) => s.note(x instanceof Error ? x.message : String(x))); }} /></div>
   </aside>;
 }

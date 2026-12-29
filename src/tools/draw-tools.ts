@@ -8,6 +8,7 @@ import { moved } from '../engine/lines.ts';
 import { areasOf, pour, poured, under } from '../engine/pour.ts';
 import { isLine, sourceOf, strokesBounds, strokesOf, widthOf } from '../engine/strokes.ts';
 import { EASES, EFFECTS, GRAINS, type Cel, type Ease, type Effect, type EffectKind, type Layer, type Project, type Scene, type Stroke } from '../engine/types.ts';
+import { readXdts, sheetTable, timedAs, toXdts } from '../export/times.ts';
 import { AT, fail, findLayer, findScene, inLayer, inScene, json, SCENE, sec, type Tool, type ToolHost } from './film-tools.ts';
 import { S } from './schema.ts';
 
@@ -65,6 +66,14 @@ export const drawTools: Tool[] = [
       const p = store.project, { s, layer, cels, end } = drawing(p, a); if (!cels.length) fail('Nothing is drawn yet.'); const one = ['stay', 'delete', 'name'].includes(a.do), first = a.from != null ? celOf(cels, a.from) : cels[0], last = a.to != null ? celOf(cels, a.to) : one ? first : cels[cels.length - 1], all = shows(cels, end), i = all.findIndex((q) => q.cel.id === first.id), j = all.findIndex((q) => q.cel.id === last.id); if (j < i) fail('"to" comes before "from".'); const from = all[i].from, to = all[j].to; let out = cels;
       if (a.do === 'stay') for (let k = j; k >= i; k--) out = held(out, all[k].from, (a.frames ?? fail('Say how many frames.')) - (all[k].to - all[k].from), end); else if (a.do === 'on') out = paced(cels, from, to, a.frames ?? 2, end); else if (a.do === 'repeat') out = cycled(cels, from, to, a.times ?? 1, end); else if (a.do === 'there_and_back') out = cycled(cels, from, to, (a.times ?? 1) * 2 - 1, end, true); else if (a.do === 'turn_round') out = reversed(cels, from, to, end); else if (a.do === 'delete') out = without(cels, all.slice(i, j + 1).map((q) => q.cel.id)); else out = cels.map((c) => (c.id === first.id ? { ...c, ...(a.called && { name: a.called.slice(0, 40) }), ...(a.role && { role: a.role }) } : c));
       put(store, 'Time drawings', s, layer, out); const over = out[out.length - 1]; const longer = over && over.frame + layer.start >= s.duration ? { hint: `Drawings go on until ${sec(over.frame + layer.start + 1, p.fps)} s, but the scene ends at ${sec(s.duration, p.fps)} s. Make it longer with update_scene to see them all.` } : {}; return json({ drawings: shows(out, end).map((q) => [named(out).get(q.cel.id), q.from + 1, q.to - q.from]), ...longer });
+    },
+  },
+  {
+    name: 'exchange_sheet', title: 'Give and take timing sheets', description: 'The timing sheet of a scene for other programs: as XDTS, which Clip Studio Paint, TVPaint and OpenToonz open, or as a table with a row for every frame. Or time the drawings of the scene as an XDTS sheet from another program says: columns are matched to drawing layers by name, and drawings that are not there yet get an empty place.',
+    parameters: S.obj({ scene: SCENE, give: S.one(['xdts', 'table']), take: S.str('The whole text of an XDTS file') }, ['scene']),
+    run: (a, { store }) => {
+      const p = store.project, s = findScene(p, a.scene), i = p.scenes.indexOf(s); if (!a.take) return { text: a.give === 'table' ? sheetTable(p, i) : toXdts(p, i) };
+      const sheet = readXdts(a.take)[0]; let r!: ReturnType<typeof timedAs>; store.update('Bring in a timing sheet', (d) => { r = timedAs(d, s.id, sheet); }); return json({ timed: r.timed, new_layers: r.fresh, still_to_draw: r.toDraw, ...(r.unused.length && { not_on_the_sheet: r.unused, hint: 'They are kept after the end of the scene.' }) });
     },
   },
   {

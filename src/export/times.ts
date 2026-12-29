@@ -1,0 +1,57 @@
+import type { Draft } from 'immer';
+import { named, shows } from '../engine/cels.ts';
+import { newLayer, uid } from '../engine/defaults.ts';
+import { spans } from '../engine/film.ts';
+import type { Cel, Layer, Project, Scene } from '../engine/types.ts';
+
+/** Timing sheets that leave the studio and come back: XDTS, which Clip Studio, TVPaint, OpenToonz and After Effects scripts read, a table, and a page to print. */
+const HEAD = 'exchangeDigitalTimeSheet Save Data', NONE = 'SYMBOL_NULL_CELL';
+const drawn = (s: Scene) => s.layers.filter((l): l is Layer & { content: { type: 'drawing'; cels: Cel[] } } => l.content.type === 'drawing' && l.content.cels.length > 0);
+/** What a layer shows and from when: the name of a drawing, or null for nothing. */
+export function changes(l: Layer & { content: { type: 'drawing'; cels: Cel[] } }, length: number): { frame: number; name: string | null; cel?: Cel }[] {
+  const names = named(l.content.cels), end = Math.min(length, l.end ?? length), out: { frame: number; name: string | null; cel?: Cel }[] = [], put = (frame: number, name: string | null, cel?: Cel) => { const last = out.at(-1); if (last && last.name === name) return; if (last && last.frame === frame) out.pop(); out.push({ frame, name, ...(cel && { cel }) }); };
+  put(0, null); for (const q of shows(l.content.cels, end - l.start)) { const at = q.from + l.start; if (at >= end) break; const n = names.get(q.cel.id)!; put(Math.max(0, at), n === '×' ? null : n, q.cel); } if (end < length) put(end, null); return out;
+}
+/** Who says what in a scene, from which frame of it. */
+function said(p: Project, s: Scene) { const film = spans(p)[p.scenes.indexOf(s)]?.start ?? 0; return p.audio.filter((c) => c.track === 'dialogue' && (c.sceneId === s.id || (!c.sceneId && c.start < film + s.duration && c.start + c.duration > film))).map((c) => { const from = Math.max(0, c.sceneId ? c.start : c.start - film); return { from, to: Math.min(s.duration, from + c.duration), who: p.characters.find((q) => q.id === c.characterId)?.name ?? '', text: c.text || c.name }; }).sort((a, b) => a.from - b.from); }
+
+export function toXdts(p: Project, i: number): string {
+  const s = p.scenes[i], cels = drawn(s), lines = said(p, s), frames = (list: { frame: number; values: string[] }[]) => list.map((q) => ({ data: [{ id: 0, values: q.values }], frame: q.frame })), fields: unknown[] = [{ fieldId: 0, tracks: cels.map((l, trackNo) => ({ frames: frames(changes(l, s.duration).map((q) => ({ frame: q.frame, values: [q.name ?? NONE] }))), trackNo })) }], heads: unknown[] = [{ fieldId: 0, names: cels.map((l) => l.name) }];
+  if (lines.length) { const tracks: { from: number; to: number; who: string; text: string }[][] = []; for (const q of lines) { const t = tracks.find((x) => x.at(-1)!.to <= q.from); if (t) t.push(q); else tracks.push([q]); } fields.push({ fieldId: 3, tracks: tracks.map((t, trackNo) => ({ frames: frames([...(t[0].from ? [{ frame: 0, values: [NONE] }] : []), ...t.flatMap((q, k) => [{ frame: q.from, values: [q.who, q.text] }, ...(q.to < (t[k + 1]?.from ?? s.duration) ? [{ frame: q.to, values: [NONE] }] : [])])]), trackNo })) }); heads.push({ fieldId: 3, names: tracks.map((_, k) => `S${k + 1}`) }); }
+  return `${HEAD}\n${JSON.stringify({ timeTables: [{ duration: s.duration, fields, name: s.name, timeTableHeaders: heads }], version: 5, header: { cut: String(i + 1), scene: '1' } })}`;
+}
+export interface Sheet { name: string; duration: number; columns: { name: string; at: [number, string | null][] }[] }
+export function readXdts(text: string): Sheet[] {
+  const from = text.indexOf('{'); if (!/^\uFEFF?\s*exchangeDigitalTimeSheet Save Data/.test(text) || from < 0) throw new Error('This is not a timing sheet in the XDTS form.'); let o: any; try { o = JSON.parse(text.slice(from)); } catch { throw new Error('This timing sheet is damaged and cannot be read.'); }
+  const list = (v: unknown): any[] => (Array.isArray(v) ? v : []), whole = (v: unknown) => Math.max(0, Math.min(200000, Math.round(Number(v) || 0))); const out = list(o?.timeTables).slice(0, 200).map((t): Sheet => {
+    const names = list(list(t?.timeTableHeaders).find((h) => h?.fieldId === 0)?.names).map(String), columns = list(list(t?.fields).find((f) => f?.fieldId === 0)?.tracks).slice(0, 300).map((k, i) => {
+      const at: [number, string | null][] = []; for (const f of list(k?.frames).slice(0, 50000).sort((a, b) => whole(a?.frame) - whole(b?.frame))) { const v = list(list(f?.data).find((d) => d?.id === 0)?.values)[0]; if (v === undefined) continue; const word = String(v).slice(0, 40); if (word === 'SYMBOL_HYPHEN' || word === 'SYMBOL_TICK_1' || word === 'SYMBOL_TICK_2') continue; at.push([whole(f.frame), word === NONE || !word ? null : word]); }
+      return { name: (names[whole(k?.trackNo ?? i)] ?? '').slice(0, 80) || String.fromCharCode(65 + (i % 26)), at };
+    }); return { name: String(t?.name ?? '').slice(0, 80), duration: whole(t?.duration), columns };
+  }); if (!out.some((t) => t.columns.length)) throw new Error('There are no drawings on this timing sheet.'); return out;
+}
+/** Times the drawings of a scene as a sheet says. A drawing is found by its name; one that is not drawn yet gets an empty place under its name. Drawings the sheet leaves out are kept: they are named in what comes back. */
+export function timedAs(d: Draft<Project>, sceneId: string, sheet: Sheet): { timed: string[]; fresh: string[]; toDraw: number; unused: string[] } {
+  const s = d.scenes.find((x) => x.id === sceneId)!, out = { timed: [] as string[], fresh: [] as string[], toDraw: 0, unused: [] as string[] }; if (sheet.duration) s.duration = Math.max(1, sheet.duration);
+  for (const c of sheet.columns) {
+    let l = s.layers.find((x) => x.content.type === 'drawing' && x.name.trim().toLowerCase() === c.name.trim().toLowerCase()); if (!l && !c.at.some((q) => q[1])) continue; if (!l) { s.layers.push(newLayer(c.name, { type: 'drawing', cels: [] }, d.width / 2, d.height / 2) as Draft<Layer>); l = s.layers.at(-1)!; out.fresh.push(c.name); } else out.timed.push(l.name);
+    const content = l.content as Draft<{ type: 'drawing'; cels: Cel[] }>, names = named(content.cels as Cel[]), own = new Map((content.cels as Cel[]).filter((x) => !x.like).map((x) => [names.get(x.id)!, x])), first = new Map<string, string>(), next: Cel[] = []; l.start = 0; l.end = null;
+    for (const [frame, name] of c.at) { if (frame >= s.duration) break; if (name === null) { if (next.length) next.push({ id: uid('cel'), frame, strokes: [] }); continue; } const seen = first.get(name); if (seen) { next.push({ id: uid('cel'), frame, strokes: [], like: seen }); continue; } const has = own.get(name), cel: Cel = has ? { ...(JSON.parse(JSON.stringify(has)) as Cel), frame, name } : { id: uid('cel'), frame, strokes: [], name }; if (!has) out.toDraw++; first.set(name, cel.id); next.push(cel); }
+    for (const [name, cel] of own) if (!first.has(name) && cel.strokes.length) { out.unused.push(`${l.name} ${name}`); } const lost = [...own].filter(([name, cel]) => !first.has(name) && cel.strokes.length); let at = Math.max(s.duration, (next.at(-1)?.frame ?? 0) + 1); for (const [name, cel] of lost) next.push({ ...(JSON.parse(JSON.stringify(cel)) as Cel), frame: at++, name }); content.cels = next as Draft<Cel[]>;
+  }
+  return out;
+}
+
+const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v), safe = (v: string) => (/^[=+@\t\r]/.test(v) ? `'${v}` : v);
+/** A row for every frame, for a spreadsheet. */
+export function sheetTable(p: Project, i: number): string {
+  const s = p.scenes[i], cels = drawn(s), lines = said(p, s), rows = [['Frame', ...(lines.length ? ['Said'] : []), ...cels.map((l) => l.name)]], at = cels.map((l) => new Map(changes(l, s.duration).map((q) => [q.frame, q.name ?? '×'])));
+  for (let f = 0; f < s.duration; f++) rows.push([String(f + 1), ...(lines.length ? [lines.filter((q) => q.from === f).map((q) => (q.who ? `${q.who}: ${q.text}` : q.text)).join(' / ')] : []), ...at.map((m) => m.get(f) ?? '')]); return `\uFEFF${rows.map((r) => r.map((v) => cell(safe(v))).join(',')).join('\r\n')}\r\n`;
+}
+const html = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** The sheet on paper, six seconds to a page as animators know it: three on the left, three on the right. */
+export function sheetPage(p: Project, i: number): string {
+  const s = p.scenes[i], cels = drawn(s), lines = said(p, s), at = cels.map((l) => new Map(changes(l, s.duration).map((q) => [q.frame, q]))), half = p.fps * 3, pages = Math.max(1, Math.ceil(s.duration / (half * 2))), on = cels.map((l) => { const c = changes(l, s.duration); return (f: number) => [...c].reverse().find((q) => q.frame <= f)?.name != null; });
+  const side = (from: number) => { if (from >= s.duration) return '<div class="side"></div>'; const rows: string[] = []; for (let f = from; f < from + half; f++) { const out = f >= s.duration, line = lines.find((q) => f >= q.from && f < q.to), start = line && (f === line.from || f === from); rows.push(`<tr class="${(f + 1) % p.fps === 0 ? 'second' : (f + 1) % 6 === 0 ? 'six' : ''}${out ? ' out' : ''}"><th>${(f + 1) % 2 ? '·' : f + 1}</th><td class="said">${start ? `<span>${html(`${line.who ? `${line.who}: ` : ''}${line.text}`)}</span>` : line ? '│' : ''}</td>${at.map((m, k) => { const q = m.get(f); if (out) return '<td></td>'; return `<td${q?.cel?.role === 'key' ? ' class="key"' : q?.cel?.role === 'breakdown' ? ' class="breakdown"' : ''}>${q ? (q.name === null ? (f ? '×' : '') : `<b>${html(q.name)}</b>`) : on[k](f) ? '│' : ''}</td>`; }).join('')}</tr>`); } return `<div class="side"><table><thead><tr><th></th><th class="said">Said</th>${cels.map((l) => `<th>${html(l.name)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`; };
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${html(p.name)}, timing sheet ${i + 1}</title><style>@page{size:A4;margin:9mm}body{font:9px/1.2 system-ui,sans-serif;color:#111;margin:0}section{break-after:page;padding:4px}section:last-child{break-after:auto}header{display:flex;gap:18px;border:1px solid #111;padding:5px 8px;margin-bottom:6px;font-size:11px}header b{margin-left:4px}.sides{display:grid;grid-template-columns:1fr 1fr;gap:10px}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #bbb;text-align:center;height:12px;padding:0;overflow:hidden;white-space:nowrap;font-weight:400}thead th{border-color:#111;font-weight:600;height:18px}tbody th{width:22px;color:#666}th:first-child{width:22px}.said{width:26%}td.said{overflow:visible;text-align:left;padding-left:2px;position:relative}td.said span{position:absolute;top:0;left:2px;background:#fff;white-space:normal;max-width:100%;z-index:1}tr.six td,tr.six th{border-bottom-color:#555}tr.second td,tr.second th{border-bottom:2px solid #111}tr.out td{background:#eee}td.key b{border:1px solid #111;border-radius:50%;padding:0 3px}td.breakdown b{border:1px solid #111;padding:0 2px}</style><body>${Array.from({ length: pages }, (_, k) => `<section><header><span>Film<b>${html(p.name)}</b></span><span>Scene<b>${i + 1} ${html(s.name)}</b></span><span>Length<b>${Math.floor(s.duration / p.fps)} s + ${s.duration % p.fps}</b></span><span>Frames a second<b>${p.fps}</b></span><span>Page<b>${k + 1} of ${pages}</b></span></header><div class="sides">${side(k * half * 2)}${side(k * half * 2 + half)}</div></section>`).join('')}</body></html>`;
+}
