@@ -22,7 +22,7 @@ export function SignIn() {
     {step === 'in' && h.service && <><a class="btn primary" href="/house/service">Sign in with {h.service}</a>{h.password && <p class="hint">Or with a password:</p>}</>}
     {(h.password || step !== 'in') && <>{step !== 'in' && <Text label="Your name" value={name} onChange={setName} />}{step !== 'join' && <label class="field"><span>E-mail</span><input type="email" autocomplete="username" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} /></label>}
       <label class="field"><span>Password</span><input type="password" autocomplete={step === 'in' ? 'current-password' : 'new-password'} required minLength={step === 'in' ? undefined : 12} value={password} onInput={(e) => setPassword(e.currentTarget.value)} />{step !== 'in' && <small>At least 12 characters. A few words in a row are fine.</small>}</label>
-      {need && <label class="field"><span>Code from your authenticator app</span><input inputMode="numeric" autocomplete="one-time-code" autofocus value={code} onInput={(e) => setCode(e.currentTarget.value)} /></label>}<Button type="submit" kind="primary" disabled={busy}>{step === 'in' ? 'Sign in' : 'Begin'}</Button></>}
+      {need && <label class="field"><span>Code from your authenticator app</span><input type="text" inputMode="numeric" autocomplete="one-time-code" autofocus value={code} onInput={(e) => setCode(e.currentTarget.value)} /></label>}<Button type="submit" kind="primary" disabled={busy}>{step === 'in' ? 'Sign in' : 'Begin'}</Button></>}
     {why && <p class="hint bad" role="alert">{why}</p>}{h.setup && step === 'in' && <p class="hint">Nobody has an account here yet. The server printed an address when it started; open that one.</p>}
   </form></main>;
 }

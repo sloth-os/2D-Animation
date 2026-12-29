@@ -33,13 +33,32 @@ and what agencies and brands say holds them up. Then the studio was tested the w
 | AI record | Model, prompt and price of each picture kept in the film, but no report, no consent, no mark in the file |
 | Accounts, record, films on the server | None; only material went to the server, films stayed in one browser |
 
-## The order they are built in
+## What stands in its place now
 
-1. Delivery: masters, loudness, stems, captions, timecode, slate, textless, the paper beside them.
-2. The cut for editing programs.
-3. Notes, versions and approval.
-4. Sizes, languages and brand rules.
-5. The record of rights and AI use.
-6. The shot list.
-7. Layers in and out as Photoshop files.
-8. Accounts, roles, a record of who did what, and films kept on the server.
+| Asked for | Built |
+| --- | --- |
+| A master file | ProRes 422 HQ and 4444 with a see-through ground, colours marked, a timecode track, 24-bit sound, 23.976 pictures, bars, slate and pop. Made in the browser and by the server |
+| Loudness by destination | Measured and brought to what each of five destinations asks, with a limiter for true peaks |
+| Stems, cue sheet, textless | Stems that add up to the mix, music and effects, one for every voice, a cue sheet, a copy without titles |
+| Captions | SRT, WebVTT, IMSC 1.1, and SCC for line 21, with reading speed checked |
+| Edit interchange | OpenTimelineIO, Final Cut XML for Premiere and Resolve, CMX 3600, with every shot and sound in a file of its own |
+| Layers | Photoshop files in and out, brought up to date when the artist saves again; every layer as a see-through film for After Effects and Nuke |
+| Client notes, versions, approval | Notes on a spot in a frame, review copies as one file or as a link, versions compared in words and pictures, an approval that knows when the film changed |
+| Shot list | Numbers that stay, steps, people, days, what is late, and what changed after it was called done; out to a spreadsheet and back |
+| Brand rules, sizes, languages | A brand's colours, letters, words and logo, checked and mended; upright, square and other shapes from the same film; lines and titles in other languages, with their voices |
+| AI record | Every piece with its source, model, price, licence and consent; the client's rules kept before anything is made; a statement in every file (IPTC) and in the papers |
+| Accounts, record, films on the server | Three roles, a second step, single sign-on, films held by one person at a time, links with an end and a passcode, a record that shows when it was touched |
+
+## What is still missing
+
+Nobody should be told that these are there.
+
+- **A licence.** The repository has none, so in law nobody may use it yet. The owner has to choose one before anything is sold.
+- **Audits.** Large studios ask suppliers for a TPN assessment, and agencies for SOC 2. Both are done by assessors, on a company and not on a program. The accounts, the second step and the record answer some of their questions.
+- **Signed content credentials (C2PA).** The statement on AI in the files is not signed. Signing needs a certificate that belongs to the studio.
+- **Tried in other programs.** The files were read back by ffmpeg, the official OpenTimelineIO library and two Photoshop readers. Nobody has opened them in Premiere, Resolve, Avid, After Effects or Photoshop yet.
+- **A certificate for flashing.** The studio measures flashes by the usual limits. British and Japanese broadcasters ask for a certificate from a Harding test.
+- **Cinema and studio masters.** No DCP and no IMF package, no HDR, no 5.1 sound. Pictures are drawn with 8 bits a colour, also in a 10-bit ProRes.
+- **25 pictures from 24.** A film of 24 is not made into one of 25, as European television likes it. Begin the film with 25.
+- **Two people in one film at once.** One person holds a film, the others watch. Editing together, as in Figma, is not there.
+- **A render farm.** One computer makes a delivery. A long film with every layer takes hours.

@@ -1,0 +1,41 @@
+name: A studio at work
+# Part of "Check and publish", and can be started by itself on any branch: it publishes nothing.
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions: { contents: read }
+
+jobs:
+  production:
+    name: Go through a production in Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - name: Set up
+        run: |
+          npm ci & (sudo apt-get update && sudo apt-get install -yq --no-install-recommends ffmpeg) > /dev/null; wait %1; npm run build
+      - run: |
+          npm start > out-server.log 2>&1 & for i in $(seq 30); do curl -fs http://localhost:5178/ > /dev/null && break; sleep 1; done
+          node scripts/production-check.ts http://localhost:5178
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: production, path: "out/*.png", if-no-files-found: ignore }
+
+  house:
+    name: Share it between three people in Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build
+      - run: |
+          STUDIO_HOUSE="${{ runner.temp }}/house" STUDIO_DAV=off PORT=5179 npm start > out-house.log 2>&1 & for i in $(seq 30); do curl -fs http://localhost:5179/ > /dev/null && break; sleep 1; done; sleep 1
+          node scripts/house-check.ts http://localhost:5179 out-house.log
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: house, path: "out/*.png", if-no-files-found: ignore }
