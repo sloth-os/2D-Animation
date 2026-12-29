@@ -27,7 +27,7 @@ jobs:
       # Video is too big for the main branch: a film without its own material there keeps it on a branch of its own.
       - name: Fetch the material made so far
         env: { FILM: "${{ inputs.film }}" }
-        run: if git fetch -q origin "material/$FILM"; then git restore --source FETCH_HEAD -- "films/$FILM/material"; fi
+        run: if git fetch -q origin "material/$FILM"; then git restore --source FETCH_HEAD -- "films/$FILM/material" || echo "Nothing is kept there yet."; fi
       - run: sudo apt-get install -yq ffmpeg > /dev/null
       - uses: docker/login-action@v4
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
