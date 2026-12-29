@@ -7,6 +7,7 @@ import { erased, strokeAt, within } from '../engine/lines.ts';
 import { pour, poured, under } from '../engine/pour.ts';
 import { celAt, sourceOf, strokesOf, widthOf } from '../engine/strokes.ts';
 import type { AudioClip, CameraProp, Cel, Layer, Scene, Stroke, TransformProp } from '../engine/types.ts';
+import { fitted } from '../engine/trace.ts';
 import { removeScene } from '../tools/film-tools.ts';
 import { grouped, hang, leave } from '../engine/belong.ts';
 
@@ -146,4 +147,12 @@ export function setLineText(clip: AudioClip, text: string) {
     c.text = text; c.name = `${studio.project.characters.find((x) => x.id === c.characterId)?.name ?? 'Narrator'}: ${text.slice(0, 30)}`;
     if (c.source.type === 'silent') { const s = speechSeconds(text); c.duration = Math.max(1, Math.round(s * studio.project.fps)); c.mouth = mouthFromText(text, s); }
   }, 'line');
+}
+
+/** Scans of drawings on paper, one after the other, become drawings of the layer in hand, or of a new one. */
+export async function scans(files: File[], clean: number) {
+  const list = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), p = studio.project, made: Cel[] = [], every = 2, scene = studio.scene.id, into = studio.layer?.content.type === 'drawing' && !studio.layer.locked ? studio.layer.id : null, at = studio.ui.frame;
+  for (const [i, f] of list.entries()) { studio.note(`Reading ${i + 1} of ${list.length}…`); let img: ImageBitmap; try { img = await createImageBitmap(f); } catch { studio.note(`"${f.name}" is not a picture that can be read here.`, 'error'); continue; } const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d', { willReadFrequently: true })!; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); img.close(); const strokes = fitted(x.getImageData(0, 0, c.width, c.height), (p.height * c.width) / c.height, { clean }); if (strokes.length) made.push({ id: uid('cel'), frame: made.length * every, strokes, name: f.name.replace(/\.[^.]+$/, '').slice(0, 24) }); await new Promise((r) => setTimeout(r)); }
+  if (!made.length) { studio.note('No lines were found in these pictures.', 'error'); return; } let id = into; editScene('Bring in scans', (s) => { let l = s.layers.find((q) => q.id === into); if (!l) { const n = newLayer('Scans', { type: 'drawing', cels: [] }, p.width / 2, p.height / 2); s.layers.push(n as Draft<Layer>); l = s.layers.at(-1)!; id = l.id; } if (l.content.type !== 'drawing') return; const from = Math.max(0, at - l.start), end = from + made.length * every; l.content.cels = [...l.content.cels.filter((c) => c.frame < from || c.frame >= end), ...made.map((c) => ({ ...c, frame: from + c.frame }))].sort((a, b) => a.frame - b.frame) as Draft<Cel[]>; if (l.start + end > s.duration) s.duration = l.start + end; }, undefined, scene);
+  studio.select(id); studio.note(`${made.length} ${made.length === 1 ? 'drawing' : 'drawings'} read, ${made.reduce((n, c) => n + c.strokes.length, 0)} lines.`);
 }

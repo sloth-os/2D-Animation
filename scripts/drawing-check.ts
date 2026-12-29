@@ -18,7 +18,7 @@ const click = async (x: number, y: number) => { await page.mouse.click(...await 
 const color = async (x: number, y: number) => { const [px, py] = await spot(x, y); return page.locator('.stage > canvas').evaluate((c, [u, v]) => { const k = c as HTMLCanvasElement, r = k.getBoundingClientRect(), d = k.getContext('2d')!.getImageData(Math.round((u - r.left) * k.width / r.width), Math.round((v - r.top) * k.height / r.height), 1, 1).data; return [d[0], d[1], d[2]] as number[]; }, [px, py]); };
 const red = (c: number[]) => c[0] > 160 && c[1] < 110 && c[2] < 110, show = (c: number[]) => `rgb(${c.join(', ')})`;
 const ring = (cx: number, cy: number, r: number, gap = 0): [number, number][] => Array.from({ length: 41 }, (_, i) => { const a = gap + (i / 40) * (Math.PI * 2 - gap); return [cx + Math.cos(a) * r * 0.5625, cy + Math.sin(a) * r]; });
-const frame = async (n: number) => { await page.locator('.sheet .r .f', { hasText: new RegExp(`^${n}$`) }).click(); await page.waitForTimeout(120); };
+const frame = async (n: number) => { await page.locator('.sheet-body').evaluate((b, y) => { b.scrollTop = y; }, Math.max(0, n - 6) * 19); await page.waitForTimeout(80); await page.locator('.sheet .r .f', { hasText: new RegExp(`^${n}$`) }).click(); await page.waitForTimeout(120); };
 try {
   await page.goto(base); await page.getByRole('button', { name: /^Empty film/ }).click();
   say('drawing a ring that is not quite closed'); await page.keyboard.press('b'); await drag(ring(0.25, 0.5, 0.2, 0.12)); const tone = await color(0.25, 0.5);

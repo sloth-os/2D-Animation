@@ -2,11 +2,12 @@ import type { Draft } from 'immer';
 import { anim, setKey } from '../engine/anim.ts';
 import { grouped, hang, reached } from '../engine/belong.ts';
 import { betweened, cycled, held, named, paced, paintedLike, reversed, shows, without } from '../engine/cels.ts';
-import { newEffect, uid } from '../engine/defaults.ts';
+import { newEffect, newLayer, uid } from '../engine/defaults.ts';
 import { twin } from '../engine/between/lines.ts';
 import { moved } from '../engine/lines.ts';
 import { areasOf, pour, poured, under } from '../engine/pour.ts';
 import { isLine, sourceOf, strokesBounds, strokesOf, widthOf } from '../engine/strokes.ts';
+import { fitted } from '../engine/trace.ts';
 import { EASES, EFFECTS, GRAINS, type Cel, type Ease, type Effect, type EffectKind, type Layer, type Project, type Scene, type Stroke } from '../engine/types.ts';
 import { readXdts, sheetTable, timedAs, toXdts } from '../export/times.ts';
 import { AT, fail, findLayer, findScene, inLayer, inScene, json, SCENE, sec, type Tool, type ToolHost } from './film-tools.ts';
@@ -66,6 +67,16 @@ export const drawTools: Tool[] = [
       const p = store.project, { s, layer, cels, end } = drawing(p, a); if (!cels.length) fail('Nothing is drawn yet.'); const one = ['stay', 'delete', 'name'].includes(a.do), first = a.from != null ? celOf(cels, a.from) : cels[0], last = a.to != null ? celOf(cels, a.to) : one ? first : cels[cels.length - 1], all = shows(cels, end), i = all.findIndex((q) => q.cel.id === first.id), j = all.findIndex((q) => q.cel.id === last.id); if (j < i) fail('"to" comes before "from".'); const from = all[i].from, to = all[j].to; let out = cels;
       if (a.do === 'stay') for (let k = j; k >= i; k--) out = held(out, all[k].from, (a.frames ?? fail('Say how many frames.')) - (all[k].to - all[k].from), end); else if (a.do === 'on') out = paced(cels, from, to, a.frames ?? 2, end); else if (a.do === 'repeat') out = cycled(cels, from, to, a.times ?? 1, end); else if (a.do === 'there_and_back') out = cycled(cels, from, to, (a.times ?? 1) * 2 - 1, end, true); else if (a.do === 'turn_round') out = reversed(cels, from, to, end); else if (a.do === 'delete') out = without(cels, all.slice(i, j + 1).map((q) => q.cel.id)); else out = cels.map((c) => (c.id === first.id ? { ...c, ...(a.called && { name: a.called.slice(0, 40) }), ...(a.role && { role: a.role }) } : c));
       put(store, 'Time drawings', s, layer, out); const over = out[out.length - 1]; const longer = over && over.frame + layer.start >= s.duration ? { hint: `Drawings go on until ${sec(over.frame + layer.start + 1, p.fps)} s, but the scene ends at ${sec(s.duration, p.fps)} s. Make it longer with update_scene to see them all.` } : {}; return json({ drawings: shows(out, end).map((q) => [named(out).get(q.cel.id), q.from + 1, q.to - q.from]), ...longer });
+    },
+  },
+  {
+    name: 'trace_drawings', title: 'Turn pencil drawings into lines', description: 'Take scans or photos of drawings on paper, or rough drawings made as pictures, and turn them into drawn lines that can be shaped, painted and gone between. The paper goes away, coloured pencil keeps its colour, every line keeps its thickness. Several pictures become drawings after each other in one layer. No model is asked and nothing is paid.',
+    parameters: S.obj({ scene: SCENE, pictures: S.list(S.str('Material, by name or id'), 'In order', 1), over: S.str('A picture layer whose place and size the lines take. It is hidden then'), name: S.str('Name of the drawing layer'), at: AT, every: S.int('Frames each drawing stays. Default 2', 1, 200), height: S.num('How tall the pictures are in the film, in pixels. Default as tall as the film', 10, 8000), clean: S.num('0 takes faint construction lines too, 1 only the darkest. Default 0.4', 0, 1), steady: S.num('How much shake is taken out, in dots of the picture', 0, 60), color: S.color('One colour for all lines') }, ['scene', 'pictures']),
+    run: async (a, h) => {
+      const { store } = h, p = store.project, s = findScene(p, a.scene), under_ = a.over ? findLayer(s, a.over) : null, box = under_?.content.type === 'image' ? under_.content : null; if (under_ && !box) fail(`"${under_.name}" is not a picture.`); const read = h.rigging ?? fail('Pictures cannot be read here.'), every = a.every ?? 2, cels: Cel[] = [];
+      for (const [i, ref] of a.pictures.entries()) { const m = p.assets.find((x) => x.id === ref) ?? p.assets.find((x) => x.name.toLowerCase() === String(ref).toLowerCase()) ?? fail(`There is no material "${ref}".`); if (m.kind !== 'image') fail(`"${m.name}" is not a picture.`); const dots = await read.pixels(m.id), width = box ? box.width : ((a.height ?? p.height) * dots.width) / dots.height, strokes = fitted(dots, width, { clean: a.clean, steady: a.steady, color: a.color }); cels.push({ id: uid('cel'), frame: i * every, strokes }); }
+      if (!cels.some((c) => c.strokes.length)) fail('No lines were found. Try a smaller "clean", or a larger picture.'); const l = newLayer(a.name ?? (under_ ? `${under_.name} lines` : 'Traced drawings'), { type: 'drawing', cels }, p.width / 2, p.height / 2); l.start = under_ ? under_.start : Math.round((a.at ?? 0) * p.fps); if (under_) { l.transform = structuredClone(under_.transform); l.depth = under_.depth; l.end = under_.end; if (under_.pivot) l.pivot = [...under_.pivot]; if (under_.parent) l.parent = under_.parent; }
+      store.update('Turn pencil into lines', (d) => { const x = inScene(d, s.id), k = under_ ? x.layers.findIndex((q) => q.id === under_.id) : x.layers.length - 1; if (under_) x.layers[k].visible = false; x.layers.splice(k + 1, 0, l as Draft<Layer>); }); return json({ id: l.id, layer: l.name, drawings: cels.length, lines: cels.map((c) => c.strokes.length) });
     },
   },
   {

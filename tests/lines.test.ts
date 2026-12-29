@@ -15,6 +15,7 @@ import { drawStroke, simplify, smooth, strokesBounds, strokesOf, taper } from '.
 import type { Cel, Layer, Project, Stroke } from '../src/engine/types.ts';
 import { paint as colorOf, mixer } from '../src/engine/motion/theme.ts';
 import { readXdts, sheetPage, sheetTable, timedAs, toXdts } from '../src/export/times.ts';
+import { fitted, traced } from '../src/engine/trace.ts';
 import { context, host } from './help.ts';
 
 const ink = (points: number[], size = 4, color = '#000000'): Stroke => ({ tool: 'ink', color, size, points });
@@ -63,6 +64,14 @@ describe('the paint bucket', () => {
   it('follows the lines when they change', () => {
     const room = box(0, 0, 100, 80), got = pour(room, 50, 40, 6) as { points: number[]; cuts: number[] }, painted = under(room, { tool: 'fill', color: '#ff0000', size: 1, points: got.points, seed: [50, 40], gap: 6 }); expect(painted[0].tool).toBe('fill');
     const wider = painted.map((s, i) => (i === 2 ? moved(s, [1, 0, 0, 1, 60, 0]) : s)).map((s, i) => (i === 1 || i === 3 ? { ...s, points: s.points.map((v, k) => (k % 3 === 0 && v > 50 ? 50 + (v - 50) * 2.2 : v)) } : s)), now = poured(wider); expect(strokesBounds([now[0]])!.width).toBeGreaterThan(150);
+  });
+});
+
+describe('drawings on paper', () => {
+  it('become the lines they are, without the paper, its shadows and its dust', () => {
+    const W = 600, H = 400, c = createCanvas(W, H), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#f6f0dc'); g.addColorStop(1, '#a89e88'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.lineWidth = 6; x.strokeStyle = '#403c3a'; x.beginPath(); x.arc(200, 200, 90, 0, 7); x.stroke(); x.strokeStyle = '#8a8478'; x.lineWidth = 4; x.beginPath(); x.moveTo(350, 60); x.lineTo(540, 330); x.stroke(); x.strokeStyle = '#2050d0'; x.beginPath(); x.moveTo(350, 330); x.lineTo(540, 60); x.stroke(); for (let i = 0; i < 60; i++) { x.fillStyle = '#777'; x.fillRect((i * 97) % W, (i * 53) % H, 1, 1); }
+    const lines = traced(x.getImageData(0, 0, W, H)); expect(lines).toHaveLength(3); const by = (n: number) => lines.map((s) => strokesBounds([s])!).filter((b) => Math.abs(b.width - n) < 14).length; expect(by(186)).toBeGreaterThan(0); expect(lines.filter((s) => s.color !== '#222222')).toHaveLength(1); const round = lines.find((s) => { const b = strokesBounds([s])!; return b.x < -150; })!, n = round.points.length; expect(Math.hypot(round.points[n - 3] - round.points[0], round.points[n - 2] - round.points[1])).toBeLessThan(8); expect(round.size).toBeGreaterThan(4); expect(round.size).toBeLessThan(9); for (let i = 0; i < n; i += 3) expect(Math.abs(Math.hypot(round.points[i] + 100, round.points[i + 1]) - 90)).toBeLessThan(3);
+    const big = createCanvas(2400, 1600), y = big.getContext('2d'); y.drawImage(c, 0, 0, 2400, 1600); const f = fitted(y.getImageData(0, 0, 2400, 1600), 600); expect(f).toHaveLength(3); expect(strokesBounds(f)!.width).toBeCloseTo(strokesBounds(lines)!.width, -1.1);
   });
 });
 

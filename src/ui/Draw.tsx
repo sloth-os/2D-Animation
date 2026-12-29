@@ -10,7 +10,7 @@ import { isLine, simplify, smooth, sourceOf, strokesOf } from '../engine/strokes
 import { ROLES, type Cel, type CelRole, type Ease, type Layer, type Pot, type Stroke } from '../engine/types.ts';
 import type { LineWay } from '../studio.ts';
 import { Button, Check, Icon, Num, Select, studio, Text, useStudio } from './common.tsx';
-import { copy, deletePicked, editCels, editLayer, editScene, editStrokes, inView, newCel, pick, picked } from './edit.ts';
+import { copy, deletePicked, editCels, editLayer, editScene, editStrokes, inView, newCel, pick, picked, scans } from './edit.ts';
 
 const PLAIN = ['#2a2433', '#ffffff', '#e63946', '#ff8a5b', '#ffd166', '#5cab7d', '#3d7ea6', '#7b6cc4', '#8a5a3b', '#f1c8a0'];
 export const GRAIN_NAMES = { '': 'Smooth', chalk: 'Chalk', charcoal: 'Charcoal', dry: 'Dry brush', water: 'Watercolour' };
@@ -61,6 +61,10 @@ function Betweens({ layer }: { layer: Layer }) {
   </div>;
 }
 
+/** Drawings that were made on paper. */
+export function Scans() {
+  const [clean, setClean] = useState(0.4), [input, setInput] = useState<HTMLInputElement | null>(null); return <details class="scans"><summary>Drawings on paper</summary><p class="hint">Scans or photos become lines that can be shaped and painted. The paper goes away, and coloured pencil keeps its colour. Several files follow each other on twos.</p><Slide label="Faint lines" value={1 - clean} min={0} max={1} step={0.1} show={clean > 0.7 ? 'none' : clean < 0.3 ? 'all' : 'some'} onInput={(v) => setClean(1 - v)} /><Button icon="plus" onClick={() => input?.click()}>Bring in scans</Button><input ref={setInput} type="file" hidden multiple accept="image/*" onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) void scans(f, clean); }} /></details>;
+}
 /** The drawing at the playhead: how long it stays, its lines, and what can be made from it. */
 export function DrawingPanel({ layer }: { layer: Layer }) {
   const s = useStudio(), v = inView(layer); if (!v) return null; const { cels, cel, source, end } = v, names = named(cels), show = cel && shows(cels, end).find((q) => q.cel.id === cel.id), list = picked(), own = cels.filter((c) => !c.like).length, fills = v.strokes.filter((q) => q.tool === 'fill').length, one = list.length ? v.strokes[list[0]] : null, set = new Set(list), change = (label: string, fn: (q: Stroke) => Stroke, merge?: string) => editStrokes(label, (all) => all.map((q, i) => (set.has(i) ? fn(q) : q)), merge);
@@ -73,7 +77,7 @@ export function DrawingPanel({ layer }: { layer: Layer }) {
         <Select label="It is" value={cel.role ?? ''} options={[{ id: '', name: 'A drawing' }, { id: 'key', name: 'A key drawing' }, { id: 'breakdown', name: 'A breakdown' }, { id: 'between', name: 'An in-between' }] as { id: CelRole | ''; name: string }[]} onChange={(r) => editCels('Say what a drawing is', (all) => all.map((c) => { if (c.id !== cel.id) return c; const { role: _, ...rest } = c; return ROLES.includes(r as CelRole) ? { ...rest, role: r as CelRole } : rest; }))} /></>}
       <div class="row-buttons"><Button icon="plus" tip="New empty drawing here (N)" onClick={() => newCel(false)}>New</Button><Button icon="copy" tip="A copy of this drawing here (Shift+N)" onClick={() => newCel(true)}>Copy here</Button>{cel?.like && <Button tip="Change it here without changing it where it was first" onClick={() => editCels('Make it its own', (all) => freed(all, cel.id))}>Make it its own</Button>}{cel && <Button icon="trash" tip="Take this drawing away" onClick={() => editCels('Delete drawing', (all) => without(all, [cel.id]))}>Delete</Button>}</div>
       {cels.length > 1 && <div class="row-buttons"><span class="hint">All drawings on</span>{[1, 2, 3].map((n) => <Button key={n} tip={`Every drawing stays for ${n} ${n === 1 ? 'frame' : 'frames'}`} onClick={() => editCels(`On ${n}s`, (all) => paced(all, 0, end, n, end))}>{['', 'ones', 'twos', 'threes'][n]}</Button>)}</div>}
-      <Betweens layer={layer} /></section>
+      <Betweens layer={layer} /><Scans /></section>
     {source && fills > 0 && cels.length > 1 && <section><h3>Paint</h3><p class="hint">Every area of the other drawings gets the colour that the same area has here.</p><Button icon="pour" kind="primary" onClick={paintOthers}>Paint {bare.length ? `${bare.length} bare ${bare.length === 1 ? 'drawing' : 'drawings'}` : 'the others'} like this one</Button></section>}
     {one && <section><h3>{list.length === 1 ? 'Line' : `${list.length} lines`}</h3>
       {one.tool !== 'fill' && <div class="two"><Num label="Size" value={one.size} min={0.3} step={0.5} digits={1} onChange={(size) => change('Change size', (q) => (q.tool === 'fill' ? q : { ...q, size }), 'psize')} /><Select label="Pen" value={one.tool === 'pencil' || one.tool === 'marker' ? one.tool : 'ink'} options={['pencil', 'ink', 'marker'] as const} onChange={(tool) => change('Change pen', (q) => (isLine(q) ? { ...q, tool } : q))} /></div>}
