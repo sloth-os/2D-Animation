@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -37,7 +38,7 @@ describe('Photoshop files', () => {
     const d = readPsd(await h.layered(0, 5)); expect(d.nodes.map((n) => [n.name, n.visible, n.blend, Math.round(n.opacity * 10)])).toEqual([['Paper', true, 'normal', 10], ['Red', true, 'normal', 5], ['Shade', true, 'multiply', 10], ['Off', false, 'normal', 10]]);
     const all = pieces({ ...d, nodes: [{ ...d.nodes[0], name: 'All', dots: null, children: d.nodes }] }, 'groups').pieces[0].dots, film = await h.renderFrame(0, 5, 200); expect(film.data.length).toBeGreaterThan(100); const px = (x: number, y: number) => [...all.data.slice((y * 200 + x) * 4, (y * 200 + x) * 4 + 3)]; expect(px(5, 5)).toEqual([0x33, 0x66, 0x99]); const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(Math.abs(v - b[i])).toBeLessThan(3)); near(px(40, 50), [128, 51, 77]); near(px(80, 50), [64, 26, 38]); near(px(110, 50), [26, 51, 77]); h.close();
   });
-  it('delivers them when somebody asks', async () => {
+  it.skipIf(!!spawnSync('ffmpeg', ['-version']).error)('delivers them when somebody asks', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'psd-')), h = await Headless.open(join(dir, 'c.2dfilm')); h.store.update('x', (d) => { d.width = 160; d.height = 90; d.scenes = [newScene(d, { name: 'One', duration: 3 })]; d.scenes[0].layers.push(newLayer('A/b', { type: 'shape', kind: 'rect', width: 60, height: 40, radius: 0, fill: '#cc0000', stroke: '', strokeWidth: 0 } as never, 60, 50, { blend: 'screen' })); }); const { destination } = await import('../src/deliver/destinations.ts'), r = await h.deliver(join(dir, 'out'), { to: destination('social'), height: 90, with: ['psd', 'layers'] }); expect(r.files.map((f) => f.name)).toEqual(expect.arrayContaining(['layers/*.psd', 'layers'])); expect(readPsd(new Uint8Array(await readFile(join(dir, 'out/layers/010_One.psd')))).nodes).toHaveLength(2); expect((await readFile(join(dir, 'out/layers/010_One/01_A-b_screen.mov'))).length).toBeGreaterThan(1000); h.close();
   }, 30000);
 });
