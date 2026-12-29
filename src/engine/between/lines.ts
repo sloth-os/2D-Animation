@@ -12,21 +12,30 @@ import type { Stroke } from '../types.ts';
  */
 type P = Float64Array;
 /** One line, or several drawn one after another that are one line on the other drawing. */
-interface Piece { of: number[]; /** Points at even steps, and how firmly the pen was pressed at each. */ p: P; press: P; long: number; closed: boolean; wide: number }
+interface Piece { of: number[]; /** Points at even steps, and how firmly the pen was pressed at each. */ p: P; press: P; /** The same line in fine steps, as x, y and press, with its corners exactly where they are. */ fine: P; /** Which of the fine steps are corners. */ corners: number[]; long: number; closed: boolean; wide: number }
 export interface Pair { a: number[]; b: number[]; /** 0 is certainly right, 1 is a guess. */ doubt: number }
 export interface Twin { pairs: Pair[]; /** Lines that are on one drawing only. */ gone: number[]; come: number[] }
 interface Matched extends Pair { from: Piece; to: Piece; /** How much it says about its neighbours: a line that would fit in two places says little. */ word?: number }
 
-const N = 48, TAU = Math.PI * 2, wrap = (a: number) => a - TAU * Math.round(a / TAU);
+const N = 48, FINE = 4, TAU = Math.PI * 2, wrap = (a: number) => a - TAU * Math.round(a / TAU);
 function pieceOf(strokes: Stroke[], of: number[], flips: boolean[] = []): Piece {
   const line: number[] = []; let wide = 0; of.forEach((i, k) => { const s = strokes[i], w = widthOf(s), c = lineOf(s.points).c; wide = Math.max(wide, w); if (flips[k]) for (let q = c.length - 3; q >= 0; q -= 3) line.push(c[q], c[q + 1], c[q + 2] * w); else for (let q = 0; q < c.length; q += 3) line.push(c[q], c[q + 1], c[q + 2] * w); });
   const long = length(line), dense = line.length > 3 ? even(line, Math.max(1e-3, long / (N - 1))) : line, p = new Float64Array(N * 2), press = new Float64Array(N), m = dense.length / 3;
   for (let i = 0; i < N; i++) { const u = (i / (N - 1)) * (m - 1), k = Math.min(m - 2, Math.floor(u)), t = u - Math.max(0, k), A = Math.max(0, k) * 3, B = Math.min(m - 1, Math.max(0, k) + 1) * 3; p[i * 2] = lerp(dense[A], dense[B], t); p[i * 2 + 1] = lerp(dense[A + 1], dense[B + 1], t); press[i] = lerp(dense[A + 2], dense[B + 2], t); }
-  return { of, p, press, long, closed: long > 12 && Math.hypot(p[0] - p[N * 2 - 2], p[1] - p[N * 2 - 1]) < Math.max(3, long * 0.03), wide };
+  return { of, p, press, ...fineOf(line, long), long, closed: long > 12 && Math.hypot(p[0] - p[N * 2 - 2], p[1] - p[N * 2 - 1]) < Math.max(3, long * 0.03), wide };
+}
+/** The line in steps of a few dots. A corner stays the point it is, so that an ear does not go round on its way. */
+function fineOf(line: number[], long: number): { fine: P; corners: number[] } {
+  const F = Math.round(clamp(long / FINE, N, 400)), d = line.length > 3 ? even(line, Math.max(1e-3, long / (F - 1))) : line, m = d.length / 3, fine = new Float64Array(F * 3), corners: number[] = []; for (let i = 0; i < F; i++) { const u = Math.min(m - 1, Math.round((i / (F - 1)) * (m - 1))) * 3; fine[i * 3] = d[u]; fine[i * 3 + 1] = d[u + 1]; fine[i * 3 + 2] = d[u + 2]; }
+  const n = line.length / 3, far = [0]; for (let i = 1; i < n; i++) far.push(far[i - 1] + Math.hypot(line[i * 3] - line[i * 3 - 3], line[i * 3 + 1] - line[i * 3 - 2])); if (long < 24) return { fine, corners };
+  // How much a line turns within a few dots: a pen that goes round is slower than one that stops and sets off again.
+  const reach = Math.max(3, Math.min(8, long / 24)), sharp = new Float64Array(n); for (let i = 1, a = 0, b = 0; i < n - 1; i++) { while (far[i] - far[a + 1] > reach) a++; b = Math.max(b, i + 1); while (b < n - 1 && far[b] - far[i] < reach) b++; if (far[i] < reach || long - far[i] < reach) continue; sharp[i] = wrap(Math.atan2(line[b * 3 + 1] - line[i * 3 + 1], line[b * 3] - line[i * 3]) - Math.atan2(line[i * 3 + 1] - line[a * 3 + 1], line[i * 3] - line[a * 3])); }
+  for (let i = 1; i < n - 1; i++) { const v = Math.abs(sharp[i]); if (v < 0.85) continue; let top = true; for (let k = i - 1; k > 0 && far[i] - far[k] < reach * 1.5; k--) if (Math.abs(sharp[k]) >= v) top = false; for (let k = i + 1; k < n && far[k] - far[i] < reach * 1.5; k++) if (Math.abs(sharp[k]) > v) top = false; if (!top) continue; const k = clamp(Math.round((far[i] / long) * (F - 1)), 1, F - 2); if (corners[corners.length - 1] === k) continue; corners.push(k); fine[k * 3] = line[i * 3]; fine[k * 3 + 1] = line[i * 3 + 1]; }
+  return { fine, corners };
 }
 const length = (c: ArrayLike<number>) => { let l = 0; for (let i = 3; i < c.length; i += 3) l += Math.hypot(c[i] - c[i - 3], c[i + 1] - c[i - 2]); return l; };
-const back = (q: Piece): Piece => { const p = new Float64Array(N * 2), press = new Float64Array(N); for (let i = 0; i < N; i++) { p[i * 2] = q.p[(N - 1 - i) * 2]; p[i * 2 + 1] = q.p[(N - 1 - i) * 2 + 1]; press[i] = q.press[N - 1 - i]; } return { ...q, p, press }; };
-const turnedOn = (q: Piece, by: number): Piece => { const p = new Float64Array(N * 2), press = new Float64Array(N); for (let i = 0; i < N; i++) { const k = i === N - 1 ? by % (N - 1) : (i + by) % (N - 1); p[i * 2] = q.p[k * 2]; p[i * 2 + 1] = q.p[k * 2 + 1]; press[i] = q.press[k]; } return { ...q, p, press }; };
+const back = (q: Piece): Piece => { const p = new Float64Array(N * 2), press = new Float64Array(N); for (let i = 0; i < N; i++) { p[i * 2] = q.p[(N - 1 - i) * 2]; p[i * 2 + 1] = q.p[(N - 1 - i) * 2 + 1]; press[i] = q.press[N - 1 - i]; } const F = q.fine.length / 3, fine = new Float64Array(F * 3); for (let i = 0; i < F; i++) for (let k = 0; k < 3; k++) fine[i * 3 + k] = q.fine[(F - 1 - i) * 3 + k]; return { ...q, p, press, fine, corners: q.corners.map((c) => F - 1 - c).reverse() }; };
+const turnedOn = (q: Piece, by: number): Piece => { const p = new Float64Array(N * 2), press = new Float64Array(N); for (let i = 0; i < N; i++) { const k = i === N - 1 ? by % (N - 1) : (i + by) % (N - 1); p[i * 2] = q.p[k * 2]; p[i * 2 + 1] = q.p[k * 2 + 1]; press[i] = q.press[k]; } const F = q.fine.length / 3, on = Math.round(((by % (N - 1)) / (N - 1)) * (F - 1)), fine = new Float64Array(F * 3); for (let i = 0; i < F; i++) for (let k = 0; k < 3; k++) fine[i * 3 + k] = q.fine[((i + on) % (F - 1)) * 3 + k]; return { ...q, p, press, fine, corners: q.corners.map((c) => (c - on + F - 1) % (F - 1)).filter((c) => c > 0).sort((x, y) => x - y) }; };
 
 /** A turn, a growth and a shift that leads from one set of points as nearly as can be to another. */
 interface Move { c: number; s: number; x: number; y: number }
@@ -122,7 +131,7 @@ function swung(a: Piece[], b: Piece[], pairs: Matched[], told: (p: Piece) => boo
 /** Lines that run on into each other without a corner, taken as one. */
 function joinable(ps: Piece[], free: (p: Piece) => boolean): [Piece, number, number][] {
   const out: [Piece, number, number][] = [], way = (p: P, i: number, j: number) => Math.atan2(p[j * 2 + 1] - p[i * 2 + 1], p[j * 2] - p[i * 2]);
-  for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { if (!free(ps[i]) || !free(ps[j]) || ps[i].closed || ps[j].closed) continue; for (const x of [ps[i], back(ps[i])]) for (const y of [ps[j], back(ps[j])]) { const near = Math.max(5, (x.wide + y.wide) * 0.8), gap = Math.hypot(x.p[N * 2 - 2] - y.p[0], x.p[N * 2 - 1] - y.p[1]); if (gap > near || Math.abs(wrap(way(x.p, N - 7, N - 1) - way(y.p, 0, 6))) > 0.75) continue; const line: number[] = []; for (const q of [x, y]) for (let k = 0; k < N; k++) line.push(q.p[k * 2], q.p[k * 2 + 1], q.press[k]); out.push([resample(line, [...x.of, ...y.of], Math.max(x.wide, y.wide)), i, j]); } }
+  for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { if (!free(ps[i]) || !free(ps[j]) || ps[i].closed || ps[j].closed) continue; for (const x of [ps[i], back(ps[i])]) for (const y of [ps[j], back(ps[j])]) { const near = Math.max(5, (x.wide + y.wide) * 0.8), gap = Math.hypot(x.p[N * 2 - 2] - y.p[0], x.p[N * 2 - 1] - y.p[1]); if (gap > near || Math.abs(wrap(way(x.p, N - 7, N - 1) - way(y.p, 0, 6))) > 0.75) continue; const line: number[] = []; for (const q of [x, y]) line.push(...q.fine); out.push([resample(line, [...x.of, ...y.of], Math.max(x.wide, y.wide)), i, j]); } }
   return out;
 }
 /** A line that was drawn in one go on one drawing and in two on the other: the piece left over is put to the end it goes on from, when both together fit better. */
@@ -133,7 +142,7 @@ function mended(A: Stroke[], B: Stroke[], pairs: Matched[], ia: number[], ib: nu
       pairs.forEach((k, at) => { const mine = side === 'b' ? k.to : k.from, other = side === 'b' ? k.from : k.to; if (mine.closed) return;
         for (const [end, flip] of [[1, false], [1, true], [0, false], [0, true]] as [number, boolean][]) {
           const q = flip ? back(u) : u, [x, y] = end ? [mine.p[N * 2 - 2] - q.p[0], mine.p[N * 2 - 1] - q.p[1]] : [mine.p[0] - q.p[N * 2 - 2], mine.p[1] - q.p[N * 2 - 1]]; if (Math.hypot(x, y) > near) continue;
-          const joined: number[] = []; const put = (z: Piece) => { for (let n = 0; n < N; n++) joined.push(z.p[n * 2], z.p[n * 2 + 1], z.press[n]); }; if (end) { put(mine); put(q); } else { put(q); put(mine); }
+          const joined: number[] = []; const put = (z: Piece) => { joined.push(...z.fine); }; if (end) { put(mine); put(q); } else { put(q); put(mine); }
           const sheet = resample(joined, [...(end ? k[side] : [i]), ...(end ? [i] : k[side])], Math.max(mine.wide, u.wide)), pa = side === 'b' ? other : sheet, pb = side === 'b' ? sheet : other, move = around(pa, pairs.filter((_, n) => n !== at), unit, undefined, fit(pa.p, pb.p)), was = compare(k.from, k.to, move, unit).cost, now = compare(pa, pb, move, unit), gain = was - now.cost;
           if (gain > 0.03 && (!best || gain > best.gain)) best = { k: at, gain, next: { a: side === 'a' ? sheet.of : k.a, b: side === 'b' ? sheet.of : k.b, doubt: clamp(now.cost / 0.9, 0, 1), from: pa, to: now.to } };
         } }); }
@@ -141,7 +150,7 @@ function mended(A: Stroke[], B: Stroke[], pairs: Matched[], ia: number[], ib: nu
   }
   return pairs;
 }
-function resample(line: number[], of: number[], wide: number): Piece { const long = length(line), d = even(line, Math.max(1e-3, long / (N - 1))), m = d.length / 3, p = new Float64Array(N * 2), press = new Float64Array(N); for (let i = 0; i < N; i++) { const u = Math.min(m - 1, Math.round((i / (N - 1)) * (m - 1))); p[i * 2] = d[u * 3]; p[i * 2 + 1] = d[u * 3 + 1]; press[i] = d[u * 3 + 2]; } return { of, p, press, long, closed: long > 12 && Math.hypot(p[0] - p[N * 2 - 2], p[1] - p[N * 2 - 1]) < Math.max(3, long * 0.03), wide }; }
+function resample(line: number[], of: number[], wide: number): Piece { const long = length(line), d = even(line, Math.max(1e-3, long / (N - 1))), m = d.length / 3, p = new Float64Array(N * 2), press = new Float64Array(N); for (let i = 0; i < N; i++) { const u = Math.min(m - 1, Math.round((i / (N - 1)) * (m - 1))); p[i * 2] = d[u * 3]; p[i * 2 + 1] = d[u * 3 + 1]; press[i] = d[u * 3 + 2]; } return { of, p, press, ...fineOf(line, long), long, closed: long > 12 && Math.hypot(p[0] - p[N * 2 - 2], p[1] - p[N * 2 - 1]) < Math.max(3, long * 0.03), wide }; }
 
 export function twin(A: Stroke[], B: Stroke[], told?: [number, number][]): Twin {
   const pairs = match(A, B, told), a = new Set(pairs.flatMap((p) => p.a)), b = new Set(pairs.flatMap((p) => p.b));
@@ -155,8 +164,17 @@ function along(a: Piece, b: Piece): { a: P; b: P; pa: P; pb: P } {
   const steps: [number, number][] = [[1, 1], [1, 2], [2, 1], [1, 3], [3, 1]]; cost[0] = one(0, 0);
   for (let i = 1; i < N; i++) for (let j = Math.max(1, i - 16); j < Math.min(N, i + 17); j++) steps.forEach(([u, v], k) => { if (i < u || j < v) return; const c = cost[(i - u) * N + j - v] + one(i, j) * ((u + v) / 2) + (k ? 0.012 : 0); if (c < cost[i * N + j]) { cost[i * N + j] = c; from[i * N + j] = k; } });
   const path: [number, number][] = []; let i = N - 1, j = N - 1; while (i > 0 || j > 0) { path.push([i, j]); if (i <= 0 || j <= 0) break; const [u, v] = steps[from[i * N + j]]; i -= u; j -= v; } path.push([0, 0]); path.reverse();
-  const out = { a: new Float64Array(N * 2), b: new Float64Array(N * 2), pa: new Float64Array(N), pb: new Float64Array(N) }, get = (p: P, u: number, k: number, w: number) => { const q = clamp(Math.floor(u), 0, N - 2); return lerp(p[q * w + k], p[(q + 1) * w + k], u - q); };
-  for (let k = 0, q = 0; k < N; k++) { const u = (k / (N - 1)) * 2 * (N - 1); while (q < path.length - 2 && path[q + 1][0] + path[q + 1][1] < u) q++; const [i0, j0] = path[q], [i1, j1] = path[q + 1], t = clamp((u - i0 - j0) / (i1 + j1 - i0 - j0 || 1), 0, 1), x = lerp(i0, i1, t), y = lerp(j0, j1, t); out.a[k * 2] = get(a.p, x, 0, 2); out.a[k * 2 + 1] = get(a.p, x, 1, 2); out.b[k * 2] = get(b.p, y, 0, 2); out.b[k * 2 + 1] = get(b.p, y, 1, 2); out.pa[k] = get(a.press, x, 0, 1); out.pb[k] = get(b.press, y, 0, 1); }
+  // The way from a place on the one to a place on the other, both from 0 to 1. A corner goes to the corner that lies there on the other drawing.
+  const E = N - 1, map: [number, number][] = path.map(([x, y]) => [x / E, y / E]), Fa = a.fine.length / 3 - 1, Fb = b.fine.length / 3 - 1, to = (list: [number, number][], u: number) => { let k = 0; while (k < list.length - 2 && list[k + 1][0] < u) k++; const [x0, y0] = list[k], [x1, y1] = list[k + 1]; return lerp(y0, y1, clamp((u - x0) / (x1 - x0 || 1), 0, 1)); };
+  const bendAt = (q: P, k: number) => { const m = q.length / 3, i = Math.max(0, k - 2) * 3, j = Math.min(m - 1, k + 2) * 3; return wrap(Math.atan2(q[j + 1] - q[k * 3 + 1], q[j] - q[k * 3]) - Math.atan2(q[k * 3 + 1] - q[i + 1], q[k * 3] - q[i])); }, sets: { x: number; y: number; d: number }[] = [];
+  for (const x of a.corners) for (const y of b.corners) { const d = Math.abs(to(map, x / Fa) - y / Fb), p = bendAt(a.fine, x), q = bendAt(b.fine, y); if (d < Math.max(0.035, 3 / E) && p * q > 0) sets.push({ x: x / Fa, y: y / Fb, d: d + Math.abs(p - q) * 0.01 }); }
+  sets.sort((p, q) => p.d - q.d); const pins: { x: number; y: number }[] = []; for (const q of sets) if (pins.every((p) => (p.x - q.x) * (p.y - q.y) > 0)) pins.push(q); pins.sort((p, q) => p.x - q.x);
+  const M = Math.round(clamp(Math.max(a.long, b.long) / FINE, N, 220)), us = Float64Array.from({ length: M }, (_, i) => i / (M - 1)); for (const { x, y } of pins) { const k = clamp(Math.round(((x + y) / 2) * (M - 1)), 1, M - 2); us[k] = -1 - pins.findIndex((p) => p.x === x); }
+  const knots: { k: number; x: number; y: number }[] = [{ k: 0, x: 0, y: 0 }]; for (let k = 1; k < M - 1; k++) if (us[k] < 0) { const p = pins[-1 - us[k]]; knots.push({ k, x: p.x, y: p.y }); } knots.push({ k: M - 1, x: 1, y: 1 });
+  const out = { a: new Float64Array(M * 2), b: new Float64Array(M * 2), pa: new Float64Array(M), pb: new Float64Array(M) }, get = (p: P, u: number, k: number) => { const m = p.length / 3 - 1, v = clamp(u, 0, 1) * m, q = Math.min(m - 1, Math.floor(v + 1e-9)); return lerp(p[q * 3 + k], p[q * 3 + 3 + k], clamp(v - q, 0, 1)); };
+  // Between two corners both lines are gone through together, as the bends between them lie on each other.
+  for (let s = 0; s < knots.length - 1; s++) { const A = knots[s], B = knots[s + 1], y0 = to(map, A.x), y1 = to(map, B.x), both = (x: number) => { const f = (x - A.x) / (B.x - A.x || 1); return clamp(to(map, x) + lerp(A.y - y0, B.y - y1, f), Math.min(A.y, B.y), Math.max(A.y, B.y)); }, fine = 24, sum = [0], xs = [A.x]; for (let i = 1; i <= fine; i++) { const x = lerp(A.x, B.x, i / fine); xs.push(x); sum.push(sum[i - 1] + (x - xs[i - 1]) + Math.abs(both(x) - both(xs[i - 1]))); }
+    for (let k = A.k, i = 0; k <= B.k; k++) { const v = ((k - A.k) / (B.k - A.k || 1)) * sum[fine]; while (i < fine - 1 && sum[i + 1] < v) i++; const x = k === B.k ? B.x : lerp(xs[i], xs[i + 1], (v - sum[i]) / (sum[i + 1] - sum[i] || 1)), y = k === A.k ? A.y : k === B.k ? B.y : both(x); out.a[k * 2] = get(a.fine, x, 0); out.a[k * 2 + 1] = get(a.fine, x, 1); out.b[k * 2] = get(b.fine, y, 0); out.b[k * 2 + 1] = get(b.fine, y, 1); out.pa[k] = get(a.fine, x, 2); out.pb[k] = get(b.fine, y, 2); } }
   return out;
 }
 
@@ -167,56 +185,56 @@ const ways = new WeakMap<Matched[], { ways: Way[]; rests: Rest[][] }>();
 function prepare(pairs: Matched[], unit: number): { ways: Way[]; rests: Rest[][] } {
   const old = ways.get(pairs); if (old) return old;
   const list = pairs.map((k): Way => {
-    const m = along(k.from, k.to), own = fit(m.a, m.b), wide = around(k.from, pairs, unit, k, own), sa = Math.atan2(wide.s, wide.c), edges = (p: P) => { const t = new Float64Array(N), l = new Float64Array(N); for (let i = 1; i < N; i++) { const x = p[i * 2] - p[i * 2 - 2], y = p[i * 2 + 1] - p[i * 2 - 1]; l[i] = Math.hypot(x, y); t[i] = l[i] > 1e-6 ? Math.atan2(y, x) : t[i - 1]; if (i > 1) t[i] = t[i - 1] + wrap(t[i] - t[i - 1]); } return [t, l]; }, [ta, la] = edges(m.a), [tb, lb] = edges(m.b);
+    const m = along(k.from, k.to), own = fit(m.a, m.b), wide = around(k.from, pairs, unit, k, own), sa = Math.atan2(wide.s, wide.c), edges = (p: P) => { const N = p.length / 2, t = new Float64Array(N), l = new Float64Array(N); for (let i = 1; i < N; i++) { const x = p[i * 2] - p[i * 2 - 2], y = p[i * 2 + 1] - p[i * 2 - 1]; l[i] = Math.hypot(x, y); t[i] = l[i] > 1e-6 ? Math.atan2(y, x) : t[i - 1]; if (i > 1) t[i] = t[i - 1] + wrap(t[i] - t[i - 1]); } return [t, l]; }, [ta, la] = edges(m.a), [tb, lb] = edges(m.b);
     // The turn from the one to the other is the one that the drawing around it makes, not a whole turn more or less.
-    let mean = 0, sum = 0; for (let i = 1; i < N; i++) { mean += (tb[i] - ta[i]) * (la[i] + lb[i]); sum += la[i] + lb[i]; } mean /= sum || 1; const full = TAU * Math.round((mean - sa) / TAU); for (let i = 0; i < N; i++) tb[i] -= full;
+    const N = ta.length; let mean = 0, sum = 0; for (let i = 1; i < N; i++) { mean += (tb[i] - ta[i]) * (la[i] + lb[i]); sum += la[i] + lb[i]; } mean /= sum || 1; const full = TAU * Math.round((mean - sa) / TAU); for (let i = 0; i < N; i++) tb[i] -= full;
     return { k, ...m, move: wide, ta, tb, la, lb };
   });
-  const near = (w: Way) => Math.max(3.5, w.k.from.wide * 0.8, w.k.to.wide * 0.8), end = (p: P, e: 0 | 1): [number, number] => (e ? [p[N * 2 - 2], p[N * 2 - 1]] : [p[0], p[1]]);
-  const on = (p: P, x: number, y: number) => { let best = { u: 0, d: Infinity, x: 0, y: 0 }; for (let i = 0; i < N - 1; i++) { const ax = p[i * 2], ay = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dy = p[i * 2 + 3] - ay, l = dx * dx + dy * dy, t = l ? clamp(((x - ax) * dx + (y - ay) * dy) / l, 0, 1) : 0, qx = ax + dx * t, qy = ay + dy * t, d = Math.hypot(x - qx, y - qy); if (d < best.d) best = { u: i + t, d, x: qx, y: qy }; } return best; };
+  const near = (w: Way) => Math.max(3.5, w.k.from.wide * 0.8, w.k.to.wide * 0.8), end = (p: P, e: 0 | 1): [number, number] => (e ? [p[p.length - 2], p[p.length - 1]] : [p[0], p[1]]);
+  const on = (p: P, x: number, y: number) => { const N = p.length / 2; let best = { u: 0, d: Infinity, x: 0, y: 0 }; for (let i = 0; i < N - 1; i++) { const ax = p[i * 2], ay = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dy = p[i * 2 + 3] - ay, l = dx * dx + dy * dy, t = l ? clamp(((x - ax) * dx + (y - ay) * dy) / l, 0, 1) : 0, qx = ax + dx * t, qy = ay + dy * t, d = Math.hypot(x - qx, y - qy); if (d < best.d) best = { u: i + t, d, x: qx, y: qy }; } return best; };
   const rests = list.map((w, i) => ([0, 1] as const).map((e): Rest => {
     const a = end(w.a, e), b = end(w.b, e), group: Rest['group'] = [{ w: i, end: e }];
     list.forEach((v, j) => { for (const f of [0, 1] as const) { if (i === j && e === f) continue; const c = end(v.a, f), d = end(v.b, f), r = Math.max(near(w), near(v)); if (Math.hypot(a[0] - c[0], a[1] - c[1]) < r && Math.hypot(b[0] - d[0], b[1] - d[1]) < r) group.push({ w: j, end: f }); } });
     if (group.length > 1) return { group }; let best: Rest['on'], least = Infinity;
-    list.forEach((v, j) => { if (i === j) return; const c = on(v.a, ...a), d = on(v.b, ...b), r = Math.max(near(w), near(v)); if (c.d < r && d.d < r && c.d + d.d < least && c.u > 0.6 && c.u < N - 1.6) { least = c.d + d.d; best = { w: j, ua: c.u, ub: d.u, oa: [a[0] - c.x, a[1] - c.y], ob: [b[0] - d.x, b[1] - d.y] }; } });
+    list.forEach((v, j) => { if (i === j) return; const c = on(v.a, ...a), d = on(v.b, ...b), r = Math.max(near(w), near(v)); if (c.d < r && d.d < r && c.d + d.d < least && c.u > 0.6 && c.u < v.a.length / 2 - 1.6) { least = c.d + d.d; best = { w: j, ua: c.u, ub: d.u, oa: [a[0] - c.x, a[1] - c.y], ob: [b[0] - d.x, b[1] - d.y] }; } });
     return { group, on: best };
   }));
   const out = { ways: list, rests }; ways.set(pairs, out); return out;
 }
 /** All matched lines at a part of the way. */
 function lines(prep: { ways: Way[]; rests: Rest[][] }, t: number): P[] {
-  const { ways: list, rests } = prep, ends = list.map((w) => ([0, N - 1] as const).map((i): [number, number] => { const [x, y] = part(w.move, t, w.a[i * 2], w.a[i * 2 + 1]), [fx, fy] = go(w.move, w.a[i * 2], w.a[i * 2 + 1]); return [x + (w.b[i * 2] - fx) * t, y + (w.b[i * 2 + 1] - fy) * t]; })), spot = (w: number, e: 0 | 1, p: 'a' | 'b'): [number, number] => { const q = list[w][p]; return e ? [q[N * 2 - 2], q[N * 2 - 1]] : [q[0], q[1]]; };
+  const { ways: list, rests } = prep, ends = list.map((w) => [0, w.a.length / 2 - 1].map((i): [number, number] => { const [x, y] = part(w.move, t, w.a[i * 2], w.a[i * 2 + 1]), [fx, fy] = go(w.move, w.a[i * 2], w.a[i * 2 + 1]); return [x + (w.b[i * 2] - fx) * t, y + (w.b[i * 2 + 1] - fy) * t]; })), spot = (w: number, e: 0 | 1, p: 'a' | 'b'): [number, number] => { const q = list[w][p]; return e ? [q[q.length - 2], q[q.length - 1]] : [q[0], q[1]]; };
   const target = list.map((_, i) => ([0, 1] as const).map((e): [number, number] => { const { group } = rests[i][e]; if (group.length < 2) return ends[i][e]; let x = 0, y = 0, ax = 0, ay = 0, bx = 0, by = 0; for (const g of group) { const p = ends[g.w][g.end], a = spot(g.w, g.end, 'a'), b = spot(g.w, g.end, 'b'); x += p[0]; y += p[1]; ax += a[0]; ay += a[1]; bx += b[0]; by += b[1]; } const n = group.length, a = spot(i, e, 'a'), b = spot(i, e, 'b'); return [x / n + lerp(a[0] - ax / n, b[0] - bx / n, t), y / n + lerp(a[1] - ay / n, b[1] - by / n, t)]; }));
   const shape = (w: Way, from: [number, number], to: [number, number]): P => {
-    const p = new Float64Array(N * 2), far = new Float64Array(N); for (let i = 1; i < N; i++) { const l = lerp(w.la[i], w.lb[i], t), a = lerp(w.ta[i], w.tb[i], t); p[i * 2] = p[i * 2 - 2] + Math.cos(a) * l; p[i * 2 + 1] = p[i * 2 - 1] + Math.sin(a) * l; far[i] = far[i - 1] + l; }
+    const N = w.a.length / 2, p = new Float64Array(N * 2), far = new Float64Array(N); for (let i = 1; i < N; i++) { const l = lerp(w.la[i], w.lb[i], t), a = lerp(w.ta[i], w.tb[i], t); p[i * 2] = p[i * 2 - 2] + Math.cos(a) * l; p[i * 2 + 1] = p[i * 2 - 1] + Math.sin(a) * l; far[i] = far[i - 1] + l; }
     // The ends go where they have to, and what they are off is spread along the line.
     const ex = to[0] - from[0] - p[N * 2 - 2], ey = to[1] - from[1] - p[N * 2 - 1], all = far[N - 1] || 1; for (let i = 0; i < N; i++) { const k = far[i] / all; p[i * 2] += from[0] + ex * k; p[i * 2 + 1] += from[1] + ey * k; } return p;
   };
   // A ring has no ends to go by: it goes where its middle goes.
-  const ring = (w: Way): P => { const p = shape(w, [0, 0], [0, 0]); let ax = 0, ay = 0, bx = 0, by = 0, px = 0, py = 0; for (let i = 0; i < N; i++) { ax += w.a[i * 2] / N; ay += w.a[i * 2 + 1] / N; bx += w.b[i * 2] / N; by += w.b[i * 2 + 1] / N; px += p[i * 2] / N; py += p[i * 2 + 1] / N; } const [x, y] = part(w.move, t, ax, ay), [fx, fy] = go(w.move, ax, ay); for (let i = 0; i < N; i++) { p[i * 2] += x + (bx - fx) * t - px; p[i * 2 + 1] += y + (by - fy) * t - py; } return p; };
+  const ring = (w: Way): P => { const N = w.a.length / 2, p = shape(w, [0, 0], [0, 0]); let ax = 0, ay = 0, bx = 0, by = 0, px = 0, py = 0; for (let i = 0; i < N; i++) { ax += w.a[i * 2] / N; ay += w.a[i * 2 + 1] / N; bx += w.b[i * 2] / N; by += w.b[i * 2 + 1] / N; px += p[i * 2] / N; py += p[i * 2 + 1] / N; } const [x, y] = part(w.move, t, ax, ay), [fx, fy] = go(w.move, ax, ay); for (let i = 0; i < N; i++) { p[i * 2] += x + (bx - fx) * t - px; p[i * 2 + 1] += y + (by - fy) * t - py; } return p; };
   const loop = (i: number) => list[i].k.from.closed && list[i].k.to.closed && rests[i].every((r) => r.group.every((g) => g.w === i)); let out = list.map((w, i) => (loop(i) ? ring(w) : shape(w, target[i][0], target[i][1])));
   // What rests on the side of another line goes where that line went.
-  for (let pass = 0; pass < 2; pass++) if (rests.some((r) => r.some((e) => e.on))) out = out.map((p, i) => { const [a, b] = rests[i]; if ((!a.on && !b.on) || loop(i)) return p; const put = (r: Rest, was: [number, number]): [number, number] => { if (!r.on) return was; const q = out[r.on.w], u = lerp(r.on.ua, r.on.ub, t), k = Math.min(N - 2, Math.floor(u)); return [lerp(q[k * 2], q[k * 2 + 2], u - k) + lerp(r.on.oa[0], r.on.ob[0], t), lerp(q[k * 2 + 1], q[k * 2 + 3], u - k) + lerp(r.on.oa[1], r.on.ob[1], t)]; }; return shape(list[i], put(a, target[i][0]), put(b, target[i][1])); });
+  for (let pass = 0; pass < 2; pass++) if (rests.some((r) => r.some((e) => e.on))) out = out.map((p, i) => { const [a, b] = rests[i]; if ((!a.on && !b.on) || loop(i)) return p; const put = (r: Rest, was: [number, number]): [number, number] => { if (!r.on) return was; const q = out[r.on.w], N = q.length / 2, u = lerp(r.on.ua, r.on.ub, t), k = Math.min(N - 2, Math.floor(u)); return [lerp(q[k * 2], q[k * 2 + 2], u - k) + lerp(r.on.oa[0], r.on.ob[0], t), lerp(q[k * 2 + 1], q[k * 2 + 3], u - k) + lerp(r.on.oa[1], r.on.ob[1], t)]; }; return shape(list[i], put(a, target[i][0]), put(b, target[i][1])); });
   return out;
 }
 /** Where any point of a drawing goes when its lines go somewhere: the lines near it decide (after Schaefer, McPhail and Warren). */
 export function field(from: ArrayLike<number>, to: ArrayLike<number>, soft = 9): (x: number, y: number) => [number, number] {
   const n = from.length / 2, w = new Float64Array(n); return (x, y) => { if (!n) return [x, y]; for (let i = 0; i < n; i++) w[i] = 1 / ((from[i * 2] - x) ** 2 + (from[i * 2 + 1] - y) ** 2 + soft) ** 1.3; return go(fit(from, to, w), x, y); };
 }
-const thin = (ps: P[]) => { const step = Math.max(2, Math.ceil((ps.length * N) / 700)), out: number[] = []; for (const p of ps) for (let i = 0; i < N; i += step) out.push(p[i * 2], p[i * 2 + 1]); return out; };
+const thin = (ps: P[]) => { const step = Math.max(2, Math.ceil(ps.reduce((n, p) => n + p.length / 2, 0) / 700)), out: number[] = []; for (const p of ps) for (let i = 0; i < p.length / 2; i += step) out.push(p[i * 2], p[i * 2 + 1]); return out; };
 
 /** The drawing at a part of the way from one drawing to another: 0 is the first, 1 the second. */
 export function tween(A: Stroke[], B: Stroke[], t: number, told?: [number, number][]): Stroke[] {
   if (t <= 0) return A; if (t >= 1) return B; const pairs = match(A, B, told), bounds = strokesBounds([...A, ...B]), unit = bounds ? Math.max(20, Math.hypot(bounds.width, bounds.height)) : 100, prep = prepare(pairs, unit), now = lines(prep, t), out: { at: number; s: Stroke }[] = [];
   const style = (a: Stroke, b: Stroke): Pick<Stroke, 'tool' | 'color' | 'grain'> => { const q = t < 0.5 ? a : b; return { tool: q.tool, color: q.color, ...(q.grain && { grain: q.grain }) }; };
   prep.ways.forEach((w, i) => {
-    const a = A[w.k.a[0]], b = B[w.k.b[0]], look = style(a, b), base = { ...look, size: 1, points: [] as number[] }, wide = Array.from({ length: N }, (_, k) => lerp(w.pa[k], w.pb[k], t)), most = Math.max(0.01, ...wide), tool = widthOf(base), points: number[] = [];
+    const a = A[w.k.a[0]], b = B[w.k.b[0]], look = style(a, b), base = { ...look, size: 1, points: [] as number[] }, N = w.pa.length, wide = Array.from({ length: N }, (_, k) => lerp(w.pa[k], w.pb[k], t)), most = Math.max(0.01, ...wide), tool = widthOf(base), points: number[] = [];
     for (let k = 0; k < N; k++) points.push(now[i][k * 2], now[i][k * 2 + 1], wide[k] / most); out.push({ at: lerp(w.k.a[0] / A.length, w.k.b[0] / B.length, t), s: { ...base, size: Math.round((most / tool) * 100) / 100, points: simplify(points, 0.3) } });
   });
   // A line that is on one drawing only slides out of sight, or comes out, as when it goes behind something: it follows what is around it and runs out from its free end.
   const flow = (side: 'a' | 'b') => field(thin(prep.ways.map((w) => w[side])), thin(now)); let fa: ReturnType<typeof field> | null = null, fb: ReturnType<typeof field> | null = null;
   const lone = (S: Stroke[], side: 'a' | 'b', stay: number) => { const used = new Set(pairs.flatMap((p) => p[side])); S.forEach((s, i) => {
-    if (!isLine(s) || used.has(i) || stay <= 0.02) return; const f = side === 'a' ? (fa ??= flow('a')) : (fb ??= flow('b')), c = even(lineOf(s.points).c, 6), n = c.length / 3, touch = (x: number, y: number) => prep.ways.some((w) => { const p = w[side]; for (let k = 0; k < N; k++) if (Math.hypot(p[k * 2] - x, p[k * 2 + 1] - y) < Math.max(4, widthOf(s))) return true; return false; }), first = touch(c[0], c[1]), last = touch(c[n * 3 - 3], c[n * 3 - 2]);
+    if (!isLine(s) || used.has(i) || stay <= 0.02) return; const f = side === 'a' ? (fa ??= flow('a')) : (fb ??= flow('b')), c = even(lineOf(s.points).c, 6), n = c.length / 3, touch = (x: number, y: number) => prep.ways.some((w) => { const p = w[side]; for (let k = 0; k < p.length / 2; k++) if (Math.hypot(p[k * 2] - x, p[k * 2 + 1] - y) < Math.max(4, widthOf(s))) return true; return false; }), first = touch(c[0], c[1]), last = touch(c[n * 3 - 3], c[n * 3 - 2]);
     const keep = Math.max(1, Math.round(n * stay)), from = first && !last ? 0 : last && !first ? n - keep : Math.floor((n - keep) / 2), points: number[] = []; for (let k = from; k < Math.min(n, from + keep); k++) { const [x, y] = f(c[k * 3], c[k * 3 + 1]); points.push(x, y, c[k * 3 + 2]); } if (points.length >= 6) out.push({ at: i / S.length, s: { ...s, points: simplify(points, 0.3) } });
   }); };
   lone(A, 'a', 1 - t); lone(B, 'b', t); const drawn = out.sort((x, y) => x.at - y.at).map((q) => q.s);
