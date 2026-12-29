@@ -38,7 +38,7 @@ process.on('exit', () => { if (tally) writeFileSync(tally, String(d.spent)); });
 /** Somebody speaks. Answers when they are done, in seconds of the scene. */
 const speak = async (scene: string | number, key: string, at: number) => {
   const r = await d.do('add_dialogue', { scene, text: LINES[key], at });
-  const how = key[0] === 'f' ? { voice: 'lovely_girl', instructions: 'A small, shy, friendly creature says its first word.' } : { voice: 'narrator', speed: 0.94, instructions: 'A warm storyteller by the fire, unhurried, with a smile.' };
+  const how = key[0] === 'f' ? { voice: 'lovely_girl' } : { voice: 'narrator', speed: 0.94 };
   await d.voice(key, r.sound, how, LINES[key]);
   const p = d.h.store.project;
   const c = p.audio.find((q) => q.id === r.sound)!;
