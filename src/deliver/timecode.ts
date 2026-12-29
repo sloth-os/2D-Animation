@@ -1,8 +1,9 @@
 /** Pictures a second as film and television count them: 24000/1001 is what everybody calls 23.976. */
 export interface Rate { num: number; den: number }
-export const RATES = ['film', 'ntsc'] as const;
-/** `ntsc` slows the film by a thousandth: 24 becomes 23.976, 30 becomes 29.97. No picture is added or lost, and the sound slows with it. */
-export const rateOf = (fps: number, kind: (typeof RATES)[number]): Rate => (kind === 'ntsc' && fps % 6 === 0 ? { num: fps * 1000, den: 1001 } : { num: fps, den: 1 });
+export const RATES = ['film', 'ntsc', 'pal'] as const;
+/** `ntsc` slows the film by a thousandth: 24 becomes 23.976, 30 becomes 29.97. No picture is added or lost, and the sound slows with it.
+ *  `pal` plays a film of 24 at 25, as European television always has: 4 per cent shorter, and a little higher in tone. */
+export const rateOf = (fps: number, kind: (typeof RATES)[number]): Rate => (kind === 'ntsc' && fps % 6 === 0 ? { num: fps * 1000, den: 1001 } : { num: kind === 'pal' && fps === 24 ? 25 : fps, den: 1 });
 export const perSecond = (r: Rate) => r.num / r.den;
 /** The whole number that timecode counts to in a second. */
 export const base = (r: Rate) => Math.round(r.num / r.den);

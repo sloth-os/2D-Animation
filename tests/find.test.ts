@@ -20,8 +20,8 @@ let wall: string; beforeEach(async () => { file = join(await mkdtemp(join(tmpdir
 
 /** Stands in for a model, and really looks: it finds a colour in the picture that it is given, and reads the place in dots. */
 async function eye(data: string, thing: keyof typeof THINGS) {
-  const img = await loadImage(Buffer.from(data, 'base64')), c = createCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); const { data: d } = x.getImageData(0, 0, img.width, img.height), v = parseInt(THINGS[thing].color.slice(1), 16), want = [v >> 16, (v >> 8) & 255, v & 255]; let l = 1e9, r = -1, u = 1e9, b = -1;
-  for (let j = 0; j < img.height; j++) for (let i = 0; i < img.width; i++) { const k = (j * img.width + i) * 4; if (Math.abs(d[k] - want[0]) + Math.abs(d[k + 1] - want[1]) + Math.abs(d[k + 2] - want[2]) < 70) { l = Math.min(l, i); r = Math.max(r, i + 1); u = Math.min(u, j); b = Math.max(b, j + 1); } }
+  const img = await loadImage(Buffer.from(data, 'base64')), W = img.width, H = img.height, c = createCanvas(W, H), x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = Uint8ClampedArray.from(x.getImageData(0, 0, W, H).data), v = parseInt(THINGS[thing].color.slice(1), 16), want = [v >> 16, (v >> 8) & 255, v & 255]; let l = 1e9, r = -1, u = 1e9, b = -1;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = (j * W + i) * 4; if (Math.abs(d[k] - want[0]) + Math.abs(d[k + 1] - want[1]) + Math.abs(d[k + 2] - want[2]) < 70) { l = Math.min(l, i); r = Math.max(r, i + 1); u = Math.min(u, j); b = Math.max(b, j + 1); } }
   return r < 0 ? null : [l, u, r, b];
 }
 type Quirk = { things?: { names: string[]; of: keyof typeof THINGS }[]; first?: (b: number[]) => unknown; key?: string; close?: (b: number[]) => unknown };

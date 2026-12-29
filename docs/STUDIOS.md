@@ -37,7 +37,7 @@ and what agencies and brands say holds them up. Then the studio was tested the w
 
 | Asked for | Built |
 | --- | --- |
-| A master file | ProRes 422 HQ and 4444 with a see-through ground, colours marked, a timecode track, 24-bit sound, 23.976 pictures, bars, slate and pop. Made in the browser and by the server |
+| A master file | ProRes 422 HQ and 4444 with a see-through ground, colours marked, a timecode track, 24-bit sound, 23.976 pictures for America and 25 for Europe, bars, slate and pop. Made in the browser and by the server |
 | Loudness by destination | Measured and brought to what each of five destinations asks, with a limiter for true peaks |
 | Stems, cue sheet, textless | Stems that add up to the mix, music and effects, one for every voice, a cue sheet, a copy without titles |
 | Captions | SRT, WebVTT, IMSC 1.1, and SCC for line 21, with reading speed checked |
@@ -59,6 +59,5 @@ Nobody should be told that these are there.
 - **Tried in other programs.** The files were read back by ffmpeg, the official OpenTimelineIO library and two Photoshop readers. Nobody has opened them in Premiere, Resolve, Avid, After Effects or Photoshop yet.
 - **A certificate for flashing.** The studio measures flashes by the usual limits. British and Japanese broadcasters ask for a certificate from a Harding test.
 - **Cinema and studio masters.** No DCP and no IMF package, no HDR, no 5.1 sound. Pictures are drawn with 8 bits a colour, also in a 10-bit ProRes.
-- **25 pictures from 24.** A film of 24 is not made into one of 25, as European television likes it. Begin the film with 25.
 - **Two people in one film at once.** One person holds a film, the others watch. Editing together, as in Figma, is not there.
 - **A render farm.** One computer makes a delivery. A long film with every layer takes hours.

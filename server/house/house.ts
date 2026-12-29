@@ -18,7 +18,8 @@ export interface HouseSettings {
   oidc: OidcSettings | null; /** People with these e-mail endings get an account by themselves when they sign in with the studio's own service. */ join: { domains: string[]; role: Role } | null; /** No passwords, only the studio's own service. */ only: boolean;
 }
 const MOST_MATERIAL = 4 * 1024 ** 3, DID: Record<string, string> = { export: 'Made a file', deliver: 'Made a delivery', copy: 'Made a review copy', pack: 'Saved the film as a file' };
-const HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' };
+// Not `no-referrer`: with it a browser sends a form with the origin `null`, and the studio turns away what comes from nowhere. The address of a link still goes to no other site.
+const HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' };
 const words = (title: string, text: string, form = '') => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>${title}</title><style>html{color-scheme:light dark}body{font:16px/1.5 Inter,"Helvetica Neue",Arial,sans-serif;max-width:26rem;margin:15vh auto;padding:0 20px}h1{font-size:22px}input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #8886;box-sizing:border-box}input{width:100%;margin:6px 0 12px}</style><h1>${title}</h1><p>${text}</p>${form}</html>`;
 
 /** The studio as a house with people in it: accounts, films that are shared, links for clients, and a record of who did what. */

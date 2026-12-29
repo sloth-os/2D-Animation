@@ -102,7 +102,7 @@ describe('a delivery', () => {
     const dir = mkdtempSync(join(tmpdir(), 'deliver-')), h = await Headless.open(join(dir, 'none.2dfilm')), p = film(); p.audio = p.audio.filter((c) => c.source.type !== 'asset');
     await h.deliver(dir, { to: destination('tv-europe'), height: 180, without: ['stems', 'papers'] }, { project: p }); h.close();
     const name = readdirSync(dir).find((f) => f.endsWith('HQ.mov') && !f.includes('TEXTLESS'))!, s = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', join(dir, name)]).toString()).streams;
-    expect(s[0]).toMatchObject({ codec_name: 'prores', profile: 'HQ', pix_fmt: 'yuv422p10le', color_space: 'bt709', color_primaries: 'bt709', nb_frames: '396' }); expect(s[0].tags.timecode).toBe('00:59:50:00'); expect(s[1].codec_name).toBe('pcm_s24le'); expect(Math.abs(s[0].duration - s[1].duration)).toBeLessThan(0.001);
+    expect(s[0]).toMatchObject({ codec_name: 'prores', profile: 'HQ', pix_fmt: 'yuv422p10le', color_space: 'bt709', color_primaries: 'bt709', nb_frames: '406', r_frame_rate: '25/1' }); expect(s[0].tags.timecode).toBe('00:59:50:00'); expect(s[1].codec_name).toBe('pcm_s24le'); expect(Math.abs(s[0].duration - s[1].duration)).toBeLessThan(0.001);
   }, 60000);
 });
 

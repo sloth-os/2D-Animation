@@ -67,7 +67,7 @@ export async function deliver(p: Project, order: Order, w: Workshop): Promise<De
   } else check('Sound', null, 'The film has no sound');
   const mute = p.audio.filter((c) => c.source.type === 'silent' && c.text.trim()).length; if (mute) check('Voices', false, `${mute} line${mute > 1 ? 's have' : ' has'} no recording yet`);
   const lost = p.audio.filter((c) => c.source.type === 'asset' && !w.sound(c.source.assetId)).length; if (lost) check('Recordings', false, `${lost} sound${lost > 1 ? 's are' : ' is'} missing from the material`);
-  check('Pictures a second', to.rate !== 'ntsc' || rate.den === 1001, `${rateName(rate)}${to.rate === 'ntsc' && rate.den === 1 ? '; America takes films of 24, 30 or 60 slowed by a thousandth, and this film has another rate' : ''}`);
+  check('Pictures a second', to.rate === 'ntsc' ? rate.den === 1001 : to.rate === 'pal' ? rate.num % 25 === 0 : true, `${rateName(rate)}${to.rate === 'ntsc' && rate.den === 1 ? '; America takes films of 24, 30 or 60 slowed by a thousandth, and this film has another rate' : to.rate === 'pal' && rate.num % 25 ? '; Europe takes 25 or 50, and only a film of 24 can be played as one of 25' : to.rate === 'pal' && p.fps === 24 ? '; made as 24 and played at 25, so it is 4 per cent shorter and its sound a little higher' : ''}`);
   check('Size', Math.min(width, height) >= to.height, `${width} × ${height}`);
 
   const share = machineShare(p), open = holdings(p).filter((h) => h.open.length); check('Rights', !open.length, open.length ? `${open.length} piece${open.length > 1 ? 's have' : ' has'} something open: ${open.slice(0, 3).map((h) => `${h.asset.name}, ${h.open[0].toLowerCase()}`).join('; ')}` : 'Nothing is open about the material'); check('Use of AI', share.any ? true : null, share.credit);

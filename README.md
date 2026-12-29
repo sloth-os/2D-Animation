@@ -198,7 +198,7 @@ There are 172 main poses and three drawings on the way from each to the next, al
 | Who gets it | Picture | Sound | Beside it |
 | --- | --- | --- | --- |
 | Television, America | ProRes 422 HQ, 23.976, BT.709, bars and slate, film at 01:00:00:00 | −24 LKFS, stems | Textless copy, SCC and SRT captions, cue sheet |
-| Television, Europe | ProRes 422 HQ, slate | −23 LUFS, stems | Textless copy, IMSC 1.1 and SRT, cue sheet |
+| Television, Europe | ProRes 422 HQ at 25 (a film of 24 runs 4 per cent faster, as is usual there), slate | −23 LUFS, stems | Textless copy, IMSC 1.1 and SRT, cue sheet |
 | Streaming service | ProRes 422 HQ, 23.976 | Voices at −27 LUFS, stems | Textless copy, IMSC 1.1 and SRT, cue sheet |
 | Editing room | ProRes 4444 with see-through paper, and every shot by itself | Stems, and every sound by itself | The cut as OpenTimelineIO, FCP 7 XML and CMX 3600 |
 | Social and web | H.264 MP4 with captions in the picture | −14 LUFS | SRT and WebVTT |
