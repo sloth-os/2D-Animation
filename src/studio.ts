@@ -65,6 +65,8 @@ export interface Ui {
   /** A stretch of the sheet in hand, in frames of its layer. */
   /** Whether the spine of a drawing is laid anew, on the drawing as it was drawn, or posed at this moment. */
   spine: 'pose' | 'lay';
+  /** The point a layer turns around is being set. */
+  pivoting: boolean;
   /** Layers in hand beside the first. */
   more: string[];
   sel: { layer: string; from: number; to: number } | null; /** Whether the timing sheet stands beside the picture, and whether curves stand in place of the tracks. */ sheet: boolean; curves: boolean; /** Groups that are folded up in the timeline. */ folded: string[];
@@ -103,7 +105,7 @@ export class Studio implements GatewayHost {
   store = new Store();
   media = new Media();
   ui: Ui = {
-    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, board: FLAT, grain: '', steady: 3, thin: 0, cuts: true, picked: null, lineWay: 'pull', reach: 90, gap: 14, spine: 'pose', more: [], sel: null, sheet: false, curves: false, folded: [], before: 2, after: 1, table: [], last: 'ink', tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, pins: null, playing: false, loop: true,
+    sceneId: '', frame: 0, layerId: null, clipId: null, camera: false, board: FLAT, grain: '', steady: 3, thin: 0, cuts: true, picked: null, lineWay: 'pull', reach: 90, gap: 14, spine: 'pose', pivoting: false, more: [], sel: null, sheet: false, curves: false, folded: [], before: 2, after: 1, table: [], last: 'ink', tool: 'select', color: '#2a2433', size: 8, onion: true, autoKey: false, showCamera: false, fixing: null, weights: null, pins: null, playing: false, loop: true,
     left: 'library', right: 'inspect', desk: 'notes', dialog: null, toast: null,
   };
   settings: Settings = structuredClone(DEFAULTS);

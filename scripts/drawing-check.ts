@@ -5,12 +5,13 @@
  * Run: npm run build && npm start, then node scripts/drawing-check.ts http://localhost:5178
  */
 import { mkdirSync, readFileSync } from 'node:fs';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { produce } from 'immer';
 import { chromium } from 'playwright-core';
 import { newLayer, newProject } from '../src/engine/defaults.ts';
 
 const base = process.argv[2] ?? 'http://localhost:5178', browser = await chromium.launch({ channel: 'chrome' }), page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }), errors: string[] = []; mkdirSync('out', { recursive: true });
-page.setDefaultTimeout(15_000); page.on('pageerror', (e) => errors.push(e.stack ?? e.message)); let step = 'opening'; const shot = (n: string) => page.screenshot({ path: `out/drawing-${n}.png` }), say = (s: string) => { step = s; };
+page.setDefaultTimeout(15_000); page.on('pageerror', (e) => errors.push(e.stack ?? e.message)); let step = 'opening'; const shots: string[] = [], shot = async (n: string) => { const path = `out/drawing-${n}.png`; await page.screenshot({ path }); shots.push(path); }, say = (s: string) => { step = s; };
 const need = (ok: unknown, what: string) => { if (!ok) throw new Error(what); }, paper = page.locator('.stage .paper');
 /** Places are parts of the picture, so that they hold for every size of the window. */
 const spot = async (x: number, y: number): Promise<[number, number]> => { const b = (await paper.boundingBox())!; return [b.x + b.width * x, b.y + b.height * y]; };
@@ -38,6 +39,10 @@ try {
   say('pulling a line'); await page.keyboard.press('Home'); await page.keyboard.press('l'); const above = await color(0.25, 0.245); await click(0.25, 0.3); await drag([[0.25, 0.3], [0.25, 0.22], [0.25, 0.16]]); const after = await color(0.25, 0.245); need(red(after) && !red(above), `A pulled line did not take its paint along: ${show(above)}, then ${show(after)}.`); await shot('pulled');
   say('turning and zooming the board'); await page.keyboard.press('r'); await page.keyboard.press('+'); await page.waitForTimeout(150); await shot('turned'); await page.keyboard.press('0'); await page.waitForTimeout(150); need(red(await color(0.25, 0.5)), 'The board did not come back as it was.');
   say('grouping and an effect'); await page.keyboard.press('v'); await page.keyboard.press('Control+g'); await page.getByRole('button', { name: 'Blur', exact: true }).click(); await page.waitForTimeout(200); await shot('group'); const soft = await color(0.25, 0.5); need(soft[0] > 120, `The group is gone: ${show(soft)}.`);
+  // A layer is taken in its middle and carried, turned and bent.
+  say('carrying a layer'); await page.getByRole('button', { name: 'Star', exact: true }).first().click(); await page.keyboard.press('Home'); await page.keyboard.press('k'); await page.keyboard.press('End'); await page.getByRole('button', { name: 'Auto key' }).click(); const before = await page.getByRole('spinbutton', { name: 'X', exact: true }).inputValue(); await drag([[0.5, 0.5], [0.6, 0.4], [0.8, 0.25]]); const now = await page.getByRole('spinbutton', { name: 'X', exact: true }).inputValue(); need(Number(now) > Number(before) + 200, `Dragged by its middle, the layer went from ${before} to ${now}.`); await page.getByRole('button', { name: 'Curves', exact: true }).last().click(); await page.waitForTimeout(200); await shot('curves'); await page.getByRole('button', { name: 'Curves', exact: true }).last().click();
+  say('bending a drawing'); await page.keyboard.press('Home'); await page.getByRole('button', { name: 'Drawing layer' }).click(); await page.keyboard.press('b'); await drag([[0.45, 0.2], [0.44, 0.4], [0.45, 0.6], [0.45, 0.8]]); await drag([[0.5, 0.2], [0.51, 0.4], [0.5, 0.6], [0.5, 0.8]]); await page.keyboard.press('s'); await drag([[0.475, 0.18], [0.475, 0.4], [0.475, 0.6], [0.475, 0.82]]); await page.waitForTimeout(150); await shot('spine'); await drag([[0.475, 0.82], [0.55, 0.8], [0.7, 0.7]]); await page.waitForTimeout(150); await shot('bent');
+  say('looking at it on a phone'); await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400); await shot('phone'); await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(200);
   // A heavy scene: six layers of 60 long lines each, redrawn on twos, as a busy cut has them.
   say('playing a heavy scene'); const heavy = JSON.stringify(produce(newProject({ name: 'Heavy' }), (d) => { d.scenes[0].duration = 48; for (let l = 0; l < 6; l++) d.scenes[0].layers.push(newLayer(`L${l}`, { type: 'drawing', cels: Array.from({ length: 24 }, (_, c) => ({ id: `cel_${l}_${c}`, frame: c * 2, strokes: Array.from({ length: 60 }, (_, i) => ({ tool: 'ink' as const, color: '#222222', size: 5, points: Array.from({ length: 30 }, (_, k) => [Math.sin(l * 10 + c + i + k / 6) * 300 + i, Math.cos(l * 10 + c + i * 2 + k / 5) * 200, 0.6 + 0.4 * Math.sin(k / 9)]).flat() })) })) }, 640, 360) as never); }));
   await page.locator('header.top').getByRole('button', { name: 'Films' }).click(); await page.locator('dialog[open] input[type=file]').first().setInputFiles({ name: 'Heavy.json', mimeType: 'application/json', buffer: Buffer.from(heavy) }); await page.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => page.keyboard.press('Escape')); await page.waitForTimeout(500);
@@ -45,4 +50,8 @@ try {
   await page.keyboard.press('Space'); const first = await seen(2000), later = await seen(2500); await page.keyboard.press('Space'); console.log(`A scene of 360 long lines a frame plays with ${first} pictures a second the first time and ${later} after that, at 24.`); need(later > 18, `A heavy scene plays with only ${later} pictures a second.`); await shot('heavy');
   if (errors.length) throw new Error(`Errors on the page:\n${errors.join('\n')}`); console.log('Drawn, painted, filled in between, timed, pulled, turned and grouped.');
 } catch (e) { await shot('trouble').catch(() => {}); console.error(`It went wrong while ${step}.`, (await page.locator('.toast, .bad').allInnerTexts().catch(() => [])).join(' | '), errors.join('\n'), (await page.locator('.inspector, aside.right, .panel').allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ').slice(0, 1800)); throw e; }
-finally { await browser.close(); }
+finally {
+  await browser.close();
+  // One small picture of all steps goes into the log, for whoever cannot open the files of a run.
+  const w = 640, sheet = createCanvas(w * 3, Math.ceil(shots.length / 3) * 400), x = sheet.getContext('2d'); for (const [i, path] of shots.entries()) { const img = await loadImage(path), k = Math.min(w / img.width, 400 / img.height); x.drawImage(img, (i % 3) * w, Math.floor(i / 3) * 400, img.width * k, img.height * k); } const text = sheet.toBuffer('image/webp', 55).toString('base64'); for (let i = 0; i < text.length; i += 4000) console.log(`PICTURE ${text.slice(i, i + 4000)}`);
+}

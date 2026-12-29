@@ -173,7 +173,7 @@ export function Stage() {
         <polygon points={corners.map((c) => c.join(',')).join(' ')} />
         {!layer?.locked && corners.map((c, i) => <rect key={i} class="handle" x={c[0] - 5 / scale} y={c[1] - 5 / scale} width={10 / scale} height={10 / scale} onPointerDown={(e) => resize(e, i)} />)}
         {!layer?.locked && <g><line x1={top[0]} y1={top[1]} x2={top[0] + (above[0] * 24) / scale} y2={top[1] + (above[1] * 24) / scale} /><circle class="handle turn" cx={top[0] + (above[0] * 28) / scale} cy={top[1] + (above[1] * 28) / scale} r={6 / scale} onPointerDown={turn} /></g>}
-        {layer?.locked ? <circle class="anchor" cx={anchor[0]} cy={anchor[1]} r={3.5 / scale} /> : <circle class="anchor handle" cx={anchor[0]} cy={anchor[1]} r={5 / scale} onPointerDown={pivot}><title>It turns around this point. Drag it to where a joint is</title></circle>}
+        {layer?.locked ? <circle class="anchor" cx={anchor[0]} cy={anchor[1]} r={3.5 / scale} /> : <circle class={ui.pivoting ? 'anchor handle' : 'anchor'} cx={anchor[0]} cy={anchor[1]} r={(ui.pivoting ? 8 : 4) / scale} onPointerDown={ui.pivoting ? pivot : undefined}><title>It turns around this point</title></circle>}
       </g>}
       {layer?.content.type === 'puppet' && !layer.content.set && corners && !layer.locked && <PuppetHandles layer={layer} c={layer.content} matrix={matrix!} scale={scale} at={at} />}
       {ui.pins && ui.pins.layer === layer?.id && layer.content.type === 'image' && !ui.playing && <PinHandles key={`${layer.id}-${ui.pins.frame}`} layer={layer} c={layer.content} frame={ui.pins.frame} matrix={matrix!} scale={scale} at={at} />}
