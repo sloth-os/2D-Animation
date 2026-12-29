@@ -90,8 +90,8 @@ input[type=range] { accent-color: var(--accent); min-width: 0; } input[type=chec
 .job { background: var(--raised); border-radius: var(--radius); padding: 8px 9px; } .job > div { min-width: 0; flex: 1; } .job b, .job small { display: block; overflow-wrap: anywhere; } .job b { font-weight: 600; } .job small { color: var(--muted); } .job small.bad { color: var(--danger); } .job.running, .job.starting, .job.saving { box-shadow: inset 3px 0 var(--sun); } .job.done { box-shadow: inset 3px 0 var(--mint); }
 
 main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--desk); }
-.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 7px 10px; flex: none; }
-.brush-options { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-left: 10px; } .brush-options output { min-width: 24px; color: var(--muted); font-variant-numeric: tabular-nums; } .brush-options input[type=range] { width: 100px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 7px 10px 5px; flex: none; }
+.tool-row { flex: none; height: 36px; padding: 0 10px 6px; overflow: auto hidden; scrollbar-width: thin; display: flex; align-items: center; } .brush-options { display: flex; align-items: center; gap: 7px; white-space: nowrap; } .brush-options output { min-width: 24px; color: var(--muted); font-variant-numeric: tabular-nums; } .brush-options input[type=range] { width: 58px; }
 .swatch { width: 23px; height: 23px; border-radius: 99px; border: 2px solid var(--line); padding: 0; flex: none; } .swatch.on { border-color: var(--desk); box-shadow: 0 0 0 2px var(--mint); }
 .desk-row { flex: 1; min-height: 0; display: flex; }
 .stage { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; touch-action: none; } .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; } .stage > canvas.drawing { cursor: none; } .stage > canvas.pan { cursor: grab; } .stage > canvas.aim { cursor: crosshair; }
@@ -198,7 +198,7 @@ dialog { border: 0; padding: 0; background: none; color: inherit; margin: auto; 
 .verdict .btn:not(.primary) { background: var(--hover); }
 .two.high { align-items: start; }
 
-.inks { display: flex; align-items: center; gap: 4px; } .slider { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; } .slider input[type=range] { width: 78px; } .slider output { min-width: 20px; } .slider select { max-width: 120px; } .tip { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.inks { display: flex; align-items: center; gap: 4px; } .slider { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; } .slider input[type=range] { width: 58px; } .slider output { min-width: 20px; } .slider select { max-width: 120px; } .tip { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; } .seg button { border: 0; background: none; padding: 5px 9px; font-size: 12.5px; color: var(--muted); } .seg button + button { border-left: 1px solid var(--line); } .seg button.on { background: var(--raised); color: var(--text); } .seg button:disabled { opacity: 0.45; } .seg.wide { display: flex; margin-bottom: 8px; } .seg.wide button { flex: 1; }
 .brush-options .field.check { margin: 0; white-space: nowrap; }
 .betweens { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; } .betweens h4 { margin: 0 0 6px; font-size: 13px; } .betweens h4 small { color: var(--muted); font-weight: 400; }
@@ -221,5 +221,5 @@ dialog { border: 0; padding: 0; background: none; color: inherit; margin: auto; 
 .sheet-files { border-top: 1px solid var(--line); padding: 5px 9px; font-size: 12px; } .sheet-files summary { cursor: pointer; color: var(--muted); } .sheet-files .hint { margin: 6px 0; } .sheet-files > div { display: flex; gap: 4px; flex-wrap: wrap; }
 .tile.who img { width: 104px; height: 62px; object-fit: contain; }
 
-@media (max-width: 900px) { .tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .brush-options { flex-wrap: nowrap; } }
+@media (max-width: 900px) { .tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
 .overlay .guide { stroke: var(--mint); opacity: 0.55; }

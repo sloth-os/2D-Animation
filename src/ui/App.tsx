@@ -55,8 +55,8 @@ function Desk() {
         {TOOLS.map(([t, label, key]) => <Button key={t} icon={t} tip={`${label} (${key})`} on={ui.tool === t} onClick={() => s.set({ tool: t })} />)}
         <Button icon="note" tip="Write a note on the picture (T)" on={ui.tool === 'note'} onClick={() => s.set({ tool: ui.tool === 'note' ? 'select' : 'note' })} />
         <Button icon="camera" tip="Show the camera’s frame (C)" on={ui.showCamera} onClick={() => s.set({ showCamera: !ui.showCamera, ...(!ui.showCamera && { camera: true, layerId: null, clipId: null, right: 'inspect' as const }) })} />
-        <ToolOptions />
       </div>
+      <div class="tool-row"><ToolOptions /></div>
       <div class="desk-row"><Stage />{ui.sheet && <Sheet />}</div>
     </main>
     <aside class="panel right" aria-label="Details">
