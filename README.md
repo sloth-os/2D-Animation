@@ -211,6 +211,15 @@ node server/main.ts deliver my.2dfilm out/ --to tv-america
 
 It ends with 2 when something does not measure as it is asked for. The rules come from public delivery documents; a buyer's own sheet always wins. [What studios ask for, and what was built](docs/STUDIOS.md).
 
+## Photoshop files, with their layers
+
+Drop a `.psd` or `.psb` on the studio (8 or 16 bits, RGB, grey or CMYK) and every layer, or every group as one piece, becomes a layer of the film, in its place, with its masks, its opacity and what is clipped to it.
+
+- When the artist saves the file again, bring it in once more: only what changed is taken over. Movement, order and names in the film stay, and a piece that was moved in the file moves in the film.
+- **Export**, then **Photoshop file**, gives a moment of a scene out with every layer by itself.
+- A delivery can hold a layered file of every shot, and every layer of every shot as a see-through ProRes 4444 film for After Effects or Nuke: tick them, or `node server/main.ts deliver FILE DIR --to editing --with psd,layers`.
+- The studio says what it cannot show: effects such as shadows, adjustment layers, and shapes that were never turned into pixels.
+
 ## Send it to a client, and get an answer
 
 **Production**, then **Notes**, sends out a review copy: one file that opens in any browser, with no account and no network. A client pauses, clicks a spot or draws on the picture, writes, and approves the version or asks for changes. They send back a small notes file. Notes from Frame.io and other tools come in as a CSV table.
@@ -345,7 +354,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 309 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 315 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.

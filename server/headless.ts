@@ -25,6 +25,8 @@ import { blobToDataUri, GatewayClient } from '../src/gateway/client.ts';
 import { JobQueue } from '../src/gateway/jobs.ts';
 import { placeResult } from '../src/gateway/place.ts';
 import { Store } from '../src/state/store.ts';
+import { bringPsd, scenePsd } from '../src/psd/film.ts';
+import { readPsd } from '../src/psd/read.ts';
 import { swapAsset } from '../src/state/swap.ts';
 import { packFilm, unpackFilm } from '../src/storage/package.ts';
 import type { GatewayHost } from '../src/tools/gateway-tools.ts';
@@ -205,8 +207,8 @@ export class Headless implements GatewayHost {
     const dir = await mkdtemp(join(tmpdir(), 'copy-')), file = join(dir, 'film.mp4'); try { await this.render(file, o.height ?? 720, o.progress, o.burn); const p = this.store.project, [head, tail] = reviewPageParts(pageData(p, await print(p), { words: o.words, old: true }), null); await writeFile(out, [head, ...base64(await readFile(file)), tail].join('')); } finally { await rm(dir, { recursive: true, force: true }); }
   }
   /** Draw every frame of a film and hand it to ffmpeg, after a leader if there is one. */
-  private async encode(p: Project, o: { width: number; height: number; rate: string; args: string[]; clear?: boolean; scene?: number; over?(ctx: CanvasRenderingContext2D, frame: number): void; before?: { frames: number; draw(ctx: CanvasRenderingContext2D, frame: number): void }; progress?: (done: number, total: number) => void }) {
-    const film = o.scene === undefined ? filmLength(p) : p.scenes[o.scene].duration, shot = o.scene === undefined ? 0 : spans(p)[o.scene].start, options = { scale: o.height / p.height, transparent: o.clear }, lead = o.before?.frames ?? 0, total = lead + film, canvas = this.napi.createCanvas(o.width, o.height), ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  private async encode(p: Project, o: { width: number; height: number; rate: string; args: string[]; clear?: boolean; scene?: number; only?: string; over?(ctx: CanvasRenderingContext2D, frame: number): void; before?: { frames: number; draw(ctx: CanvasRenderingContext2D, frame: number): void }; progress?: (done: number, total: number) => void }) {
+    const film = o.scene === undefined ? filmLength(p) : p.scenes[o.scene].duration, shot = o.scene === undefined ? 0 : spans(p)[o.scene].start, options = { scale: o.height / p.height, transparent: o.clear, ...(o.only && { only: { layer: o.only } }) }, lead = o.before?.frames ?? 0, total = lead + film, canvas = this.napi.createCanvas(o.width, o.height), ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${o.width}x${o.height}`, '-r', o.rate, '-i', 'pipe:0', ...o.args], { stdio: ['pipe', 'inherit', 'inherit'] });
     const ended = new Promise<void>((resolve, reject) => { ff.on('error', () => reject(new Error('ffmpeg is needed to render a video, and it is not installed.'))); ff.on('close', (code) => (code ? reject(new Error(`ffmpeg stopped (${code}).`)) : resolve())); });
     ended.catch(() => {}); ff.stdin.on('error', () => {});
@@ -225,15 +227,23 @@ export class Headless implements GatewayHost {
       const inputs: string[] = [], maps = ['-map', '0:v']; for (const [i, t] of j.tracks.entries()) { const file = join(dir, `${i}.wav`); await writeFile(file, toBroadcastWav(t.pcm, { title: t.name, start: 0, when: new Date() })); inputs.push('-i', file); maps.push('-map', `${i + 1}:a`, `-metadata:s:a:${i}`, `handler_name=${t.name}`); }
       const codec = j.pictures === 'h264' ? ['-c:v', 'libx264', '-crf', '16', '-preset', 'medium', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart+write_colr']
         : ['-c:v', 'prores_ks', '-profile:v', j.pictures === 'prores4444' ? '4' : '3', '-vendor', 'apl0', '-pix_fmt', j.pictures === 'prores4444' ? (j.clear ? 'yuva444p10le' : 'yuv444p10le') : 'yuv422p10le', ...(j.clear ? ['-alpha_bits', '16'] : []), '-c:a', 'pcm_s24le', '-movflags', '+write_colr'];
-      await this.encode(j.project, { width: j.width, height: j.height, rate: `${j.rate.num}/${j.rate.den}`, clear: j.clear, scene: j.scene, before, progress, args: [...inputs, ...maps, ...COLOR, ...codec, '-timecode', toTimecode(j.start, j.rate), out] });
+      await this.encode(j.project, { width: j.width, height: j.height, rate: `${j.rate.num}/${j.rate.den}`, clear: j.clear, scene: j.scene, only: j.only, before, progress, args: [...inputs, ...maps, ...COLOR, ...codec, '-timecode', toTimecode(j.start, j.rate), out] });
     } finally { for (const v of this.videos.values()) v.close(); await rm(dir, { recursive: true, force: true }); }
+  }
+  /** One moment of a scene as a layered Photoshop file. */
+  async layered(scene: number, frame: number, height?: number, p = this.store.project) { await this.seek(spans(p)[scene].start + frame, p); return scenePsd(p, scene, frame, this.resources, height); }
+  /** Put the layers of a Photoshop file into the film, or take over what the artist changed in it since. */
+  async bring(bytes: Uint8Array, file: string, o: { how?: 'layers' | 'groups'; into?: string | null } = {}) {
+    return bringPsd(readPsd(bytes), { ...o, file, name: file.replace(/\.[^.]+$/, ''), film: () => this.store.project, update: (label, fn) => this.store.update(label, fn), keep: async (q, sheet) => {
+      const { width, height, data } = q.dots, c = this.napi.createCanvas(width, height), x = c.getContext('2d'), i = x.createImageData(width, height); i.data.set(data); x.putImageData(i, 0, 0); const png = new Uint8Array(c.toBuffer('image/png')), a = newAsset({ name: q.name, kind: 'image', mime: 'image/png', provenance: { origin: 'imported' }, size: png.length, sheet }); this.material.set(a.id, png); Object.assign(a, await this.decode(a)); return a;
+    } });
   }
   deliverTo: NonNullable<GatewayHost['deliverTo']> = async (to, height, variants = [{ view: null, tongue: null }]) => { const p = this.store.project, folder = join(dirname(this.file), fileName(p.name, ` for ${to}`)), records = []; for (const v of variants) { const name = variantName(p, v); records.push({ variant: name, record: await this.deliver(variants.length > 1 ? join(folder, name.replace(/[^\p{L}\p{N}. -]+/gu, 'x')) : folder, { to: destination(to), height }, { project: variant(p, v) }) }); } return { folder, records }; };
   renderAny: NonNullable<GatewayHost['renderAny']> = async (film, frame, width) => { const scale = width / film.width, canvas = this.napi.createCanvas(Math.round(film.width * scale), Math.round(film.height * scale)); await this.seek(frame); renderFilm(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, film, frame, this.resources, { scale }); return { data: canvas.toBuffer('image/jpeg', 82).toString('base64'), mimeType: 'image/jpeg' }; };
   /** Everything a destination asks for, in a folder. */
   async deliver(dir: string, order: Order, o: { progress?: (what: string, done: number, total: number) => void; project?: Project } = {}) {
     const put = async (name: string) => { const file = join(dir, name); await mkdir(dirname(file), { recursive: true }); return file; };
-    return deliver(o.project ?? this.store.project, order, { sound: (id) => this.sounds.get(id) ?? null, put: async (name, bytes) => writeFile(await put(name), bytes), picture: async (j, progress) => { const out = await put(j.name); await this.master(out, j, progress); await appendFile(out, j.mark); }, progress: o.progress });
+    return deliver(o.project ?? this.store.project, order, { layered: async (film, scene, frame, height) => this.layered(scene, frame, height, film), sound: (id) => this.sounds.get(id) ?? null, put: async (name, bytes) => writeFile(await put(name), bytes), picture: async (j, progress) => { const out = await put(j.name); await this.master(out, j, progress); await appendFile(out, j.mark); }, progress: o.progress });
   }
 }
 /** Television's colours, worked out as such and marked as such, so that no player has to guess. */

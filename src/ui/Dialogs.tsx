@@ -1,3 +1,5 @@
+import { layeredHere } from '../export/deliver.ts';
+import { LayersDialog } from './Layers.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BRAINS, listModels, type Brain } from '../agents/models.ts';
 import { filmLength, timecode } from '../engine/film.ts';
@@ -24,7 +26,7 @@ export function Dialogs() {
   const s = useStudio(), d = s.ui.dialog, close = () => s.set({ dialog: null });
   if (!d) return null;
   if (typeof d === 'object') return <CharacterDialog id={d.character} onClose={close} />;
-  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} />, review: <ReviewDialog onClose={close} />, production: <Production onClose={close} /> }[d];
+  return { films: <Films onClose={close} />, export: <Export onClose={close} />, settings: <SettingsDialog onClose={close} />, help: <Help onClose={close} />, makefilm: <MakeFilm onClose={close} />, templates: <Templates onClose={close} />, review: <ReviewDialog onClose={close} />, production: <Production onClose={close} />, layers: <LayersDialog onClose={close} /> }[d];
 }
 
 function Films({ onClose }: { onClose: () => void }) {
@@ -50,7 +52,7 @@ function Films({ onClose }: { onClose: () => void }) {
   </Dialog>;
 }
 
-type Kind = 'mp4' | 'webm' | 'gif' | 'frames' | 'sound' | 'srt' | 'file';
+type Kind = 'mp4' | 'webm' | 'gif' | 'frames' | 'sound' | 'srt' | 'psd' | 'file';
 function Export({ onClose }: { onClose: () => void }) {
   const s = useStudio(), p = s.project, total = filmLength(p), [kind, setKind] = useState<Kind>('mp4'), [height, setHeight] = useState(String(p.height)), [can, setCan] = useState<Capability[] | null>(null), [sound, setSound] = useState(true), [clear, setClear] = useState(false);
   const [run, setRun] = useState<{ done: number; total: number; stop: AbortController } | null>(null), [made, setMade] = useState<{ blob: Blob; url: string; name: string } | null>(null), [error, setError] = useState(''), [kept, setKept] = useState(''), [late, setLate] = useState(false);
@@ -63,8 +65,8 @@ function Export({ onClose }: { onClose: () => void }) {
     try {
       await s.media.load(p);
       const o = { height: h, onProgress, signal: stop.signal };
-      const blob = video ? await exportVideo(p, s.media, { ...o, kind, sound }) : kind === 'gif' ? await exportGif(p, s.media, o) : kind === 'frames' ? await exportFrames(p, s.media, { ...o, transparent: clear }) : kind === 'sound' ? exportSound(p, s.media) : kind === 'srt' ? new Blob([subtitles(p)], { type: 'text/plain' }) : await s.pack();
-      const name = fileName(p.name, { mp4: '.mp4', webm: '.webm', gif: '.gif', frames: '-frames.zip', sound: '.wav', srt: '.srt', file: EXTENSION }[kind]);
+      const blob = video ? await exportVideo(p, s.media, { ...o, kind, sound }) : kind === 'gif' ? await exportGif(p, s.media, o) : kind === 'frames' ? await exportFrames(p, s.media, { ...o, transparent: clear }) : kind === 'sound' ? exportSound(p, s.media) : kind === 'srt' ? new Blob([subtitles(p)], { type: 'text/plain' }) : kind === 'psd' ? new Blob([await layeredHere(p, s.media, p.scenes.indexOf(s.scene), s.ui.frame, h) as Uint8Array<ArrayBuffer>], { type: 'image/vnd.adobe.photoshop' }) : await s.pack();
+      const name = fileName(p.name, { mp4: '.mp4', webm: '.webm', gif: '.gif', frames: '-frames.zip', sound: '.wav', srt: '.srt', psd: ` ${s.scene.name}.psd`, file: EXTENSION }[kind]);
       setMade({ blob, url: URL.createObjectURL(blob), name }); download(blob, name);
     } catch (e) { if (!stop.signal.aborted) setError(e instanceof Error ? e.message : 'The export failed.'); }
     setRun(null);
@@ -72,8 +74,8 @@ function Export({ onClose }: { onClose: () => void }) {
   const CODECS: Record<string, string> = { avc: 'H.264', hevc: 'H.265', av1: 'AV1', vp9: 'VP9', vp8: 'VP8', aac: 'AAC', opus: 'Opus', vorbis: 'Vorbis' }, loud = sound && p.audio.length > 0;
   const heights = [...new Set([360, 480, 720, 1080, 1440, 2160, p.height])].sort((a, b) => a - b);
   return <Dialog title="Export" onClose={() => { run?.stop.abort(); onClose(); }} footer={run ? <><progress max={run.total} value={run.done} /><span class="count">{run.done} of {run.total} frames</span><Button onClick={() => run.stop.abort()}>Stop</Button></> : <Button icon="export" kind="primary" disabled={!total} onClick={go}>Export</Button>}>
-    <fieldset class="kinds" disabled={!!run}><legend class="sr">Kind of file</legend>{([['mp4', 'MP4 video', 'Plays almost everywhere'], ['webm', 'WebM video', 'Open format, small'], ['gif', 'GIF', 'Short and silent'], ['frames', 'Frames', 'PNG pictures, sound and subtitles in a zip'], ['sound', 'Sound', 'The mix as WAV'], ['srt', 'Subtitles', 'The lines as SRT'], ['file', 'Film file', `${EXTENSION}, to open here again or send to someone`]] as [Kind, string, string][]).map(([k, n, h]) => <label key={k} class={kind === k ? 'on' : ''}><input type="radio" name="kind" checked={kind === k} onChange={() => { setKind(k); setMade(null); setError(''); }} /><b>{n}</b><span>{h}</span></label>)}</fieldset>
-    {(video || kind === 'gif' || kind === 'frames') && <div class="two"><Select label="Height" value={height} options={heights.map((h) => ({ id: String(h), name: `${h} px${h === p.height ? ' (the film’s own)' : ''}` }))} onChange={setHeight} />{video && <Check label="Sound" value={sound} onChange={setSound} />}{kind === 'frames' && <Check label="See-through paper" value={clear} onChange={setClear} />}</div>}
+    <fieldset class="kinds" disabled={!!run}><legend class="sr">Kind of file</legend>{([['mp4', 'MP4 video', 'Plays almost everywhere'], ['webm', 'WebM video', 'Open format, small'], ['gif', 'GIF', 'Short and silent'], ['frames', 'Frames', 'PNG pictures, sound and subtitles in a zip'], ['sound', 'Sound', 'The mix as WAV'], ['srt', 'Subtitles', 'The lines as SRT'], ['psd', 'Photoshop file', 'This moment, with every layer by itself'], ['file', 'Film file', `${EXTENSION}, to open here again or send to someone`]] as [Kind, string, string][]).map(([k, n, h]) => <label key={k} class={kind === k ? 'on' : ''}><input type="radio" name="kind" checked={kind === k} onChange={() => { setKind(k); setMade(null); setError(''); }} /><b>{n}</b><span>{h}</span></label>)}</fieldset>
+    {(video || kind === 'gif' || kind === 'frames' || kind === 'psd') && <div class="two"><Select label="Height" value={height} options={heights.map((h) => ({ id: String(h), name: `${h} px${h === p.height ? ' (the film’s own)' : ''}` }))} onChange={setHeight} />{video && <Check label="Sound" value={sound} onChange={setSound} />}{kind === 'frames' && <Check label="See-through paper" value={clear} onChange={setClear} />}</div>}
     <p class="hint">{timecode(total, p.fps)} long, {total} frames. {video && can && (now ? `Encoded here, on this device (${CODECS[now.video] ?? now.video}${loud ? now.audio ? ` and ${CODECS[now.audio] ?? now.audio}` : ', no sound possible in this kind here' : ''}).${loud && kind === 'mp4' && now.audio === 'opus' ? ' This browser cannot write AAC sound, so the file has Opus, which QuickTime and some older players do not play. Chrome on Windows or a Mac writes AAC.' : ''}` : 'This browser has no fast encoder for this kind, so the film plays once while it is recorded.')}{kind === 'gif' && total / p.fps > 15 && ' A GIF this long will be very large.'}</p>
     {error && <p class="hint bad" role="alert">{error}</p>}
     {made && <div class="made" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}><p><b>{made.name}</b>, {fileSize(made.blob.size)}. If it did not download, <a href={made.url} download={made.name}>save it here</a>.</p>{(kind === 'mp4' || kind === 'webm') && <video src={made.url} controls playsInline />}{(kind === 'mp4' || kind === 'webm') && <div class="row-buttons"><Button icon="eye" kind="primary" onClick={() => { s.desk.choose({ kind: 'file', blob: made.blob, name: made.name, ...(kept && { path: kept }) }); s.set({ dialog: 'review' }); void s.desk.measure(); }}>Review this file</Button>{s.canFile && (kept ? <span class="hint">{late ? `Your server is away. ${kept} waits here and goes there by itself.` : `Kept as ${kept}`}</span> : <Button icon="copy" onClick={() => void s.deliver(`Deliverables/${made.name}`, made.blob).then((r) => { setLate(r.waiting); setKept(r.path); }, (e) => setError(e.message))}>Keep in Deliverables</Button>)}</div>}{kind === 'gif' && <img src={made.url} alt="The exported GIF" />}</div>}

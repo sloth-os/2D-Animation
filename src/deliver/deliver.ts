@@ -7,13 +7,15 @@ import { captionFaults, cues, toImsc, toScc, toSrt, toVtt, type CaptionKindText,
 import type { CaptionKind, Destination, Pictures } from './destinations.ts';
 import { leaderSeconds, popAt, type Leader } from './leader.ts';
 import { holdings, machineShare, markFor, rightsPage, rightsTable } from './rights.ts';
+import { plates } from '../psd/film.ts';
+import { rows } from '../notes/shots.ts';
 import { cueSheet, page, type Check, type DeliveryRecord } from './papers.ts';
 import { master, slowed, stem, stems, toBroadcastWav, withLeader } from './sound.ts';
 import { oneHour, perSecond, rateName, rateOf, toTimecode, type Rate } from './timecode.ts';
 
 /** One film file to be made: the drawing is shared, the encoding belongs to the place it runs in. */
 export interface PictureJob {
-  name: string; project: Project; /** One scene by itself, with nothing of its neighbours, or the whole film. */ scene?: number; pictures: Pictures; rate: Rate; width: number; height: number;
+  name: string; project: Project; /** One scene by itself, with nothing of its neighbours, or the whole film. */ scene?: number; /** One layer of that scene by itself. */ only?: string; pictures: Pictures; rate: Rate; width: number; height: number;
   /** The number of the file's first picture on the clock. */
   start: number; leader: Leader; slate: { title: string; facts: [string, string][] }; clear: boolean;
   /** Laid at the end of the file: what machines made, for other machines to read. */
@@ -26,10 +28,12 @@ export interface Workshop {
   sound: AudioLookup;
   put(name: string, bytes: Uint8Array): Promise<void>;
   picture(job: PictureJob, progress: (done: number, total: number) => void): Promise<void>;
+  /** A moment of a scene as a layered Photoshop file. */
+  layered?(p: Project, scene: number, frame: number, height: number): Promise<Uint8Array>;
   progress?: (what: string, done: number, total: number) => void;
   signal?: AbortSignal;
 }
-export interface Order { to: Destination; height?: number; when?: Date; /** Leave parts out: names of stems, "stems", "textless", "captions", "papers". */ without?: string[] }
+export interface Order { to: Destination; height?: number; when?: Date; /** Leave parts out: names of stems, "stems", "textless", "captions", "papers". */ without?: string[]; /** What no destination asks for by itself: "psd", a layered Photoshop file of every shot, and "layers", every layer as a film of its own. */ with?: string[] }
 
 /** The film with nothing written on it, for other languages: titles gone, captions off. */
 export const textless = (p: Project): Project => ({ ...(p.framing ? { framing: { ...p.framing, master: textless(p.framing.master) } } : {}), ...without(p) });
@@ -100,6 +104,15 @@ export async function deliver(p: Project, order: Order, w: Workshop): Promise<De
     if (lay.length) files.push({ name: 'sounds', what: `${lay.length} sounds, each in a file of its own, as loud as in the film` });
     await put(`${base}.otio`, toOtio(cut), 'The cut, for Resolve, Nuke Studio and other OpenTimelineIO programs'); await put(`${base}.xml`, toXml(cut), 'The cut for Premiere and Resolve, with sound'); await put(`${base}.edl`, toEdl(cut), 'The cut as an edit list (CMX 3600)');
     check('The cut', true, `${cut.shots.length} shots and ${lay.length} sounds on ${cut.tracks.length} tracks`);
+  }
+  if (order.with?.length) {
+    const shots = rows(p), folder = (i: number) => `layers/${plain(shots[i].code)}_${plain(p.scenes[i].name)}`, own = { ...p, captions: false };
+    if (order.with.includes('psd') && w.layered) { for (const [i, s] of p.scenes.entries()) { w.signal?.throwIfAborted(); w.progress?.('Writing the Photoshop files', i, p.scenes.length); await w.put(`${folder(i)}.psd`, await w.layered(own, i, Math.min(s.duration - 1, Math.floor(s.duration * 0.6)), height)); } files.push({ name: 'layers/*.psd', what: `${p.scenes.length} Photoshop files, one moment of every shot with every layer by itself` }); }
+    if (order.with.includes('layers')) {
+      const all = p.scenes.flatMap((s, i) => plates(s).filter((l) => l.visible).map((l, n) => ({ i, l, name: `${folder(i)}/${String(n + 1).padStart(2, '0')}_${plain(l.name)}${l.blend === 'normal' ? '' : `_${l.blend === 'lighter' ? 'add' : l.blend}`}.mov` })));
+      for (const [n, x] of all.entries()) { w.signal?.throwIfAborted(); await w.picture({ name: x.name, project: own, scene: x.i, only: x.l.id, pictures: 'prores4444', rate, width, height, start: oneHour(rate), leader: 'none', clear: true, mark, slate: { title: x.l.name, facts: [] }, tracks: [] }, (d, t) => w.progress?.(`Layer ${n + 1} of ${all.length}`, d, t)); }
+      if (all.length) files.push({ name: 'layers', what: `${all.length} layers, each a see-through film as long as its shot, numbered from the bottom up. How one mixes with what is below stands in its name` });
+    }
   }
   const record: DeliveryRecord = { format: '2d-animation-delivery', version: 1, name: p.name, to: to.name, when: when.toISOString(), seconds, timecode: toTimecode(total, rate), start: toTimecode(start, rate), facts, checks, files };
   if (!out.has('papers')) {

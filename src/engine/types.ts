@@ -336,6 +336,8 @@ export interface Asset {
   createdAt: string;
   provenance: Provenance;
   rights?: Rights;
+  /** The layered file this piece was taken from, where it lay in it, and a mark that tells when the artist changed it. */
+  sheet?: { file: string; path: string; box: [number, number, number, number]; of: [number, number]; mark: string };
   /** What can be seen in the picture, by name. */
   details?: Detail[];
 }

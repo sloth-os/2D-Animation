@@ -71,9 +71,9 @@ const PRESETS = [
 function Material() {
   const s = useStudio(), input = useRef<HTMLInputElement>(null), assets = [...s.project.assets].reverse();
   return <section>
-    <input ref={input} type="file" multiple hidden accept="image/*,audio/*,video/*,.ttf,.otf,.woff,.woff2" onChange={(e) => { void s.importFiles([...e.currentTarget.files!], false); e.currentTarget.value = ''; }} />
+    <input ref={input} type="file" multiple hidden accept="image/*,audio/*,video/*,.ttf,.otf,.woff,.woff2,.psd,.psb" onChange={(e) => { void s.importFiles([...e.currentTarget.files!], false); e.currentTarget.value = ''; }} />
     <Button icon="plus" kind="primary" class="full" onClick={() => input.current!.click()}>Import files</Button>
-    <p class="hint">Pictures, sound and video. You can also drop files on the stage. {s.settings.store.where === 'browser' ? 'They stay on this device.' : 'They are saved on your server too.'}</p>
+    <p class="hint">Pictures, Photoshop files with their layers, sound and video. You can also drop files on the stage. {s.settings.store.where === 'browser' ? 'They stay on this device.' : 'They are saved on your server too.'}</p>
     {assets.length === 0 ? <p class="blank">No material yet.</p> : <div class="grid">{assets.map((a) => <AssetTile key={a.id} asset={a} />)}</div>}
     {s.shelf && <Files />}
   </section>;

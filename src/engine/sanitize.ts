@@ -169,6 +169,7 @@ function thing(v: unknown): DrawnThing | null {
 /** Only the words that were filled in. */
 const words = <T extends string>(v: unknown, keys: readonly T[], max = 400): Partial<Record<T, string>> | undefined => { const o = obj(v), out: Partial<Record<T, string>> = {}; for (const k of keys) if (typeof o[k] === 'string' && (o[k] as string).trim()) out[k] = (o[k] as string).trim().slice(0, max); return Object.keys(out).length ? out : undefined; };
 const rights = (v: unknown) => words(v, ['owner', 'licence', 'until', 'person', 'consent'] as const);
+const sheet = (v: unknown): Asset['sheet'] | null => { const o = obj(v), n = (x: unknown, k: number) => (Array.isArray(x) && x.length === k && x.every((y) => typeof y === 'number' && Number.isFinite(y) && Math.abs(y) < 1e6) ? x : null), box = n(o.box, 4), of = n(o.of, 2); return typeof o.file === 'string' && typeof o.path === 'string' && box && of && of[0] > 0 && of[1] > 0 ? { file: o.file.slice(0, 300), path: o.path.slice(0, 1000), box: box as [number, number, number, number], of: of as [number, number], mark: str(o.mark, '', 40) } : null; };
 const asset = (v: unknown): Asset | null => {
   const o = obj(v), p = obj(o.provenance), id = str(o.id, '', 64);
   if (!/^[\w-]+$/.test(id)) return null;
@@ -176,6 +177,7 @@ const asset = (v: unknown): Asset | null => {
   return {
     id, name: str(o.name, 'Material', 200), kind: one(o.kind, ['image', 'audio', 'video', 'font'] as const, 'image'), mime: str(o.mime, 'application/octet-stream', 100), size: num(o.size, 0, 0, 1e12), width: maybe(o.width), height: maybe(o.height), seconds: maybe(o.seconds), createdAt: str(o.createdAt, '', 40),
     ...(rights(o.rights) && { rights: rights(o.rights) }),
+    ...(sheet(o.sheet) && { sheet: sheet(o.sheet)! }),
     provenance: { origin: one(p.origin, ['imported', 'recorded', 'gateway', 'rendered'] as const, 'imported'), taskId: text(p.taskId, 200), model: text(p.model, 200), prompt: text(p.prompt), costUsd: maybe(p.costUsd), gateway: text(p.gateway, 300), ...(text(obj(p.file).path, 1000) && { file: { path: text(obj(p.file).path, 1000)!, etag: text(obj(p.file).etag, 200) ?? '' } }) },
     ...(list(o.details).length ? { details: list(o.details, 60).map(obj).map((d) => { const x = num(d.x, 0, 0, 1), y = num(d.y, 0, 0, 1); return { name: str(d.name, 'Detail', 80), x, y, width: num(d.width, 0.1, 0, 1 - x), height: num(d.height, 0.1, 0, 1 - y) }; }) } : {}),
   };

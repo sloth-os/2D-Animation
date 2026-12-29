@@ -32,6 +32,8 @@ export interface RenderOptions {
   scale?: number;
   /** Ghosts of the drawings before and after, for one drawing layer. */
   onion?: { layerId: string; before: number; after: number };
+  /** One layer by itself, with what it holds. `bare`: as solid as it can be, and even when it is hidden, for a picture program that sets both. */
+  only?: { layer: string; bare?: boolean };
   /** Skip the paper colour (transparent PNG frames). */
   transparent?: boolean;
   captions?: boolean;
@@ -137,7 +139,7 @@ export function renderScene(ctx: Ctx, project: Project, index: number, frame: nu
   const scene = project.scenes[index], scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale);
   ctx.save();
   paper(ctx, w, h, options.transparent ? null : paint(project.theme, scene.background));
-  for (const layer of scene.layers) paintLayer(ctx, project, index, layer, frame, res, options);
+  for (const layer of scene.layers) if (!options.only || options.only.layer === layer.id) paintLayer(ctx, project, index, options.only?.bare ? { ...layer, visible: true, blend: 'normal' } : layer, frame, res, options);
   ctx.restore();
 }
 function paper(ctx: Ctx, w: number, h: number, color: string | null) {
@@ -181,7 +183,7 @@ function paintLayer(ctx: Ctx, project: Project, index: number, layer: Layer, fra
   if (!isShown(layer, frame)) return;
   const scene = project.scenes[index]; if (layer.held && !over.inHand && holderOf(scene, layer, frame)) return;
   const busy = layer.content.type === 'puppet' && isBusy(scene, layer, frame), scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale), c = layer.content;
-  const p = over.still ? pose(project, scene, { ...layer, motion: undefined }, frame) : pose(project, scene, layer, frame), alpha = clamp(sample(layer.transform.opacity, frame), 0, 1) * p.alpha * (over.alpha ?? 1);
+  const p = over.still ? pose(project, scene, { ...layer, motion: undefined }, frame) : pose(project, scene, layer, frame), alpha = (options.only?.bare ? 1 : clamp(sample(layer.transform.opacity, frame), 0, 1)) * p.alpha * (over.alpha ?? 1);
   if (alpha <= 0 || p.wipe <= 0) return;
   if (c.type === 'prop' && TREATMENTS.includes(c.kind)) { treat(ctx, c.kind, w, h, PROPS[c.kind].colors.map((x, i) => paint(project.theme, c.colors[i] || x)), c.seed, (frame - layer.start) / project.fps, (a, b) => res.createCanvas(a, b)); return; }
   let m = multiply([scale, 0, 0, scale, p.dx * scale, p.dy * scale], over.matrix ?? layerMatrix(project, scene, layer, frame, options.ignoreCamera));

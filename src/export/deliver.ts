@@ -5,6 +5,7 @@ import { base, drops } from '../deliver/timecode.ts';
 import { filmLength, spans } from '../engine/film.ts';
 import { renderFilm, renderScene, videosAt } from '../engine/render.ts';
 import type { Project } from '../engine/types.ts';
+import { scenePsd } from '../psd/film.ts';
 import type { Media } from '../state/media.ts';
 import { Mov, type Sink } from './mov.ts';
 import { exportVideo } from './video.ts';
@@ -45,7 +46,7 @@ async function prores(j: PictureJob, media: Media, sink: Sink, progress: (done: 
   const flavour = j.pictures === 'prores4444' ? 'prores4444' as const : 'prores' as const, whole = base(j.rate), lead = leaderSeconds(j.leader) * whole, total = lead + (j.scene === undefined ? filmLength(j.project) : j.project.scenes[j.scene].duration), scale = j.height / j.project.height, team = encoders(flavour, j.clear);
   const canvas = document.createElement('canvas'); canvas.width = j.width; canvas.height = j.height; const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const shot = j.scene === undefined ? 0 : spans(j.project)[j.scene].start;
-  const draw = async (f: number) => { await media.seek(videosAt(j.project, shot + f)); media.beginFrame(); if (j.scene === undefined) renderFilm(ctx, j.project, f, media, { scale, transparent: j.clear }); else renderScene(ctx, j.project, j.scene, f, media, { scale, transparent: j.clear }); };
+  const draw = async (f: number) => { await media.seek(videosAt(j.project, shot + f)); media.beginFrame(); if (j.scene === undefined) renderFilm(ctx, j.project, f, media, { scale, transparent: j.clear }); else renderScene(ctx, j.project, j.scene, f, media, { scale, transparent: j.clear, ...(j.only && { only: { layer: j.only } }) }); };
   try {
     const mov = await Mov.open(sink, { width: j.width, height: j.height, num: j.rate.num, den: j.rate.den, fourcc: flavour === 'prores' ? 'apch' : 'ap4h', clear: j.clear, tracks: j.tracks, start: j.start, drop: drops(j.rate), frames: total }), queue: Promise<Uint8Array>[] = []; let written = 0;
     const next = async () => { await mov.picture(await queue.shift()!); progress(++written, total); };
@@ -61,11 +62,15 @@ async function prores(j: PictureJob, media: Media, sink: Sink, progress: (done: 
   } finally { team.end(); }
 }
 
+/** One moment of a scene as a layered Photoshop file. */
+export async function layeredHere(p: Project, media: Media, scene: number, frame: number, height = p.height): Promise<Uint8Array> { await media.seek(videosAt(p, spans(p)[scene].start + frame)); media.beginFrame(); await new Promise((r) => setTimeout(r)); return scenePsd(p, scene, frame, media, height); }
+
 /** Everything a destination asks for, made on this device and written into a folder. */
 export function deliverHere(p: Project, media: Media, order: Order, folder: Folder, o: { progress?: (what: string, done: number, total: number) => void; signal?: AbortSignal }): Promise<DeliveryRecord> {
   return deliver(p, order, {
     sound: media.sound, progress: o.progress, signal: o.signal,
     put: async (name, bytes) => { const f = await folder.put(name); await f.write(bytes); await f.close(); },
+    layered: (film, scene, frame, height) => layeredHere(film, media, scene, frame, height),
     picture: async (j, progress) => {
       const f = await folder.put(j.name);
       if (j.pictures === 'h264') await f.write(await exportVideo(j.project, media, { kind: 'mp4', height: j.height, sound: j.tracks.length > 0, pcm: j.tracks[0]?.pcm, onProgress: progress, signal: o.signal }));

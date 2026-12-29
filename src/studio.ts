@@ -27,6 +27,8 @@ import { assetFile, kindOfName, TYPES, ending } from './storage/kinds.ts';
 import { Shelf, type ShelfFile } from './storage/shelf.ts';
 import { idIn, Keeper, shownName, type Newer } from './storage/keeper.ts';
 import { cleanAddress, locked, NO_STORE, placeFor, serverKey, tryStore, type RelayInfo, type StoreSettings } from './storage/remote.ts';
+import { bringPsd, known, told } from './psd/film.ts';
+import { readPsd, type Psd } from './psd/read.ts';
 import { swapAsset } from './state/swap.ts';
 import { poseInBrowser, videoPictures } from './pose/browser.ts';
 import { Desk } from './review/desk.ts';
@@ -38,7 +40,7 @@ import type { GatewayHost } from './tools/gateway-tools.ts';
 import { allTools } from './tools/registry.ts';
 
 export type ToolName = 'select' | 'note' | BrushTool | 'pan';
-export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | 'production' | { character: string };
+export type Dialog = null | 'films' | 'export' | 'settings' | 'help' | 'makefilm' | 'templates' | 'review' | 'production' | 'layers' | { character: string };
 export interface Ui {
   sceneId: string; frame: number; layerId: string | null; clipId: string | null; camera: boolean;
   tool: ToolName; color: string; size: number; onion: boolean; autoKey: boolean; showCamera: boolean; /** The drawing of the picture layer in hand for which it is shown by hand where things go. */ pins: { layer: string; frame: number } | null; /** The puppet whose joints are being put right. It is shown as it was drawn. */ fixing: string | null; /** The weight brush, while it is in hand. */ weights: { bone: string; way: Dab['way']; size: number; strength: number } | null;
@@ -295,12 +297,27 @@ export class Studio implements GatewayHost {
     for (const file of files) {
       try {
         if (/\.(2dfilm|json)$/i.test(file.name)) { await this.openFile(file); continue; }
+        if (/\.ps[db]$/i.test(file.name)) { await this.openLayers(file); continue; }
         const kind = kindOf(file.type, file.name);
         if (!kind) { this.note(`"${file.name}" is not a picture, sound or video.`, 'error'); continue; }
         const asset = await this.keep(file, { name: file.name.replace(/\.[^.]+$/, ''), kind, provenance: { origin: 'imported' } });
         if (kind === 'font') this.note(`The letters “${asset.name}” can be chosen wherever there are words.`); else if (place) this.placeAsset(asset);
       } catch (error) { this.note(`"${file.name}" could not be opened${error instanceof Error ? `: ${error.message}` : '.'}`, 'error'); }
     }
+  }
+  /** A Photoshop file that waits to be told how its layers go into the film. */
+  layered: { doc: Psd; file: string } | null = null;
+  private async openLayers(file: File) {
+    this.note(`Reading ${file.name}…`); await new Promise((r) => setTimeout(r, 30)); const doc = readPsd(new Uint8Array(await file.arrayBuffer()));
+    if (known(this.project, file.name).length) await this.bringLayers(doc, file.name); else { this.layered = { doc, file: file.name }; this.set({ dialog: 'layers', toast: null }); }
+  }
+  /** Put the layers of a Photoshop file into the film, or take over what the artist changed in it since. */
+  async bringLayers(doc: Psd, file: string, o: { how?: 'layers' | 'groups'; into?: string | null } = {}) {
+    const b = await bringPsd(doc, { ...o, file, name: file.replace(/\.[^.]+$/, ''), film: () => this.project, update: (label, fn) => this.store.update(label, fn), keep: async (q, sheet) => {
+      const c = document.createElement('canvas'); c.width = q.dots.width; c.height = q.dots.height; const x = c.getContext('2d')!, i = x.createImageData(c.width, c.height); i.data.set(q.dots.data); x.putImageData(i, 0, 0); const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png')); if (!blob) throw new Error('The picture could not be saved.');
+      const a = newAsset({ name: q.name, kind: 'image', mime: 'image/png', size: blob.size, width: c.width, height: c.height, provenance: { origin: 'imported' }, sheet }); await this.putBlob(a.id, blob); await this.media.ensure(a); return a;
+    } });
+    this.keeper?.poke(); if (b.scene && b.scene !== this.ui.sceneId) this.goScene(b.scene, 0); this.note(told(b, file), b.odd.length ? 'error' : 'info', b.scene ? undefined : { label: 'Undo', run: () => this.store.undo() }); return b;
   }
   /** A recording for a line in another language. */
   addSound(file: File) { return this.keep(file, { name: file.name.replace(/\.[^.]+$/, ''), kind: 'audio', provenance: { origin: 'imported' } }); }
