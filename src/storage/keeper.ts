@@ -24,7 +24,7 @@ export interface KeeperHost {
 }
 export type KeeperState = 'working' | 'saved' | 'waiting' | 'refused' | 'full';
 export interface Newer { asset: Asset; file: ShelfFile }
-const FOLDER: Record<Asset['kind'], string> = { image: 'Assets/Pictures', audio: 'Assets/Sounds', video: 'Assets/Videos' }, LONGEST = 300_000;
+const FOLDER: Record<Asset['kind'], string> = { image: 'Assets/Pictures', audio: 'Assets/Sounds', video: 'Assets/Videos', font: 'Assets/Letters' }, LONGEST = 300_000;
 /** The studio's own files carry the id of the material, so a file is found again whatever happened on the way. */
 export const keptPath = (a: Asset, id = a.id) => { const file = assetFile(a), ext = ending(file); return `${FOLDER[a.kind]}/${safeName(file.slice(0, -ext.length - 1)).slice(0, 80)} ${id}.${ext}`; };
 /** Films written by a script give their material ids of their own, which two films may share. There the contents make the id. */

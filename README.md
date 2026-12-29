@@ -222,6 +222,14 @@ It ends with 2 when something does not measure as it is asked for. The rules com
 
 **Versions** keeps the film under a name, shows two versions side by side, says in words what changed, and goes back to an older one. Versions travel inside the `.2dfilm` file.
 
+## One film in every size, language and brand
+
+**Production** holds three more tabs, and a delivery can make any mix of them at once.
+
+- **Sizes:** upright 9:16, square, 4:5 and 21:9. They are windows on the same film, not copies, so a change shows in all of them. The picture follows whoever speaks and cuts where the camera cuts. Titles are broken anew, cards are stacked, and charts and diagrams are drawn taller. Any scene can be told otherwise.
+- **Languages:** everything spoken and written goes to a translator as a table and comes back, or the crew translates it. The first voices can stay under new captions, or each language gets voices of its own with the mouths moving to them. The studio says which recording is too long for its place.
+- **Brand:** the client's colours, letters (TTF, OTF or WOFF), words that must or must not appear, and how the logo is shown. The film is held against them while you work and in every delivery. A brand file opens in any film.
+
 ## Review a film before you send it
 
 Press **Review**, then **Check it**. The studio goes through every frame and the whole sound on your own device, and finds black gaps, frames that do not belong, flashing that may set off seizures, streaked edges, sound that is too quiet or crackles, and files that will not play everywhere. Then, if you like, a model that sees pictures looks at moments from the whole film and answers plain questions, such as whether an arm is missing. Every doubt gets a second look. It works on the open film and on any video file, and from a terminal:
@@ -280,7 +288,7 @@ For a client that starts its own servers, on a film file and with no browser:
 
 Leave out `--film` and the file, and the client works on the film in the browser instead. With `--film` there is no window to ask in, so your client's own approval is the only one before generation.
 
-There are 84 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
+There are 91 tools: read the film, cast and direct characters, add sets, draw, animate, build charts, diagrams, code, formulas, curves and app screens, add ready-made scenes, set the theme, add lines and sound, look at the picture, check for mistakes, review the finished film, and generate. `list_motion` tells a client how the motion graphics are written. In a browser that has WebMCP, the page offers the same tools with no server.
 
 Render a film file to video without a browser (needs `ffmpeg`):
 
@@ -321,7 +329,7 @@ Apart from the asset folder's password, the server has no accounts of its own. I
 
 ## What has been tested
 
-- 287 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 299 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - The asset folder with programs other people wrote, on each push: litmus (every check), rclone, and a mounted disk.

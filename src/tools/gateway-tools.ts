@@ -126,6 +126,11 @@ export const gatewayTools: Tool<GatewayHost>[] = [
     run: (a, h) => generate(h, a, speechJob(h, a.line, a)),
   }),
   tool({
+    name: 'voice_translation', title: 'Voice a line in another language', spends: true, description: 'Have mm-gateway speak a translated line (see set_translation), in its character’s voice, and lip-sync the character to it in that language. The timing of the film does not change, so the words have to fit: get_translation says which ones run over.',
+    parameters: S.obj({ language: S.str('Such as de'), line: S.str('Sound id of the line'), voice: S.str('Voice id from list_voices. By default the character’s voice'), instructions: S.str(), speed: S.num(undefined, 0.25, 4), ...COMMON }, ['language', 'line']),
+    run: (a, h) => { const t = h.store.project.tongues?.find((x) => x.code === a.language), own = t?.lines[a.line]; if (!own?.text.trim()) throw new ToolError(`The line "${a.line}" has no words in ${a.language} yet. Write them with set_translation.`); const job = speechJob(h, a.line, { ...a, language: a.language }); return generate(h, a, { ...job, title: `${job.title} (${a.language})`, prompt: own.text, request: { ...job.request, input: [{ type: 'text', text: own.text }] }, place: { type: 'speech', clipId: a.line, tongue: a.language } }); },
+  }),
+  tool({
     name: 'generate_music', title: 'Generate music', spends: true, description: 'Have mm-gateway compose music and lay it under a scene, or under the whole film without a scene.',
     parameters: S.obj({ prompt: S.str('Mood, instruments, tempo'), scene: SCENE, seconds: S.num(undefined, 3, 600), name: S.str(), instrumental: S.bool('Default true'), lyrics: S.str(), ...COMMON }, ['prompt']),
     run: (a, h) => {

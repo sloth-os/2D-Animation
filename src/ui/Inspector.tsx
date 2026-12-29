@@ -4,7 +4,6 @@ import { sample } from '../engine/anim.ts';
 import { checkFilm } from '../engine/check.ts';
 import { CLOSENESS, type Closeness } from '../engine/follow.ts';
 import { canHold } from '../engine/hold.ts';
-import { FONTS } from '../engine/render.ts';
 import { lightAt, PROPS } from '../engine/props.ts';
 import { drawnThing } from '../engine/things.ts';
 import { ACTIONS, EASES, EXPRESSIONS, TRANSFORM_PROPS, TRANSITIONS, type AudioClip, type Content, type Ease, type Layer } from '../engine/types.ts';
@@ -14,7 +13,7 @@ import { DrawingsPanel } from './Between.tsx';
 import { DetailsPanel } from './Details.tsx';
 import { HoldPanel } from './Hold.tsx';
 import { BringToLife, PuppetPanel } from './Puppet.tsx';
-import { AnimNum, Button, Check, Color, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
+import { AnimNum, Button, Check, Color, nice, Num, Select, studio, Text, useStudio, lettersOf } from './common.tsx';
 import { deleteSelected, duplicateLayer, editClip, editLayer, editScene, setCamera, setLineText, setProp, toggleCameraKey, toggleKey, tool } from './edit.ts';
 
 export function Inspector() {
@@ -116,7 +115,7 @@ function ContentPanel({ layer, set }: { layer: Layer; set: (label: string, fn: (
     }
     case 'text': return <section><h3>Text</h3>
       <Text label="Words" area rows={2} value={c.text} onChange={(v) => edit('text', 'Change text', (x) => { x.text = v; }, 'text')} />
-      <div class="two"><Select label="Letters" value={c.font} options={Object.keys(FONTS)} onChange={(v) => edit('text', 'Change font', (x) => { x.font = v; })} /><Num label="Size" value={c.size} min={4} onChange={(v) => edit('text', 'Change size', (x) => { x.size = v; }, 'tsize')} /></div>
+      <div class="two"><Select label="Letters" value={c.font} options={lettersOf(studio.project)} onChange={(v) => edit('text', 'Change font', (x) => { x.font = v; })} /><Num label="Size" value={c.size} min={4} onChange={(v) => edit('text', 'Change size', (x) => { x.size = v; }, 'tsize')} /></div>
       <div class="two"><Color label="Colour" value={c.color} onChange={(v) => edit('text', 'Change colour', (x) => { x.color = v; }, 'tcol')} /><Select label="Appears" value={c.effect} options={{ none: 'At once', typewriter: 'Typed', rise: 'Rising', pop: 'With a pop', words: 'Word by word', letters: 'Letter by letter', wave: 'In a wave', scramble: 'Out of a scramble' }} onChange={(v) => edit('text', 'Change effect', (x) => { x.effect = v; })} /></div>
       <div class="two"><Num label="Weight" value={c.weight} step={100} min={100} max={900} onChange={(v) => edit('text', 'Change weight', (x) => { x.weight = Math.round(v); }, 'tweight')} /><Num label="Wrap at" value={c.width} min={0} step={10} onChange={(v) => edit('text', 'Change width', (x) => { x.width = v; }, 'twidth')} /></div>
       <div class="two"><Check label="Colour *these* words" value={!!c.accent} onChange={(v) => edit('text', 'Accent', (x) => { if (v) x.accent = '@accent'; else delete x.accent; })} />{c.accent && <Color label="In" value={c.accent} onChange={(v) => edit('text', 'Accent', (x) => { x.accent = v; }, 'tacc')} />}</div>

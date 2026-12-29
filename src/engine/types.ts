@@ -1,3 +1,6 @@
+import type { Brand } from './brand.ts';
+import type { Tongue } from './tongue.ts';
+import type { View } from './view.ts';
 /** The film document. Plain JSON, so it can be saved, diffed, sent over MCP and edited by agents. */
 import type { Drawn } from './drawn.ts';
 import type { DrawnThing } from './things.ts';
@@ -322,7 +325,7 @@ export interface Job { client?: string; code?: string; version?: string }
 export interface Asset {
   id: string;
   name: string;
-  kind: 'image' | 'audio' | 'video';
+  kind: 'image' | 'audio' | 'video' | 'font';
   mime: string;
   size: number;
   width?: number;
@@ -360,6 +363,14 @@ export interface Project {
   sets?: CastSet[];
   /** Things of the prop box that have been drawn for this film. */
   things?: DrawnThing[];
+  /** The rules of the client's brand, which the film is held against. */
+  brand?: Brand;
+  /** The film in other languages. */
+  tongues?: Tongue[];
+  /** Other picture shapes of this film, such as upright for phones. */
+  views?: View[];
+  /** Set on the way to the renderer, never saved: the film is drawn through a window of another shape. */
+  framing?: { master: Project; view: View };
   notes?: Note[];
   approvals?: Approval[];
   /** Colours and letters for the whole film. A colour written as @accent follows it. */

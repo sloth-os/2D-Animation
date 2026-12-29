@@ -1,4 +1,5 @@
 import { filmLength } from '../engine/film.ts';
+import { brandFaults } from '../engine/brand.ts';
 import { mixRaw, type AudioLookup } from '../engine/mix.ts';
 import type { Pcm, Project } from '../engine/types.ts';
 import { cutOf, soundsOf, toEdl, toOtio, toXml } from './cut.ts';
@@ -28,12 +29,13 @@ export interface Workshop {
 export interface Order { to: Destination; height?: number; when?: Date; /** Leave parts out: names of stems, "stems", "textless", "captions", "papers". */ without?: string[] }
 
 /** The film with nothing written on it, for other languages: titles gone, captions off. */
-export const textless = (p: Project): Project => ({ ...p, captions: false, scenes: p.scenes.map((s) => ({ ...s, layers: s.layers.filter((l) => l.content.type !== 'text') })) });
+export const textless = (p: Project): Project => ({ ...(p.framing ? { framing: { ...p.framing, master: textless(p.framing.master) } } : {}), ...without(p) });
+const without = (p: Project): Omit<Project, 'framing'> => ({ ...(({ framing: _f, ...rest }) => rest)(p), captions: false, scenes: p.scenes.map((s) => ({ ...s, layers: s.layers.filter((l) => l.content.type !== 'text') })) });
 /** Layers whose words stay in a textless copy, because they are part of a drawing or a chart. */
 export const wordy = (p: Project) => p.scenes.flatMap((s) => s.layers.filter((l) => l.visible && ['chart', 'plot', 'diagram', 'code', 'screen'].includes(l.content.type)).map((l) => `${l.name} in ${s.name}`));
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'film';
-export function fileBase(p: Project): string { const j = p.job; return [plain(j?.code || p.name), j?.code ? plain(p.name) : '', plain(j?.version || 'v1'), plain(p.language || 'en')].filter(Boolean).join('_'); }
+export function fileBase(p: Project): string { const j = p.job; return [plain(j?.code || p.name), j?.code ? plain(p.name) : '', plain(j?.version || 'v1'), plain(p.language || 'en'), p.framing ? plain(p.framing.view.name) : ''].filter(Boolean).join('_'); }
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 export const captionText = (kind: CaptionKind, list: Cue[], r: Rate, p: Project): CaptionKindText => {
   const language = p.language || 'en';
@@ -44,7 +46,8 @@ const CODEC: Record<Pictures, string> = { prores: 'ProRes422HQ', prores4444: 'Pr
 /** Make everything one destination asks for, and say how each thing measured against what it asks. */
 export async function deliver(p: Project, order: Order, w: Workshop): Promise<DeliveryRecord> {
   const { to } = order, rate = rateOf(p.fps, to.rate), whole = base2(rate), total = filmLength(p), out = new Set(order.without ?? []), when = order.when ?? new Date(), base = fileBase(p);
-  const height = even(order.height ?? Math.max(to.height, 0)), width = even((p.width * height) / p.height), slow = p.fps / perSecond(rate), seconds = total / perSecond(rate), lead = leaderSeconds(to.leader), start = oneHour(rate) - lead * whole, checks: Check[] = [], files: DeliveryRecord['files'] = [];
+  // An upright picture is as wide as a wide one is high.
+  const least = order.height ?? to.height, height = even(p.height > p.width ? (least * p.height) / p.width : least), width = even((p.width * height) / p.height), slow = p.fps / perSecond(rate), seconds = total / perSecond(rate), lead = leaderSeconds(to.leader), start = oneHour(rate) - lead * whole, checks: Check[] = [], files: DeliveryRecord['files'] = [];
   const put = async (name: string, content: string | Uint8Array, what: string) => { w.signal?.throwIfAborted(); const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content; await w.put(name, bytes); files.push({ name, what }); };
   const check = (what: string, ok: boolean | null, text: string) => checks.push({ what, ok, text });
 
@@ -58,8 +61,9 @@ export async function deliver(p: Project, order: Order, w: Workshop): Promise<De
   const mute = p.audio.filter((c) => c.source.type === 'silent' && c.text.trim()).length; if (mute) check('Voices', false, `${mute} line${mute > 1 ? 's have' : ' has'} no recording yet`);
   const lost = p.audio.filter((c) => c.source.type === 'asset' && !w.sound(c.source.assetId)).length; if (lost) check('Recordings', false, `${lost} sound${lost > 1 ? 's are' : ' is'} missing from the material`);
   check('Pictures a second', to.rate !== 'ntsc' || rate.den === 1001, `${rateName(rate)}${to.rate === 'ntsc' && rate.den === 1 ? '; America takes films of 24, 30 or 60 slowed by a thousandth, and this film has another rate' : ''}`);
-  check('Size', height >= to.height, `${width} × ${height}`);
+  check('Size', Math.min(width, height) >= to.height, `${width} × ${height}`);
 
+  if (p.brand) { const off = brandFaults(p.framing?.master ?? p); check('Brand', !off.length, off.length ? `${off.length} thing${off.length > 1 ? 's' : ''} off the brand: ${off.slice(0, 3).map((f) => f.text).join('. ')}` : `Everything keeps to the rules of ${p.brand.name}`); }
   const list = cues(p, to.style), wantCaptions = !out.has('captions') && list.length > 0;
   if (wantCaptions) {
     const slowRead = captionFaults(list, to.style, p.fps); check('Captions', !slowRead.length, slowRead.length ? `${slowRead.length} to look at: ${slowRead.slice(0, 3).join(' ')}` : `${list.length} captions, each on the screen long enough to be read`);

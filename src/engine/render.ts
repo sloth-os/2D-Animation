@@ -7,7 +7,8 @@ import { drawBlock, numberText } from './motion/block.ts';
 import { pose, type Pose } from './motion/enter.ts';
 import { drawIcon } from './motion/icon.ts';
 import { lookFor, mix, paint, themed } from './motion/theme.ts';
-import { FONTS } from './fonts.ts';
+import { family, FONTS } from './fonts.ts';
+import { renderFramed } from './view.ts';
 import { drawProp, lightAt, PROPS } from './props.ts';
 import { drawnThing, drawThing } from './things.ts';
 import { bendAt, drawBend } from './between/bend.ts';
@@ -89,7 +90,7 @@ export function renderFilm(ctx: Ctx, project: Project, frame: number, res: Resou
   const w = Math.round(project.width * scale), h = Math.round(project.height * scale);
   if (!at) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); ctx.restore(); return; }
   if (!at.leaving) renderScene(ctx, project, at.index, at.local, res, options);
-  else if (project.scenes[at.index].transition.type === 'morph') renderMorph(ctx, project, at.leaving, at, at.leaving.progress, res, options);
+  else if (project.scenes[at.index].transition.type === 'morph' && !project.framing) renderMorph(ctx, project, at.leaving, at, at.leaving.progress, res, options);
   else {
     const { type } = project.scenes[at.index].transition, k = at.leaving.progress;
     const sheet = (index: number, local: number) => {
@@ -118,7 +119,7 @@ export function renderFilm(ctx: Ctx, project: Project, frame: number, res: Resou
       put(to, 0.72 + 0.28 * e, k * 2 - 0.5);
     } else {
       ctx.drawImage(from, 0, 0);
-      if (type === 'crossfade') ctx.globalAlpha = k;
+      if (type === 'crossfade' || type === 'morph') ctx.globalAlpha = k;
       else {
         ctx.beginPath();
         if (type === 'wipe') ctx.rect(0, 0, w * k, h); else ctx.arc(w / 2, h / 2, (Math.hypot(w, h) / 2) * k, 0, TAU);
@@ -132,6 +133,7 @@ export function renderFilm(ctx: Ctx, project: Project, frame: number, res: Resou
 }
 
 export function renderScene(ctx: Ctx, project: Project, index: number, frame: number, res: Resources, options: RenderOptions = {}) {
+  if (project.framing) { renderFramed(ctx, project, index, frame, res, options); return; }
   const scene = project.scenes[index], scale = options.scale ?? 1, w = Math.round(project.width * scale), h = Math.round(project.height * scale);
   ctx.save();
   paper(ctx, w, h, options.transparent ? null : paint(project.theme, scene.background));
@@ -398,7 +400,7 @@ function marked(text: string): { plain: string; lit: boolean[] } {
 }
 const NOISE = '#%&/=+<>?ABCDEFGHKLMNRSTXYZ0123456789';
 function drawText(ctx: Ctx, c: Extract<Content, { type: 'text' }>, seconds: number) {
-  ctx.font = `${c.weight} ${c.size}px ${FONTS[c.font] ?? FONTS.sans}`;
+  ctx.font = `${c.weight} ${c.size}px ${family(c.font)}`;
   ctx.textAlign = c.align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const { plain, lit } = c.accent ? marked(c.text) : { plain: c.text, lit: [] }, rows = wrapText(ctx, plain, c.width), step = c.size * 1.2, split = c.effect === 'words' || c.effect === 'letters' || c.effect === 'wave' || c.effect === 'scramble';
   let left = c.effect === 'typewriter' ? Math.floor(seconds * 18) : Infinity;
@@ -447,11 +449,11 @@ export function lineAt(project: Project, frame: number): string {
 export function caption(ctx: Ctx, project: Project, frame: number, scale: number) {
   const text = lineAt(project, frame);
   if (!text) return;
-  const size = project.height * 0.045;
+  const upright = project.height > project.width * 1.05, size = Math.min(project.height * 0.045, project.width * 0.052);
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.font = `600 ${size}px ${FONTS.sans}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  const rows = wrapText(ctx, text, project.width * 0.8), foot = project.height * 0.94, pad = size * 0.5;
+  const rows = wrapText(ctx, text, project.width * 0.8), foot = project.height * (upright ? 0.84 : 0.94), pad = size * 0.5;
   // A dark plate, so the words can be read on any picture.
   const w = Math.max(...rows.map((r) => ctx.measureText(r).width)) + pad * 2.4;
   ctx.beginPath(); ctx.roundRect((project.width - w) / 2, foot - (rows.length - 1) * size * 1.25 - size * 0.86 - pad * 0.7, w, (rows.length - 1) * size * 1.25 + size * 1.16 + pad * 1.4, size * 0.4); ctx.fillStyle = 'rgba(10,12,20,.74)'; ctx.fill();

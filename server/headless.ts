@@ -11,6 +11,7 @@ import { fromWav, mixdown, toWav } from '../src/engine/mix.ts';
 import { renderFilm, renderScene, videosAt, type Resources } from '../src/engine/render.ts';
 import type { Asset, Pcm, Project } from '../src/engine/types.ts';
 import { deliver, type Order, type PictureJob } from '../src/deliver/deliver.ts';
+import { variant, variantName } from '../src/deliver/variants.ts';
 import { destination } from '../src/deliver/destinations.ts';
 import { fileName } from '../src/export/name.ts';
 import { burn, type Burn } from '../src/notes/burn.ts';
@@ -117,6 +118,7 @@ export class Headless implements GatewayHost {
   private async decode(a: Asset): Promise<Partial<Asset>> {
     const bytes = this.material.get(a.id)!;
     if (a.kind === 'image') { const img = await this.napi.loadImage(Buffer.from(bytes)); if (a.mime === 'image/svg+xml') { this.vectors.set(a.id, img); this.images.set(a.id, this.at(img, img.width, img.height)); } else this.images.set(a.id, img); return { width: img.width, height: img.height }; }
+    if (a.kind === 'font') { if (!this.napi.GlobalFonts.register(Buffer.from(bytes), `font-${a.id}`)) throw new Error('not letters this program can read'); return {}; }
     if (a.kind === 'audio') { const pcm = fromWav(bytes) ?? fromWav(await ffmpeg(['-i', 'pipe:0', '-f', 'wav', '-c:a', 'pcm_s16le', 'pipe:1'], bytes)); if (!pcm) throw new Error('not a sound'); this.sounds.set(a.id, pcm); return { seconds: pcm.channels[0].length / pcm.sampleRate }; }
     return this.addVideo(a.id, bytes);
   }
@@ -225,7 +227,8 @@ export class Headless implements GatewayHost {
       await this.encode(j.project, { width: j.width, height: j.height, rate: `${j.rate.num}/${j.rate.den}`, clear: j.clear, scene: j.scene, before, progress, args: [...inputs, ...maps, ...COLOR, ...codec, '-timecode', toTimecode(j.start, j.rate), out] });
     } finally { for (const v of this.videos.values()) v.close(); await rm(dir, { recursive: true, force: true }); }
   }
-  deliverTo: NonNullable<GatewayHost['deliverTo']> = async (to, height) => { const folder = join(dirname(this.file), fileName(this.store.project.name, ` for ${to}`)); return { folder, record: await this.deliver(folder, { to: destination(to), height }) }; };
+  deliverTo: NonNullable<GatewayHost['deliverTo']> = async (to, height, variants = [{ view: null, tongue: null }]) => { const p = this.store.project, folder = join(dirname(this.file), fileName(p.name, ` for ${to}`)), records = []; for (const v of variants) { const name = variantName(p, v); records.push({ variant: name, record: await this.deliver(variants.length > 1 ? join(folder, name.replace(/[^\p{L}\p{N}. -]+/gu, 'x')) : folder, { to: destination(to), height }, { project: variant(p, v) }) }); } return { folder, records }; };
+  renderAny: NonNullable<GatewayHost['renderAny']> = async (film, frame, width) => { const scale = width / film.width, canvas = this.napi.createCanvas(Math.round(film.width * scale), Math.round(film.height * scale)); await this.seek(frame); renderFilm(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, film, frame, this.resources, { scale }); return { data: canvas.toBuffer('image/jpeg', 82).toString('base64'), mimeType: 'image/jpeg' }; };
   /** Everything a destination asks for, in a folder. */
   async deliver(dir: string, order: Order, o: { progress?: (what: string, done: number, total: number) => void; project?: Project } = {}) {
     const put = async (name: string) => { const file = join(dir, name); await mkdir(dirname(file), { recursive: true }); return file; };

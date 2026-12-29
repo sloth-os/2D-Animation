@@ -7,6 +7,9 @@ export const FONTS: Record<string, string> = {
   mono: '"JetBrains Mono", Menlo, Consolas, monospace',
 };
 
+/** The letters a name stands for: the studio's own, or some that came with the film. */
+export const family = (name: string) => FONTS[name] ?? (/^font-[\w-]+$/.test(name) ? `"${name}", ${FONTS.sans}` : FONTS.sans);
+
 /** About how wide a line is, where there is no canvas to measure it with. */
 export function guessWidth(text: string, size: number, weight = 700, font = 'sans'): number {
   if (font === 'mono') return [...text].length * size * 0.605;

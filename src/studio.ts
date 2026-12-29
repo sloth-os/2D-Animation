@@ -2,6 +2,7 @@ import type { Vector } from './engine/vectorize.ts';
 import { connect, type BrainSettings } from './agents/models.ts';
 import { Team, type Approval } from './agents/team.ts';
 import { uid, newAsset, newClip, newProject } from './engine/defaults.ts';
+import type { Brand } from './engine/brand.ts';
 import { filmLength, locate, spans } from './engine/film.ts';
 import { mouthFromAudio } from './engine/lipsync.ts';
 import { mixdown } from './engine/mix.ts';
@@ -297,9 +298,18 @@ export class Studio implements GatewayHost {
         const kind = kindOf(file.type, file.name);
         if (!kind) { this.note(`"${file.name}" is not a picture, sound or video.`, 'error'); continue; }
         const asset = await this.keep(file, { name: file.name.replace(/\.[^.]+$/, ''), kind, provenance: { origin: 'imported' } });
-        if (place) this.placeAsset(asset);
+        if (kind === 'font') this.note(`The letters “${asset.name}” can be chosen wherever there are words.`); else if (place) this.placeAsset(asset);
       } catch (error) { this.note(`"${file.name}" could not be opened${error instanceof Error ? `: ${error.message}` : '.'}`, 'error'); }
     }
+  }
+  /** A recording for a line in another language. */
+  addSound(file: File) { return this.keep(file, { name: file.name.replace(/\.[^.]+$/, ''), kind: 'audio', provenance: { origin: 'imported' } }); }
+  /** Rules, logo and letters of a brand, from a file that another film saved. */
+  async takeBrand(o: { format?: string; brand?: Brand; assets?: { asset: Asset; data: string }[] }) {
+    if (o?.format !== '2d-animation-brand' || !o.brand) throw new Error('This is not a brand file.'); const ids = new Map<string, string>();
+    for (const x of Array.isArray(o.assets) ? o.assets.slice(0, 50) : []) { const m = /^data:([\w.+/-]+);base64,([A-Za-z0-9+/=]+)$/.exec(String(x?.data ?? '')), kind = m && kindOf(m[1], `${x.asset?.name}`); if (!m || (kind !== 'image' && kind !== 'font')) continue; const a = await this.keep(new Blob([Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))], { type: m[1] }), { name: String(x.asset.name).slice(0, 200), kind, provenance: { origin: 'imported' } }); ids.set(x.asset.id, a.id); }
+    const clean = sanitize({ ...newProject(), brand: { ...o.brand, fonts: (o.brand.fonts ?? []).map((f) => (f.startsWith('font-') ? `font-${ids.get(f.slice(5)) ?? f.slice(5)}` : f)), ...(o.brand.logo && { logo: { ...o.brand.logo, assetId: ids.get(o.brand.logo.assetId) ?? o.brand.logo.assetId } }) } }).brand; if (!clean) throw new Error('This brand file is empty.');
+    this.store.update(`Brand: ${clean.name}`, (d) => { d.brand = clean; }); this.note(`The film is held to ${clean.name} now.`);
   }
   /** Take a file from the asset folder into the film. It remembers where it came from, so a new version there can take its place. */
   async takeFile(file: ShelfFile) {
@@ -403,6 +413,7 @@ export class Studio implements GatewayHost {
   private playToken = 0;
   /** Film frame shown while the whole film plays. */
   filmFrame = 0;
+  async renderAny(film: Project, frame: number, width: number) { const c = document.createElement('canvas'); await this.media.seek(videosAt(film, frame)); await this.drawFilm(c, film, frame, width / film.width); return { data: c.toDataURL('image/jpeg', 0.82).split(',')[1], mimeType: 'image/jpeg' }; }
   /** Draw a moment of any film that shares this one's material, such as an older version of it. */
   async drawFilm(canvas: HTMLCanvasElement, p: Project, frame: number, scale: number) {
     await Promise.all(p.assets.filter((a) => a.kind !== 'audio').map((a) => this.media.ensure(a).catch(() => {})));

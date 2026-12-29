@@ -1,6 +1,7 @@
 import { clamp, ease } from '../anim.ts';
 import type { Content, Cue, Cued, Ctx, Ease } from '../types.ts';
-import { FONTS } from '../fonts.ts';
+import { family } from '../fonts.ts';
+export { family };
 import type { Look } from './theme.ts';
 
 /** What can happen inside each kind of block, and what its target and text mean. Empty words mean "not used". */
@@ -64,7 +65,6 @@ export function version(first: string, kind: string, cues: Cue[], d: Pick<Draw, 
   return { from: list.at(-2)?.text ?? first, to: now.text, k: clamp((d.t - start) / seconds, 0, 1), since: start, index: list.length };
 }
 
-export const family = (name: string) => FONTS[name] ?? FONTS.sans;
 export const setFont = (ctx: Ctx, size: number, weight = 600, font = 'sans') => { ctx.font = `${weight} ${Math.max(1, size)}px ${family(font)}`; };
 /** Write one line, smaller when it would not fit. Returns its width. */
 export function write(ctx: Ctx, text: string, x: number, y: number, o: { size: number; color: string; weight?: number; font?: string; align?: CanvasTextAlign; max?: number; base?: CanvasTextBaseline }) {

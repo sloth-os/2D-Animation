@@ -1,4 +1,5 @@
 import type { Version } from '../notes/versions.ts';
+import type { Variant } from '../deliver/variants.ts';
 import type { DeliveryRecord } from '../deliver/papers.ts';
 import { seatHeight } from '../engine/character.ts';
 import { upright } from '../engine/animal.ts';
@@ -43,7 +44,9 @@ export interface ToolHost {
   /** One recording of the material. */
   sound?(assetId: string): Pcm | null;
   /** Make a delivery in a folder of its own. */
-  deliverTo?(to: string, height?: number): Promise<{ folder: string; record: DeliveryRecord }>;
+  deliverTo?(to: string, height?: number, variants?: Variant[]): Promise<{ folder: string; records: { variant: string; record: DeliveryRecord }[] }>;
+  /** Draw a moment of the film in another shape or language. */
+  renderAny?(film: Project, frame: number, width: number): Promise<ToolImage>;
   /** The whole sound of the film as it will be heard. */
   mix?(film?: Project): Promise<Pcm | null>;
   /** Go through the finished picture and sound of the film, or of some frames of it, frame by frame. */

@@ -23,7 +23,7 @@ export interface Job {
   words?: TimedWord[];
   createdAt: number;
   /** What to do with the result, for work that outlives a tab. */
-  place?: { type: 'speech'; clipId: string } | { type: 'scene'; sceneId: string; fill: boolean } | { type: 'music'; sceneId: string | null };
+  place?: { type: 'speech'; clipId: string; /** For the film in this language. */ tongue?: string } | { type: 'scene'; sceneId: string; fill: boolean } | { type: 'music'; sceneId: string | null };
 }
 export type SaveAsset = (blob: Blob, meta: { name: string; kind: Asset['kind']; provenance: Asset['provenance'] }, filmId: string) => Promise<Asset>;
 

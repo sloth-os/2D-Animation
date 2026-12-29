@@ -11,13 +11,13 @@ import { readPlot } from '../engine/motion/plot.ts';
 import { PARTS, readScreen, screenTargets } from '../engine/motion/screen.ts';
 import { typesetAll } from '../engine/motion/tex.ts';
 import { lookFor, THEMES } from '../engine/motion/theme.ts';
-import { FONTS, renderScene } from '../engine/render.ts';
+import { renderScene } from '../engine/render.ts';
 import { CHARTS, DEVICES, FLOWS, LANGUAGES, type Content, type Cue, type Cued, type Layer } from '../engine/types.ts';
 import { Store } from '../state/store.ts';
 import { motionTools } from '../tools/motion-tools.ts';
 import { runTool } from '../tools/registry.ts';
 import { TEMPLATES } from '../tools/templates.ts';
-import { Button, cap, Check, Color, Dialog, Icon, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
+import { Button, lettersOf, cap, Check, Color, Dialog, Icon, nice, Num, Select, studio, Text, useStudio } from './common.tsx';
 import { add, editLayer, tool } from './edit.ts';
 
 type Block = Exclude<Content, { type: 'drawing' | 'shape' | 'text' | 'image' | 'video' | 'prop' | 'character' | 'puppet' }>;
@@ -36,7 +36,7 @@ export function BlockPanel({ layer }: { layer: Layer }) {
       {c.type === 'number' && <><div class="two"><Num label="From" value={c.from} digits={c.decimals} step={10 ** -c.decimals} onChange={(v) => set('Change number', { from: v }, 'from')} /><Num label="To" value={c.to} digits={c.decimals} step={10 ** -c.decimals} onChange={(v) => set('Change number', { to: v }, 'to')} /></div>
         <div class="two"><Text label="Before it" value={c.prefix} placeholder="$" onChange={(v) => set('Change number', { prefix: v.slice(0, 40) }, 'pre')} /><Text label="After it" value={c.suffix} placeholder="%" onChange={(v) => set('Change number', { suffix: v.slice(0, 40) }, 'suf')} /></div>
         <div class="two"><Num label="Decimals" value={c.decimals} min={0} max={6} onChange={(v) => set('Change number', { decimals: Math.round(v) }, 'dec')} />{build}</div>
-        <div class="two"><Select label="Letters" value={c.font} options={Object.keys(FONTS)} onChange={(v) => set('Change font', { font: v })} /><Num label="Size" value={c.size} min={4} onChange={(v) => set('Change size', { size: v }, 'size')} /></div><Color label="Colour" value={c.color} onChange={(v) => set('Change colour', { color: v }, 'col')} /></>}
+        <div class="two"><Select label="Letters" value={c.font} options={lettersOf(studio.project)} onChange={(v) => set('Change font', { font: v })} /><Num label="Size" value={c.size} min={4} onChange={(v) => set('Change size', { size: v }, 'size')} /></div><Color label="Colour" value={c.color} onChange={(v) => set('Change colour', { color: v }, 'col')} /></>}
       {c.type === 'icon' && <><IconPicker value={c.name} onChange={(name) => set('Change icon', { name })} /><div class="two"><Color label="Colour" value={c.color} onChange={(v) => set('Change colour', { color: v }, 'col')} /><Num label="Line" value={c.strokeWidth} step={0.1} digits={1} min={0.2} max={12} onChange={(v) => set('Change line', { strokeWidth: v }, 'line')} /></div>{size}</>}
       {c.type === 'chart' && <><Select label="Kind" value={c.kind} options={CHART_NAMES} onChange={(v) => set('Change chart', { kind: v })} />
         <Text label="Table" area rows={7} value={c.data} onChange={(v) => set('Change table', { data: v }, 'data')} hint={c.kind === 'race' ? 'One row for each bar, one column for each moment. Paste from a spreadsheet if you like.' : c.kind === 'scatter' ? 'Columns: name, across, up, and maybe size.' : 'First row: names of the columns. First column: names of the rows. Paste from a spreadsheet if you like.'} />
