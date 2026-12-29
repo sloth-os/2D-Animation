@@ -21,7 +21,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - name: Get ffmpeg, so that the files the studio delivers are checked too
-        run: (sudo apt-get update && sudo apt-get install -yq --no-install-recommends ffmpeg) > /dev/null
+        run: for i in 1 2 3; do sudo timeout -k 5 100 sh -c 'apt-get update && apt-get install -yq --no-install-recommends ffmpeg' > /dev/null && break; sleep 5; done; ffmpeg -version | head -1
       - run: npm run check
       - name: Open it in Chrome
         run: |
@@ -30,7 +30,7 @@ jobs:
         env: { STUDIO_FILES: "${{ runner.temp }}/files" }
       - name: Open the asset folder with other programs
         run: |
-          (sudo apt-get update && sudo apt-get install -yq litmus rclone davfs2) > /dev/null
+          for i in 1 2 3; do sudo timeout -k 5 100 sh -c 'apt-get update && apt-get install -yq litmus rclone davfs2' > /dev/null && break; sleep 5; done; command -v litmus rclone > /dev/null
           bash scripts/dav-check.sh
       - name: Save material on a real Nextcloud
         run: |

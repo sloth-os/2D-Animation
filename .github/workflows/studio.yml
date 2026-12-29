@@ -16,7 +16,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - name: Set up
         run: |
-          npm ci & (sudo apt-get update && sudo apt-get install -yq --no-install-recommends ffmpeg) > /dev/null; wait %1; npm run build
+          npm ci & for i in 1 2 3; do sudo timeout -k 5 100 sh -c 'apt-get update && apt-get install -yq --no-install-recommends ffmpeg' > /dev/null && break; sleep 5; done; ffmpeg -version | head -1; wait %1; npm run build
       - run: |
           npm start > out-server.log 2>&1 & for i in $(seq 30); do curl -fs http://localhost:5178/ > /dev/null && break; sleep 1; done
           node scripts/production-check.ts http://localhost:5178
