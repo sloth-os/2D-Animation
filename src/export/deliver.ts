@@ -18,7 +18,11 @@ export async function openFolder(handle: FileSystemDirectoryHandle, picked: stri
   const find = async (name: string, create: boolean) => { const parts = name.split('/'), last = parts.pop()!; let dir = handle; for (const p of parts) dir = await dir.getDirectoryHandle(p, { create }); return dir.getFileHandle(last, { create }); };
   return {
     picked, file: async (name) => (await find(name, false)).getFile(),
-    put: async (name) => { const w = await (await find(name, true)).createWritable(); return { write: (b) => w.write(b as FileSystemWriteChunkType), at: (position, b) => w.write({ type: 'write', position, data: b as Uint8Array<ArrayBuffer> }), close: () => w.close() }; },
+    put: async (name) => {
+      const w = await (await find(name, true)).createWritable(); 
+      // Always said where: after a write further up, the browser would go on from there and write over the film.
+      let end = 0; return { write: (b) => { const position = end; end += b instanceof Blob ? b.size : b.length; return w.write({ type: 'write', position, data: b as Uint8Array<ArrayBuffer> }); }, at: (position, b) => w.write({ type: 'write', position, data: b as Uint8Array<ArrayBuffer> }), close: () => w.close() };
+    },
   };
 }
 /** Ask for a folder where the browser can, or else use the browser's own store, which holds more than memory does. */
