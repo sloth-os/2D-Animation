@@ -44,7 +44,7 @@ const speak = async (scene: string | number, key: string, at: number) => {
   const c = p.audio.find((q) => q.id === r.sound)!;
   return at + c.duration / p.fps;
 };
-await d.do('update_film', { name: 'The Fox Who Painted the World', width: 1920, height: 1080, fps: 24, captions: false });
+await d.do('update_film', { name: 'The Fox Who Painted the World', width: 1920, height: 1080, fps: 24, captions: has('captions') });
 if (make) {
   const scene = d.h.store.project.scenes[0].id;
   await d.do('update_scene', { scene, seconds: 120 });

@@ -136,7 +136,7 @@ export async function build(d: Director, speak: Speak, o: Options) {
     // The table, the sheet of paper, and on it the world.
     const box = (x: number, y: number, x2: number, y2: number, color: string): Brush => ({ p: [[x, y], [x2, y], [x2, y2], [x, y2], [x, y]], size: 1, color, tool: 'fill' });
     await s.still('Table', [box(-900, -700, 2900, 1900, '#a5734c'), ...Array.from({ length: 13 }, (_, i): Brush => ({ p: [[-900, -620 + i * 190], [300, -606 + i * 190 + (i % 3) * 14], [1500, -630 + i * 190], [2900, -612 + i * 190]], size: i % 3 ? 7 : 16, color: i % 2 ? '#8f6040' : '#b7845a', grain: 'dry' }))]);
-    await s.still('Shadow', [box(-150, -110, 2150, 1320, '#5f3d28')]); await s.do('update_layer', { layer: 'Shadow', opacity: 0.45 }); await s.still('Sheet', [box(-185, -150, 2105, 1285, PAPER)]);
+    await s.still('Shadow', [box(-150, -130, 2150, 1475, '#5f3d28')]); await s.do('update_layer', { layer: 'Shadow', opacity: 0.45 }); await s.still('Sheet', [box(-185, -170, 2105, 1440, PAPER)]);
     await evening(s); await s.still('Dusk', wash); await s.do('update_layer', { layer: 'Dusk', blend: 'multiply' });
     const star = (x: number, y: number, r: number): Brush[] => [0, 1, 2].map((k): Brush => { const a = (k / 3) * Math.PI + 0.3; return { p: [[x - Math.cos(a) * r, y - Math.sin(a) * r], [x + Math.cos(a) * r, y + Math.sin(a) * r]], size: 5, color: '#fff3c4' }; }), stars = [[240, 150, 17], [520, 90, 13], [760, 210, 18], [980, 110, 14], [1180, 240, 13], [1680, 120, 17], [1810, 300, 13], [620, 330, 12], [330, 350, 14], [1050, 360, 11]].flatMap(([x, y, r]) => star(x, y, r)), moon: Brush = { p: Array.from({ length: 14 }, (_, i) => { const a = 0.9 + (i / 13) * 3.3; return [1330 + Math.cos(a) * 52, 130 + Math.sin(a) * 52]; }), size: 30, color: '#fff0c0', grain: 'chalk' };
     await s.paint('Stars', [...stars, moon], 0.3, 2.6);
@@ -144,8 +144,8 @@ export async function build(d: Director, speak: Speak, o: Options) {
     await s.fox('Fox', 728, ground(728) + 8, K, us(0), RED); await s.fox('Friend', 1192, ground(1192) + 8, K, us(0.45), BLUE, { mirror: true });
     // What lies beside the sheet.
     await s.still('Pencil', [{ p: [[2230, 1180], [2330, 420]], size: 34, color: '#f2c14e' }, { p: [[2222, 1236], [2229, 1190]], size: 34, color: '#e78a8a' }, { p: [[2331, 414], [2338, 360]], size: 22, color: '#f0dcb8' }, { p: [[2338, 366], [2341, 338]], size: 9, color: '#4a4650' }]);
-    await s.do('add_text', { text: 'The end', x: 960, y: 1212, size: 66, color: '#5d5862', font: 'serif', weight: 600, name: 'The end' }); await s.do('animate', { layer: 'The end', keys: [{ at: OUT + 1.8, opacity: 0 }, { at: OUT + 2.6, opacity: 1 }] });
-    await s.camera([{ at: 0, x: 965, y: 560, zoom: 1.28 }, { at: OUT, x: 960, y: 540, zoom: 1.12 }, { at: OUT + 2.9, x: 1010, y: 560, zoom: 0.68 }, { at: END, x: 1010, y: 560, zoom: 0.67 }]);
+    await s.do('add_text', { text: 'The end', x: 960, y: 1352, size: 76, color: '#5d5862', font: 'serif', weight: 600, name: 'The end', pinned: false }); await s.do('animate', { layer: 'The end', keys: [{ at: OUT + 1.8, opacity: 0 }, { at: OUT + 2.6, opacity: 1 }] });
+    await s.camera([{ at: 0, x: 965, y: 560, zoom: 1.28 }, { at: OUT, x: 960, y: 540, zoom: 1.12 }, { at: OUT + 2.9, x: 1000, y: 635, zoom: 0.635 }, { at: END, x: 1000, y: 635, zoom: 0.625 }]);
     await s.add('crickets', 0, 0.12, { seconds: OUT + 1 }); for (let i = 0; i < 5; i++) await s.add('chime', 0.4 + i * 0.5, 0.13, { seed: i }); await cover(s);
   }
 
