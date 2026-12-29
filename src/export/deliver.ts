@@ -8,6 +8,7 @@ import type { Project } from '../engine/types.ts';
 import { scenePsd } from '../psd/film.ts';
 import type { Media } from '../state/media.ts';
 import { Mov, type Sink } from './mov.ts';
+import { same } from './prores.ts';
 import { exportVideo } from './video.ts';
 
 /** A folder that files are written into: one the person picked, or the browser's own until they are saved. */
@@ -48,13 +49,15 @@ async function prores(j: PictureJob, media: Media, sink: Sink, progress: (done: 
   const shot = j.scene === undefined ? 0 : spans(j.project)[j.scene].start;
   const draw = async (f: number) => { await media.seek(videosAt(j.project, shot + f)); media.beginFrame(); if (j.scene === undefined) renderFilm(ctx, j.project, f, media, { scale, transparent: j.clear }); else renderScene(ctx, j.project, j.scene, f, media, { scale, transparent: j.clear, ...(j.only && { only: { layer: j.only } }) }); };
   try {
-    const mov = await Mov.open(sink, { width: j.width, height: j.height, num: j.rate.num, den: j.rate.den, fourcc: flavour === 'prores' ? 'apch' : 'ap4h', clear: j.clear, tracks: j.tracks, start: j.start, drop: drops(j.rate), frames: total }), queue: Promise<Uint8Array>[] = []; let written = 0;
+    const mov = await Mov.open(sink, { width: j.width, height: j.height, num: j.rate.num, den: j.rate.den, fourcc: flavour === 'prores' ? 'apch' : 'ap4h', clear: j.clear, tracks: j.tracks, start: j.start, drop: drops(j.rate), frames: total }), queue: Promise<Uint8Array>[] = []; let written = 0, before: Uint32Array | null = null, last: Promise<Uint8Array> | null = null;
     const next = async () => { await mov.picture(await queue.shift()!); progress(++written, total); };
     for (let f = 0; f < total; f++) {
       signal?.throwIfAborted();
       if (f < lead) drawLeader(ctx, j.width, j.height, { leader: j.leader, frame: f, fps: whole, facts: j.slate.facts, title: j.slate.title, rate: j.rate, start: j.start });
       else await draw(f - lead);
-      const made = team.encode(ctx.getImageData(0, 0, j.width, j.height)); made.catch(() => {}); queue.push(made);
+      // Bars, a slate and drawings that are held stay the same for a while, and are encoded once.
+      const picture = ctx.getImageData(0, 0, j.width, j.height), now = new Uint32Array(picture.data.buffer);
+      if (!last || !before || !same(before, now)) { before = now.slice(); last = team.encode(picture); last.catch(() => {}); } queue.push(last);
       if (queue.length > team.lanes + 1) await next(); else if ((f & 3) === 0) await new Promise((r) => setTimeout(r));
     }
     while (queue.length) await next();

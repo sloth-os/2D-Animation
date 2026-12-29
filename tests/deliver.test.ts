@@ -15,7 +15,7 @@ import { newCharacter, newClip, newLayer, newProject, newScene } from '../src/en
 import { sanitize } from '../src/engine/sanitize.ts';
 import type { Pcm, Project } from '../src/engine/types.ts';
 import { Mov, Pieces } from '../src/export/mov.ts';
-import { encodeProres } from '../src/export/prores.ts';
+import { encodeProres, same } from '../src/export/prores.ts';
 import { loudness, truePeak } from '../src/review/loudness.ts';
 import { host } from './help.ts';
 
@@ -107,6 +107,7 @@ describe('a delivery', () => {
 });
 
 describe('ProRes from the browser', () => {
+  it('knows a picture that stays the same, dot for dot', () => { const a = Uint32Array.from({ length: 900 }, (_, i) => i * 77), b = a.slice(); expect(same(a, b)).toBe(true); b[899]++; expect(same(a, b)).toBe(false); expect(same(a, a.subarray(1))).toBe(false); });
   const w = 200, h = 118, data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, ring = Math.hypot(x - 100, y - 59) < 40; data[i] = ring ? 230 : x; data[i + 1] = ring ? 60 : y * 2; data[i + 2] = ring ? 40 : 128; data[i + 3] = x < 20 ? 0 : x < 60 ? (x - 20) * 6 : 255; }
   it.skipIf(!ffmpeg)('is read by ffmpeg as the picture that went in, see-through parts and all', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'prores-'));

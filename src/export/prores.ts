@@ -95,6 +95,9 @@ function writeAlpha(bits: Bits, p: Picture, x: number, y: number, w: number) {
 }
 
 const SQUARE: [number, number][] = [[0, 0], [8, 0], [0, 8], [8, 8]], DOWN: [number, number][] = [[0, 0], [0, 8], [8, 0], [8, 8]], PAIR: [number, number][] = [[0, 0], [0, 8]];
+/** Whether two pictures are the same, dot for dot. Every picture of a master stands by itself, so the same picture is encoded once. */
+export function same(a: Uint32Array, b: Uint32Array): boolean { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+
 /** One picture as one ProRes frame. `clear` keeps what is see-through (4444 only). */
 export function encodeProres(picture: Picture, flavour: Flavour, clear = false): Uint8Array<ArrayBuffer> {
   // A plain object: a browser's own picture answers slowly when it is asked for its width a million times.
