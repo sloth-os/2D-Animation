@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { download, fileName } from '../export/other.ts';
 import { print } from '../notes/versions.ts';
 import { ROLE_NAMES, type OutLink, type RecordLine, type SharedFilm, type Somebody, type You } from '../storage/house.ts';
-import { Button, Check, Dialog, Icon, Select, studio, Text, useStudio } from './common.tsx';
+import { Button, Check, Dialog, Icon, LicenseLine, Select, studio, Text, useStudio } from './common.tsx';
 
 const say = (e: unknown) => (e instanceof Error ? e.message : 'That did not work.'), when = (iso: string) => new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const word = () => /^#(setup|join)=([\w-]+)$/.exec(location.hash);
@@ -23,7 +23,7 @@ export function SignIn() {
     {(h.password || step !== 'in') && <>{step !== 'in' && <Text label="Your name" value={name} onChange={setName} />}{step !== 'join' && <label class="field"><span>E-mail</span><input type="email" autocomplete="username" required value={email} onInput={(e) => setEmail(e.currentTarget.value)} /></label>}
       <label class="field"><span>Password</span><input type="password" autocomplete={step === 'in' ? 'current-password' : 'new-password'} required minLength={step === 'in' ? undefined : 12} value={password} onInput={(e) => setPassword(e.currentTarget.value)} />{step !== 'in' && <small>At least 12 characters. A few words in a row are fine.</small>}</label>
       {need && <label class="field"><span>Code from your authenticator app</span><input type="text" inputMode="numeric" autocomplete="one-time-code" autofocus value={code} onInput={(e) => setCode(e.currentTarget.value)} /></label>}<Button type="submit" kind="primary" disabled={busy}>{step === 'in' ? 'Sign in' : 'Begin'}</Button></>}
-    {why && <p class="hint bad" role="alert">{why}</p>}{h.setup && step === 'in' && <p class="hint">Nobody has an account here yet. The server printed an address when it started; open that one.</p>}
+    {why && <p class="hint bad" role="alert">{why}</p>}{h.setup && step === 'in' && <p class="hint">Nobody has an account here yet. The server printed an address when it started; open that one.</p>}<LicenseLine />
   </form></main>;
 }
 

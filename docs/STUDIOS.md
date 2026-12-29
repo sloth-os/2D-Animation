@@ -53,7 +53,7 @@ and what agencies and brands say holds them up. Then the studio was tested the w
 
 Nobody should be told that these are there.
 
-- **A licence.** The repository has none, so in law nobody may use it yet. The owner has to choose one before anything is sold.
+- **A price and a contract.** The studio is open under the AGPL, and a [paid license](../COMMERCIAL.md) is offered to those who keep their changes to themselves. What it costs, and the agreement that both sides sign, are for the owner and a lawyer to settle.
 - **Audits.** Large studios ask suppliers for a TPN assessment, and agencies for SOC 2. Both are done by assessors, on a company and not on a program. The accounts, the second step and the record answer some of their questions.
 - **Signed content credentials (C2PA).** The statement on AI in the files is not signed. Signing needs a certificate that belongs to the studio.
 - **Tried in other programs.** The files were read back by ffmpeg, the official OpenTimelineIO library and two Photoshop readers. Nobody has opened them in Premiere, Resolve, Avid, After Effects or Photoshop yet.

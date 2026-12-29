@@ -1,3 +1,4 @@
+import { SOURCE } from '../about.ts';
 import type { ButtonHTMLAttributes, ComponentChildren } from 'preact';
 import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { sample } from '../engine/anim.ts';
@@ -72,6 +73,12 @@ export function Dialog({ title, children, wide, onClose, footer }: { title: stri
   return <dialog ref={ref} class={wide ? 'wide' : ''} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
     <div class="sheet"><header><h2>{title}</h2><Button icon="close" tip="Close" kind="quiet" onClick={onClose} /></header><div class="body">{children}</div>{footer && <footer>{footer}</footer>}</div>
   </dialog>;
+}
+
+/** Under which license the studio is, and where its source lies: the open license asks to show both to everybody who uses it. */
+export function LicenseLine() {
+  const source = useStudio().companion?.source ?? SOURCE, link = (to: string, text: string) => <a href={to} target="_blank" rel="noopener">{text}</a>;
+  return <p class="hint">2D Animation Studio, © 2026 sloth-os. {source ? <>Free under the {link('./license.txt', 'GNU AGPL, version 3')}, with no warranty. {link(source, 'Its source')}.</> : <>{link('./license.txt', 'License')}.</>} What you make with it is yours. {link('./third-party.txt', 'Work by others')} in it.</p>;
 }
 
 /** Follow a pointer from press to release. */

@@ -58,7 +58,7 @@ export interface Settings {
   /** Where the material of all films is kept. */
   store: StoreSettings;
 }
-export interface Companion { version: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[]; /** The asset folder this server keeps, and how other programs reach it. */ files?: { on: boolean; why: string; address: string; password: boolean; write: boolean; film: boolean }; /** What it can do to reach somebody else's WebDAV server. */ webdav?: RelayInfo; /** Accounts, when several people share this server. */ house?: HouseInfo }
+export interface Companion { version: string; /** Where the source of this studio lies. Empty when it is not shown. */ source?: string; gateway: boolean; llm: { model: string } | null; mcp: string; mcpServers: string[]; /** The asset folder this server keeps, and how other programs reach it. */ files?: { on: boolean; why: string; address: string; password: boolean; write: boolean; film: boolean }; /** What it can do to reach somebody else's WebDAV server. */ webdav?: RelayInfo; /** Accounts, when several people share this server. */ house?: HouseInfo }
 export type GatewayState = { status: 'off' | 'checking' | 'on' | 'unreachable'; detail: string; models: GatewayModel[]; voices: GatewayVoice[] };
 
 const DEFAULTS: Settings = {

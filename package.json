@@ -2,6 +2,7 @@
   "name": "2d-animation-studio",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "A browser studio for making 2D animated films: draw, rig, animate, voice, score and export, offline, with built-in AI agents, MCP and mm-gateway generation.",
   "type": "module",
   "engines": {

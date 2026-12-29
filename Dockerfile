@@ -12,7 +12,8 @@ RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 FROM node:24-alpine
 # ffmpeg renders films without a browser, and the fonts give it letters to write with.
 RUN apk add --no-cache ffmpeg font-dejavu tini && mkdir -p /films/studio && chown -R node:node /films
-COPY --from=build /app/package.json /app/
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
+COPY --from=build /app/package.json /app/LICENSE /app/LICENSING.md /app/COMMERCIAL.md /app/
 COPY --from=build /app/node_modules /app/node_modules
 COPY --from=build /app/dist /app/dist
 COPY --from=build /app/server /app/server

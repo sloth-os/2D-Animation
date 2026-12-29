@@ -94,6 +94,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
       - name: Test the image
         run: bash scripts/image-check.sh studio:test linux/${{ matrix.arch }}
       - name: Sign in to GitHub's registry

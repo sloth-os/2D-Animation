@@ -383,11 +383,21 @@ For several people:
 | `STUDIO_OIDC_DOMAINS`, `STUDIO_OIDC_JOIN` | People with these e-mail endings get an account by themselves, as `viewer` or `maker` |
 | `STUDIO_PASSWORDS` | `off` to let people in only through that service |
 
+And for a studio that you changed:
+
+| Variable | Meaning |
+|---|---|
+| `STUDIO_SOURCE` | Where the source of your version lies. The open license asks you to show it to everybody who uses it over a network. `off` hides the link, for those with a paid license |
+
 Without `STUDIO_HOUSE` the server has no accounts, apart from the asset folder's password. If you set `HOST` to listen beyond this computer, use `STUDIO_HOUSE`, or put it behind something that signs people in.
+
+## License
+
+The studio is open: free for anything, paid client work too, under the [GNU AGPL, version 3](LICENSE). Who changes it and lets others use it shares those changes. Who would rather keep them [buys a license](COMMERCIAL.md). What you make with it is yours either way. [More about both](LICENSING.md), and [how to help](CONTRIBUTING.md).
 
 ## What has been tested
 
-- 335 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 336 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - A shared studio in Chrome, on each push: an administrator sets it up and invites somebody, a film goes from hand to hand, a client opens a link with a passcode, writes and approves, and the record knows all of it.

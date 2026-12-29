@@ -24,6 +24,9 @@ afterAll(() => { server.close(); server.closeAllConnections(); bridged.close(); 
 const raw = (path: string, headers: Record<string, string>) => new Promise<number>((done, no) => request(base + path, { headers }, (r) => { r.resume(); done(r.statusCode!); }).on('error', no).end());
 
 describe('the companion server', () => {
+  it('says where its source lies, as the open license asks, unless a paid one says otherwise', async () => {
+    expect((await (await fetch(`${base}/studio/info`)).json()).source).toBe('https://github.com/sloth-os/2D-Animation'); expect(readConfig({ STUDIO_SOURCE: 'https://git.example/ours/' }).source).toBe('https://git.example/ours'); expect(readConfig({ STUDIO_SOURCE: 'off' }).source).toBe('');
+  });
   it('serves MCP to a client, on the same film', async () => {
     const c = new Client({ name: 'test', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
     expect((await c.listTools()).tools).toHaveLength(allTools.length);

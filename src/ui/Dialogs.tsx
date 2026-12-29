@@ -14,7 +14,7 @@ import { EXTENSION } from '../storage/package.ts';
 import type { FilmRecord } from '../storage/db.ts';
 import { readable, type StoreSettings } from '../storage/remote.ts';
 import { allTools } from '../tools/registry.ts';
-import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio } from './common.tsx';
+import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio, LicenseLine } from './common.tsx';
 import { Templates } from './Blocks.tsx';
 import { Portrait } from './Panels.tsx';
 import { Production } from './Production.tsx';
@@ -198,6 +198,6 @@ function Help({ onClose }: { onClose: () => void }) {
   return <Dialog title="How to make a film" wide onClose={onClose}><div class="help">
     <ol><li><b>Set the scene.</b> Pick a set, weather and objects from the Library. Drag them on the stage, and use the squares to resize.</li><li><b>Cast someone.</b> Make a character and click them to put them in the scene. Move along the timeline and choose what they do and feel from there on.</li><li><b>Make it move.</b> Turn on Auto key, go to a later frame and move something: it travels there. Or draw: pick a pen, draw, step a few frames on, press N and draw again.</li><li><b>Let them speak.</b> Under Sound, type a line. The mouth follows. Then record it.</li><li><b>Or explain something.</b> Under Motion graphics, pick a ready-made scene: a title, a chart, a diagram, code, a formula, an app demo. Set a theme in the scene’s panel, change the words and numbers, and add what happens over time.</li><li><b>Add scenes,</b> choose how each comes in with the small button between them, and press Film to watch it all.</li><li><b>Export</b> an MP4, WebM or GIF. It is encoded on your device.</li></ol>
     <div><h3>With and without a network</h3><p>Drawing, characters, sets, animation, sound effects, music, recording, saving and exporting all work offline once this page has loaded.</p><p>Generated pictures, video, music and voices need a running mm-gateway. The crew needs a language model, which can run offline on your own computer.</p>
-      <h3>Keys</h3><dl>{[['Space', 'Play or pause the scene'], ['Shift Space', 'Play the film'], ['← →', 'One frame (Shift: ten)'], ['Home End', 'First or last frame'], ['V P B M E F', 'Select, pencil, ink, marker, eraser, fill'], ['[ ]', 'Smaller or bigger brush'], ['N, Shift N', 'New or copied drawing here'], ['K', 'Set a key on the layer'], ['Ctrl Z, Ctrl Shift Z', 'Undo, redo'], ['Ctrl D, Delete', 'Copy or delete'], ['Alt arrows', 'Nudge the layer'], ['Ctrl S', 'Save a film file']].map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl><p class="hint">Icons by <a href="./third-party.txt" target="_blank" rel="noopener">Lucide, formulas by MathJax</a>.</p></div>
+      <h3>Keys</h3><dl>{[['Space', 'Play or pause the scene'], ['Shift Space', 'Play the film'], ['← →', 'One frame (Shift: ten)'], ['Home End', 'First or last frame'], ['V P B M E F', 'Select, pencil, ink, marker, eraser, fill'], ['[ ]', 'Smaller or bigger brush'], ['N, Shift N', 'New or copied drawing here'], ['K', 'Set a key on the layer'], ['Ctrl Z, Ctrl Shift Z', 'Undo, redo'], ['Ctrl D, Delete', 'Copy or delete'], ['Alt arrows', 'Nudge the layer'], ['Ctrl S', 'Save a film file']].map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl><h3>License</h3><LicenseLine /></div>
   </div></Dialog>;
 }

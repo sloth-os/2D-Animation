@@ -29,6 +29,7 @@ A tool has a name, a schema, a plain error for each mistake, and three marks: wh
 | `src/notes` | Notes, versions, approvals, the shot list, and the page that a client opens |
 | `src/psd` | Photoshop files, read and written, and how their layers live in a film |
 | `src/ui` | The editor, in Preact |
+| `src/third-party.txt`, `vite.config.ts` | The notices of work by others. The build adds every package that went into the app, and stops at a license that was not checked |
 | `server` | Static files, MCP, the relays, headless rendering, the asset folder (`server/dav`), and accounts, shared films, links and the record for a studio with several people (`server/house`) |
 
 ## Choices worth knowing
