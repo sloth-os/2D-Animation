@@ -1,0 +1,101 @@
+{
+ "n1": {
+  "file": "n1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "5ab7d5def478",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00288,
+  "asked": "Once, there was a fox on a sheet of white paper."
+ },
+ "n2": {
+  "file": "n2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "2e7baeedb2f9",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00252,
+  "asked": "There was nothing else. Not even a colour."
+ },
+ "n3": {
+  "file": "n3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "e33b949ad770",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0012,
+  "asked": "Then something fell."
+ },
+ "n4": {
+  "file": "n4.mp3",
+  "mime": "audio/mpeg",
+  "hash": "81cd1e70c205",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00276,
+  "asked": "It was orange. And so, it turned out, was she."
+ },
+ "n5": {
+  "file": "n5.mp3",
+  "mime": "audio/mpeg",
+  "hash": "69d5be256321",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00198,
+  "asked": "Her tail had become a paintbrush."
+ },
+ "n6": {
+  "file": "n6.mp3",
+  "mime": "audio/mpeg",
+  "hash": "a0a7082d21bf",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00204,
+  "asked": "So she painted a hill, to walk on."
+ },
+ "n7": {
+  "file": "n7.mp3",
+  "mime": "audio/mpeg",
+  "hash": "bc943ea0cea6",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0039,
+  "asked": "A sea, to look at. A tree, for shade. And a sun, because why not."
+ },
+ "n8": {
+  "file": "n8.mp3",
+  "mime": "audio/mpeg",
+  "hash": "8f6efb93e6cd",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00372,
+  "asked": "It was a fine world. But when evening came, it was very quiet."
+ },
+ "n9": {
+  "file": "n9.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b94e0e47878f",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0018,
+  "asked": "So she painted one thing more."
+ },
+ "f1": {
+  "file": "f1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "fca84d21b96d",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00036,
+  "asked": "Hello!"
+ },
+ "n10": {
+  "file": "n10.mp3",
+  "mime": "audio/mpeg",
+  "hash": "6691a355997a",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00336,
+  "asked": "After that, there was always somebody to pass the paint."
+ }
+}
