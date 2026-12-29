@@ -1,3 +1,4 @@
+import { bentStroke, spineAt } from '../engine/bend.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sample, setValue } from '../engine/anim.ts';
 import { reached } from '../engine/belong.ts';
@@ -130,7 +131,9 @@ export function Stage() {
     const stop = (m: PointerEvent) => {
       if (m.pointerId !== e.pointerId) return; const straight = all.length === 6 && m.shiftKey; end(); if (m.type !== 'pointerup' || !all.length) return;
       // At the end the pen catches up with the hand.
-      if (rope && hand && !straight) put(...hand); if (tool === 'fill' && all.length < 9) return; let points = straight ? all : smooth(all, (1.5 + ui.steady * 1.6) / near); if (tool !== 'fill' && tool !== 'eraser' && ui.thin) points = taper(points, ui.thin * 0.5, ui.thin * 0.5); const made = { ...stroke, points: simplify(points, 0.32 / Math.max(0.3, near)) }; if (ui.guide !== 'mirror') { addStroke(target.id, made); return; } const other: number[] = []; for (let i = 0; i < made.points.length; i += 3) { const [fx, fy] = apply(m2, made.points[i], made.points[i + 1]); other.push(...apply(inv, p.width - fx, fy), made.points[i + 2]); } studio.store.begin('Draw both sides'); try { addStroke(target.id, made); addStroke(target.id, { ...made, points: other }); } finally { studio.store.end(); }
+      if (rope && hand && !straight) put(...hand); if (tool === 'fill' && all.length < 9) return; let points = straight ? all : smooth(all, (1.5 + ui.steady * 1.6) / near); if (tool !== 'fill' && tool !== 'eraser' && ui.thin) points = taper(points, ui.thin * 0.5, ui.thin * 0.5); const made = { ...stroke, points: simplify(points, 0.32 / Math.max(0.3, near)) };
+      // On a drawing that is bent here, a line is laid where it lies on the drawing as it was, so that it is seen where the pen went.
+      const b = target.content.type === 'drawing' && target.content.bend?.keys.length ? target.content.bend : null, spine = b && spineAt(b, ui.frame), flat = (q: Stroke): Stroke => (b && spine ? { ...bentStroke(q, spine, b.rest) } : q); if (ui.guide !== 'mirror') { addStroke(target.id, flat(made)); return; } const other: number[] = []; for (let i = 0; i < made.points.length; i += 3) { const [fx, fy] = apply(m2, made.points[i], made.points[i + 1]); other.push(...apply(inv, p.width - fx, fy), made.points[i + 2]); } studio.store.begin('Draw both sides'); try { addStroke(target.id, flat(made)); addStroke(target.id, flat({ ...made, points: other })); } finally { studio.store.end(); }
     };
     abort.current = end; c.addEventListener('pointermove', move); c.addEventListener('pointerup', stop); c.addEventListener('pointercancel', stop);
   };

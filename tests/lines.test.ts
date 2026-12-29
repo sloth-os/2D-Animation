@@ -3,7 +3,7 @@ import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import { anim, bezier, sample, setKey } from '../src/engine/anim.ts';
 import { grouped, hang, leave, reached } from '../src/engine/belong.ts';
-import { drawnAt } from '../src/engine/bend.ts';
+import { bentStroke, drawnAt, spineAt } from '../src/engine/bend.ts';
 import { carried, tween, twin } from '../src/engine/between/lines.ts';
 import { betweened, cleared, cut, cycled, freed, held, laid, named, paced, paintedLike, reversed, shows, taken, without } from '../src/engine/cels.ts';
 import { newEffect, newLayer, newProject } from '../src/engine/defaults.ts';
@@ -138,7 +138,7 @@ describe('movement and drawings that bend', () => {
     expect(bezier([0.25, 0.25, 0.75, 0.75], 0.3)).toBeCloseTo(0.3, 2); const a = anim(0); setKey(a, 0, 0, 'curve'); setKey(a, 10, 100); a.keys[0].curve = [0.9, 0, 1, 0.1]; expect(sample(a, 5)).toBeLessThan(20); a.keys[0].curve = [0, 0.9, 0.1, 1]; expect(sample(a, 5)).toBeGreaterThan(80);
     const y = anim(0); setKey(y, 0, 0, 'linear'); setKey(y, 10, 0); y.keys[0].out = -100; y.keys[1].in = -100; expect(sample(y, 5)).toBeLessThan(-50); expect(sample(y, 10)).toBe(0);
   });
-  it('bends a drawing along its spine and keeps its root', () => { const l = newLayer('Tail', { type: 'drawing', cels: [cel('a', 0, [ink(straight(0, 0, 0, 100, 20))])], bend: { rest: [0, 0, 0, 50, 0, 100], keys: [{ frame: 0, ease: 'linear', to: [0, 0, 0, 50, 0, 100] }, { frame: 10, ease: 'linear', to: [0, 0, 30, 40, 80, 50] }] } }, 0, 0), end = drawnAt(l, 10)[0].points, still = drawnAt(l, 0)[0].points; expect(still.slice(-3)[1]).toBeCloseTo(100, 0); expect(Math.hypot(end.slice(-3)[0] - 80, end.slice(-3)[1] - 50)).toBeLessThan(4); expect(Math.hypot(end[0], end[1])).toBeLessThan(4); });
+  it('bends a drawing along its spine and keeps its root', () => { const l = newLayer('Tail', { type: 'drawing', cels: [cel('a', 0, [ink(straight(0, 0, 0, 100, 20))])], bend: { rest: [0, 0, 0, 50, 0, 100], keys: [{ frame: 0, ease: 'linear', to: [0, 0, 0, 50, 0, 100] }, { frame: 10, ease: 'linear', to: [0, 0, 30, 40, 80, 50] }] } }, 0, 0), end = drawnAt(l, 10)[0].points, still = drawnAt(l, 0)[0].points; expect(still.slice(-3)[1]).toBeCloseTo(100, 0); expect(Math.hypot(end.slice(-3)[0] - 80, end.slice(-3)[1] - 50)).toBeLessThan(4); expect(Math.hypot(end[0], end[1])).toBeLessThan(4); const b = (l.content as any).bend, at = [40, 41, 1, 50, 44, 1], back = bentStroke(ink(at), spineAt(b, 10), b.rest), again = bentStroke(back, b.rest, spineAt(b, 10)).points; expect(Math.hypot(again[0] - 40, again[1] - 41)).toBeLessThan(3); });
 });
 
 describe('poses of a rig', () => {
