@@ -17,6 +17,12 @@ export interface Attack {
 export interface Act { kind: 'act'; label: string; steps: Step[]; spun?: number; /** Ends lying down. */ down?: boolean; /** Goes on until the next one. */ stays?: boolean }
 
 const G = GUARD, W = SWORD;
+/** Flying backwards, falling and lying, for someone who was thrown. */
+export const FLY: Pose = P(G, { hips: [0, 0.42, 0], turn: [-14, -62, 6], chest: [0, 16, 0], head: [6, 6, 0], hands: [[0.35, 0.35, 0.75], [0.45, 0.15, 0.8]], feet: [[0.05, 0.42, 0.42], [0.08, 0.3, 0.44]], toes: [[24, 0], [30, 0]], knees: [0.2, 0.5] });
+export const LYING: Pose = P(G, { hips: [0, 0.07, 0], turn: [-6, -88, 0], chest: [0, 4, 0], head: [10, 2, 0], hands: [[0.75, -0.3, -0.12], [0.8, 0.2, -0.12]], feet: [[0.08, 0.07, 0.48], [0.12, 0.22, 0.24]], toes: [[30, 0], [10, 0]], knees: [0.4, 0.6] });
+/** Down, and not getting up. */
+export const STILL: Pose = P(LYING, { turn: [-6, -90, 0], hands: [[0.9, -0.35, -0.14], [0.6, 0.55, -0.14]], feet: [[0.09, 0.05, 0.5], [0.16, 0.05, 0.44]], toes: [[70, 20], [70, 20]], knees: [0.5, 0.7], head: [34, 6, 0] });
+export const KNEEL: Pose = P(G, { hips: [0, 0.24, -0.02], turn: [-20, 24, 0], chest: [0, 26, 0], head: [16, -20, 0], hands: [[0.1, -0.7, 0.4], [0.2, -0.85, 0.25]], feet: [[0.06, 0, 0.12], [0.07, 0, -0.18]], toes: [[0, 0], [64, 10]], knees: [0.3, 0.3] });
 const kickArms: Pose['hands'] = [[0.1, -0.1, 0.5], [0.45, -0.45, 0.1]];
 export const ATTACKS = {
   jab: { kind: 'attack', label: 'Jab', limb: 'left_hand', spot: 'head', reach: 0.46, power: 0.5, throws: [1, 0.1, 0], sound: 'light', steps: [
@@ -77,15 +83,14 @@ export const ACTS = {
   charge: { kind: 'act', label: 'Gather strength', stays: true, steps: [{ at: 8, pose: P(STAND, { hips: [0, 0.42, 0], turn: [0, 8, 0], chest: [0, 14, 0], head: [0, -16, 0], hands: [[0.35, -0.5, 0.35], [0.35, -0.5, 0.35]], elbows: [60, 60], feet: [[0.14, 0, 0.02], [0.14, 0, -0.02]], toes: [[0, 30], [0, 30]], knees: [0.8, 0.8] }), ease: 'out', face: 'shout', grips: ['fist', 'fist'] }] },
   taunt: { kind: 'act', label: 'Come on', steps: [{ at: 6, pose: P(G, { hips: [0, 0.52, -0.02], hands: [[0.0, 0.05, 0.85], [0.1, -0.6, 0.2]], chest: [-10, 0, 0], head: [44, -4, -6] }), ease: 'out', face: 'smirk', grips: ['blade', 'fist'] }, { at: 12, pose: P(G, { hips: [0, 0.52, -0.02], hands: [[0.0, 0.2, 0.62], [0.1, -0.6, 0.2]], chest: [-10, 0, 0], head: [44, -8, -6] }), ease: 'inOut', face: 'smirk', grips: ['open', 'fist'] }, { at: 17, pose: P(G, { hips: [0, 0.52, -0.02], hands: [[0.0, 0.05, 0.82], [0.1, -0.6, 0.2]], chest: [-10, 0, 0], head: [44, -4, -6] }), ease: 'inOut', face: 'smirk', grips: ['blade', 'fist'] }, { at: 28, pose: G, ease: 'inOut', face: 'smirk' }] },
   throw: { kind: 'act', label: 'Throw a blast', steps: [{ at: -10, pose: P(G, { hips: [0, 0.42, -0.06], turn: [-70, 8, 0], chest: [-26, 10, 0], head: [92, -14, 0], hands: [[-0.75, -0.45, 0.2], [0.15, -0.55, 0.1]], elbows: [30, 40] }), ease: 'out', face: 'angry', grips: ['open', 'open'] }, { at: 0, pose: P(G, { hips: [0, 0.43, 0.08], turn: [4, 10, 0], chest: [6, 10, 0], head: [-10, -14, 0], hands: [[-0.22, 0.0, 0.97], [-0.22, 0.0, 0.97]], elbows: [40, 40], feet: [[0.06, 0, 0.21], [0.06, 0, -0.2]], toes: [[0, 0], [44, 20]] }), ease: 'hit', face: 'shout', grips: ['open', 'open'] }, { at: 10, pose: P(G, { hips: [0, 0.43, 0.06], turn: [4, 6, 0], chest: [6, 6, 0], head: [-10, -10, 0], hands: [[-0.22, 0.04, 0.95], [-0.22, 0.04, 0.95]], elbows: [40, 40], feet: [[0.06, 0, 0.21], [0.06, 0, -0.2]], toes: [[0, 0], [44, 20]] }), face: 'shout', grips: ['open', 'open'] }, { at: 24, pose: G, ease: 'inOut' }] },
+  kneel: { kind: 'act', label: 'Kneel', stays: true, steps: [{ at: 10, pose: KNEEL, ease: 'inOut', face: 'calm' }] },
+  lie: { kind: 'act', label: 'Lie on the ground', stays: true, down: true, steps: [{ at: 14, pose: STILL, ease: 'inOut', face: 'shut', grips: ['open', 'open'] }] },
+  get_up: { kind: 'act', label: 'Get up', steps: [{ at: 12, pose: KNEEL, ease: 'inOut', face: 'hurt' }, { at: 20, pose: P(KNEEL, { hips: [0, 0.26, 0], head: [16, -30, 0] }), ease: 'inOut', face: 'angry' }, { at: 32, pose: G, ease: 'inOut', face: 'angry' }] },
 } satisfies Record<string, Act>;
 export type ActName = keyof typeof ACTS;
 export const isAttack = (m: string): m is AttackName => Object.hasOwn(ATTACKS, m);
 export const isAct = (m: string): m is ActName => Object.hasOwn(ACTS, m);
 
-/** Flying backwards, falling and lying, for someone who was thrown. */
-export const FLY: Pose = P(G, { hips: [0, 0.42, 0], turn: [-14, -62, 6], chest: [0, 16, 0], head: [6, 6, 0], hands: [[0.35, 0.35, 0.75], [0.45, 0.15, 0.8]], feet: [[0.05, 0.42, 0.42], [0.08, 0.3, 0.44]], toes: [[24, 0], [30, 0]], knees: [0.2, 0.5] });
-export const LYING: Pose = P(G, { hips: [0, 0.07, 0], turn: [-6, -88, 0], chest: [0, 4, 0], head: [10, 2, 0], hands: [[0.75, -0.3, -0.12], [0.8, 0.2, -0.12]], feet: [[0.08, 0.07, 0.48], [0.12, 0.22, 0.24]], toes: [[30, 0], [10, 0]], knees: [0.4, 0.6] });
-export const KNEEL: Pose = P(G, { hips: [0, 0.24, -0.02], turn: [-20, 24, 0], chest: [0, 26, 0], head: [16, -20, 0], hands: [[0.1, -0.7, 0.4], [0.2, -0.85, 0.25]], feet: [[0.06, 0, 0.12], [0.07, 0, -0.18]], toes: [[0, 0], [64, 10]], knees: [0.3, 0.3] });
 export const TUCK: Pose = P(G, { hips: [0, 0.2, 0], turn: [0, -150, 0], chest: [0, 60, 0], head: [0, 40, 0], hands: [[-0.1, -0.4, 0.6], [-0.1, -0.4, 0.6]], feet: [[0.05, 0.36, 0.12], [0.05, 0.36, 0.12]], toes: [[30, 0], [30, 0]], knees: [0.3, 0.3] });
 /** A run, half a round: the right leg pushes off behind while the left knee comes up. */
 export const RUN: Pose[] = [

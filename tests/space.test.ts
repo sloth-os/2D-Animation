@@ -1,12 +1,13 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
-import { newProject } from '../src/engine/defaults.ts';
+import { newLayer, newProject } from '../src/engine/defaults.ts';
 import { renderScene } from '../src/engine/render.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
 import { drawing, momentOf, stageFight, warped, type Beat } from '../src/engine/space/act.ts';
 import { CASTS, cleanSpace, newFighter, newSpace } from '../src/engine/space/clean.ts';
 import { covered, heard, judged } from '../src/engine/space/direct.ts';
-import { cameraAt, momentsAt, newShot, pulledTo, readied, spaceAt, spaceStrokes, type Space } from '../src/engine/space/index.ts';
+import { cameraAt, clockOf, momentsAt, newShot, pulledTo, readied, spaceAt, spaceStrokes, type Space } from '../src/engine/space/index.ts';
+import { at100, glance } from '../src/engine/space/glance.ts';
 import { solidDistance } from '../src/engine/space/measure.ts';
 import { ATTACKS, type AttackName } from '../src/engine/space/moves.ts';
 import { around, bend, hull, len, shown, sub, turned, type V2, type V3 } from '../src/engine/space/vec.ts';
@@ -18,6 +19,15 @@ import { host } from './help.ts';
 const freeze = <T,>(o: T): T => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 const two = (weapon: boolean, beats: Partial<Beat>[], o: Partial<Space> = {}): Space => freeze(newSpace(1280, 720, { fighters: [newFighter({ id: 'a', name: 'A', cast: weapon ? 'swordsman' : 'brawler', at: [-1.7, 0], facing: 90 }), newFighter({ id: 'b', name: 'B', cast: weapon ? 'knight' : 'rival', at: [1.7, 0], facing: -90 })], beats: beats.map((b, i): Beat => ({ id: `b${i}`, frame: 40, who: 'a', to: b.who === 'b' ? 'a' : 'b', do: 'cross', ...b })), ...o }));
 const names = Object.keys(ATTACKS) as AttackName[], armed = (n: AttackName) => ATTACKS[n].limb === 'weapon';
+
+describe('Slow motion', () => {
+  it('has two clocks that agree with each other and never run backwards', () => { const c = clockOf([{ id: 'z', frame: 30, long: 40, speed: 0.2 }, { id: 'y', frame: 100, long: 10, speed: 3 }]); let was = -1; for (let f = 0; f < 200; f += 0.5) { const o = c.own(f); expect(o).toBeGreaterThan(was); was = o; expect(c.film(o)).toBeCloseTo(f, 3); } expect(c.own(30)).toBeCloseTo(30, 5); expect(c.own(70)).toBeLessThan(50); });
+  it('lands the blow at the frame it was given, only the way there is longer', () => {
+    const beats: Partial<Beat>[] = [{ frame: 60, do: 'cross', power: 1.4 }, { frame: 110, who: 'b', do: 'hook' }], fast = two(false, beats), slow = two(false, beats, { slows: [{ id: 'z', frame: 48, long: 30, speed: 0.25 }] }), fist = (s: Space, f: number) => momentsAt(s, f).get('a')!.body.arms[1].wrist, way = (s: Space) => len(sub(fist(s, 60), fist(s, 56)));
+    expect(way(slow)).toBeLessThan(way(fast) * 0.75); const hit = heard(slow).filter((q) => q.name === 'Blow').map((q) => Math.round(q.frame)); expect(hit).toEqual([60, 110]); expect(solidDistance(slow, readied(slow).beats[0])!).toBeLessThan(0.12); expect(judged(slow, 200)).toEqual(judged(fast, 200));
+    const again = cleanSpace(JSON.parse(JSON.stringify(slow)), 1280, 720); expect(again.slows).toEqual(slow.slows); expect('slows' in cleanSpace(JSON.parse(JSON.stringify(fast)), 1280, 720)).toBe(false);
+  });
+});
 
 describe('Bodies in depth', () => {
   it('bends a limb without changing the length of its bones, and never reaches further than it is long', () => {
@@ -97,4 +107,16 @@ describe('What goes with it', () => {
     const drawn = await go('fight_to_drawings', { scene: 1, from: 1.4, to: 1.8 }); expect(drawn.made).toHaveLength(3); const q = h.store.project.scenes[0].layers.find((x) => x.name === 'Kai drawn')!; expect(q.content.type).toBe('drawing'); const cels = (q.content as { cels: Cel[] }).cels; expect(cels.length).toBeGreaterThan(3); expect(cels[0].strokes.some((x) => x.tool === 'ink')).toBe(true); expect(cels[0].strokes.some((x) => x.tool === 'fill')).toBe(true);
     const again = sanitize(JSON.parse(JSON.stringify(h.store.project)))!; expect(again.scenes[0].layers.find((x) => x.content.type === 'space')!.content).toEqual(c()); await go('undo', {}); expect(await bad('change_fight', { scene: 1, remove: ['nobody'] })).toMatch(/nothing called/); expect(await bad('stage_fight', { scene: 1, fighters: [{ name: 'A' }, { name: 'a' }] })).toMatch(/name of its own/); await go('change_fight', { scene: 1, remove: ['Ren'] }); expect(c().beats).toHaveLength(2);
   });
+});
+
+describe('A fight of more than two', () => {
+  const many = (beats: Partial<Beat>[], shots: Space['shots']) => freeze(newSpace(1280, 720, { fighters: ['a', 'b', 'c', 'd'].map((id, i) => newFighter({ id, name: id.toUpperCase(), cast: i ? 'ninja' : 'knight', at: [i ? 1.5 + i : -2, (i - 1.5) * 1.8], facing: i ? -90 : 90, ...(i === 0 && { build: { height: 2.6 }, wear: { cape: true, hairStyle: 'helmet' } }) })), beats: beats.map((b, i) => ({ id: `b${i}`, frame: 40, who: 'a', do: 'cross', ...b })), shots }));
+  it('leaves down who is felled, and forgets them in the next shot of everybody', () => { const s = many([{ frame: 40, do: 'uppercut', to: 'b', result: 'felled' }], [newShot({ id: 's', view: 'side' }), newShot({ id: 't', frame: 130, view: 'side' })]); for (const f of [90, 140, 200]) { const b = momentsAt(s, f).get('b')!; expect(b.body.head[1]).toBeLessThan(0.5); expect(b.face).toBe('shut'); } });
+  it('cuts nobody off whom it follows, neither a pair nor all of them', () => {
+    for (const view of ['side', 'wide', 'low', 'high'] as const) for (const pair of [{}, { on: 'a', with: 'c' }]) { const s = many([{ frame: 40, do: 'front_kick', to: 'c' }], [newShot({ id: 's', view, ...pair })]); for (const f of [6, 30, 44, 60]) { const e = cameraAt(s, f); for (const [id, m] of momentsAt(s, f)) { if ('on' in pair && !['a', 'c'].includes(id)) continue; for (const p of [m.body.head, m.body.legs[0].ankle, m.body.legs[1].ankle]) { const q = shown(e, p); expect(Math.abs(q[0]), `${view} ${id} at ${f}`).toBeLessThan(640); expect(Math.abs(q[1]), `${view} ${id} at ${f}`).toBeLessThan(372); } } } }
+  });
+});
+describe('Drawn ahead', () => {
+  it('shows a picture made ahead only while it plays, never in what is delivered', () => { const c = createCanvas(64, 36), g = c.getContext('2d'); g.fillStyle = '#ff00ff'; g.fillRect(0, 0, 64, 36); const h = host(); void h; const s = two(false, [{ do: 'jab' }]), all = new Map([[at100(10), c as unknown as CanvasImageSource]]); glance.all.set(s, all); const p = newProject(); p.scenes[0].layers.push({ ...JSON.parse(JSON.stringify(newLayer('Fight', s, 640, 360, { pinned: true }))), content: s }); const dot = () => { const out = createCanvas(1280, 720), x = out.getContext('2d'); renderScene(x as never, p, 0, Math.round((10 / 24) * p.fps), { images: new Map(), image: () => null, createCanvas: (w: number, q: number) => { const k = createCanvas(w, q); return { canvas: k, ctx: k.getContext('2d') }; } } as never); return [...x.getImageData(640, 300, 1, 1).data].slice(0, 3).join(); }; const real = dot(); glance.on = true; const quick = dot(); glance.on = false; expect(quick).toBe('255,0,255'); expect(real).not.toBe(quick); expect(dot()).toBe(real); });
+  it('makes an empty scene as long as the fight in it', async () => { const h = host(); await runTool(allTools, 'stage_fight', { scene: 1, fighters: [{ name: 'Kai' }, { name: 'Ren' }], beats: [{ at: 9, who: 'Kai', does: 'cross' }] }, h as never); const p = h.store.project; expect(p.scenes[0].duration / p.fps).toBeGreaterThan(10); expect(p.scenes[0].layers.length).toBe(1); });
 });

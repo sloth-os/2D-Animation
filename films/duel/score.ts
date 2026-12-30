@@ -1,0 +1,28 @@
+import { spawnSync } from 'node:child_process';
+import { Desk } from '../players.ts';
+
+/** War drums, low strings and a koto, laid on the seconds of the fight. In D, with the flat second that makes it dark. */
+const B = 60 / 138, S2 = 9, S3 = 26;
+export function score(seconds: number): Uint8Array {
+  const k = new Desk(seconds), drum = (t: number, m: number, v: number, pan = 0) => k.play('drum', m, t, 0.6, v, { pan, hall: 0.35 }), all = (t: number, ms: number[], len: number, v: number, who: 'brass' | 'strings' | 'choir' | 'tremolo' | 'spiccato' = 'brass') => ms.forEach((m, i) => k.play(who, m, t, len, v, { pan: (i / Math.max(1, ms.length - 1) - 0.5) * 0.9, hall: 0.45 }));
+  const boom = (t: number, v = 1) => { drum(t, 29, v); drum(t + 0.02, 36, v * 0.8, 0.3); k.play('cymbal', 60, t, 2.4, v * 0.5, { hall: 0.5 }); };
+  /** The drums and the short strings that drive it: eight to a bar, the loud ones where the feet are. */
+  const drive = (t0: number, t1: number, o: { v?: number; roots?: number[]; full?: boolean } = {}) => { const v = o.v ?? 0.7, roots = o.roots ?? [38, 38, 41, 39], beat = [1, 0, 0.45, 0.7, 0, 0.45, 0.8, 0.4]; for (let i = 0; t0 + i * B * 0.5 < t1 - 0.02; i++) { const t = t0 + i * B * 0.5, n = i % 8, r = roots[Math.floor(i / 8) % roots.length]; if (beat[n]) drum(t, n === 0 || n === 3 || n === 6 ? 33 : 43, beat[n] * v, n % 2 ? 0.35 : -0.2); if (o.full && n % 2) k.play('rim', 60, t, 0.1, 0.3 * v, { pan: 0.4 }); k.play('spiccato', r + [0, 12, 0, 13, 0, 12, 7, 12][n], t, 0.1, (n % 4 === 0 ? 0.75 : 0.5) * v, { pan: -0.35 }); if (o.full) k.play('spiccato', r - 12, t, 0.1, (n % 2 ? 0.3 : 0.6) * v, { pan: 0.3 }); if (n === 0) k.play('bass', r - 12, t, B * 1.7, 0.4 * v); } };
+  /** The tune: a call that climbs and falls back by the flat second. */
+  const call = (t: number, beat: number, who: 'koto' | 'flute' | 'brass' | 'strings', v: number, up = 0, notes: [number, number][] = [[62, 1.5], [65, 0.5], [69, 1], [70, 1], [69, 1.5], [67, 0.5], [65, 1], [63, 1], [62, 3]]) => { let b = 0; for (const [m, n] of notes) { k.play(who, m + up, t + b * beat, n * beat * 0.95, v, { pan: who === 'koto' ? -0.2 : 0.15, hall: 0.5 }); b += n; } };
+
+  // The road.
+  k.play('drone', 38, 0, 9.4, 0.42, { hall: 0.5 }); k.play('drone', 45, 1.2, 8, 0.24, { hall: 0.5 }); boom(0.55, 0.6); call(1, 0.42, 'koto', 0.62); [3.5, 4.0, 4.5].forEach((t, i) => drum(t, 31, 0.5 + i * 0.1)); all(3.5, [38, 45, 50], 1, 0.34, 'tremolo'); all(4.6, [51, 57, 63], 2.3, 0.42, 'tremolo'); [6.05, 6.35, 6.5].forEach((t) => drum(t, 33, 0.75)); k.play('swell', 60, 7.2, 1.85, 0.42, { hall: 0.3 }); for (let i = 0; i < 12; i++) drum(7.4 + i * 0.13, 45, 0.16 + i * 0.045, i % 2 ? 0.4 : -0.4);
+  // Three at once.
+  boom(S2, 0.8); drive(S2, S2 + 5.9, { v: 0.66 }); call(S2 + B * 8, B, 'strings', 0.3, 0); boom(S2 + 5.9, 0.95); all(S2 + 5.9, [50, 57, 62], 0.7, 0.5); drive(S2 + 6.6, S2 + 7.75, { v: 0.6 });
+  k.play('drone', 39, S2 + 7.75, 1.4, 0.5, { hall: 0.6 }); all(S2 + 7.8, [63, 69, 74], 1, 0.26, 'choir'); drive(S2 + 8.9, S2 + 14.2, { v: 0.78, roots: [41, 39, 38, 36], full: true }); boom(S2 + 9.9, 1); all(S2 + 9.9, [53, 58, 62], 0.7, 0.55); call(S2 + 10.7, B, 'brass', 0.34, -12, [[62, 1], [65, 1], [70, 1.5], [69, 0.5], [67, 1], [65, 1], [63, 2]]); all(S2 + 14.2, [62, 68, 74], 0.5, 0.3, 'tremolo'); boom(S2 + 14.6, 1); all(S2 + 14.6, [50, 57, 62, 65], 1.4, 0.55); k.play('drone', 38, S2 + 14.8, 2.6, 0.4, { hall: 0.6 });
+  // The Warden: his steps, then all of it.
+  [0.4, 1.0, 1.6, 2.2].forEach((t, i) => { drum(S3 + t, 28, 0.75 + i * 0.07); k.play('brass', 26, S3 + t, 0.4, 0.42, { hall: 0.4 }); }); drive(S3 + 2.75, S3 + 7.1, { v: 0.72, roots: [38, 39], full: true }); all(S3 + 3.1, [38, 45, 51], 1.1, 0.5); all(S3 + 5.3, [50, 56, 62], 0.3, 0.45); all(S3 + 6, [51, 57, 63], 0.3, 0.45); boom(S3 + 7.1, 1); all(S3 + 7.1, [38, 44, 50, 56], 1.2, 0.6);
+  k.play('drone', 38, S3 + 7.8, 3.2, 0.4, { hall: 0.6 }); call(S3 + 8.5, 0.32, 'koto', 0.5, 0, [[62, 1.5], [65, 0.5], [69, 1], [70, 2]]); k.play('swell', 60, S3 + 10.2, 2.2, 0.5, { hall: 0.3 }); for (let i = 0; i < 18; i++) drum(S3 + 10.3 + i * 0.12, 43, 0.14 + i * 0.035, i % 2 ? 0.5 : -0.5); all(S3 + 10.4, [62, 65, 69], 2, 0.34, 'choir');
+  drive(S3 + 12.55, S3 + 18, { v: 0.95, roots: [38, 41, 43, 45], full: true }); call(S3 + 12.55, B, 'brass', 0.42, 0, [[62, 1.5], [65, 0.5], [69, 1], [70, 1], [72, 1.5], [70, 0.5], [69, 1], [74, 1], [72, 1], [70, 1], [69, 2]]); call(S3 + 12.55, B, 'strings', 0.3, 12, [[62, 1.5], [65, 0.5], [69, 1], [70, 1], [72, 1.5], [70, 0.5], [69, 1], [74, 1], [72, 1], [70, 1], [69, 2]]); boom(S3 + 13.6, 0.9); boom(S3 + 16.8, 0.8);
+  all(S3 + 18.05, [63, 69, 75, 81], 0.7, 0.22, 'choir'); boom(S3 + 18.8, 1); all(S3 + 18.8, [38, 50, 57, 62, 66], 2.2, 0.62); drum(S3 + 19.4, 28, 1); drum(S3 + 19.85, 30, 0.8);
+  // The way is open: the same tune, in the bright key.
+  const end = S3 + 20.9; k.play('drone', 38, end - 0.4, 6.6, 0.32, { hall: 0.6 }); call(end, 0.44, 'flute', 0.4, 12, [[62, 1.5], [66, 0.5], [69, 1], [71, 1], [69, 2]]); all(end + 1.7, [50, 57, 62, 66], 2, 0.26, 'strings'); all(end + 3.6, [55, 59, 62, 67], 1.5, 0.3, 'strings'); all(end + 5, [50, 57, 62, 66, 74], 2.2, 0.32, 'strings'); call(end + 3.5, 0.44, 'koto', 0.42, 12, [[69, 1], [71, 1], [74, 3]]);
+  k.finish(); const raw = new Float32Array(k.l.length * 2); for (let i = 0; i < k.l.length; i++) { raw[2 * i] = k.l[i]; raw[2 * i + 1] = k.r[i]; }
+  const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', 'pipe:0', '-b:a', '224k', '-f', 'mp3', 'pipe:1'], { input: Buffer.from(raw.buffer), maxBuffer: 1 << 28 }); if (r.status !== 0) throw new Error(`The music could not be written: ${r.stderr}`); return new Uint8Array(r.stdout);
+}

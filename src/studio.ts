@@ -1,3 +1,4 @@
+import { glance } from './engine/space/glance.ts';
 import type { Vector } from './engine/vectorize.ts';
 import { connect, type BrainSettings } from './agents/models.ts';
 import { Team, type Approval } from './agents/team.ts';
@@ -617,7 +618,7 @@ export class Studio implements GatewayHost {
     let picture: CanvasImageSource | undefined = this.reel.pictures.get(film);
     if (!picture) {
       const sheet = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h), to = sheet.getContext('2d') as CanvasRenderingContext2D;
-      if (whole) renderFilm(to, p, film, this.media, { scale: k }); else { renderScene(to, p, index, u.frame, this.media, { scale: k }); if (p.captions) caption(to, p, film, k); }
+      glance.on = true; try { if (whole) renderFilm(to, p, film, this.media, { scale: k }); else { renderScene(to, p, index, u.frame, this.media, { scale: k }); if (p.captions) caption(to, p, film, k); } } finally { glance.on = false; }
       // About half a gigabyte of pictures at most. A film with moving pictures of a camera in it is drawn as it comes.
       if (sheet instanceof OffscreenCanvas && !videos.length && this.reel.held < 5e8) { const kept = sheet.transferToImageBitmap(); this.reel.pictures.set(film, kept); this.reel.held += w * h * 4; picture = kept; } else picture = sheet;
     }

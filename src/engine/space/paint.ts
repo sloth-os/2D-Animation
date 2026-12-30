@@ -24,7 +24,7 @@ export interface Solid {
   /** Corners stay corners. */
   hard?: boolean;
   /** Where it grows out of another solid of the same colour there is no line. */
-  weld?: { to: string; at: V3; r: number }[]; id?: string;
+  weld?: { to: string; at: V3; r: number }[]; id?: string; /** It lies on this other solid and is drawn right after it. */ onto?: string;
   /** Lines drawn on it, with the way each point faces: folds, belts, an eye. */
   on?: Detail[];
   /** It is only a shape in the air: no line, no shadow, seen through. */
@@ -74,14 +74,14 @@ function beside(b: NonNullable<Solid['box']>, p: V3[], eye: V3): number {
 }
 const spots = (s: Solid): V3[] => (s.box ? [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => add(s.box!.c, add(add(mul(s.box!.t[0], x * s.box!.h[0]), mul(s.box!.t[1], y * s.box!.h[1])), mul(s.box!.t[2], z * s.box!.h[2])))))) : s.balls?.length ? s.balls.map((b) => b.c) : s.axis);
 /** From the back to the front. What does not overlap keeps the order of its distance. */
-function sorted(list: Flat[], from: V3): Flat[] {
-  const all = list.map((f) => ({ f, z: (f.axis[0][2] + f.axis[1][2]) / 2 })).sort((a, b) => b.z - a.z).map((x) => x.f), n = all.length, under: number[][] = all.map(() => []);
+function sorted(whole: Flat[], from: V3): Flat[] {
+  const ids = new Set(whole.map((f) => f.s.id)), riders = new Map<string, Flat[]>(), list = whole.filter((f) => { if (!f.s.onto || !ids.has(f.s.onto)) return true; const r = riders.get(f.s.onto); if (r) r.push(f); else riders.set(f.s.onto, [f]); return false; }), all = list.map((f) => ({ f, z: (f.axis[0][2] + f.axis[1][2]) / 2 })).sort((a, b) => b.z - a.z).map((x) => x.f), n = all.length, under: number[][] = all.map(() => []);
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     const a = all[i], b = all[j]; if (a.box[0] > b.box[2] || b.box[0] > a.box[2] || a.box[1] > b.box[3] || b.box[1] > a.box[3]) continue;
     if (a.s.box && a.s.box === b.s.box) continue; if ((a.s.box || b.s.box) && a.s.who !== b.s.who) { const v = b.s.box ? beside(b.s.box, spots(a.s), from) : 0, w = a.s.box ? beside(a.s.box, spots(b.s), from) : 0, up = v > 0 || w < 0 ? 1 : v < 0 || w > 0 ? -1 : 0; if (up) { if (up > 0) under[i].push(j); else under[j].push(i); continue; } }
     const k = over(a.axis, b.axis), rank = a.s.who === b.s.who ? ((a.s.rank ?? 0) - (b.s.rank ?? 0)) * 0.012 : 0; if (k + rank > 0) under[i].push(j); else under[j].push(i);
   }
-  const done = new Uint8Array(n), outs: Flat[] = [], visit = (i: number) => { if (done[i]) return; done[i] = 1; for (const j of under[i]) visit(j); outs.push(all[i]); }; for (let i = 0; i < n; i++) visit(i); return outs;
+  const done = new Uint8Array(n), outs: Flat[] = [], visit = (i: number) => { if (done[i]) return; done[i] = 1; for (const j of under[i]) visit(j); outs.push(all[i]); const r = all[i].s.id && riders.get(all[i].s.id!); if (r) outs.push(...r); }; for (let i = 0; i < n; i++) visit(i); return outs;
 }
 /** The dark side of a limb, with a clean edge that follows its form. */
 function shadow(rings: Ring[], e: Eye, l: Light): V2[][] {
@@ -113,7 +113,7 @@ export function draw(solids: Solid[], e: Eye, l: Light, pen: Pen, frame: [number
     if (s.on) for (const d of s.on) detail(marks, d, e, pen, near, z, who);
     if (size <= 0) continue;
     let lines = around(f.hulls); for (const w of (s.id && welds.get(s.id)) || []) { const o = byId.get(w.to); if (!o) continue; const c = shown(e, w.at), r = (w.r * e.far) / c[2] + size, ring: V2[] = []; for (let i = 0; i < SIDES; i += 2) ring.push([c[0] + COS[i] * r * 1.03, c[1] + SIN[i] * r * 1.03]); const inside = o.hulls.filter((q) => { let a = 1e9, b = 1e9, u = -1e9, v = -1e9; for (const [x, y] of q) { if (x < a) a = x; if (x > u) u = x; if (y < b) b = y; if (y > v) v = y; } return a < c[0] + r && u > c[0] - r && b < c[1] + r && v > c[1] - r; }).map((q) => common(q, ring)).filter((q) => q.length > 2); if (inside.length) lines = lines.flatMap((q) => cutAway(q, inside, 0.5)); }
-    for (const q0 of joined(lines, 0.8)) { const q = thin(q0); if (q.length < 2) continue; marks.push(ink(q, size, s.line ?? pen.color, lx, ly, !!s.hard, who)); }
+    const all = joined(lines, 0.8); for (const q0 of all) { const q = thin(q0); if (q.length < 2) continue; /* A leftover no longer than the pen is wide would only be a speck. */ if (all.length > 1) { let long = 0; for (let i = 1; i < q.length; i++) long += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); if (long < size * 2.5) continue; } marks.push(ink(q, size, s.line ?? pen.color, lx, ly, !!s.hard, who)); }
   }
   return marks;
 }
@@ -142,24 +142,25 @@ function detail(marks: Mark[], d: Detail, e: Eye, pen: Pen, near: number, z: num
   if (d.ink) { let run: V2[] = []; const put = () => { if (run.length > 1) { const s = Math.min(pen.size * near * (d.size ?? 1), ((d.most ?? 1e9) * e.far) / z); marks.push({ line: run, press: run.map((_, i) => { const u = i / (run.length - 1); return d.taper ? 0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, Math.max(0, u))) : 0.8; }), size: s * 1.5, color: d.ink!, who }); } run = []; }; const pts = d.shut ? [...flat, flat[0]] : flat, ok = d.shut ? [...seen, seen[0]] : seen; pts.forEach((p, i) => { if (ok[i]) run.push(p); else put(); }); put(); }
 }
 const r1 = (v: number) => Math.round(v * 10) / 10, r2 = (v: number) => Math.round(v * 100) / 100;
-/** A pen line as one filled shape. */
-function ribbon(ctx: Ctx, l: V2[], press: number[] | undefined, size: number, color: string) {
-  const n = l.length, left: number[] = [], right: number[] = [], shut = n > 3 && Math.hypot(l[0][0] - l[n - 1][0], l[0][1] - l[n - 1][1]) < 1.2; ctx.fillStyle = color; ctx.beginPath();
+/** A pen line as one filled shape. Everything goes round the same way, so that shapes which lie over each other add up. */
+function ribbon(ctx: Ctx, l: V2[], press: number[] | undefined, size: number) {
+  const n = l.length, left: number[] = [], right: number[] = [], shut = n > 3 && Math.hypot(l[0][0] - l[n - 1][0], l[0][1] - l[n - 1][1]) < 1.2;
   for (let i = 0; i < n; i++) {
     const p = l[i], a = l[i ? i - 1 : shut ? n - 2 : 0], b = l[i < n - 1 ? i + 1 : shut ? 1 : n - 1], w = (size * (press?.[i] ?? 1)) / 2; let ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1]; const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); if (lu > 1e-6) { ux /= lu; uy /= lu; } if (lv > 1e-6) { vx /= lv; vy /= lv; } if (lu <= 1e-6) { ux = vx; uy = vy; } if (lv <= 1e-6) { vx = ux; vy = uy; }
     const dot2 = ux * vx + uy * vy; if (dot2 < 0.6) { // A sharp corner gets a round of its own.
-      left.push(p[0] - uy * w, p[1] + ux * w, p[0] - vy * w, p[1] + vx * w); right.push(p[0] + uy * w, p[1] - ux * w, p[0] + vy * w, p[1] - vx * w); ctx.moveTo(p[0] + w, p[1]); ctx.arc(p[0], p[1], w, 0, Math.PI * 2); continue; }
+      left.push(p[0] - uy * w, p[1] + ux * w, p[0] - vy * w, p[1] + vx * w); right.push(p[0] + uy * w, p[1] - ux * w, p[0] + vy * w, p[1] - vx * w); ctx.moveTo(p[0] + w, p[1]); ctx.arc(p[0], p[1], w, 0, Math.PI * 2, true); continue; }
     let x = ux + vx, y = uy + vy; const m = Math.hypot(x, y) || 1, k = w / Math.max(0.5, Math.sqrt((1 + dot2) / 2)); x /= m; y /= m; left.push(p[0] - y * k, p[1] + x * k); right.push(p[0] + y * k, p[1] - x * k);
   }
-  if (!shut) for (const i of [0, n - 1]) { const w = (size * (press?.[i] ?? 1)) / 2; if (w > 0.6) { ctx.moveTo(l[i][0] + w, l[i][1]); ctx.arc(l[i][0], l[i][1], w, 0, Math.PI * 2); } }
-  ctx.moveTo(left[0], left[1]); for (let i = 2; i < left.length; i += 2) ctx.lineTo(left[i], left[i + 1]); for (let i = right.length - 2; i >= 0; i -= 2) ctx.lineTo(right[i], right[i + 1]); ctx.closePath(); ctx.fill('nonzero');
+  if (!shut) for (const i of [0, n - 1]) { const w = (size * (press?.[i] ?? 1)) / 2; if (w > 0.6) { ctx.moveTo(l[i][0] + w, l[i][1]); ctx.arc(l[i][0], l[i][1], w, 0, Math.PI * 2, true); } }
+  ctx.moveTo(left[0], left[1]); for (let i = 2; i < left.length; i += 2) ctx.lineTo(left[i], left[i + 1]); for (let i = right.length - 2; i >= 0; i -= 2) ctx.lineTo(right[i], right[i + 1]); ctx.closePath();
 }
 /** Puts the drawing on a canvas. */
 export function put(ctx: Ctx, marks: Mark[]) {
-  for (const m of marks) {
-    if (m.alpha !== undefined) { ctx.save(); ctx.globalAlpha *= m.alpha; } if (m.add) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; }
+  for (let i = 0; i < marks.length; i++) {
+    const m = marks[i]; if (m.alpha !== undefined) { ctx.save(); ctx.globalAlpha *= m.alpha; } if (m.add) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; }
     if ('polys' in m) { ctx.beginPath(); for (const p of m.polys) { p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); } if (m.soft) { const g = ctx.createLinearGradient(0, m.soft[0], 0, m.soft[1]); g.addColorStop(0, m.color); g.addColorStop(1, m.color.slice(0, 7) + '00'); ctx.fillStyle = g; } else ctx.fillStyle = m.color; ctx.fill('nonzero'); if (m.alpha === undefined && !m.soft && !m.add) { ctx.strokeStyle = m.color; ctx.lineWidth = 0.7; ctx.lineJoin = 'round'; ctx.stroke(); } }
-    else ribbon(ctx, m.line, m.press, m.size, m.color);
+    else { // Lines of one colour that follow each other are filled at once.
+      ctx.fillStyle = m.color; ctx.beginPath(); ribbon(ctx, m.line, m.press, m.size); if (m.alpha === undefined && !m.add) for (let k = 0; k < 40 && i + 1 < marks.length; k++) { const q = marks[i + 1]; if ('polys' in q || q.color !== m.color || q.alpha !== undefined || q.add) break; ribbon(ctx, q.line, q.press, q.size); i++; } ctx.fill('nonzero'); }
     if (m.add) ctx.restore(); if (m.alpha !== undefined) ctx.restore();
   }
 }

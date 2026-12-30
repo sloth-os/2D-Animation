@@ -61,7 +61,9 @@ export function Timeline() {
           <div class="lane" style={{ width: `${width}px` }}><Keys px={px} anims={CAMERA_PROPS.map((k) => scene.camera[k])} onMove={(a, b) => editScene('Move camera key', (d) => CAMERA_PROPS.forEach((k) => shift(d.camera[k], a, b)), 'camkey')} /></div>
         </div>
         {rowsOf(scene, ui.folded).map(({ layer, deep }) => <LayerRow key={layer.id} layer={layer} deep={deep} px={px} width={width} />)}
-        {clips.map((c) => <ClipRow key={c.id} clip={c} px={px} width={width} offset={c.sceneId ? 0 : start} />)}
+        {clips.filter((c) => !c.id.startsWith('fx_')).map((c) => <ClipRow key={c.id} clip={c} px={px} width={width} offset={c.sceneId ? 0 : start} />)}
+        {scene.layers.map((l) => { const own = clips.filter((c) => c.id.startsWith(`fx_${l.id}_`)); return own.length > 0 && <BlowRow key={`fx${l.id}`} clips={own} name={`Sounds of ${l.name}`} px={px} width={width} />; })}
+        {clips.filter((c) => c.id.startsWith('fx_') && !scene.layers.some((l) => c.id.startsWith(`fx_${l.id}_`))).map((c) => <ClipRow key={c.id} clip={c} px={px} width={width} offset={0} />)}
         <div class="playhead" style={{ left: `${HEAD + (ui.frame + 0.5) * px}px` }} />
         <div class="past" style={{ left: `${HEAD + scene.duration * px}px` }} />
       </div>
@@ -107,6 +109,14 @@ function LayerRow({ layer, deep, px, width }: { layer: Layer; deep: number; px: 
   </div>;
 }
 
+/** All the sounds of blows, steps and falls in one row: there are dozens of them. */
+function BlowRow({ clips, name, px, width }: { clips: AudioClip[]; name: string; px: number; width: number }) {
+  const s = studio, pick = (c: AudioClip) => s.set({ clipId: c.id, layerId: null, camera: false, right: 'inspect' });
+  return <div class={`row ${clips.some((c) => c.id === s.ui.clipId) ? 'selected' : ''}`}>
+    <button type="button" class="head" onClick={() => pick(clips[0])}><Icon name="sound" size={15} /><span>{name}</span></button>
+    <div class="lane" style={{ width: `${width}px` }}>{clips.map((c) => <button type="button" key={c.id} class={`bar sound blow ${c.track} ${c.id === s.ui.clipId ? 'on' : ''}`} style={{ left: `${c.start * px}px`, width: `${Math.max(8, Math.min(c.duration, 5) * px)}px` }} title={`${c.name} at frame ${c.start + 1}`} aria-label={`${c.name} at frame ${c.start + 1}`} onPointerDown={(e) => { e.stopPropagation(); pick(c); const from = c.start; drag(e, (dx) => editClip(c.id, 'Move sound', (q) => { q.start = Math.max(0, Math.round(from + dx / px)); }, 'clip-move')); }} />)}</div>
+  </div>;
+}
 function ClipRow({ clip, px, width, offset }: { clip: AudioClip; px: number; width: number; offset: number }) {
   const s = studio, at = clip.start - offset, pick = () => s.set({ clipId: clip.id, layerId: null, camera: false, right: 'inspect' });
   const grab = (e: PointerEvent, side: 'move' | 'end') => { e.stopPropagation(); pick(); const from = side === 'move' ? clip.start : clip.duration; drag(e, (dx) => editClip(clip.id, side === 'move' ? 'Move sound' : 'Trim sound', (c) => { const v = Math.round(from + dx / px); if (side === 'move') c.start = Math.max(0, v); else c.duration = Math.max(1, v); }, `clip-${side}`)); };
