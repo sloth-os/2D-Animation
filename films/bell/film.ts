@@ -24,7 +24,7 @@ for (const [i, s] of SCENES.entries()) {
   for (const o of s.own ?? []) { const now = await go('get_fight', { scene: s.name }) as { shots: { id: string; at: number }[] }; await go('change_fight', { scene: s.name, remove: now.shots.filter((q) => q.at >= o.from && q.at < o.to).map((q) => q.id), add_shots: o.shots }); }
   for (const t of s.words ?? []) await go('add_text', { scene: s.name, ...t });
 }
-const sheet = value('sheet');
+await h.flush(); const sheet = value('sheet');
 if (sheet) {
   const s = h.store.project.scenes[0], every = Number(value('every', '0.5')) * 24, from = Number(value('from', '0')) * 24, to = Math.min(s.duration, Number(value('to', '999')) * 24), at: number[] = []; for (let f = from; f < to; f += every) at.push(Math.round(f)); const W = 480, H = 270, cols = 4, c = createCanvas(W * cols, H * Math.ceil(at.length / cols)), g = c.getContext('2d');
   for (const [i, f] of at.entries()) { const { data } = await h.renderFrame(0, f, W); g.drawImage(await loadImage(Buffer.from(data, 'base64')), (i % cols) * W, Math.floor(i / cols) * H); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3; g.font = '18px sans-serif'; const t = (f / 24).toFixed(2); g.strokeText(t, (i % cols) * W + 8, Math.floor(i / cols) * H + 22); g.fillText(t, (i % cols) * W + 8, Math.floor(i / cols) * H + 22); }

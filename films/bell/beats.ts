@@ -5,7 +5,7 @@ const DAWN = { ground: 'none', sky: 'sun', sky_top: '#7fb6cf', sky_bottom: '#ffe
 const STYLE = { line: 3.4, ink: '#1c1420', dust: '#e9dcc6', sparks: '#ffd666', glow: '#ffb03a' };
 export interface Scene { name: string; seconds: number; fight: Record<string, unknown>; words?: Record<string, unknown>[]; /** Shots of our own for a stretch of the scene, in place of those that the studio cut by itself. */ own?: { from: number; to: number; shots: Record<string, unknown>[] }[] }
 export const SCENES: Scene[] = [
-  { name: 'Dawn', seconds: 9, words: [{ text: 'The Bell', x: 960, y: 930, size: 170, color: '#fff6e2', font: 'serif', weight: 900, start: 0.5, end: 3 }], fight: {
+  { name: 'Dawn', seconds: 9, words: [{ text: 'The Bell', x: 960, y: 930, size: 170, color: '#7a2a1e', font: 'serif', weight: 900, start: 0.5, end: 3 }], fight: {
     fighters: [{ ...LIN, at: [-10.6, 0.3], faces: 90 }, { ...ABBOT, at: [4.6, -5.4], faces: 0 }],
     beats: [{ at: 0, who: 'Lin', does: 'run', goal: [1.7, 0.2], seconds: 4.4 }, { at: 0, who: 'Abbot', does: 'stand' }, { at: 2.6, who: 'Abbot', does: 'leap', goal: [4.2, 0.1], power: 2.2 }, { at: 4.5, who: 'Lin', does: 'backstep' }, { at: 5.4, who: 'Lin', does: 'stand' }, { at: 5.6, who: 'Abbot', does: 'stand' }, { at: 7.4, who: 'Lin', does: 'guard' }, { at: 7.9, who: 'Abbot', does: 'guard' }],
     camera: [{ at: 0, view: 'free', camera_at: [-3.6, 5.4, 9.4], look_at: [1.6, 2.2, -3.4], lens: 25, push: 0.22 }, { at: 3.0, view: 'free', camera_at: [10.3, 1.15, 1.3], look_at: [0, 1.45, 0], lens: 26, push: 0.05 }, { at: 5.3, view: 'free', camera_at: [-1.6, 0.6, 1.5], look_at: [6, 2.0, -0.4], lens: 28, push: 0.08 }, { at: 7.3, view: 'close', on: 'Lin', lens: 55, push: 0.16 }],

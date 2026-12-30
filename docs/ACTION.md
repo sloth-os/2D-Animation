@@ -36,7 +36,7 @@ It is under **Add**, **Action in depth**, in the editor, and the AI crew does th
 ## What was tested
 
 - Automated tests for all of it, among them every blow with every ending, films opened again after saving, and the models that the tests build for themselves.
-- In Chrome before every publish: a fight is staged, a character and a 3D place are brought in and drawn, and the pictures per second are counted while it plays. On the public site, a fight reached the full 30 a second after a few seconds, because pictures are drawn ahead.
+- In Chrome before every publish: a fight is staged, a character and a 3D place are brought in and drawn, and the pictures per second are counted while it plays. In the last one, a brought-in character in a brought-in place played at the film's full 24 a second, on a machine without a graphics card. On the public site, a fight reached the full 30 a second after a few seconds. Both because pictures are drawn ahead.
 - Seven of eight sample characters from other people's collections worked. The eighth has no wrist in one arm. Four of five sample places worked. The fifth is packed with Draco, which cannot be read yet.
 - A picture of 1080 lines in a 3D place takes about a second when a film is written on an ordinary server.
 
