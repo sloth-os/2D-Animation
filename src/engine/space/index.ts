@@ -6,7 +6,7 @@ import { faceOf, figures, looseOf, stand, type Figure } from './figure.ts';
 import { drawActors, type Actor, type Line } from './mesh.ts';
 import { dark, draw, put, strokes, type Light, type Mark, type Solid } from './paint.ts';
 import { add, cross, dot, eye, hull, into, len, mid, mul, on, shown, sub, unit, type Eye, type V2, type V3 } from './vec.ts';
-import { dress, heldBy, strandsOf, weaponOf, type Strand } from './wear.ts';
+import { dress, heldBy, looseWeapon, strandsOf, weaponOf, type Strand, type Wear } from './wear.ts';
 import type { Take } from './mocap.ts';
 import { backdrop, hashOf, leavings, solidsOf, type Broken, type Paints, type Place, type Thing } from './world.ts';
 
@@ -161,6 +161,24 @@ function trails(s: Space, r: Ready, e: Eye, shown2: number): Mark[] {
     const rows: [V3, V3][] = Array.from({ length: n + 1 }, (_, i) => limb(lerp(from, to, i / n))); paint(rows, blade ? mix(t.fighter.wear.metal, '#ffffff', 0.75) : mix(foot ? t.fighter.wear.bottom : t.fighter.wear.skin, '#ffffff', 0.55), blade, v.who); }
   return marks;
 }
+/** What somebody wears at a moment: a weapon that was knocked away is not in their hand. */
+const wornBy = (r: Ready, f: Fighter, at: number): Wear => (r.fight.bare.get(f.id)?.some((q) => at >= q.from && at < q.to) ? { ...f.wear, weapon: 'none' } : f.wear);
+/** Weapons on their way through the air, and where they stick in the ground. */
+function lostWeapons(r: Ready, at: number, only: string | null): Solid[] {
+  return r.fight.events.flatMap((v) => { if (v.kind !== 'lost' || at < v.f || (only && only !== v.who)) return []; const t = r.fight.tracks.get(v.who), own = r.fight.bare.get(v.who)?.find((q) => q.from === v.f); if (!t || (own && at >= own.to)) return []; const size = t.fighter.build.height, long = { none: 0, sword: 0.5, greatsword: 0.72, staff: 0.55, spear: 0.72, daggers: 0.2 }[t.fighter.wear.weapon] * size, k = clamp((at - v.f) / Math.max(1, (v.until ?? v.f + 20) - v.f), 0, 1), side = unit([v.way[0], 0, v.way[2]], [1, 0, 0]), end = unit([side[0] * 0.3, -1, side[2] * 0.3]), a = (1 - k) * Math.PI * 5, up: V3 = [0, 1, 0], c = Math.cos(a), g = Math.sin(a), x = dot(end, side), y = dot(end, up), way = add(mul(side, x * c + y * g), mul(up, -x * g + y * c)), rest = Math.max(0.05, long * -end[1] - 0.12 * size); return looseWeapon([v.at[0] + v.way[0] * k, lerp(v.at[1], rest, k) + 4 * 0.85 * k * (1 - k), v.at[2] + v.way[2] * k], way, t.fighter.wear, size, v.who); });
+}
+/** Blow after blow: the arms of the last few are still in the picture, so that there seem to be many. */
+function manyArms(r: Ready, at: number): Solid[] {
+  return r.fight.events.flatMap((v) => { if (v.kind !== 'ghost' || v.sound !== 'light' || at < v.f + 2 || at > (v.until ?? v.f)) return []; const t = r.fight.tracks.get(v.who); if (!t) return []; const step = Math.floor((at - v.f - 2) / 2.5); return [1, 2, 3, 4].flatMap((k) => { const f = v.f + 2 + (step - k) * 2.5; if (f < v.f + 1.9) return []; const m = momentOf(t, r.fixes, f); return dress(m.body, { ...wornBy(r, t.fighter, f), weapon: 'none' }, v.who, new Map(), { face: m.face, grips: m.grips }).filter((q) => /(hand|fore|upper|thumb)_[lr01]?/.test(q.id ?? '') && (q.id ?? '').endsWith((step - k) % 2 === 0 ? 'r' : 'l')).map((q) => ({ ...q, id: `${q.id}_${k}` })); }); });
+}
+/** What the eye keeps of somebody too fast to see: where they were a moment ago, as flat colour. */
+function ghosts(r: Ready, e: Eye, l: Light, at: number, box: [number, number], pen: { color: string; size: number }): Mark[] {
+  const marks: Mark[] = []; for (const v of r.fight.events) {
+    if (v.kind !== 'ghost' || v.sound === 'light' || at < v.f + 1 || at > (v.until ?? v.f) + (v.power >= 2 ? 3 : 0)) continue; const t = r.fight.tracks.get(v.who); if (!t) continue; const fast = v.power >= 2, steps = fast ? [1.2, 2.4, 3.6] : [2.5, 5];
+    steps.forEach((back, i) => { const f = at - back; if (f < v.f) return; const m = momentOf(t, r.fixes, f), solids = dress(m.body, wornBy(r, t.fighter, f), v.who, new Map(), { face: m.face, grips: m.grips }), by = new Map<string, V2[][]>(); for (const q of draw(solids, e, l, { ...pen, size: 0 }, box, [])) if ('polys' in q && q.alpha === undefined) { const c = fast ? mix(t.fighter.wear.top[0] === '#' ? t.fighter.wear.top : '#8899cc', '#ffffff', 0.4) : q.color; by.set(c, [...(by.get(c) ?? []), ...q.polys]); } for (const [color, polys] of by) marks.push({ polys, color, alpha: (fast ? 0.34 : 0.42) * (1 - i * 0.3), who: v.who }); });
+    if (fast && at <= (v.until ?? v.f)) { const now = momentOf(t, r.fixes, at).body, rnd = random(Math.round(v.f) + 7), H = now.size; for (let i = 0; i < 9; i++) { const y = (0.08 + rnd() * 0.9) * H, a = shown(e, [v.at[0], y, v.at[2]]), b = shown(e, [now.hips[0], y, now.hips[2]]), w = (0.004 + rnd() * 0.012) * H * e.far / Math.max(0.5, b[2]), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 30 || a[2] < 0.2 || b[2] < 0.2) continue; const k = rnd() * 0.35; marks.push({ polys: [[[a[0] + dx * k, a[1] + dy * k], [b[0] - (dy / L) * w, b[1] + (dx / L) * w], [b[0] + (dy / L) * w, b[1] - (dx / L) * w]]], color: '#ffffff', alpha: 0.6, who: v.who }); } }
+  } return marks;
+}
 /** Shadows on the ground, thrown by the light. */
 function shades(solids: Solid[], who: Set<string>, l: Light, e: Eye, color: string): Mark[] {
   const polys: V2[][] = [], k = Math.max(0.25, l.to[1]), flat = (p: V3): V3 => { const h = Math.max(0, p[1]); return [p[0] - (l.to[0] / k) * h, 0.003, p[2] - (l.to[2] / k) * h]; };
@@ -187,10 +205,12 @@ export function spaceAt(s: Space, frame: number, o: Look = {}): Mark[] {
 function pictured(s: Space, frame: number, o: Look): Mark[] {
   const r = readied(s), f = clamp(frame, 0, r.last), { shown, at } = timeOf(s, f, r), d = r.clock.own(shown), e = cameraAt(s, f, r), l = lightOf(s), show = o.only ?? s.show, W = s.width / 2, H = s.height / 2, box: [number, number] = [W * 1.25, H * 1.25], pen = { color: s.ink, size: (s.line * s.height) / 1080 }, paints: Paints = { dust: s.dust, spark: s.spark, glow: s.glow, crack: mix(s.place.groundColor, '#5a4a3a', 0.35) }, world = show === 'all' || show === 'place', people = show !== 'place';
   const solids: Solid[] = [], shade: Solid[] = [], actors: Actor[] = [], who = new Set<string>(); const gone = away(s, r, f); if (world) for (const t of s.things) (gone.has(t.id) ? shade : solids).push(...solidsOf(t, r.broken, d, FPS, l));
-  if (people) for (const [id, t] of r.fight.tracks) { if (show !== 'all' && show !== 'fighters' && show !== id) continue; who.add(id); const m = momentOf(t, r.fixes, at), blink = (Math.floor(shown / 2) * 2 + (hashOf(id) % 61)) % 74 < 4; const g = figureOf(t.fighter), hung = hungAt(r, id, d), dressed = dress(m.body, t.fighter.wear, id, g ? new Map() : hung, { face: m.face, grips: m.grips, blink }); if (g) { const armed = t.fighter.wear.weapon, both = ['daggers', 'staff', 'spear', 'greatsword'].includes(armed); shade.push(...dressed); actors.push({ id, figure: g, body: m.body, stand: stand(g, m.body, hung, armed === 'none' ? m.grips : [both ? 'fist' : m.grips[0], 'fist']), faces: faceOf(g, m.face, blink), holds: heldBy(m.body, t.fighter.wear, id) }); } else solids.push(...dressed); }
+  if (people) for (const [id, t] of r.fight.tracks) { if (show !== 'all' && show !== 'fighters' && show !== id) continue; who.add(id); const m = momentOf(t, r.fixes, at), blink = (Math.floor(shown / 2) * 2 + (hashOf(id) % 61)) % 74 < 4; const wear = wornBy(r, t.fighter, at), g = figureOf(t.fighter), hung = hungAt(r, id, d), dressed = dress(m.body, wear, id, g ? new Map() : hung, { face: m.face, grips: m.grips, blink }); if (g) { const armed = wear.weapon, both = ['daggers', 'staff', 'spear', 'greatsword'].includes(armed); shade.push(...dressed); actors.push({ id, figure: g, body: m.body, stand: stand(g, m.body, hung, armed === 'none' ? m.grips : [both ? 'fist' : m.grips[0], 'fist']), faces: faceOf(g, m.face, blink), holds: heldBy(m.body, wear, id) }); } else solids.push(...dressed); }
+  if (people && show !== 'place') solids.push(...manyArms(r, at)); if (people) solids.push(...lostWeapons(r, at, show === 'all' || show === 'fighters' ? null : show));
   let lines: Line[] = []; if (actors.length) { const made = drawActors(actors, e, l, box, s.height, (c) => dark(c, l)); lines = made.lines; solids.push(...made.parts); }
   const fx = leavings(r.fight.events, d, FPS, e, l, paints), marks: Mark[] = []; if (world) marks.push(...backdrop(s.place, e, box, s.ink, 5), ...fx.under); if (world && s.place.ground !== 'none') marks.push(...shades([...solids.filter((q) => !q.ready), ...shade], new Set([...who, ...s.things.map((t) => t.id)]), l, e, mix(s.light.shade, s.place.groundColor, 0.25)));
   if (show === 'all' || show === 'fighters') solids.push(...fx.solids);
+  if (people && r.fight.events.some((v) => v.kind === 'ghost')) marks.push(...ghosts(r, e, l, at, box, pen));
   marks.push(...draw(solids, e, l, pen, box, lines)); if (people) marks.push(...trails(s, r, e, d)); if (show === 'all' || show === 'fighters') marks.push(...fx.over, ...rushing(s, r, e, d, shown, W, H)); return show === 'all' ? stamped(s, r, marks, f, box[0], box[1]) : marks;
 }
 export { put as putSpace, strokes as spaceStrokes };

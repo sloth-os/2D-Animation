@@ -65,6 +65,9 @@ export function weaponOf(b: Body, w: Wear): { grip: V3; tip: V3; tail: V3; flat:
 /** Only what a figure holds in its hands. */
 export function heldBy(b: Body, w: Wear, who: string): Solid[] { const list: Solid[] = [], arms = weaponOf(b, w); arms.forEach((q, i) => weapon(q, w, b.size, `${who}:weapon_${i ? 'l' : 'r'}`, who, list)); return list; }
 
+/** A weapon nobody holds: where its grip is and which way it points. */
+export function looseWeapon(grip: V3, way: V3, w: Wear, size: number, who: string): Solid[] { const long = { none: 0, sword: 0.5, greatsword: 0.72, staff: 0.55, spear: 0.72, daggers: 0.2 }[w.weapon], tail = { none: 0, sword: 0.07, greatsword: 0.12, staff: 0.5, spear: 0.42, daggers: 0.035 }[w.weapon], list: Solid[] = []; if (long) weapon({ grip, tip: on(grip, way, long * size), tail: on(grip, way, -tail * size), flat: unit(cross(way, [0.3, 0.1, 1]), [1, 0, 0]) }, w, size, `${who}:weapon_lost`, `${who}`, list); return list; }
+
 export interface Mood { face: FaceKind; grips: [Grip, Grip]; /** Where the eyes look, -1 to 1 to the own left and up. */ look?: [number, number]; blink?: boolean }
 
 /** The figure as solid pieces, ready to be drawn. */
