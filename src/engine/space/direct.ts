@@ -6,6 +6,7 @@ import { solidDistance } from './measure.ts';
 /** Cuts a fight into shots the way action is usually covered: where we are, then with them, close before the big ones, low and wide for them. */
 export function covered(s: Space, filmEnd: number): Shot[] {
   const clock = clockOf(s.slows), end = clock.own(filmEnd), many = s.fighters.length > 2, shots: Shot[] = [], since = (f: number) => f - (shots[shots.length - 1]?.frame ?? -99), put = (frame: number, o: Partial<Shot>, apart = 16) => { const f = Math.max(0, frame); if (shots.length && since(f) < apart) return false; shots.push(newShot({ id: `s${shots.length + 1}`, frame: f, ...o })); return true; };
+  // Over the shoulder of the smaller one: behind a giant nobody else can be seen.
   const blows = s.beats.filter((b) => isAttack(b.do)).map((b) => ({ ...b, frame: clock.own(b.frame) })), force = (b: Beat) => (b.power ?? 1) * (isAttack(b.do) ? ATTACKS[b.do].power : 1), landed = (b: Beat) => !b.result || ['hit', 'launched', 'slammed', 'felled'].includes(b.result), first = blows[0]?.frame ?? end; let turn = 0, sway = 0;
   put(0, { view: 'wide', lens: 28, push: 0.4 }); if (first > 34) put(first - 24, { view: 'side', lens: 35, push: 0.15, ...(many && blows[0] && { on: blows[0].who, with: blows[0].to }) });
   for (const [i, b] of blows.entries()) {
@@ -13,7 +14,7 @@ export function covered(s: Space, filmEnd: number): Shot[] {
     // Never in the middle of a blow: right after the one before, or as this one winds up.
     const at = Math.max((blows[i - 1]?.frame ?? -9) + 7, b.frame + Math.min(big ? -15 : -13, isAttack(b.do) ? ATTACKS[b.do].steps[0].at - 1 : 0));
     if (big) { if (before > 46) put(b.frame - 36, { view: 'close', on: b.who, lens: 50, push: 0.25 }, 20); const lean = sway++ % 2 ? -8 : 7; if (since(at) < 10 && shots.length > 1) shots.pop(); put(at, { ...pair, view: 'low', lens: 20, lean, orbit: lean * -2.2 }, 8); if (gap > 26) put(b.frame + 8, { ...pair, view: 'wide', lens: 28, near: 1.15 }, 8); if (gap > 100) put(b.frame + 52, { view: 'close', on: down ? b.who : foe, lens: 60, push: 0.12 }); continue; }
-    if (since(at) < 28) continue; const calm = [{ ...pair, view: 'side' as const, lens: 45, orbit: 9, near: 1.1 }, { view: 'over' as const, on: foe, lens: 30 }, { ...pair, view: 'side' as const, lens: 28, high: -0.5, near: 1.15, lean: 4 }, { ...pair, view: 'high' as const, lens: 32, orbit: -8 }, { view: 'over' as const, on: b.who, lens: 28 }]; put(at, calm[turn++ % calm.length]);
+    if (since(at) < 28) continue; const tall = (id?: string) => s.fighters.find((f) => f.id === id)?.build.height ?? 0, small = foe && tall(foe) > tall(b.who) * 1.2 ? b.who : foe && tall(b.who) > tall(foe) * 1.2 ? foe : null, past = small ? { on: small, with: small === foe ? b.who : foe } : null, calm = [{ ...pair, view: 'side' as const, lens: 45, orbit: 9, near: 1.1 }, { view: 'over' as const, on: foe, ...past, lens: 30 }, { ...pair, view: 'side' as const, lens: 28, high: -0.5, near: 1.15, lean: 4 }, { ...pair, view: 'high' as const, lens: 32, orbit: -8 }, { view: 'over' as const, on: b.who, ...past, lens: 28 }]; put(at, calm[turn++ % calm.length]);
   }
   return shots.filter((q) => q.frame < end).map((q) => ({ ...q, frame: Math.round(clock.film(q.frame)) }));
 }

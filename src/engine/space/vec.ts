@@ -47,6 +47,11 @@ export const NEAR = 0.12;
 export function shown(e: Eye, p: V3): V3 { const d = sub(p, e.at), z = Math.max(NEAR, dot(d, e.turn[2])), k = e.far / z; return [dot(d, e.turn[0]) * k, -dot(d, e.turn[1]) * k, z]; }
 export const depth = (e: Eye, p: V3) => dot(sub(p, e.at), e.turn[2]);
 
+/** The part of a flat shape, or of an open line, that lies before the camera. */
+export function ahead(e: Eye, pts: V3[], open = false): V3[] {
+  const z = pts.map((p) => depth(e, p) - NEAR * 1.5); if (z.every((v) => v >= 0)) return pts; const outs: V3[] = []; pts.forEach((p, i) => { const j = (i + 1) % pts.length, q = pts[j], a = z[i], b = z[j]; if (a >= 0) outs.push(p); if (a >= 0 !== b >= 0 && !(open && j === 0)) outs.push(on(p, sub(q, p), a / (a - b))); }); return outs;
+}
+
 /** The line round a crowd of points, turning the same way as the numbers of a clock. */
 export function hull(points: V2[]): V2[] {
   const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p; const side = (o: V2, a: V2, b: V2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (list: V2[]) => { const h: V2[] = []; for (const q of list) { while (h.length > 1 && side(h[h.length - 2], h[h.length - 1], q) <= 1e-9) h.pop(); h.push(q); } h.pop(); return h; };

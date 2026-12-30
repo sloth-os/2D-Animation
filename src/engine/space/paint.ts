@@ -1,7 +1,7 @@
 import { mix } from '../motion/theme.ts';
 import type { Ctx, Stroke } from '../types.ts';
 import type { Line } from './mesh.ts';
-import { add, around, cross, cutAway, dot, hull, into, joined, len, mul, NEAR, on, shown, sub, unit, type Eye, type Turn, type V2, type V3 } from './vec.ts';
+import { add, ahead, around, cross, cutAway, depth, dot, hull, into, joined, len, mul, NEAR, on, shown, sub, unit, type Eye, type Turn, type V2, type V3 } from './vec.ts';
 
 /**
  * Turns solid things into a drawing: flat colour, one tone of shadow with a clean edge, and an ink line round the outside that is
@@ -59,10 +59,10 @@ function flatten(s: Solid, e: Eye): Flat[] {
     // What is small in the picture needs fewer sides.
     let big = 0; for (const r of s.rings) big = Math.max(big, Math.hypot(r.u[0], r.u[1], r.u[2]), Math.hypot(r.v[0], r.v[1], r.v[2])); const px = (big * e.far) / Math.max(NEAR, Math.min(axis[0][2], axis[1][2])), by = px < 14 ? 2 : 1;
     const pts = s.rings.map((r) => (by === 1 ? COS : COS.filter((_, i) => i % 2 === 0)).map((c, i0): V2 => { const i = i0 * by, p = shown(e, [r.c[0] + r.u[0] * c + r.v[0] * SIN[i], r.c[1] + r.u[1] * c + r.v[1] * SIN[i], r.c[2] + r.u[2] * c + r.v[2] * SIN[i]]); return [p[0], p[1]]; })), hulls: V2[][] = [];
-    if (pts.length === 1) hulls.push(hull(pts[0])); for (let i = 0; i + 1 < pts.length; i++) hulls.push(hull([...pts[i], ...pts[i + 1]])); return [{ s, hulls, axis, box: box(hulls), near: Math.min(axis[0][2], axis[1][2]) }];
+    if (pts.length === 1) hulls.push(hull(pts[0])); const back = s.rings.map((r) => depth(e, r.c) < NEAR); for (let i = 0; i + 1 < pts.length; i++) if (!back[i] && !back[i + 1]) hulls.push(hull([...pts[i], ...pts[i + 1]])); return hulls.length ? [{ s, hulls, axis, box: box(hulls), near: Math.min(axis[0][2], axis[1][2]) }] : [];
   }
   const outs: Flat[] = [], front: V2[][] = [], behind: V2[][] = [];
-  for (const f of s.faces ?? []) { const n = cross(sub(f[1], f[0]), sub(f[2], f[0])), to = dot(n, sub(e.at, f[0])) > 0; if (!to && s.back === undefined) continue; const h = f.map((p): V2 => { const q = shown(e, p); return [q[0], q[1]]; }), g = hull(h); if (g.length < 3) continue; (to ? front : behind).push(g); }
+  for (const f of s.faces ?? []) { const n = cross(sub(f[1], f[0]), sub(f[2], f[0])), to = dot(n, sub(e.at, f[0])) > 0; if (!to && s.back === undefined) continue; const h = ahead(e, f).map((p): V2 => { const q = shown(e, p); return [q[0], q[1]]; }), g = hull(h); if (g.length < 3) continue; (to ? front : behind).push(g); }
   if (behind.length) outs.push({ s, hulls: behind, axis, box: box(behind), near: Math.min(axis[0][2], axis[1][2]), tone: s.back }); if (front.length) outs.push({ s, hulls: front, axis, box: box(front), near: Math.min(axis[0][2], axis[1][2]) }); return outs;
 }
 /** How much nearer the first line is than the second at the place where they come closest in the picture. Above 0 it lies on top. */
@@ -144,6 +144,7 @@ function smooth(line: V2[], shut: boolean): V2[] {
   if (shut) outs.push(outs[0]); else outs.push(line[n - 1]); return outs;
 }
 function detail(marks: Mark[], d: Detail, e: Eye, pen: Pen, near: number, z: number, who: string) {
+  if (d.n.length && d.at.some((p) => depth(e, p) < NEAR * 1.5)) { const same = d.n.every((n) => n === d.n[0] || (n[0] === d.n[0][0] && n[1] === d.n[0][1] && n[2] === d.n[0][2])); if (!same) return; const at = ahead(e, d.shut ? [...d.at, d.at[0]] : d.at, true); if (at.length < 2) return; d = { ...d, at, n: at.map(() => d.n[0]), shut: false }; }
   const seen = d.at.map((p, i) => dot(d.n[i], unit(sub(e.at, p))) > 0.04), flat = d.at.map((p): V2 => { const q = shown(e, p); return [q[0], q[1]]; });
   if (d.fill) { if (seen.filter(Boolean).length < Math.max(2, d.at.length * 0.35)) return; const p = flat.filter((_, i) => seen[i]); if (p.length > 2) marks.push({ polys: [p], color: d.fill, who }); }
   if (d.ink) { let run: V2[] = []; const put = () => { if (run.length > 1) { const s = Math.min(pen.size * near * (d.size ?? 1), ((d.most ?? 1e9) * e.far) / z); marks.push({ line: run, press: run.map((_, i) => { const u = i / (run.length - 1); return d.taper ? 0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, Math.max(0, u))) : 0.8; }), size: s * 1.5, color: d.ink!, who }); } run = []; }; const pts = d.shut ? [...flat, flat[0]] : flat, ok = d.shut ? [...seen, seen[0]] : seen; pts.forEach((p, i) => { if (ok[i]) run.push(p); else put(); }); put(); }
