@@ -9,6 +9,8 @@ import { newAsset, newProject } from '../src/engine/defaults.ts';
 import { filmLength, spans } from '../src/engine/film.ts';
 import { fromWav, mixdown, toWav } from '../src/engine/mix.ts';
 import { renderFilm, renderScene, videosAt, type Resources } from '../src/engine/render.ts';
+import { bringFigure, readFigure } from '../src/engine/space/bring.ts';
+import { figures } from '../src/engine/space/figure.ts';
 import type { Asset, Pcm, Project } from '../src/engine/types.ts';
 import { deliver, type Order, type PictureJob } from '../src/deliver/deliver.ts';
 import { markFor } from '../src/deliver/rights.ts';
@@ -122,6 +124,7 @@ export class Headless implements GatewayHost {
     const bytes = this.material.get(a.id)!;
     if (a.kind === 'image') { const img = await this.napi.loadImage(Buffer.from(bytes)); if (a.mime === 'image/svg+xml') { this.vectors.set(a.id, img); this.images.set(a.id, this.at(img, img.width, img.height)); } else this.images.set(a.id, img); return { width: img.width, height: img.height }; }
     if (a.kind === 'font') { if (!this.napi.GlobalFonts.register(Buffer.from(bytes), `font-${a.id}`)) throw new Error('not letters this program can read'); return {}; }
+    if (a.kind === 'model') { figures.set(a.id, await readFigure(bytes, a.name, this.look)); return {}; }
     if (a.kind === 'audio') { const pcm = fromWav(bytes) ?? fromWav(await ffmpeg(['-i', 'pipe:0', '-f', 'wav', '-c:a', 'pcm_s16le', 'pipe:1'], bytes)); if (!pcm) throw new Error('not a sound'); this.sounds.set(a.id, pcm); return { seconds: pcm.channels[0].length / pcm.sampleRate }; }
     return this.addVideo(a.id, bytes);
   }
@@ -163,6 +166,9 @@ export class Headless implements GatewayHost {
     const out = this.napi.createCanvas(part.width, part.height); out.getContext('2d').drawImage(c, part.x, part.y, part.width, part.height, 0, 0, part.width, part.height);
     return this.add(new Uint8Array(out.toBuffer('image/png')), { name, kind: 'image', mime: 'image/png', provenance: { ...old.provenance } });
   };
+  private look = async (b: Uint8Array) => { const img = await this.napi.loadImage(Buffer.from(b)); return this.dots(img); };
+  /** A character from a .glb or .vrm file, with the movements that came in it. */
+  async character(bytes: Uint8Array, name: string) { const made = await bringFigure(bytes, name, this.look); return { asset: made.figure ? await this.add(made.figure, { name, kind: 'model', mime: 'model/x-figure', provenance: { origin: 'imported' }, ...(made.terms.length && { rights: { licence: made.terms.join(' ') } }) }) : null, takes: made.takes, terms: made.terms }; }
   /** Any drawing as its dots. */
   private dots(img: { width: number; height: number }, width = img.width, height = img.height) { const x = this.napi.createCanvas(width, height).getContext('2d'); x.drawImage(img as never, 0, 0, width, height); return x.getImageData(0, 0, width, height); }
   rigging: NonNullable<GatewayHost['rigging']> = {

@@ -29,6 +29,8 @@ import { changeFps } from './tools/film-tools.ts';
 
 const PIECE = 'piece:';
 export interface KeptPiece { id: string; name: string; at: number; /** More than none when it is whole scenes and not layers. */ scenes: number; layers: number; picture: string; file: Blob }
+import { keepTakes } from './tools/action-tools.ts';
+import type { Brought } from './engine/space/bring.ts';
 import { assetFile, kindOfName, TYPES, ending } from './storage/kinds.ts';
 import { Shelf, type ShelfFile } from './storage/shelf.ts';
 import { idIn, Keeper, shownName, type Newer } from './storage/keeper.ts';
@@ -416,6 +418,7 @@ export class Studio implements GatewayHost {
         if (/\.(2dfilm|json)$/i.test(file.name)) { await this.openFile(file); continue; }
         if (/\.ps[db]$/i.test(file.name)) { await this.openLayers(file); continue; }
         if (/\.bvh$/i.test(file.name)) { await this.bringMotion(file); continue; }
+        if (/\.(glb|vrm)$/i.test(file.name)) { await this.bringCharacter(file); continue; }
         const kind = kindOf(file.type, file.name);
         if (!kind) { this.note(`"${file.name}" is not a picture, sound or video.`, 'error'); continue; }
         const asset = await this.keep(file, { name: file.name.replace(/\.[^.]+$/, ''), kind, provenance: { origin: 'imported' } });
@@ -428,6 +431,20 @@ export class Studio implements GatewayHost {
     const text = await file.text(), name = file.name.replace(/\.[^.]+$/, ''), scene = this.scene.id, run = async (tool: string, a: Record<string, unknown>) => { const r = await runTool(allTools, tool, { scene, ...a }, this); if (r.isError) throw new Error(r.text); return JSON.parse(r.text) as { id?: string; movement?: string }; };
     let l = this.layer?.content.type === 'space' ? this.layer : this.scene.layers.find((q) => q.content.type === 'space'), fresh = false; if (!l) { fresh = true; const made = await run('stage_fight', { fighters: [{ name: 'Kai' }], sounds: false }); l = this.scene.layers.find((q) => q.id === made.id)!; }
     await run('exchange_motion', { layer: l.id, bvh: text, name, ...(fresh && { who: 'Kai' }) }); this.select(l.id); this.note(fresh ? `Kai does “${name}”.` : `“${name}” can be done by anybody in ${l.name}.`);
+  }
+  /** A character from a .glb or .vrm file. It takes the place of somebody who fights here, or comes in as one more. */
+  async bringCharacter(file: File, who?: string) {
+    const name = file.name.replace(/\.[^.]+$/, ''), bytes = new Uint8Array(await file.arrayBuffer()); this.note(`Reading “${name}”. This takes a few seconds.`);
+    const { made, error } = await new Promise<{ made?: Brought; error?: string }>((done) => { const w = new Worker(new URL('./engine/space/bring-worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { done(e.data); w.terminate(); }; w.onerror = (e) => { done({ error: e.message || 'it could not be read here' }); w.terminate(); }; w.postMessage({ bytes, name }, [bytes.buffer]); }); if (!made) throw new Error(error);
+    const asset = made.figure && await this.keep(new Blob([made.figure as BlobPart], { type: 'model/x-figure' }), { name, kind: 'model', provenance: { origin: 'imported' } }); if (asset && made.terms.length) this.store.update('Note what its maker allows', (d) => { const a = d.assets.find((x) => x.id === asset.id); if (a) a.rights = { ...a.rights, licence: made.terms.join(' ') }; });
+    if (asset) await this.castAsset(asset, who); if (made.takes.length) { const l = this.actionHere(); if (l) keepTakes(this.store, this.scene, l as never, made.takes); else if (!asset) throw new Error('make a fight first, then somebody can do this movement'); }
+    this.note([asset ? `“${name}” is on the set.` : `${made.takes.length === 1 ? 'One movement is' : `${made.takes.length} movements are`} ready to be done.`, ...made.terms.filter((t) => /not allow|Only|wants/.test(t))].join(' '));
+  }
+  private actionHere() { return this.layer?.content.type === 'space' ? this.layer : this.scene.layers.find((q) => q.content.type === 'space'); }
+  /** Lets somebody look like a character: the one who is named, or one more, or the first in a fight of its own. */
+  private async castAsset(asset: Asset, who?: string) {
+    const run = async (tool: string, a: Record<string, unknown>) => { const r = await runTool(allTools, tool, { scene: this.scene.id, ...a }, this); if (r.isError) throw new Error(r.text); return JSON.parse(r.text) as { id?: string }; }, l = this.actionHere(); if (l?.content.type !== 'space') { const made = await run('stage_fight', { fighters: [{ name: asset.name.slice(0, 60), character: asset.id }], sounds: false }); this.select(made.id!); return; }
+    if (who) await run('change_fight', { layer: l.id, change_fighters: [{ name: who, character: asset.id }] }); else { let name = asset.name.slice(0, 60); for (let i = 2; l.content.fighters.some((f) => f.name.toLowerCase() === name.toLowerCase()); i++) name = `${asset.name.slice(0, 60)} ${i}`; const n = l.content.fighters.length; await run('change_fight', { layer: l.id, add_fighters: [{ name, character: asset.id, at: [n % 2 ? 1.6 : -1.6, n > 1 ? 1.2 : 0], faces: n % 2 ? -90 : 90 }] }); } this.select(l.id);
   }
   /** A Photoshop file that waits to be told how its layers go into the film. */
   layered: { doc: Psd; file: string } | null = null;
@@ -488,6 +505,7 @@ export class Studio implements GatewayHost {
     return reviewForAgent(openFilm(p, this.media, o.to === undefined ? undefined : { from: o.from ?? 0, to: o.to }), { project: o.to === undefined ? p : undefined, look: o.look });
   };
   placeAsset(asset: Asset) {
+    if (asset.kind === 'model') { void this.castAsset(asset).catch((e) => this.note(e instanceof Error ? e.message : String(e), 'error')); return; }
     const p = this.project, s = this.scene;
     if (asset.kind === 'audio') {
       const clip = newClip({ name: asset.name, track: 'sfx', sceneId: s.id, start: this.ui.frame, duration: Math.max(1, Math.round((asset.seconds ?? 1) * p.fps)), source: { type: 'asset', assetId: asset.id } });

@@ -62,6 +62,9 @@ export function weaponOf(b: Body, w: Wear): { grip: V3; tip: V3; tail: V3; flat:
   return w.weapon === 'daggers' ? [one(1, unit(add(mul(b.blade, 1), mul(b.arms[1].hand[1], 0.6)))), one(0, unit(add(mul(b.blade, 0.4), b.arms[0].hand[1])))] : [one(1, b.blade)];
 }
 
+/** Only what a figure holds in its hands. */
+export function heldBy(b: Body, w: Wear, who: string): Solid[] { const list: Solid[] = [], arms = weaponOf(b, w); arms.forEach((q, i) => weapon(q, w, b.size, `${who}:weapon_${i ? 'l' : 'r'}`, who, list)); return list; }
+
 export interface Mood { face: FaceKind; grips: [Grip, Grip]; /** Where the eyes look, -1 to 1 to the own left and up. */ look?: [number, number]; blink?: boolean }
 
 /** The figure as solid pieces, ready to be drawn. */

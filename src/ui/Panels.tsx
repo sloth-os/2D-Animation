@@ -82,7 +82,7 @@ const PRESETS = [
 function Material() {
   const s = useStudio(), input = useRef<HTMLInputElement>(null), assets = [...s.project.assets].reverse();
   return <section>
-    <input ref={input} type="file" multiple hidden accept="image/*,audio/*,video/*,.ttf,.otf,.woff,.woff2,.psd,.psb" onChange={(e) => { void s.importFiles([...e.currentTarget.files!], false); e.currentTarget.value = ''; }} />
+    <input ref={input} type="file" multiple hidden accept="image/*,audio/*,video/*,.ttf,.otf,.woff,.woff2,.psd,.psb,.glb,.vrm,.bvh" onChange={(e) => { void s.importFiles([...e.currentTarget.files!], false); e.currentTarget.value = ''; }} />
     <Button icon="plus" kind="primary" class="full" onClick={() => input.current!.click()}>Import files</Button>
     <p class="hint">Pictures, Photoshop files with their layers, sound and video. You can also drop files on the stage. {s.settings.store.where === 'browser' ? 'They stay on this device.' : 'They are saved on your server too.'}</p>
     {assets.length === 0 ? <p class="blank">No material yet.</p> : <div class="grid">{assets.map((a) => <AssetTile key={a.id} asset={a} />)}</div>}
@@ -112,10 +112,10 @@ function Drawn({ asset }: { asset: string }) {
 }
 function AssetTile({ asset }: { asset: Asset }) {
   const [url, setUrl] = useState<string | null>(null), here = studio.media.has(asset.id);
-  useEffect(() => { let live = true; if (asset.kind !== 'audio' && asset.kind !== 'font') void studio.media.url(asset.id).then((u) => live && setUrl(u)).catch(() => {}); return () => { live = false; }; }, [asset.id, here]);
+  useEffect(() => { let live = true; if (asset.kind !== 'audio' && asset.kind !== 'font' && asset.kind !== 'model') void studio.media.url(asset.id).then((u) => live && setUrl(u)).catch(() => {}); return () => { live = false; }; }, [asset.id, here]);
   const from = { imported: 'Imported', recorded: 'Recorded', gateway: `Made by mm-gateway${asset.provenance.model ? ` with ${asset.provenance.model}` : ''}`, rendered: 'Rendered' }[asset.provenance.origin];
   return <button type="button" class="tile" title={`${asset.name}\n${from}${asset.provenance.prompt ? `\n“${asset.provenance.prompt.slice(0, 200)}”` : ''}\nClick to place it in this scene`} onClick={() => (asset.kind === 'font' ? studio.note('Choose these letters in the details of a title.') : studio.placeAsset(asset))}>
-    {asset.kind === 'image' && url ? <img src={url} alt="" loading="lazy" /> : asset.kind === 'video' && url ? <video src={url} muted preload="metadata" /> : <span class="ph"><Icon name={asset.kind === 'audio' ? 'sound' : asset.kind === 'font' ? 'text' : 'image'} size={24} /></span>}
+    {asset.kind === 'image' && url ? <img src={url} alt="" loading="lazy" /> : asset.kind === 'video' && url ? <video src={url} muted preload="metadata" /> : <span class="ph"><Icon name={asset.kind === 'audio' ? 'sound' : asset.kind === 'font' ? 'text' : asset.kind === 'model' ? 'crew' : 'image'} size={24} /></span>}
     <span>{asset.name}</span>{asset.provenance.origin === 'gateway' && <i class="badge">AI</i>}{studio.media.failed.has(asset.id) ? <i class="badge bad">{studio.keeper?.isSaved(asset.id) ? 'On the server' : 'Missing'}</i> : studio.keeper?.isWaiting(asset.id) && studio.keeper.state !== 'working' && <i class="badge">Waiting</i>}</button>;
 }
 

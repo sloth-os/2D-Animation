@@ -11,7 +11,7 @@ export interface Hand { model: string; did: string; first: string; last: string;
 export interface Holding { asset: Asset; kind: string; how: 'generated' | 'imported' | 'recorded' | 'made here'; where: string[]; /** What somebody has to see to before the film goes out. */ open: string[] }
 
 const made = (a: Asset) => a.provenance.origin === 'gateway' || (!!a.provenance.model && a.provenance.origin !== 'recorded');
-const KIND: Record<Asset['kind'], string> = { image: 'Picture', audio: 'Sound', video: 'Video', font: 'Letters' };
+const KIND: Record<Asset['kind'], string> = { image: 'Picture', audio: 'Sound', video: 'Video', font: 'Letters', model: 'Character' };
 /** Every piece of material that can be seen or heard in the film, where, and what is still open about it. Material that nothing shows is left out unless `all` is set. */
 export function holdings(p: Project, all = false, today = new Date().toISOString().slice(0, 10)): Holding[] {
   const film = p.framing?.master ?? p, places = new Map<string, Set<string>>(), ids = new Set(film.assets.map((a) => a.id)), note = (o: unknown, where: string) => { for (const m of JSON.stringify(o ?? null).matchAll(/"(?:font-)?([\w-]{3,64})"/g)) if (ids.has(m[1])) { let s = places.get(m[1]); if (!s) places.set(m[1], (s = new Set())); s.add(where); } };

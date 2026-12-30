@@ -1,5 +1,6 @@
 import type { Resources } from '../engine/render.ts';
 import { Sharp } from '../engine/sharp.ts';
+import { figures } from '../engine/space/figure.ts';
 import type { Asset, Pcm, Project } from '../engine/types.ts';
 import { db, type StoredBlob } from '../storage/db.ts';
 
@@ -12,6 +13,7 @@ export class Media implements Resources {
   private sounds = new Map<string, Pcm>();
   private videos = new Map<string, HTMLVideoElement>();
   private fonts = new Map<string, FontFace>();
+  private figures = new Set<string>();
   private urls = new Map<string, string>();
   private loading = new Map<string, Promise<void>>();
   private listeners = new Set<() => void>();
@@ -68,9 +70,9 @@ export class Media implements Resources {
   }
 
   /** How many pictures and videos can be drawn now: a preview made with fewer is out of date. */
-  get pictures() { return this.images.size + this.videos.size; }
+  get pictures() { return this.images.size + this.videos.size + this.figures.size; }
   /** Is this material here and decoded? It can come later, from the server. */
-  has(id: string) { return this.images.has(id) || this.sounds.has(id) || this.videos.has(id) || this.fonts.has(id); }
+  has(id: string) { return this.images.has(id) || this.sounds.has(id) || this.videos.has(id) || this.fonts.has(id) || this.figures.has(id); }
   async load(project: Project) { await Promise.all(project.assets.map((a) => this.ensure(a))); }
   ensure(asset: Asset): Promise<void> {
     if (this.has(asset.id)) return Promise.resolve();
@@ -91,6 +93,7 @@ export class Media implements Resources {
   private async decode(asset: Asset, blob: Blob) {
     if (asset.kind === 'image') { if (blob.type === 'image/svg+xml') this.vectors.set(asset.id, await openVector(blob)); this.images.set(asset.id, await decodeImage(blob)); }
     else if (asset.kind === 'font') { const f = new FontFace(`font-${asset.id}`, await blob.arrayBuffer()); await f.load(); document.fonts.add(f); this.fonts.set(asset.id, f); }
+    else if (asset.kind === 'model') { const [{ readFigure }, { lookHere }] = await Promise.all([import('../engine/space/bring.ts'), import('../engine/space/dots.ts')]); figures.set(asset.id, await readFigure(new Uint8Array(await blob.arrayBuffer()), asset.name, lookHere)); this.figures.add(asset.id); }
     else if (asset.kind === 'audio') this.sounds.set(asset.id, await decodeAudio(blob));
     else {
       const url = URL.createObjectURL(blob); this.urls.set(asset.id, url);
@@ -105,7 +108,7 @@ export class Media implements Resources {
   }
   /** Forget everything when another film opens. */
   clear() {
-    for (const f of this.fonts.values()) document.fonts.delete(f); this.fonts.clear();
+    for (const f of this.fonts.values()) document.fonts.delete(f); this.fonts.clear(); for (const id of this.figures) figures.drop(id); this.figures.clear();
     for (const b of this.images.values()) b.close?.();
     for (const v of this.videos.values()) { v.pause(); v.removeAttribute('src'); v.load(); }
     for (const u of this.urls.values()) URL.revokeObjectURL(u);
@@ -144,12 +147,13 @@ export async function measure(blob: Blob, kind: Asset['kind']): Promise<Pick<Ass
   if (kind === 'image') { const b = await decodeImage(blob); const size = { width: b.width, height: b.height }; b.close?.(); return size; }
   if (kind === 'audio') { const p = await decodeAudio(blob); return { seconds: p.channels[0].length / p.sampleRate }; }
   if (kind === 'font') { await new FontFace('probe', await blob.arrayBuffer()).load(); return {}; }
+  if (kind === 'model') return {};
   const url = URL.createObjectURL(blob);
   try { const v = await openVideo(url); return { width: v.videoWidth, height: v.videoHeight, seconds: v.duration }; } finally { URL.revokeObjectURL(url); }
 }
 export function kindOf(mime: string, name = ''): Asset['kind'] | null {
   const type = mime.split('/')[0];
-  if (type === 'image' || type === 'audio' || type === 'video' || type === 'font') return type;
+  if (type === 'image' || type === 'audio' || type === 'video' || type === 'font' || type === 'model') return type;
   const ext = name.toLowerCase().split('.').pop() ?? '';
-  return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif'].includes(ext) ? 'image' : ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'aac'].includes(ext) ? 'audio' : ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ? 'video' : ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? 'font' : null;
+  return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif'].includes(ext) ? 'image' : ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'aac'].includes(ext) ? 'audio' : ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ? 'video' : ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? 'font' : ['glb', 'vrm', 'figure'].includes(ext) ? 'model' : null;
 }

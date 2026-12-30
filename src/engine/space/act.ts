@@ -7,7 +7,7 @@ import { framed, type Take } from './mocap.ts';
 import type { Thing } from './world.ts';
 
 /** Someone who fights. `at` is where they stand first, in metres to the right and towards us; `facing` is 0 towards us and 90 to the right. */
-export interface Fighter { id: string; name: string; build: Build; wear: Wear; at: [number, number]; facing: number }
+export interface Fighter { id: string; name: string; build: Build; wear: Wear; at: [number, number]; facing: number; /** Material that holds a character built elsewhere, which this fighter looks like. */ model?: string }
 export const RESULTS = ['hit', 'blocked', 'dodged', 'missed', 'launched', 'slammed', 'felled'] as const;
 export type Result = (typeof RESULTS)[number];
 /** Moves that are not a pose but a way: going somewhere. */

@@ -1,5 +1,6 @@
 import { mix } from '../motion/theme.ts';
 import type { Ctx, Stroke } from '../types.ts';
+import type { Line } from './mesh.ts';
 import { add, around, cross, cutAway, dot, hull, into, joined, len, mul, NEAR, on, shown, sub, unit, type Eye, type Turn, type V2, type V3 } from './vec.ts';
 
 /**
@@ -7,7 +8,7 @@ import { add, around, cross, cutAway, dot, hull, into, joined, len, mul, NEAR, o
  * thicker on the dark side. Nothing here is a picture of dots, so it is sharp at every size and can be handed to an animator as lines.
  */
 /** One flat piece of the drawing. `polys` are filled together, `line` is drawn with a pen of `size`. */
-export type Mark = { polys: V2[][]; color: string; alpha?: number; add?: boolean; soft?: V2; who?: string } | { line: V2[]; press?: number[]; size: number; color: string; alpha?: number; add?: boolean; who?: string };
+export type Mark = { polys: V2[][]; color: string; alpha?: number; add?: boolean; soft?: V2; who?: string; /** The rings are areas and the holes in them, as they are. */ whole?: boolean } | { line: V2[]; press?: number[]; size: number; color: string; alpha?: number; add?: boolean; who?: string };
 
 /** A ring round a limb: its middle and two half widths. */
 export interface Ring { c: V3; u: V3; v: V3 }
@@ -31,6 +32,8 @@ export interface Solid {
   glow?: number;
   /** Or round puffs that are one thing together, and the colour of their lit side. */
   balls?: { c: V3; r: number }[]; lit?: string;
+  /** It is drawn already and only waits for its turn. */
+  ready?: Mark[];
   /** A box round it, so that what stands before a long wall is not taken for behind it. */
   box?: { c: V3; t: Turn; h: V3 };
 }
@@ -50,6 +53,7 @@ interface Flat { s: Solid; hulls: V2[][]; axis: [V3, V3]; box: [number, number, 
 
 function flatten(s: Solid, e: Eye): Flat[] {
   const axis: [V3, V3] = [shown(e, s.axis[0]), shown(e, s.axis[1])], box = (h: V2[][]): Flat['box'] => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of h) for (const [x, y] of q) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return [a, b, c, d]; };
+  if (s.ready) { const hulls = s.ready.flatMap((m) => ('polys' in m ? m.polys : [m.line])); return hulls.length ? [{ s, hulls, axis, box: box(hulls), near: Math.min(axis[0][2], axis[1][2]) }] : []; }
   if (s.balls?.length) { const round = s.balls.map((b): V2[] => { const p = shown(e, b.c), r = (b.r * e.far) / p[2]; return COS.map((c, i): V2 => [p[0] + c * r, p[1] + SIN[i] * r]); }); return [{ s, hulls: round, axis, box: box(round), near: axis[0][2] }]; }
   if (s.rings) {
     // What is small in the picture needs fewer sides.
@@ -97,13 +101,16 @@ function shadow(rings: Ring[], e: Eye, l: Light): V2[][] {
   return polys;
 }
 /** The world in front of a camera as a drawing, from the back to the front. */
-export function draw(solids: Solid[], e: Eye, l: Light, pen: Pen, frame: [number, number]): Mark[] {
+export function draw(solids: Solid[], e: Eye, l: Light, pen: Pen, frame: [number, number], lines: Line[] = []): Mark[] {
   const [W, H] = frame, flats = solids.flatMap((s) => (Math.max(dot(sub(s.axis[0], e.at), e.turn[2]), dot(sub(s.axis[1], e.at), e.turn[2])) < 0.16 ? [] : flatten(s, e))).filter((f) => f.box[2] > -W && f.box[0] < W && f.box[3] > -H && f.box[1] < H && f.hulls.length), marks: Mark[] = [], byId = new Map<string, Flat>(); for (const f of flats) if (f.s.id) byId.set(f.s.id, f);
   // What grows out of something has no line there, whichever of the two lies on top.
   const welds = new Map<string, NonNullable<Solid['weld']>>(), tie = (a: string, w: { to: string; at: V3; r: number }) => { const l = welds.get(a); if (l) l.push(w); else welds.set(a, [w]); }; for (const s of solids) for (const w of s.weld ?? []) { tie(s.id!, w); tie(w.to, { ...w, to: s.id! }); }
   // The light as it falls in the picture, for the thickness of the line.
   const lx = dot(l.to, e.turn[0]), ly = -dot(l.to, e.turn[1]);
+  // A line between two pieces that were drawn elsewhere comes when both are there.
+  const wait = new Map<string, Line[]>(), here = new Set(flats.filter((f) => f.s.ready).map((f) => f.s.id!)), put = (q: Line) => marks.push(ink(thin(q.line), pen.size * q.k * Math.min(1.7, Math.max(0.35, (e.far / Math.max(0.3, q.near) / 260) ** 0.45)), pen.color, lx, ly, false, q.who)), open = new Map<Line, number>(); if (pen.size > 0) for (const q of lines) { const need = [...new Set([q.from, q.to])].filter((x) => here.has(x)); open.set(q, need.length); for (const x of need) { const w = wait.get(x); if (w) w.push(q); else wait.set(x, [q]); } }
   for (const f of sorted(flats, e.at)) {
+    if (f.s.ready) { marks.push(...f.s.ready); for (const q of wait.get(f.s.id!) ?? []) { const n = open.get(q)! - 1; open.set(q, n); if (!n) put(q); } continue; }
     const s = f.s, who = s.who, color = f.tone ?? s.color, z = Math.max(0.3, (f.axis[0][2] + f.axis[1][2]) / 2), near = Math.min(1.7, Math.max(0.35, (e.far / z / 260) ** 0.45)), size = pen.size * (s.pen ?? 1) * near;
     if (s.glow !== undefined) { marks.push({ polys: f.hulls, color, alpha: s.glow, who }); continue; }
     marks.push({ polys: f.hulls, color, who });
@@ -170,7 +177,7 @@ export function strokes(marks: Mark[]): Stroke[] {
   return marks.flatMap((m): Stroke[] => {
     if (!('polys' in m)) return [{ tool: 'ink', color: seen(m.color, m.alpha), size: Math.max(0.3, r1(m.size)), points: m.line.flatMap(([x, y], i) => [r1(x), r1(y), r2(m.press?.[i] ?? 1)]) }];
     // A colour that fades away becomes bands of it.
-    if (m.soft) { const [y0, y1] = m.soft, n = 12, up = y1 > y0, x0 = Math.min(...m.polys.flat().map((p) => p[0])), x1 = Math.max(...m.polys.flat().map((p) => p[0])), top = Math.min(...m.polys.flat().map((p) => p[1])), low = Math.max(...m.polys.flat().map((p) => p[1])), clip = (a: number, b: number) => [Math.max(top, Math.min(a, b)), Math.min(low, Math.max(a, b))]; return Array.from({ length: n + 1 }, (_, i): Stroke | null => { const [a, b] = i ? clip(y0 + ((y1 - y0) * (i - 1)) / n, y0 + ((y1 - y0) * i) / n) : clip(up ? top : low, y0); return b - a < 0.5 ? null : { tool: 'fill', color: seen(m.color, i ? 1 - (i - 0.5) / n : 1), size: 1, points: flat([[x0, a], [x1, a], [x1, b], [x0, b]]) }; }).filter((q): q is Stroke => !!q); }
+    if (m.whole) { const cuts: number[] = []; let n = 0; const points = m.polys.flatMap((p, i) => { if (i) cuts.push(n); n += p.length; return flat(p); }); return [{ tool: 'fill', color: seen(m.color, m.alpha), size: 1, points, ...(cuts.length && { cuts }) }]; } if (m.soft) { const [y0, y1] = m.soft, n = 12, up = y1 > y0, x0 = Math.min(...m.polys.flat().map((p) => p[0])), x1 = Math.max(...m.polys.flat().map((p) => p[0])), top = Math.min(...m.polys.flat().map((p) => p[1])), low = Math.max(...m.polys.flat().map((p) => p[1])), clip = (a: number, b: number) => [Math.max(top, Math.min(a, b)), Math.min(low, Math.max(a, b))]; return Array.from({ length: n + 1 }, (_, i): Stroke | null => { const [a, b] = i ? clip(y0 + ((y1 - y0) * (i - 1)) / n, y0 + ((y1 - y0) * i) / n) : clip(up ? top : low, y0); return b - a < 0.5 ? null : { tool: 'fill', color: seen(m.color, i ? 1 - (i - 0.5) / n : 1), size: 1, points: flat([[x0, a], [x1, a], [x1, b], [x0, b]]) }; }).filter((q): q is Stroke => !!q); }
     const rings = (m.polys.length === 1 ? [m.polys[0]] : m.who ? around(m.polys.map((p) => hull(p))) : m.polys).filter((p) => p.length > 2); if (!rings.length) return []; const outs: Stroke[] = [];
     // Pieces that lie apart are one stroke with many rings, as long as none lies over another.
     if (!m.who && rings.length > 1) { const cuts: number[] = []; let n = 0; const points = rings.flatMap((p, i) => { if (i) cuts.push(n); n += p.length; return flat(p); }); outs.push({ tool: 'fill', color: seen(m.color, m.alpha), size: 1, points, cuts }); } else for (const p of rings) outs.push({ tool: 'fill', color: seen(m.color, m.alpha), size: 1, points: flat(p) }); return outs;

@@ -382,7 +382,7 @@ export interface Job { client?: string; code?: string; version?: string }
 export interface Asset {
   id: string;
   name: string;
-  kind: 'image' | 'audio' | 'video' | 'font';
+  kind: 'image' | 'audio' | 'video' | 'font' | /** A character in three dimensions. */ 'model';
   mime: string;
   size: number;
   width?: number;

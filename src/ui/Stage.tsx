@@ -9,6 +9,7 @@ import { drawStroke, simplify, smooth, taper } from '../engine/strokes.ts';
 import { mixer } from '../engine/motion/theme.ts';
 import type { BrushTool, Ctx, Layer, Stroke } from '../engine/types.ts';
 import { FLAT, type Board } from '../studio.ts';
+import { figures } from '../engine/space/figure.ts';
 import { drawAhead } from './ahead.ts';
 import { Button, drag, studio, useStudio } from './common.tsx';
 import { BendHandles, grabLine, LineMarks, PathHandles } from './Handles.tsx';
@@ -38,7 +39,7 @@ export function Stage() {
   useLayoutEffect(() => { const measure = () => { const r = box.current!.getBoundingClientRect(); setRoom({ w: Math.max(80, Math.round(r.width)), h: Math.max(45, Math.round(r.height)) }); }; measure(); const o = new ResizeObserver(measure); o.observe(box.current!); return () => o.disconnect(); }, []);
   // Action is drawn ahead when nothing has changed for a moment, and while it plays.
   const wide = Math.min(1, Math.ceil(((Math.hypot(viewOf(room, p, board).m[0], viewOf(room, p, board).m[1]) * 0.75 * Math.min(2, window.devicePixelRatio || 1))) * 8) / 8), spot = ui.playing ? Math.floor(ui.frame / 48) : -1;
-  useEffect(() => { const t = setTimeout(() => drawAhead(p, s.scene, studio.ui.frame, wide), ui.playing ? 0 : 500); return () => clearTimeout(t); }, [s.scene, p.pots, p.theme, wide, spot]);
+  useEffect(() => { const t = setTimeout(() => drawAhead(p, s.scene, studio.ui.frame, wide), ui.playing ? 0 : 500); return () => clearTimeout(t); }, [s.scene, p.pots, p.theme, wide, spot, figures.stamp]);
   const view = viewOf(room, p, board), { scale, m: M } = view, back = invert(M), whole = ui.showCamera; now.current = { room, view }; dirty.current = true;
   useEffect(() => {
     let id = 0;

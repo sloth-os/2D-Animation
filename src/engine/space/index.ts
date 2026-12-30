@@ -1,10 +1,12 @@
 import { clamp, ease, lerp, random } from '../anim.ts';
 import { mix } from '../motion/theme.ts';
 import { drawing, momentOf, placedAt, rootOf, stageFight, warped, type Beat, type Event, type Fight, type Fighter, type Fix, type Moment } from './act.ts';
-import { spotOf, type Spot } from './body.ts';
-import { draw, put, strokes, type Light, type Mark, type Solid } from './paint.ts';
+import { spotOf, SPAN, type Spot } from './body.ts';
+import { faceOf, figures, looseOf, stand, type Figure } from './figure.ts';
+import { drawActors, type Actor, type Line } from './mesh.ts';
+import { dark, draw, put, strokes, type Light, type Mark, type Solid } from './paint.ts';
 import { add, cross, dot, eye, hull, into, len, mid, mul, on, shown, sub, unit, type Eye, type V2, type V3 } from './vec.ts';
-import { dress, strandsOf, weaponOf, type Strand } from './wear.ts';
+import { dress, heldBy, strandsOf, weaponOf, type Strand } from './wear.ts';
 import type { Take } from './mocap.ts';
 import { backdrop, hashOf, leavings, solidsOf, type Broken, type Paints, type Place, type Thing } from './world.ts';
 
@@ -44,7 +46,7 @@ export function clockOf(slows: Slow[] | undefined): Clock {
   return { own: (f) => { if (f <= 0) return f; if (f >= end) return all + f - end; const i = Math.floor(f * 4); return lerp(at[i], at[Math.min(at.length - 1, i + 1)], f * 4 - i); }, film: (g) => { if (g <= 0) return g; if (g >= all) return end + g - all; let a = 0, b = at.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (at[m] <= g) a = m; else b = m; } return (a + (g - at[a]) / (at[b] - at[a] || 1)) / 4; } };
 }
 
-export interface Ready { fight: Fight; clock: Clock; /** Beats and poses by hand on the fight's own clock. */ beats: Beat[]; fixes: Fix[]; /** The blows on the film's clock, for the drawings. */ accents: number[]; broken: Broken; hung: Map<string, Map<number, Map<string, V3[]>>>; last: number; /** How far each shot steps round so that nothing stands in the way. */ aside: Map<string, number> }
+export interface Ready { fight: Fight; clock: Clock; /** Beats and poses by hand on the fight's own clock. */ beats: Beat[]; fixes: Fix[]; /** The blows on the film's clock, for the drawings. */ accents: number[]; broken: Broken; hung: Map<string, Map<number, Map<string, V3[]>>>; last: number; /** How far each shot steps round so that nothing stands in the way. */ aside: Map<string, number>; /** Which characters were open when this was worked out. */ stamp: number }
 const ready = new WeakMap<object, Ready>();
 const FPS = 24;
 
@@ -58,11 +60,14 @@ function crashes(s: Space, fight: Fight, clock: Clock): Broken {
   fight.events.sort((x, y) => x.f - y.f); return broken;
 }
 /** Everything that hangs, worked out from frame to frame: it lags behind, swings on and never falls through the body. */
+/** A fighter who looks like a character from elsewhere has the length of its limbs too. */
+const figureOf = (f: { model?: string }): Figure | undefined => (f.model ? figures.all.get(f.model) : undefined);
+function sized(f: Fighter): Fighter { const g = figureOf(f); if (!g) return f; const s = g.spans; return { ...f, build: { ...f.build, spans: s, heads: 1 / s.tall, legs: (s.ankle + s.thigh + s.shin - SPAN.ankle) / 0.512 } }; }
 function hang(track: NonNullable<ReturnType<Fight['tracks']['get']>>, fixes: Fix[], fight: Fight, last: number): Map<number, Map<string, V3[]>> {
-  const all = new Map<number, Map<string, V3[]>>(), was = new Map<string, V3[]>(), now = new Map<string, V3[]>(), w = track.fighter.wear, H = track.fighter.build.height, sub4 = 3, dt = 1 / FPS / sub4; let before: Strand[] | null = null;
+  const all = new Map<number, Map<string, V3[]>>(), was = new Map<string, V3[]>(), now = new Map<string, V3[]>(), w = track.fighter.wear, H = track.fighter.build.height, sub4 = 3, dt = 1 / FPS / sub4; let before: Strand[] | null = null; const figure = figureOf(track.fighter);
   const lie = (q: Strand) => Array.from({ length: q.links + 1 }, (_, k): V3 => on(q.root, unit(add(mul(q.way, 0.4 + q.stiff), [0, -0.6 * (1 - q.stiff), 0])), q.long * k));
   for (let f = -20; f <= last; f++) {
-    const m = momentOf(track, fixes, warped(fight.stops, Math.max(0, f))), strands = strandsOf(m.body, w), b = m.body, wind = Math.sin(f * 0.11) * 0.5 + Math.sin(f * 0.047 + 2) * 0.5, knees: [V3, V3, number][] = [[b.legs[0].hip, b.legs[0].knee, 0.06 * H], [b.legs[1].hip, b.legs[1].knee, 0.06 * H], [b.hips, b.neck, 0.062 * H]];
+    const m = momentOf(track, fixes, warped(fight.stops, Math.max(0, f))), strands = figure ? looseOf(figure, m.body) : strandsOf(m.body, w), b = m.body, wind = Math.sin(f * 0.11) * 0.5 + Math.sin(f * 0.047 + 2) * 0.5, knees: [V3, V3, number][] = [[b.legs[0].hip, b.legs[0].knee, 0.06 * H], [b.legs[1].hip, b.legs[1].knee, 0.06 * H], [b.hips, b.neck, (figure?.spans.girth ?? 0.062) * H]];
     for (let n = 0; n < sub4; n++) for (const [i, q] of strands.entries()) {
       let p = now.get(q.id); if (!p) { p = lie(q); now.set(q.id, p); was.set(q.id, p.map((x) => [...x] as V3)); } const o = was.get(q.id)!, u = (n + 1) / sub4, from = before?.[i]?.root ?? q.root, root = mid(from, q.root, u); if (len(sub(root, p[0])) > 2) { const l = lie(q); p.splice(0, p.length, ...l); was.set(q.id, l.map((x) => [...x] as V3)); continue; }
       for (let k = 1; k < p.length; k++) { const v = mul(sub(p[k], o[k]), q.stiff > 0.3 ? 0.82 : 0.935); o[k] = p[k]; p[k] = add(add(p[k], v), mul([wind * 0.9, -9.8 * q.heavy * 0.62, 0.35 * wind] as V3, dt * dt * 4)); }
@@ -74,9 +79,9 @@ function hang(track: NonNullable<ReturnType<Fight['tracks']['get']>>, fixes: Fix
 }
 /** The fight, worked out once and kept while nothing about it changes. */
 export function readied(s: Space): Ready {
-  const known = ready.get(s); if (known) return known; const clock = clockOf(s.slows), at = clock.own, span = (f: number, long: number) => at(f + long) - at(f), beats = clock === SAME ? s.beats : s.beats.map((b) => ({ ...b, frame: at(b.frame), ...(b.long !== undefined && { long: span(b.frame, b.long) }) })), fixes = clock === SAME ? s.fixes : s.fixes.map((x) => ({ ...x, frame: at(x.frame), over: Math.max(0.5, span(x.frame - x.over, x.over)), hold: span(x.frame, x.hold) }));
-  const lastBeat = Math.max(0, ...beats.map((b) => b.frame + (b.long ?? 0))), fight = stageFight(s.fighters, beats, lastBeat + 30, s.things, s.takes), broken = crashes(s, fight, clock); if (clock !== SAME) fight.stops = fight.stops.map((q) => { const f = clock.film(q.f); return { f: q.f, n: Math.max(0.5, q.n * Math.min(1, span(f, 1))) }; });
-  const r: Ready = { fight, clock, beats, fixes, accents: clock === SAME ? fight.accents : fight.accents.map(clock.film), broken, hung: new Map(), last: Math.ceil(clock.film(fight.last)) + 24, aside: new Map() };
+  const known = ready.get(s); if (known && known.stamp === figures.stamp) return known; const clock = clockOf(s.slows), at = clock.own, span = (f: number, long: number) => at(f + long) - at(f), beats = clock === SAME ? s.beats : s.beats.map((b) => ({ ...b, frame: at(b.frame), ...(b.long !== undefined && { long: span(b.frame, b.long) }) })), fixes = clock === SAME ? s.fixes : s.fixes.map((x) => ({ ...x, frame: at(x.frame), over: Math.max(0.5, span(x.frame - x.over, x.over)), hold: span(x.frame, x.hold) }));
+  const lastBeat = Math.max(0, ...beats.map((b) => b.frame + (b.long ?? 0))), fight = stageFight(s.fighters.map(sized), beats, lastBeat + 30, s.things, s.takes), broken = crashes(s, fight, clock); if (clock !== SAME) fight.stops = fight.stops.map((q) => { const f = clock.film(q.f); return { f: q.f, n: Math.max(0.5, q.n * Math.min(1, span(f, 1))) }; });
+  const r: Ready = { fight, clock, beats, fixes, accents: clock === SAME ? fight.accents : fight.accents.map(clock.film), broken, hung: new Map(), last: Math.ceil(clock.film(fight.last)) + 24, aside: new Map(), stamp: figures.stamp };
   if (Object.isFrozen(s)) ready.set(s, r); return r;
 }
 /** The clothes and hair of one fighter, worked out when they are first seen. */
@@ -153,24 +158,25 @@ function stamped(s: Space, r: Ready, marks: Mark[], frame: number, W: number, H:
   const out: Mark[] = [{ polys: [[[-W, -H], [W, -H], [W, H], [-W, H]]], color: paper }]; for (const m of marks) { if (!m.who || ('soft' in m && m.soft)) continue; const own = who.has(m.who), figure = own ? (lum(m.color) > 0.46 ? inkc : second ? inkc : paper) : paper; if ('polys' in m) { if (m.alpha !== undefined && own) continue; out.push({ ...m, color: own ? figure : mix(paper, inkc, 0.12), alpha: undefined }); } else out.push({ ...m, color: own ? (second ? mix(paper, inkc, 0.0) : inkc) : mix(paper, inkc, 0.6), size: m.size * (own ? 1.25 : 0.8) }); } return out;
 }
 export interface Look { /** Only this figure, or everything. */ only?: string; /** For a drawing board: no shake and no ground. */ still?: boolean }
-const kept = new WeakMap<object, Map<string, Mark[]>>();
+const kept = new WeakMap<object, Map<string, Mark[]>>(); let keptAt = 0;
 /** The whole picture at a frame as flat shapes and lines, with 0, 0 in its middle. The last few hundred are kept, so that looking at them again costs nothing. */
 export function spaceAt(s: Space, frame: number, o: Look = {}): Mark[] {
-  if (!Object.isFrozen(s)) return pictured(s, frame, o); let all = kept.get(s); if (!all) kept.set(s, (all = new Map())); const key = `${Math.round(frame * 100)}${o.only ?? ''}`, known = all.get(key); if (known) return known; const made = pictured(s, frame, o); if (all.size > 240) all.delete(all.keys().next().value!); all.set(key, made); return made;
+  if (!Object.isFrozen(s)) return pictured(s, frame, o); let all = keptAt === figures.stamp || !s.fighters.some((f) => f.model) ? kept.get(s) : undefined; keptAt = figures.stamp; if (!all) kept.set(s, (all = new Map())); const key = `${Math.round(frame * 100)}${o.only ?? ''}`, known = all.get(key); if (known) return known; const made = pictured(s, frame, o); if (all.size > (s.fighters.some((f) => f.model) ? 60 : 240)) all.delete(all.keys().next().value!); all.set(key, made); return made;
 }
 function pictured(s: Space, frame: number, o: Look): Mark[] {
   const r = readied(s), f = clamp(frame, 0, r.last), { shown, at } = timeOf(s, f, r), d = r.clock.own(shown), e = cameraAt(s, f, r), l = lightOf(s), show = o.only ?? s.show, W = s.width / 2, H = s.height / 2, box: [number, number] = [W * 1.25, H * 1.25], pen = { color: s.ink, size: (s.line * s.height) / 1080 }, paints: Paints = { dust: s.dust, spark: s.spark, glow: s.glow, crack: mix(s.place.groundColor, '#5a4a3a', 0.35) }, world = show === 'all' || show === 'place', people = show !== 'place';
-  const solids: Solid[] = [], who = new Set<string>(); if (world) for (const t of s.things) solids.push(...solidsOf(t, r.broken, d, FPS, l));
-  if (people) for (const [id, t] of r.fight.tracks) { if (show !== 'all' && show !== 'fighters' && show !== id) continue; who.add(id); const m = momentOf(t, r.fixes, at), blink = (Math.floor(shown / 2) * 2 + (hashOf(id) % 61)) % 74 < 4; solids.push(...dress(m.body, t.fighter.wear, id, hungAt(r, id, d), { face: m.face, grips: m.grips, blink })); }
-  const fx = leavings(r.fight.events, d, FPS, e, l, paints), marks: Mark[] = []; if (world) marks.push(...backdrop(s.place, e, box, s.ink, 5), ...fx.under); if (world && s.place.ground !== 'none') marks.push(...shades(solids, new Set([...who, ...s.things.map((t) => t.id)]), l, e, mix(s.light.shade, s.place.groundColor, 0.25)));
+  const solids: Solid[] = [], shade: Solid[] = [], actors: Actor[] = [], who = new Set<string>(); if (world) for (const t of s.things) solids.push(...solidsOf(t, r.broken, d, FPS, l));
+  if (people) for (const [id, t] of r.fight.tracks) { if (show !== 'all' && show !== 'fighters' && show !== id) continue; who.add(id); const m = momentOf(t, r.fixes, at), blink = (Math.floor(shown / 2) * 2 + (hashOf(id) % 61)) % 74 < 4; const g = figureOf(t.fighter), hung = hungAt(r, id, d), dressed = dress(m.body, t.fighter.wear, id, g ? new Map() : hung, { face: m.face, grips: m.grips, blink }); if (g) { const armed = t.fighter.wear.weapon, both = ['daggers', 'staff', 'spear', 'greatsword'].includes(armed); shade.push(...dressed); actors.push({ id, figure: g, body: m.body, stand: stand(g, m.body, hung, armed === 'none' ? m.grips : [both ? 'fist' : m.grips[0], 'fist']), faces: faceOf(g, m.face, blink), holds: heldBy(m.body, t.fighter.wear, id) }); } else solids.push(...dressed); }
+  let lines: Line[] = []; if (actors.length) { const made = drawActors(actors, e, l, box, s.height, (c) => dark(c, l)); lines = made.lines; solids.push(...made.parts); }
+  const fx = leavings(r.fight.events, d, FPS, e, l, paints), marks: Mark[] = []; if (world) marks.push(...backdrop(s.place, e, box, s.ink, 5), ...fx.under); if (world && s.place.ground !== 'none') marks.push(...shades([...solids.filter((q) => !q.ready), ...shade], new Set([...who, ...s.things.map((t) => t.id)]), l, e, mix(s.light.shade, s.place.groundColor, 0.25)));
   if (show === 'all' || show === 'fighters') solids.push(...fx.solids);
-  marks.push(...draw(solids, e, l, pen, box)); if (people) marks.push(...trails(s, r, e, d)); if (show === 'all' || show === 'fighters') marks.push(...fx.over, ...rushing(s, r, e, d, shown, W, H)); return show === 'all' ? stamped(s, r, marks, f, box[0], box[1]) : marks;
+  marks.push(...draw(solids, e, l, pen, box, lines)); if (people) marks.push(...trails(s, r, e, d)); if (show === 'all' || show === 'fighters') marks.push(...fx.over, ...rushing(s, r, e, d, shown, W, H)); return show === 'all' ? stamped(s, r, marks, f, box[0], box[1]) : marks;
 }
 export { put as putSpace, strokes as spaceStrokes };
 /** What a pose by hand has to say so that a joint comes to a place in the picture, as far from the camera as it is now. */
 export function pulledTo(s: Space, frame: number, id: string, joint: string, to: V2): Fix['set'] {
   const r = readied(s), t = r.fight.tracks.get(id), { at } = timeOf(s, frame, r); if (!t) return {}; const m = momentOf(t, r.fixes, at), b = m.body, H = b.size, e = cameraAt(s, frame, r), i = joint.startsWith('right') ? 1 : 0, side = i ? -1 : 1, from = joint === 'hips' ? b.hips : joint === 'head' ? b.head : joint === 'chest' ? b.neck : joint.endsWith('hand') ? b.arms[i].wrist : b.legs[i].ankle, z = dot(sub(from, e.at), e.turn[2]), p = add(on(e.at, e.turn[2], z), add(mul(e.turn[0], (to[0] * z) / e.far), mul(e.turn[1], (-to[1] * z) / e.far))), { root, yaw } = rootOf(t, at), a = (yaw * Math.PI) / 180, home = (q: V3): V3 => { const x = q[0] - root[0], y = q[2] - root[1]; return [(x * Math.cos(a) - y * Math.sin(a)) / H, q[1] / H, (x * Math.sin(a) + y * Math.cos(a)) / H]; }, legs = (0.045 + 0.512 * t.fighter.build.legs) / 0.557, tidy = (v: number) => Math.round(v * 1000) / 1000;
-  if (joint.endsWith('hand')) { const d = into(b.handsTurn, sub(p, b.arms[i].shoulder)), q = [d[0] * side, d[1], d[2]].map((v) => tidy(v / (0.318 * H))); return { hands: i ? [[], q] : [q, []] }; }
+  if (joint.endsWith('hand')) { const d = into(b.handsTurn, sub(p, b.arms[i].shoulder)), q = [d[0] * side, d[1], d[2]].map((v) => tidy(v / b.reach)); return { hands: i ? [[], q] : [q, []] }; }
   if (joint.endsWith('foot')) { const q = home(p), v = [q[0] * side, Math.max(0, q[1] - 0.045), q[2]].map(tidy); return { feet: i ? [[], v] : [v, []] }; }
   if (joint === 'hips') { const q = home(p); return { hips: [q[0], q[1] / legs, q[2]].map(tidy) }; }
   const chest = joint === 'chest', base = chest ? b.hipsTurn : b.chestTurn, pin = chest ? b.hips : b.neck, d = unit(into(base, sub(p, pin))), now = chest ? m.placed.chest : m.placed.head; return { [chest ? 'chest' : 'head']: [now[0], tidy((Math.atan2(d[2], Math.max(0.05, d[1])) * 180) / Math.PI), tidy((Math.asin(Math.max(-1, Math.min(1, -d[0]))) * 180) / Math.PI)] };
