@@ -6,7 +6,7 @@ Here the camera lives in real depth, and what it sees is drawn: ink lines, flat 
 
 ![Six pictures from Five Lessons: a hall with two people, a street at dusk seen from above, somebody behind a sharp face in a forest, a kick in the air in front of a pine, a duel before a huge moon, and two people who walk into a sunrise](cinema.webp)
 
-*Five Lessons* ([films/lessons](../films/lessons)) is a film of 78 seconds. Its five backgrounds are five paintings, asked for once each, for $0.23 together. Everything else, the 27 shots, the people, the titles and the music, was worked out by the studio.
+*Five Lessons* ([films/lessons](../films/lessons)) is a film of 78 seconds. Its five backgrounds are five paintings, asked for once each, for $0.23 together. Everything else, the 27 shots, the people, the titles and the music, was worked out by the studio. Open it under **Films** to see how each shot is made, and change it.
 
 ```bash
 node films/lessons/film.ts --render lessons.mp4

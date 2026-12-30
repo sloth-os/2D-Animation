@@ -30,6 +30,7 @@ export const BIG_SAMPLES = [
   { file: 'fetch.2dfilm', name: 'Go and get it', about: 'Sammy and Roise walk up to things by themselves and bring them to each other. Fetched from the web', icon: 'crew' },
   { file: 'watch.2dfilm', name: 'Follow that present', about: 'The camera finds Sammy and Roise by itself, wherever they go. Fetched from the web', icon: 'crew' },
   { file: 'talk.2dfilm', name: 'The last candy cane', about: 'Sammy and Roise talk, and the camera cuts from one to the other by itself. Fetched from the web', icon: 'crew' },
+  { file: 'lessons.2dfilm', name: 'Five Lessons', about: 'A camera flies through five paintings: zooms, focus, a drone, and a kick that stands still. Fetched from the web', icon: 'camera' },
   { file: 'snowflake.2dfilm', name: 'The Snowflake', about: 'Eight key poses, each bent into the next. Fetched from the web', icon: 'image' },
 ] as const;
 /** Another cut of a film: other cameras for its scenes, names for what is painted in its pictures, and nothing else. So the voices and pictures need to be there only once. */
