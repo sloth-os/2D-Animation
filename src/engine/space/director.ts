@@ -3,6 +3,7 @@ import type { Beat } from './act.ts';
 import { clamp, random } from '../anim.ts';
 import type { Shot } from './camera.ts';
 import { cameraAt, clockOf, hidden, newShot, readied, timeOf, type Ready, type Space } from './index.ts';
+import { homeOf, type Painting } from './painting.ts';
 import { ATTACKS, isAttack } from './moves.ts';
 import { dot, len, mid, on, shown, sub, unit, type Eye, type V2, type V3 } from './vec.ts';
 
@@ -93,7 +94,7 @@ export function directed(s: Space, filmEnd: number, style: Style, o: { seed?: nu
   const shots: Shot[] = [], mine = { ...s, shots }, used: string[] = [], views: string[] = [], faces: string[] = [], shownIn = (q: Shot, who: string, foe?: string) => (q.view === 'over' && foe ? foe : q.with ? '' : who); let turn = Math.floor(rnd() * 2);
   for (const [i, c] of cuts.entries()) {
     const f0 = Math.round(c.f), f1 = Math.round(cuts[i + 1]?.f ?? end), look = [f0 + 1, f0 + (f1 - f0) * 0.5, f1 - 2, ...blows.filter((b) => b.frame > f0 && b.frame < f1).slice(0, 2).map((b) => b.frame)], [runner, pace] = ids.length ? fastest(f0, f1) : ['', 0]; let kind = c.kind; if (kind === 'calm' && pace > 2.6) kind = 'run';
-    const a = c.who ?? (kind === 'run' ? runner : ids[turn++ % Math.max(1, ids.length)]), b = c.foe ?? ids.filter((x) => x !== a).sort((x, y) => len(sub(bodyAt(x, f0).hips, bodyAt(a, f0).hips)) - len(sub(bodyAt(y, f0).hips, bodyAt(a, f0).hips)))[0], options = ids.length ? m.shots[kind] : m.shots.place, prev = shots[shots.length - 1], old = prev && cameraAt(mine, f0 - 1, r), oldSeen = old && seen(mine, r, old, f0 - 1); let best: { q: Shot; score: number; key: string; whom: string } | null = null;
+    const a = c.who ?? (kind === 'run' ? runner : ids[turn++ % Math.max(1, ids.length)]), b = c.foe ?? ids.filter((x) => x !== a).sort((x, y) => len(sub(bodyAt(x, f0).hips, bodyAt(a, f0).hips)) - len(sub(bodyAt(y, f0).hips, bodyAt(a, f0).hips)))[0], options: ((f: Foes) => Partial<Shot>)[] = s.painting && kind === 'place' && t0 === 0 ? [() => entered(s.painting!)] : ids.length ? m.shots[kind] : m.shots.place, prev = shots[shots.length - 1], old = prev && cameraAt(mine, f0 - 1, r), oldSeen = old && seen(mine, r, old, f0 - 1); let best: { q: Shot; score: number; key: string; whom: string } | null = null;
     for (const [n, make] of options.entries()) for (const side of [1, -1] as const) for (const who of kind === 'calm' && !c.who && b ? [a, b] : [a]) {
       const foe = who === a ? b : a, key = kind + n, base = make({ a: who, b: foe, side, n: i }), q = newShot({ id: `s${i + 1}`, frame: f0, ...m.all, ...base } as Partial<Shot> & { id: string; frame: number }); if (!ids.length) { delete q.on; delete q.with; delete q.focus; } if (style === 'one_take' && prev) q.glide = Math.min(f1 - f0 - 4, 34); if (style === 'kinetic' && prev && i % 3 === 2 && kind !== 'before' && f0 - prev.frame > 14) q.whip = side > 0 ? 'right' : 'left';
       shots.push(q); let score = rnd() * 0.35 - n * 0.02; const last = used.lastIndexOf(key), like = views.lastIndexOf(q.view); const whom = shownIn(q, who, foe); if (kind === 'calm' && whom && whom === faces[faces.length - 1]) score -= 0.45; if (last >= 0) score -= 0.9 / (used.length - last); if (like >= 0) score -= 0.5 / (views.length - like);
@@ -105,6 +106,8 @@ export function directed(s: Space, filmEnd: number, style: Style, o: { seed?: nu
   }
   return shots;
 }
+/** The first shot in a painting shows it as it was painted, and then goes in. */
+const entered = (p: Painting): Partial<Shot> => { const h = homeOf(p), go = Math.min(2.2, p.stands * 0.28); return { view: 'free', lens: h.lens, path: [{ t: 0, at: h.at, look: h.look }, { t: 96, at: [0, p.high * 0.96, p.stands - go], look: [0, h.look[1], h.look[2] - go] }], along: undefined, hand: undefined }; };
 const x0 = (q: Shot) => q.view !== 'eyes' && q.view !== 'strapped' && q.view !== 'fist';
 
 /** What somebody who knows cameras would say about the shots: what is cut off, hidden, too short, jumps, crosses the line or judders. */

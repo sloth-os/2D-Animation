@@ -1,3 +1,5 @@
+import type { Make } from './optics.ts';
+import { paintIn, type Painted } from './painting.ts';
 import { mix } from '../motion/theme.ts';
 import type { Ctx, Stroke } from '../types.ts';
 import type { Line } from './mesh.ts';
@@ -8,7 +10,7 @@ import { add, ahead, around, cross, cutAway, depth, dot, hull, into, joined, len
  * thicker on the dark side. Nothing here is a picture of dots, so it is sharp at every size and can be handed to an animator as lines.
  */
 /** One flat piece of the drawing. `polys` are filled together, `line` is drawn with a pen of `size`. */
-export type Mark = { polys: V2[][]; color: string; alpha?: number; add?: boolean; soft?: V2; who?: string; /** The rings are areas and the holes in them, as they are. */ whole?: boolean; /** How many metres away it is, for what a lens makes of it. */ z?: number } | { line: V2[]; press?: number[]; size: number; color: string; alpha?: number; add?: boolean; who?: string; z?: number };
+export type Mark = { polys: V2[][]; color: string; alpha?: number; add?: boolean; soft?: V2; who?: string; /** The rings are areas and the holes in them, as they are. */ whole?: boolean; /** How many metres away it is, for what a lens makes of it. */ z?: number; /** Part of a painting that people stand in, in place of shapes. */ painted?: Painted } | { line: V2[]; press?: number[]; size: number; color: string; alpha?: number; add?: boolean; who?: string; z?: number };
 
 /** A ring round a limb: its middle and two half widths. */
 export interface Ring { c: V3; u: V3; v: V3 }
@@ -166,9 +168,9 @@ function ribbon(ctx: Ctx, l: V2[], press: number[] | undefined, size: number) {
   ctx.moveTo(left[0], left[1]); for (let i = 2; i < left.length; i += 2) ctx.lineTo(left[i], left[i + 1]); for (let i = right.length - 2; i >= 0; i -= 2) ctx.lineTo(right[i], right[i + 1]); ctx.closePath();
 }
 /** Puts the drawing on a canvas. */
-export function put(ctx: Ctx, marks: Mark[]) {
+export function put(ctx: Ctx, marks: Mark[], make?: Make) {
   for (let i = 0; i < marks.length; i++) {
-    const m = marks[i]; if (m.alpha !== undefined) { ctx.save(); ctx.globalAlpha *= m.alpha; } if (m.add) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; }
+    const m = marks[i]; if ('painted' in m && m.painted) { if (make) paintIn(ctx, m.painted, make); continue; } if (m.alpha !== undefined) { ctx.save(); ctx.globalAlpha *= m.alpha; } if (m.add) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; }
     if ('polys' in m) { ctx.beginPath(); for (const p of m.polys) { p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); } if (m.soft) { const g = ctx.createLinearGradient(0, m.soft[0], 0, m.soft[1]); g.addColorStop(0, m.color); g.addColorStop(1, m.color.slice(0, 7) + '00'); ctx.fillStyle = g; } else ctx.fillStyle = m.color; ctx.fill('nonzero'); if (m.alpha === undefined && !m.soft && !m.add) { ctx.strokeStyle = m.color; ctx.lineWidth = 0.7; ctx.lineJoin = 'round'; ctx.stroke(); } }
     else { // Lines of one colour that follow each other are filled at once.
       ctx.fillStyle = m.color; ctx.beginPath(); ribbon(ctx, m.line, m.press, m.size); if (m.alpha === undefined && !m.add) for (let k = 0; k < 40 && i + 1 < marks.length; k++) { const q = marks[i + 1]; if ('polys' in q || q.color !== m.color || q.alpha !== undefined || q.add) break; ribbon(ctx, q.line, q.press, q.size); i++; } ctx.fill('nonzero'); }
@@ -179,6 +181,7 @@ export function put(ctx: Ctx, marks: Mark[]) {
 export function strokes(marks: Mark[]): Stroke[] {
   const seen = (c: string, a?: number) => (a === undefined || a >= 0.995 || !/^#[0-9a-f]{6}$/i.test(c) ? c : c + Math.round(Math.max(0, a) * 255).toString(16).padStart(2, '0')), flat = (p: V2[]) => p.flatMap(([x, y]) => [r1(x), r1(y), 1]);
   return marks.flatMap((m): Stroke[] => {
+    if ('painted' in m && m.painted) return [];
     if (!('polys' in m)) return [{ tool: 'ink', color: seen(m.color, m.alpha), size: Math.max(0.3, r1(m.size)), points: m.line.flatMap(([x, y], i) => [r1(x), r1(y), r2(m.press?.[i] ?? 1)]) }];
     // A colour that fades away becomes bands of it.
     if (m.whole) { const cuts: number[] = []; let n = 0; const points = m.polys.flatMap((p, i) => { if (i) cuts.push(n); n += p.length; return flat(p); }); return [{ tool: 'fill', color: seen(m.color, m.alpha), size: 1, points, ...(cuts.length && { cuts }) }]; } if (m.soft) { const [y0, y1] = m.soft, n = 12, up = y1 > y0, x0 = Math.min(...m.polys.flat().map((p) => p[0])), x1 = Math.max(...m.polys.flat().map((p) => p[0])), top = Math.min(...m.polys.flat().map((p) => p[1])), low = Math.max(...m.polys.flat().map((p) => p[1])), clip = (a: number, b: number) => [Math.max(top, Math.min(a, b)), Math.min(low, Math.max(a, b))]; return Array.from({ length: n + 1 }, (_, i): Stroke | null => { const [a, b] = i ? clip(y0 + ((y1 - y0) * (i - 1)) / n, y0 + ((y1 - y0) * i) / n) : clip(up ? top : low, y0); return b - a < 0.5 ? null : { tool: 'fill', color: seen(m.color, i ? 1 - (i - 0.5) / n : 1), size: 1, points: flat([[x0, a], [x1, a], [x1, b], [x0, b]]) }; }).filter((q): q is Stroke => !!q); }
