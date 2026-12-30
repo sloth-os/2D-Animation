@@ -50,7 +50,7 @@ Every one of these can be used by an AI agent too, with the same functions behin
 | Timing sheet | Yes, with XDTS, a table and paper | Yes, printed too; its manual names no XDTS | Yes, with XDTS and PDF | Not listed |
 | Natural brushes | Five grains | Hundreds, also from Photoshop | The best of all | Yes |
 | Bone rigs and warps | Bones with weights, spines, chains | Yes, deeper, with a node view and master controllers | Puppet and warp | The deepest |
-| 3D space, particles, node compositing | Fights and places in real depth, drawn as ink ([how](ACTION.md)), dust and stones, weather, effects in a list; no node view | Yes | Part | Part |
+| 3D space, particles, node compositing | Fights and places in real depth, drawn as ink ([how](ACTION.md)), with [a film camera](CINEMA.md) and paintings to fly into, dust and stones, weather, effects in a list; no node view | Yes | Part | Part |
 | AI | A crew that works in the film with the same tools, on a model of your choice | Ember add-on: colouring, masks, larger pictures | Not listed | Not listed |
 | Charts, app demos, captions, delivery checks, shot list in one place | Yes | Not listed; a separate product for producers | Not listed | Not listed |
 | Several people in one film at once | No, one at a time with the others looking on | With Harmony Server | Not listed | Not listed |

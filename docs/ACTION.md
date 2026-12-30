@@ -20,7 +20,7 @@ An arm that comes at the viewer, or legs that cross in a turning kick, cannot be
 - **Choreograph.** 24 blows (punches, kicks, throws, cuts with a blade, a flurry, a dive) and what they lead to: a hit, a block, a parry, a dodge, a catch, locked blades, somebody launched, slammed, felled or disarmed. The second you name is the second the blow lands. The run-up, the pause at the moment of the hit, the flight and getting up are worked out around it.
 - **Fight in the air and with the place.** Blows follow somebody who was launched. A crate, a wall or a gate breaks when a body flies into it; a wall that holds stops the body flat, and it slides down. Fighters run up walls and turn over in the air.
 - **Slow time** around a blow, and every blow keeps its second.
-- **Film it.** Ten views with real lenses. Shots are cut by themselves to begin with, stay on one side of the fight, and step round what stands in the way. Any of them can be replaced by a camera of your own.
+- **Film it.** Thirteen views with real lenses, zooms, focus, flown paths and a camera in a hand, and a director with six styles ([a film camera for drawn films](CINEMA.md)). Shots are cut by themselves to begin with, stay on one side of the fight, and step round what stands in the way. Any of them can be replaced by a camera of your own.
 - **Dress it.** Clothes, hair, capes, scarves and helmets that swing, five weapons, dust, stones, cracks, blade trails, smears, speed lines, and pictures in pure black and white at the moment of a blow.
 - **Take it over by hand.** Drag a joint at any moment, or turn a stretch into drawings: ink on one layer, paint on another, one drawing for each picture.
 
