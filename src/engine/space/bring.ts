@@ -1,15 +1,20 @@
 import { uid } from '../defaults.ts';
 import { figureFrom, isFigure, openFigure, packFigure, type Dots, type Figure } from './figure.ts';
-import { movesOf, openGltf } from './gltf.ts';
+import { movesOf, openGltf, vrmOf } from './gltf.ts';
 import { jointsOf, takeOf, type Take } from './mocap.ts';
+import { placeFrom } from './place.ts';
 
 /** What a file with a character in it brings: the character, ready to be kept, and the movements that came with it. */
-export interface Brought { figure: Uint8Array | null; terms: string[]; takes: Take[]; /** Movements that no body could be found in. */ left: number }
+export interface Brought { figure: Uint8Array | null; /** It is a place and not somebody. */ place?: boolean; terms: string[]; takes: Take[]; /** Movements that no body could be found in. */ left: number }
 export type Look = (bytes: Uint8Array, mime: string) => Promise<Dots>;
 export async function bringFigure(bytes: Uint8Array, name: string, look: Look): Promise<Brought> {
   const g = openGltf(bytes), takes: Take[] = []; let left = 0; for (const m of movesOf(g).slice(0, 40)) { if (m.seconds < 0.25 || m.bones.frames > 14400) continue; try { takes.push(takeOf({ id: uid('m'), name: m.name.split('|').pop()!.slice(0, 80), from: 'model', joints: jointsOf(m.bones), fps: m.bones.fps })); } catch { left++; } }
   if (!g.json.meshes?.length) { if (!takes.length) throw new Error('There is neither a character nor a movement in this file.'); return { figure: null, terms: [], takes, left }; }
+  // What has no joints and no body is a place to be in.
+  if (!g.json.skins?.length && !vrmOf(g)) { const p = await placeFrom(bytes, name, look); return { figure: packFigure(p), place: true, terms: p.terms, takes: [], left: 0 }; }
   const f = await figureFrom(bytes, name, look); return { figure: packFigure(f), terms: f.terms, takes, left };
 }
 /** A character from its own small form, or straight from a .glb or .vrm. */
-export const readFigure = async (bytes: Uint8Array, name: string, look: Look): Promise<Figure> => (isFigure(bytes) ? openFigure(bytes) : figureFrom(bytes, name, look));
+export const readFigure = async (bytes: Uint8Array, name: string, look: Look): Promise<Figure> => { if (isFigure(bytes)) return openFigure(bytes); const g = openGltf(bytes); return g.json.skins?.length || vrmOf(g) ? figureFrom(bytes, name, look) : placeFrom(bytes, name, look); };
+/** How a place and a character are told apart in the material of a film. */
+export const SET = 'model/x-set', MODEL = 'model/x-figure';

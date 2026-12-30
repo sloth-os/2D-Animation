@@ -127,14 +127,14 @@ export function draw(solids: Solid[], e: Eye, l: Light, pen: Pen, frame: [number
 /** What two rounded shapes have in common. */
 function common(a: V2[], b: V2[]): V2[] { let outs = a; for (let i = 0; i < b.length && outs.length; i++) { const p = b[i], q = b[(i + 1) % b.length], inn = (v: V2) => (q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0]) >= 0, next: V2[] = []; for (let k = 0; k < outs.length; k++) { const u = outs[k], v = outs[(k + 1) % outs.length], x = inn(u), y = inn(v); if (x) next.push(u); if (x !== y) { const A = (q[0] - p[0]) * (u[1] - p[1]) - (q[1] - p[1]) * (u[0] - p[0]), B = (q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0]), t = A / (A - B); next.push([u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]); } } outs = next; } return outs; }
 /** A pen line: thicker away from the light, thin where it ends. */
-function ink(line: V2[], size: number, color: string, lx: number, ly: number, hard: boolean, who: string): Mark {
+export function ink(line: V2[], size: number, color: string, lx: number, ly: number, hard: boolean, who: string): Mark {
   const first = line[0], last = line[line.length - 1], shut = Math.hypot(first[0] - last[0], first[1] - last[1]) < 1.2, pts = straight(hard ? line : smooth(line, shut)), n = pts.length; let area = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; } const way = area > 0 ? 1 : -1;
   const at: number[] = [0]; for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const long = at[n - 1] || 1;
   const press = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], q = Math.hypot(dx, dy) || 1, away = (-(dy / q) * lx + (dx / q) * ly) * way, ends = shut ? 1 : Math.min(1, 0.25 + Math.min(at[i], long - at[i]) / (size * 5)); void p; return Math.max(0.15, (0.68 + 0.32 * away) * ends); });
   return { line: pts, press, size: size * 1.5, color, who };
 }
 /** Leaves out points that lie closer together than anybody can see. */
-const thin = (l: V2[]): V2[] => { const outs = [l[0]]; for (let i = 1; i < l.length - 1; i++) { const a = outs[outs.length - 1]; if (Math.abs(l[i][0] - a[0]) + Math.abs(l[i][1] - a[1]) > 2.2) outs.push(l[i]); } if (l.length > 1) outs.push(l[l.length - 1]); return outs; };
+export const thin = (l: V2[]): V2[] => { const outs = [l[0]]; for (let i = 1; i < l.length - 1; i++) { const a = outs[outs.length - 1]; if (Math.abs(l[i][0] - a[0]) + Math.abs(l[i][1] - a[1]) > 2.2) outs.push(l[i]); } if (l.length > 1) outs.push(l[l.length - 1]); return outs; };
 /** Puts more points on long pieces, so that a pen that rounds things off keeps them straight. */
 const straight = (line: V2[]): V2[] => line.flatMap((p, i) => { const q = line[i + 1]; if (!q) return [p]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return l < 24 ? [p] : [p, ...[4 / l, 0.35, 0.65, 1 - 4 / l].map((k): V2 => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k])]; });
 /** Takes the corners off a line made of short straight pieces. */

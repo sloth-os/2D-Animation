@@ -10,11 +10,13 @@ import { add, along, dot, mid, mul, on, out, unit, type Eye, type V2, type V3 } 
  */
 export interface Actor { id: string; figure: Figure; stand: Stand; body: Body; faces: [string, number][]; /** What it holds, as our own solid pieces. */ holds: Solid[] }
 export interface Line { from: string; to: string; line: V2[]; /** 1 for the outside, less for lines inside. */ k: number; who: string; near: number }
-export interface Drawn { parts: Solid[]; lines: Line[] }
+export interface Drawn { parts: Solid[]; lines: Line[]; /** Where the grid lies and what the light sees, for whoever stands around them. */ grid?: Grid; sun?: Sun }
+/** How near to the light the nearest thing is, looked at from the light. */
+export interface Sun { at: Float32Array; a0: number; b0: number; sk: number; n: number }
 
 /** How many rows the grid has for the whole height of the picture. A small preview needs fewer. */
 export const fine = { rows: 1440 };
-const REGION = 11, NO = -1; let zs = new Float32Array(0), lab = new Int32Array(0), cl = new Uint16Array(0), lo = new Int32Array(0), hi = new Int32Array(0), ids = new Int32Array(0), px = new Float32Array(0), py = new Float32Array(0), bytes: Uint8Array[] = [];
+const REGION = 11, NO = -1, whoOf = (v: number) => Math.floor((v >> 10) / REGION); let zs = new Float32Array(0), lab = new Int32Array(0), cl = new Uint16Array(0), lo = new Int32Array(0), hi = new Int32Array(0), ids = new Int32Array(0), px = new Float32Array(0), py = new Float32Array(0), bytes: Uint8Array[] = [];
 /** The same sheets serve every picture. Of each row only the part where somebody stands is looked at. */
 const grown = (n: number, rows: number) => { if (zs.length < n) { zs = new Float32Array(n); lab = new Int32Array(n); cl = new Uint16Array(n); ids = new Int32Array(n); px = new Float32Array(n); py = new Float32Array(n); bytes = Array.from({ length: 7 }, () => new Uint8Array(n)); } if (lo.length < rows) { lo = new Int32Array(rows); hi = new Int32Array(rows); } };
 /** Which way every corner of the skin lies in the picture. */
@@ -45,7 +47,7 @@ export function drawActors(actors: Actor[], e: Eye, l: Light, frame: [number, nu
   const wide = (x: number, y: number) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }, show = (p: V3): V3 | null => { const d = [p[0] - e.at[0], p[1] - e.at[1], p[2] - e.at[2]] as V3, z = dot(d, e.turn[2]); return z > 0.05 ? [(dot(d, e.turn[0]) * e.far) / z, (-dot(d, e.turn[1]) * e.far) / z, 1 / z] : null; };
   for (const c of casts) for (let v = 0; v < c.x.length; v++) if (c.i[v] > 0) wide(c.x[v], c.y[v]); for (const h of held) for (const t of h) for (const p of t.p) { const q = show(p); if (q) wide(q[0], q[1]); }
   x0 = Math.max(-frame[0], x0); y0 = Math.max(-frame[1], y0); x1 = Math.min(frame[0], x1); y1 = Math.min(frame[1], y1); if (!(x1 - x0 > 1 && y1 - y0 > 1)) return { parts: [], lines: [] };
-  const q = Math.min(fine.rows / tall, Math.sqrt(1.6e6 / ((x1 - x0) * (y1 - y0)))), m = 3, w = Math.ceil((x1 - x0) * q) + m * 2, h = Math.ceil((y1 - y0) * q) + m * 2, N = w * h, ox = x0 * q - m, oy = y0 * q - m, G = (w + 1) * (h + 1); grown(G, h + 1); zs.fill(0, 0, N); lab.fill(NO, 0, N); cl.fill(0, 0, N); lo.fill(w, 0, h + 1); hi.fill(-1, 0, h + 1); for (const b of bytes) b.fill(0, 0, G); const [right, down, kept, seen, did, gone, degs] = bytes;
+  const q = Math.min(fine.rows / tall, Math.sqrt(1.6e6 / ((x1 - x0) * (y1 - y0)))), m = 3, w = Math.ceil((x1 - x0) * q) + m * 2, h = Math.ceil((y1 - y0) * q) + m * 2, N = w * h, ox = x0 * q - m, oy = y0 * q - m, G = (w + 1) * (h + 1); grown(G, h + 1); zs.fill(0, 0, N); lab.fill(NO, 0, N); cl.fill(0, 0, N); lo.fill(w, 0, h + 1); hi.fill(-1, 0, h + 1); 
 
   // What throws a shadow, as the light sees it.
   let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; for (const c of casts) for (let v = 0; v < c.lx.length; v++) { if (c.lx[v] < a0) a0 = c.lx[v]; if (c.lx[v] > a1) a1 = c.lx[v]; if (c.ly[v] < b0) b0 = c.ly[v]; if (c.ly[v] > b1) b1 = c.ly[v]; } const sk = (SHADOW - 2) / Math.max(a1 - a0, b1 - b0, 1e-6), sun = new Float32Array(SHADOW * SHADOW).fill(-1e9);
@@ -77,8 +79,21 @@ export function drawActors(actors: Actor[], e: Eye, l: Light, frame: [number, nu
   tidy(w, h, Math.max(5, 9 * (q * tall / 1620) ** 2));
 
   // Every border of the grid that means something: 1 is only a colour, 2 a thin line, 3 a line, 4 the outside.
-  const W1 = w + 1, foot = 1 / (e.far * q), sizes = actors.map((a) => a.body.size), whoOf = (v: number) => Math.floor((v >> 10) / REGION);
+  const foot = 1 / (e.far * q), sizes = actors.map((a) => a.body.size);
   const border = (a: number, b: number): number => { const A = lab[a], B = lab[b]; if (A === B) { if (A === NO) return 0; const za = zs[a], zb = zs[b], d = za - zb; if ((d < 0 ? -d : d) < 0.004 * za * zb) return 0; } if (A === NO || B === NO) return 4; const n = whoOf(A), o = whoOf(B); if (n !== o) return 4; const za = 1 / zs[a], zb = 1 / zs[b], ra = (A >> 10) % REGION, rb = (B >> 10) % REGION, H = sizes[n], ca = clothAt[cl[a]], cb = clothAt[cl[b]], small = ra === 4 || ra === 5 || rb === 4 || rb === 5, gap = Math.abs(za - zb); if (gap > (small ? 0.009 : ca.face && cb.face ? 0.016 : 0.022) * H + 7 * foot * Math.min(za, zb)) return 3; if (ra === 10 || rb === 10) return ra !== rb ? 3 : A >> 1 !== B >> 1 ? 2 : A === B ? 0 : 1; if (ca !== cb && !(ca.face && cb.face)) return ca.hair !== cb.hair ? 3 : ra === 0 && rb === 0 ? 1 : 2; return A === B ? 0 : 1; };
+  const { loops, lines: ways } = trace({ w, h, q, ox, oy }, border), id = (r: number) => (r === NO ? '' : `${actors[Math.floor(r / REGION)].id}#${r % REGION}`), lines = ways.map((x): Line => ({ ...x, from: id(x.from), to: id(x.to), who: actors[x.who].id }));
+  const parts: Solid[] = [], byRegion = new Map<number, Mark[]>(); for (const [v, polys] of [...loops].sort((a, b) => a[0] - b[0])) { const rg = v >> 10, n = Math.floor(rg / REGION), c = colorOf(n, (v & 1023) >> 1), mark: Mark = { polys, color: v & 1 ? dim(c) : c, who: actors[n].id, whole: true }, a = byRegion.get(rg); if (a) a.push(mark); else byRegion.set(rg, [mark]); }
+  for (const [rg, ready] of byRegion) { const n = Math.floor(rg / REGION), a = actors[n], r = rg % REGION; parts.push({ who: a.id, id: `${a.id}#${r}`, axis: axisOf(a, r), color: '#000000', ready }); }
+
+  return { parts, lines, grid: { w, h, q, ox, oy }, sun: { at: sun, a0, b0, sk, n: SHADOW } };
+}
+/** A line between two areas, named by what lies on its sides. */
+interface Way { from: number; to: number; line: V2[]; k: number; who: number; near: number }
+/** The grid that was filled last: its size, how fine it is and where it begins. */
+export interface Grid { w: number; h: number; q: number; ox: number; oy: number }
+/** Turns the grid into areas and lines. `border` says what lies between two places: 1 is only a colour, 2 a thin line, 3 a line, 4 the outside. */
+function trace({ w, h, q, ox, oy }: Grid, border: (a: number, b: number) => number): { loops: Map<number, V2[][]>; lines: Way[] } {
+  const N = w * h, W1 = w + 1, [right, down, kept, seen, did, gone, degs] = bytes; for (const b of bytes) b.fill(0, 0, (w + 1) * (h + 1));
   const first = (y: number) => Math.max(1, Math.min(lo[y], y ? lo[y - 1] : w)), last = (y: number) => Math.min(w - 1, Math.max(hi[y], y ? hi[y - 1] : -1) + 1);
   for (let y = 0; y < h; y++) for (let x = first(y), end = last(y); x <= end; x++) { const o = y * w + x; if (x) { const v = lab[o] === NO && lab[o - 1] === NO ? 0 : border(o - 1, o); if (v) down[y * W1 + x] = v; } if (y) { const v = lab[o] === NO && lab[o - w] === NO ? 0 : border(o - w, o); if (v) right[y * W1 + x] = v; } }
   const STEP = [1, W1, -1, -W1], crack = (c: number, d: number): number => (d === 0 ? right[c] : d === 1 ? down[c] : d === 2 ? right[c - 1] : down[c - W1]);
@@ -94,20 +109,18 @@ export function drawActors(actors: Actor[], e: Eye, l: Light, frame: [number, nu
   // The areas: round each one with its colour on the right hand.
   const loops = new Map<number, V2[][]>(), at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? NO : lab[y * w + x]);
   for (let y = 0; y < h; y++) for (let x = lo[y], end = hi[y]; x <= end; x++) { const v = lab[y * w + x]; if (v === NO || did[y * w + x] || at(x, y - 1) === v) continue; const l: V2[] = []; let X = x, Y = y, d = 0; for (let guard = 0; guard < N * 4; guard++) { if (d === 0) did[Y * w + X] = 1; let c: number; if (d === 0) { c = Y * W1 + X + 1; if (at(X + 1, Y) !== v) d = 1; else if (at(X + 1, Y - 1) !== v) X++; else { X++; Y--; d = 3; } } else if (d === 1) { c = (Y + 1) * W1 + X + 1; if (at(X, Y + 1) !== v) d = 2; else if (at(X + 1, Y + 1) !== v) Y++; else { X++; Y++; d = 0; } } else if (d === 2) { c = (Y + 1) * W1 + X; if (at(X - 1, Y) !== v) d = 3; else if (at(X - 1, Y + 1) !== v) X--; else { X--; Y++; d = 1; } } else { c = Y * W1 + X; if (at(X, Y - 1) !== v) d = 0; else if (at(X - 1, Y - 1) !== v) Y--; else { X--; Y--; d = 2; } } if (kept[c]) l.push(place(c)); if (X === x && Y === y && d === 0) break; } if (l.length > 2) { const a = loops.get(v); if (a) a.push(l); else loops.set(v, [l]); } }
-  const parts: Solid[] = [], byRegion = new Map<number, Mark[]>(); for (const [v, polys] of [...loops].sort((a, b) => a[0] - b[0])) { const rg = v >> 10, n = Math.floor(rg / REGION), c = colorOf(n, (v & 1023) >> 1), mark: Mark = { polys, color: v & 1 ? dim(c) : c, who: actors[n].id, whole: true }, a = byRegion.get(rg); if (a) a.push(mark); else byRegion.set(rg, [mark]); }
-  for (const [rg, ready] of byRegion) { const n = Math.floor(rg / REGION), a = actors[n], r = rg % REGION; parts.push({ who: a.id, id: `${a.id}#${r}`, axis: axisOf(a, r), color: '#000000', ready }); }
-
   // The lines: along the borders that carry ink, straight on wherever several meet.
-  const lines: Line[] = [], inkAt = (c: number, d: number) => { const v = crack(c, d); return v > 1 ? v : 0; }, bit = (c: number, d: number): [number, number] => (d === 0 ? [c, 1] : d === 1 ? [c, 2] : d === 2 ? [c - 1, 1] : [c - W1, 2]), free = (c: number, d: number) => { const [o, b] = bit(c, d); return inkAt(c, d) > 0 && !(gone[o] & b); }, mark = (c: number, d: number) => { const [o, b] = bit(c, d); gone[o] |= b; };
+  const lines: Way[] = [], inkAt = (c: number, d: number) => { const v = crack(c, d); return v > 1 ? v : 0; }, bit = (c: number, d: number): [number, number] => (d === 0 ? [c, 1] : d === 1 ? [c, 2] : d === 2 ? [c - 1, 1] : [c - W1, 2]), free = (c: number, d: number) => { const [o, b] = bit(c, d); return inkAt(c, d) > 0 && !(gone[o] & b); }, mark = (c: number, d: number) => { const [o, b] = bit(c, d); gone[o] |= b; };
   const ahead = (c: number, d: number, n: number): V2 => { let at2 = c, dir = d; for (let i = 0; i < n; i++) { at2 += STEP[dir]; if (degree(at2) !== 2) break; for (let k = 0; k < 4; k++) if (k !== (dir + 2) % 4 && crack(at2, k)) { dir = k; break; } } return [px[at2] - px[c], py[at2] - py[c]]; };
   const pixels = (c: number, d: number): [number, number] => { const x = c % W1, y = Math.floor(c / W1); return d === 0 ? [(y - 1) * w + x, y * w + x] : d === 1 ? [y * w + x - 1, y * w + x] : d === 2 ? [(y - 1) * w + x - 1, y * w + x - 1] : [(y - 1) * w + x - 1, (y - 1) * w + x]; };
   const walk = (c: number, d: number) => {
     const l = [c]; let at2 = c, dir = d; const tally = [0, 0, 0, 0, 0], sides = new Map<number, number>(); let near = 0, n = 0; for (;;) { mark(at2, dir); tally[inkAt(at2, dir)]++; const [a, b] = pixels(at2, dir), A = lab[a], B = lab[b], front = zs[a] >= zs[b] ? a : b; near += zs[front]; n++; const k = (((A === NO ? 0 : (A >> 10) + 1) * 512 + (B === NO ? 0 : (B >> 10) + 1)) * 64) + whoOf(lab[front]); sides.set(k, (sides.get(k) ?? 0) + 1); at2 += STEP[dir]; l.push(at2); if (at2 === c) break; let best = -1, turn = 0.35; let ways = 0, only = -1; for (let k2 = 0; k2 < 4; k2++) if (inkAt(at2, k2)) { ways++; if (k2 !== (dir + 2) % 4 && free(at2, k2)) only = k2; } if (ways === 2) { if (only < 0) break; dir = only; continue; } const from = ahead(at2, (dir + 2) % 4, 5), goes = [0, 1, 2, 3].filter((k2) => k2 !== (dir + 2) % 4 && free(at2, k2)); for (const k2 of goes) { const to = ahead(at2, k2, 5), v = (from[0] * to[0] + from[1] * to[1]) / ((Math.hypot(...from) || 1) * (Math.hypot(...to) || 1)); if (v < -turn || (best < 0 && v < -0.35)) { best = k2; turn = -v; } } if (best < 0) break; dir = best; }
-    const line = l.filter((c2, i) => kept[c2] || i === 0 || i === l.length - 1).map(place), k = tally[4] * 1 + tally[3] * 0.8 + tally[2] * 0.42, level = k / (n || 1); let long = 0; for (let i = 1; i < line.length; i++) long += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (long * q < 9) return; const [top] = [...sides].sort((a, b) => b[1] - a[1])[0], a = Math.floor(top / 32768) - 1, b = (Math.floor(top / 64) % 512) - 1, wh = top % 64, id = (r: number) => (r === NO ? '' : `${actors[Math.floor(r / REGION)].id}#${r % REGION}`); lines.push({ from: id(a), to: id(b), line, k: level, who: actors[Math.max(0, wh)].id, near: n / near });
+    const line = l.filter((c2, i) => kept[c2] || i === 0 || i === l.length - 1).map(place), k = tally[4] * 1 + tally[3] * 0.8 + tally[2] * 0.42, level = k / (n || 1); let long = 0; for (let i = 1; i < line.length; i++) long += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (long * q < 9) return; const [top] = [...sides].sort((a, b) => b[1] - a[1])[0]; lines.push({ from: Math.floor(top / 32768) - 1, to: (Math.floor(top / 64) % 512) - 1, line, k: level, who: Math.max(0, top % 64), near: n / near });
   };
   for (const s of spots) { let n = 0; for (let d = 0; d < 4; d++) if (inkAt(s, d)) n++; if (n === 1) for (let d = 0; d < 4; d++) if (free(s, d)) walk(s, d); } for (const s of spots) for (let d = 0; d < 4; d++) if (free(s, d)) walk(s, d);
-  return { parts, lines };
+  return { loops, lines };
 }
+export { cl, grown, hi, ids, lab, lo, NO, tidy, trace, zs };
 /** Specks of colour that are too small for a brush go to their neighbour. */
 function tidy(w: number, h: number, least: number) {
   const id = ids, up: number[] = [], size: number[] = [], find = (a: number) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };

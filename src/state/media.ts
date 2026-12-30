@@ -155,5 +155,5 @@ export function kindOf(mime: string, name = ''): Asset['kind'] | null {
   const type = mime.split('/')[0];
   if (type === 'image' || type === 'audio' || type === 'video' || type === 'font' || type === 'model') return type;
   const ext = name.toLowerCase().split('.').pop() ?? '';
-  return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif'].includes(ext) ? 'image' : ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'aac'].includes(ext) ? 'audio' : ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ? 'video' : ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? 'font' : ['glb', 'vrm', 'figure'].includes(ext) ? 'model' : null;
+  return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif'].includes(ext) ? 'image' : ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus', 'aac'].includes(ext) ? 'audio' : ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ? 'video' : ['ttf', 'otf', 'woff', 'woff2'].includes(ext) ? 'font' : ['glb', 'vrm', 'figure', 'set'].includes(ext) ? 'model' : null;
 }

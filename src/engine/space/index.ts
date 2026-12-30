@@ -3,9 +3,10 @@ import { mix } from '../motion/theme.ts';
 import { drawing, momentOf, placedAt, rootOf, stageFight, warped, type Beat, type Event, type Fight, type Fighter, type Fix, type Moment } from './act.ts';
 import { spotOf, SPAN, type Spot } from './body.ts';
 import { faceOf, figures, looseOf, stand, type Figure } from './figure.ts';
-import { drawActors, type Actor, type Line } from './mesh.ts';
+import { drawActors, type Actor, type Drawn, type Line } from './mesh.ts';
+import { blocks, drawPlace, within, type Stood } from './scenery.ts';
 import { dark, draw, put, strokes, type Light, type Mark, type Solid } from './paint.ts';
-import { add, cross, dot, eye, hull, into, len, mid, mul, on, shown, sub, unit, type Eye, type V2, type V3 } from './vec.ts';
+import { add, cross, dot, eye, hull, into, len, mid, mul, on, out, shown, sub, turned, unit, type Eye, type V2, type V3 } from './vec.ts';
 import { dress, heldBy, looseWeapon, strandsOf, weaponOf, type Strand, type Wear } from './wear.ts';
 import type { Take } from './mocap.ts';
 import { backdrop, hashOf, leavings, solidsOf, type Broken, type Paints, type Place, type Thing } from './world.ts';
@@ -25,7 +26,7 @@ export const newShot = (o: Partial<Shot> = {}): Shot => ({ id: '', frame: 0, vie
 /** Time runs slower, or faster, for a while. What lands, lands at the frame its beat names: only the way there is stretched. */
 export interface Slow { id: string; frame: number; long: number; /** 0.25 is four times as slow. */ speed: number }
 export interface Space {
-  type: 'space'; width: number; height: number; fighters: Fighter[]; things: Thing[]; place: Place; beats: Beat[]; shots: Shot[]; fixes: Fix[]; slows?: Slow[]; /** Movements that somebody really made, for those who fight to do. */ takes?: Take[];
+  type: 'space'; width: number; height: number; fighters: Fighter[]; things: Thing[]; place: Place; /** A place that a studio built, instead of or around our own things. */ set?: { model: string; at: V3; turn: number; scale: number }; beats: Beat[]; shots: Shot[]; fixes: Fix[]; slows?: Slow[]; /** Movements that somebody really made, for those who fight to do. */ takes?: Take[];
   /** The way to the light in degrees round and up, the colour of shadows and how deep they are. */
   light: { round: number; up: number; shade: string; deep: number };
   ink: string; /** Thickness of the line in dots at 1080 lines. 0 draws none. */ line: number; /** Frames that each drawing stays, away from the blows. */ hold: number;
@@ -46,7 +47,7 @@ export function clockOf(slows: Slow[] | undefined): Clock {
   return { own: (f) => { if (f <= 0) return f; if (f >= end) return all + f - end; const i = Math.floor(f * 4); return lerp(at[i], at[Math.min(at.length - 1, i + 1)], f * 4 - i); }, film: (g) => { if (g <= 0) return g; if (g >= all) return end + g - all; let a = 0, b = at.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (at[m] <= g) a = m; else b = m; } return (a + (g - at[a]) / (at[b] - at[a] || 1)) / 4; } };
 }
 
-export interface Ready { fight: Fight; clock: Clock; /** Beats and poses by hand on the fight's own clock. */ beats: Beat[]; fixes: Fix[]; /** The blows on the film's clock, for the drawings. */ accents: number[]; broken: Broken; hung: Map<string, Map<number, Map<string, V3[]>>>; last: number; /** How far each shot steps round so that nothing stands in the way. */ aside: Map<string, number>; /** What is carried out of the way, for each shot. */ away: Map<number, Set<string>>; /** Which characters were open when this was worked out. */ stamp: number }
+export interface Ready { /** What stands in the way in a place that a studio built. */ walls: Thing[]; fight: Fight; clock: Clock; /** Beats and poses by hand on the fight's own clock. */ beats: Beat[]; fixes: Fix[]; /** The blows on the film's clock, for the drawings. */ accents: number[]; broken: Broken; hung: Map<string, Map<number, Map<string, V3[]>>>; last: number; /** How far each shot steps round so that nothing stands in the way. */ aside: Map<string, number>; /** What is carried out of the way, for each shot. */ away: Map<number, Set<string>>; /** Which characters were open when this was worked out. */ stamp: number }
 const ready = new WeakMap<object, Ready>();
 const FPS = 24;
 
@@ -80,8 +81,8 @@ function hang(track: NonNullable<ReturnType<Fight['tracks']['get']>>, fixes: Fix
 /** The fight, worked out once and kept while nothing about it changes. */
 export function readied(s: Space): Ready {
   const known = ready.get(s); if (known && known.stamp === figures.stamp) return known; const clock = clockOf(s.slows), at = clock.own, span = (f: number, long: number) => at(f + long) - at(f), beats = clock === SAME ? s.beats : s.beats.map((b) => ({ ...b, frame: at(b.frame), ...(b.long !== undefined && { long: span(b.frame, b.long) }) })), fixes = clock === SAME ? s.fixes : s.fixes.map((x) => ({ ...x, frame: at(x.frame), over: Math.max(0.5, span(x.frame - x.over, x.over)), hold: span(x.frame, x.hold) }));
-  const lastBeat = Math.max(0, ...beats.map((b) => b.frame + (b.long ?? 0))), fight = stageFight(s.fighters.map(sized), beats, lastBeat + 30, s.things, s.takes), broken = crashes(s, fight, clock); if (clock !== SAME) fight.stops = fight.stops.map((q) => { const f = clock.film(q.f); return { f: q.f, n: Math.max(0.5, q.n * Math.min(1, span(f, 1))) }; });
-  const r: Ready = { fight, clock, beats, fixes, accents: clock === SAME ? fight.accents : fight.accents.map(clock.film), broken, hung: new Map(), last: Math.ceil(clock.film(fight.last)) + 24, aside: new Map(), away: new Map(), stamp: figures.stamp };
+  const walls = inTheWay(s), lastBeat = Math.max(0, ...beats.map((b) => b.frame + (b.long ?? 0))), fight = stageFight(s.fighters.map(sized), beats, lastBeat + 30, walls.length ? [...s.things, ...walls] : s.things, s.takes), broken = crashes(s, fight, clock); if (clock !== SAME) fight.stops = fight.stops.map((q) => { const f = clock.film(q.f); return { f: q.f, n: Math.max(0.5, q.n * Math.min(1, span(f, 1))) }; });
+  const r: Ready = { fight, clock, walls, beats, fixes, accents: clock === SAME ? fight.accents : fight.accents.map(clock.film), broken, hung: new Map(), last: Math.ceil(clock.film(fight.last)) + 24, aside: new Map(), away: new Map(), stamp: figures.stamp };
   if (Object.isFrozen(s)) ready.set(s, r); return r;
 }
 /** The clothes and hair of one fighter, worked out when they are first seen. */
@@ -109,16 +110,20 @@ function hidden(s: Space, r: Ready, shot: Shot, frame: number, at: V3, look: V3)
   for (const p of main) for (const q of main) if (p !== q && p.z < q.z - 0.25 && [q.b.head, q.b.neck].every((x) => { const d = unit(sub(x, at)), away2 = (a: V3, b: V3, wide: number) => { for (let i = 0; i <= 5; i++) { const c = sub(mid(a, b, i / 5), at), z = dot(c, d); if (len(sub(c, mul(d, z))) < wide) return true; } return false; }; return away2(p.b.neck, p.b.hips, p.r) || away2(p.b.head, p.b.neck, p.r * 0.7) || p.b.arms.some((a) => away2(a.shoulder, a.elbow, p.r * 0.5)); })) return true;
   return between(s, r, f, at, look, 0.92).length > 0;
 }
+/** What stands in the way in a place that a studio built, as blocks that never break. */
+const inTheWay = (s: Space): Thing[] => { const g = s.set && figures.all.get(s.set.model); if (!s.set || !g?.room) return []; const { at, turn, scale } = s.set, T = turned(turn); return g.room.walls.map((q, i): Thing => { const p = add(at, out(T, mul(q.at, scale))); return { id: `set${i}`, name: 'Set', kind: 'box', at: p, size: mul(q.size, scale), turn, color: '#888888', firm: true }; }); };
+/** The place as it stands for a frame. Where it would hide the fight for most of a shot, what lies before the fight is left away. */
+function stoodAt(s: Space, r: Ready, frame: number): Stood | null { const g = s.set && figures.all.get(s.set.model); if (!s.set || !g?.room) return null; const v = filmed(s, r, frame), open = away(s, r, frame).has('set'); return { figure: g, at: s.set.at, turn: s.set.turn, scale: s.set.scale, near: open ? Math.max(0, len(sub(v.look, v.at)) - 1.6) : 0 }; }
 /** The things a straight line from the camera goes through. What is broken by then no longer counts. */
 function between(s: Space, r: Ready, own: number, at: V3, look: V3, share: number): string[] {
-  const way = sub(look, at), n = Math.max(1, Math.round(26 * share)); return s.things.filter((t) => {
+  const way = sub(look, at), n = Math.max(1, Math.round(26 * share)); const hid = s.things.filter((t) => {
     if (['bamboo', 'lamp', 'fence'].includes(t.kind) || own >= (t.breaks?.frame ?? r.broken.get(t.id)?.frame ?? Infinity)) return false; const a = (t.turn * Math.PI) / 180, c = Math.cos(a), g = Math.sin(a), k = t.kind === 'tree' ? 0.12 : 1, hx = (t.size[0] / 2 + 0.15) * k, hz = (t.size[2] / 2 + 0.15) * k;
-    for (let i = 0; i < n; i++) { const p = on(at, way, (i / n) * share), x = p[0] - t.at[0], z = p[2] - t.at[2]; if (p[1] < t.at[1] + t.size[1] && Math.abs(x * c - z * g) < hx && Math.abs(x * g + z * c) < hz) return true; } return false; }).map((t) => t.id);
+    for (let i = 0; i < n; i++) { const p = on(at, way, (i / n) * share), x = p[0] - t.at[0], z = p[2] - t.at[2]; if (p[1] < t.at[1] + t.size[1] && Math.abs(x * c - z * g) < hx && Math.abs(x * g + z * c) < hz) return true; } return false; }).map((t) => t.id); if (r.walls.length && blocks({ figure: figures.all.get(s.set!.model)!, ...s.set! }, at, on(at, way, share), 0.4)) hid.push('set'); return hid;
 }
 /** What a studio would carry out of the way for a shot: a wall the camera stands in, or one that hides the fight from every side. It keeps its shadow. */
 function away(s: Space, r: Ready, frame: number): Set<string> {
   const shots = s.shots; let i = 0; while (i + 1 < shots.length && shots[i + 1].frame <= frame) i++; const known = r.away.get(i); if (known) return known; const q = shots[i], out = new Set<string>(), from = q?.frame ?? 0, end = shots[i + 1]?.frame ?? r.last, n = Math.min(40, Math.max(4, Math.ceil((end - from) / 6))), count = new Map<string, number>();
-  if (s.things.length) for (let k = 0; k <= n; k++) { const f = from + ((end - 0.5 - from) * k) / n, v = filmed(s, r, f), own = warped(r.fight.stops, r.clock.own(f)), near = Math.min(0.5, 0.7 / Math.max(0.1, len(sub(v.look, v.at)))); for (const id of between(s, r, own, v.at, v.look, near)) out.add(id); if (q && q.view !== 'free') for (const id of between(s, r, own, v.at, v.look, 0.92)) count.set(id, (count.get(id) ?? 0) + 1); }
+  if (s.things.length || r.walls.length) for (let k = 0; k <= n; k++) { const f = from + ((end - 0.5 - from) * k) / n, v = filmed(s, r, f), own = warped(r.fight.stops, r.clock.own(f)), near = Math.min(0.5, 0.7 / Math.max(0.1, len(sub(v.look, v.at)))); for (const id of between(s, r, own, v.at, v.look, near)) out.add(id); if (q && q.view !== 'free') for (const id of between(s, r, own, v.at, v.look, 0.92)) count.set(id, (count.get(id) ?? 0) + 1); }
   for (const [id, c] of count) if (c > n * 0.3) out.add(id); r.away.set(i, out); return out;
 }
 function framed(s: Space, r: Ready, shot: Shot, until: number, frame: number): { at: V3; look: V3; lens: number; roll: number } {
@@ -200,18 +205,20 @@ export interface Look { /** Only this figure, or everything. */ only?: string; /
 const kept = new WeakMap<object, Map<string, Mark[]>>(); let keptAt = 0;
 /** The whole picture at a frame as flat shapes and lines, with 0, 0 in its middle. The last few hundred are kept, so that looking at them again costs nothing. */
 export function spaceAt(s: Space, frame: number, o: Look = {}): Mark[] {
-  if (!Object.isFrozen(s)) return pictured(s, frame, o); let all = keptAt === figures.stamp || !s.fighters.some((f) => f.model) ? kept.get(s) : undefined; keptAt = figures.stamp; if (!all) kept.set(s, (all = new Map())); const key = `${Math.round(frame * 100)}${o.only ?? ''}`, known = all.get(key); if (known) return known; const made = pictured(s, frame, o); if (all.size > (s.fighters.some((f) => f.model) ? 60 : 240)) all.delete(all.keys().next().value!); all.set(key, made); return made;
+  if (!Object.isFrozen(s)) return pictured(s, frame, o); let all = keptAt === figures.stamp || (!s.set && !s.fighters.some((f) => f.model)) ? kept.get(s) : undefined; keptAt = figures.stamp; if (!all) kept.set(s, (all = new Map())); const key = `${Math.round(frame * 100)}${o.only ?? ''}`, known = all.get(key); if (known) return known; const made = pictured(s, frame, o); if (all.size > (s.set || s.fighters.some((f) => f.model) ? 60 : 240)) all.delete(all.keys().next().value!); all.set(key, made); return made;
 }
 function pictured(s: Space, frame: number, o: Look): Mark[] {
   const r = readied(s), f = clamp(frame, 0, r.last), { shown, at } = timeOf(s, f, r), d = r.clock.own(shown), e = cameraAt(s, f, r), l = lightOf(s), show = o.only ?? s.show, W = s.width / 2, H = s.height / 2, box: [number, number] = [W * 1.25, H * 1.25], pen = { color: s.ink, size: (s.line * s.height) / 1080 }, paints: Paints = { dust: s.dust, spark: s.spark, glow: s.glow, crack: mix(s.place.groundColor, '#5a4a3a', 0.35) }, world = show === 'all' || show === 'place', people = show !== 'place';
   const solids: Solid[] = [], shade: Solid[] = [], actors: Actor[] = [], who = new Set<string>(); const gone = away(s, r, f); if (world) for (const t of s.things) (gone.has(t.id) ? shade : solids).push(...solidsOf(t, r.broken, d, FPS, l));
   if (people) for (const [id, t] of r.fight.tracks) { if (show !== 'all' && show !== 'fighters' && show !== id) continue; who.add(id); const m = momentOf(t, r.fixes, at), blink = (Math.floor(shown / 2) * 2 + (hashOf(id) % 61)) % 74 < 4; const wear = wornBy(r, t.fighter, at), g = figureOf(t.fighter), hung = hungAt(r, id, d), dressed = dress(m.body, wear, id, g ? new Map() : hung, { face: m.face, grips: m.grips, blink }); if (g) { const armed = wear.weapon, both = ['daggers', 'staff', 'spear', 'greatsword'].includes(armed); shade.push(...dressed); actors.push({ id, figure: g, body: m.body, stand: stand(g, m.body, hung, armed === 'none' ? m.grips : [both ? 'fist' : m.grips[0], 'fist']), faces: faceOf(g, m.face, blink), holds: heldBy(m.body, wear, id) }); } else solids.push(...dressed); }
   if (people && show !== 'place') solids.push(...manyArms(r, at)); if (people) solids.push(...lostWeapons(r, at, show === 'all' || show === 'fighters' ? null : show));
-  let lines: Line[] = []; if (actors.length) { const made = drawActors(actors, e, l, box, s.height, (c) => dark(c, l)); lines = made.lines; solids.push(...made.parts); }
-  const fx = leavings(r.fight.events, d, FPS, e, l, paints), marks: Mark[] = []; if (world) marks.push(...backdrop(s.place, e, box, s.ink, 5), ...fx.under); if (world && s.place.ground !== 'none') marks.push(...shades([...solids.filter((q) => !q.ready), ...shade], new Set([...who, ...s.things.map((t) => t.id)]), l, e, mix(s.light.shade, s.place.groundColor, 0.25)));
-  if (show === 'all' || show === 'fighters') solids.push(...fx.solids);
+  // The place that a studio built comes first, because the sheets it is worked out on serve the characters after it.
+  const room = stoodAt(s, r, f), kept2 = room && drawPlace(room, e, l, box, s.height, pen);
+  let lines: Line[] = [], made: Drawn | null = null; if (actors.length) { made = drawActors(actors, e, l, box, s.height, (c) => dark(c, l)); lines = made.lines; solids.push(...made.parts); }
+  const fx = leavings(r.fight.events, d, FPS, e, l, paints), marks: Mark[] = [], shadow = mix(s.light.shade, s.place.groundColor, 0.25); if (world) marks.push(...backdrop(s.place, e, box, s.ink, 5)); if (show === 'all' || show === 'fighters') solids.push(...fx.solids); const hides = room && kept2 ? within(kept2, room, solids, made, e, l, pen, s.light.shade) : null; if (kept2 && world) marks.push(...kept2.marks); if (hides) marks.push(...hides.shade);
+  if (world) marks.push(...fx.under); if (world && s.place.ground !== 'none') marks.push(...shades([...solids.filter((q) => !q.ready && !fx.solids.includes(q)), ...shade], new Set([...(room ? [] : who), ...s.things.map((t) => t.id)]), l, e, shadow));
   if (people && r.fight.events.some((v) => v.kind === 'ghost')) marks.push(...ghosts(r, e, l, at, box, pen));
-  marks.push(...draw(solids, e, l, pen, box, lines)); if (people) marks.push(...trails(s, r, e, d)); if (show === 'all' || show === 'fighters') marks.push(...fx.over, ...rushing(s, r, e, d, shown, W, H)); return show === 'all' ? stamped(s, r, marks, f, box[0], box[1]) : marks;
+  marks.push(...draw(solids, e, l, pen, box, lines)); if (hides) marks.push(...hides.before); if (people) marks.push(...trails(s, r, e, d)); if (show === 'all' || show === 'fighters') marks.push(...fx.over, ...rushing(s, r, e, d, shown, W, H)); return show === 'all' ? stamped(s, r, marks, f, box[0], box[1]) : marks;
 }
 export { put as putSpace, strokes as spaceStrokes };
 /** What a pose by hand has to say so that a joint comes to a place in the picture, as far from the camera as it is now. */

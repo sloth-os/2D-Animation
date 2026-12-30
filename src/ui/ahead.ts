@@ -9,6 +9,8 @@ import type { Project, Scene } from '../engine/types.ts';
 interface Want { space: Space; frame: number }
 interface Hand { worker: Worker; space: Space | null; scale: number; busy: boolean; /** The characters it knows. */ knows: Set<string> }
 const MOST = 2.4e8;
+/** The characters and the set of an action layer. */
+const modelsIn = (s: Space): string[] => [...s.fighters.flatMap((f) => (f.model ? [f.model] : [])), ...(s.set ? [s.set.model] : [])];
 let hands: Hand[] = [], wants: Want[] = [], scale = 0.5, job = 0, held = 0, broken = false;
 
 /** Lets go of everything that was drawn for a layer that is not there any more. */
@@ -17,13 +19,13 @@ function forget(keep: Set<Space>) { for (const s of [...known]) if (!keep.has(s)
 function feed() {
   for (const h of hands) {
     if (h.busy || held > MOST) continue; let w: Want | undefined; while ((w = wants.shift()) && glance.all.get(w.space)?.has(at100(w.frame))) { /* it is there already */ } if (!w) return;
-    const want = w, mine = ++job, fresh = h.space !== want.space; h.busy = true; h.space = want.space; const news = want.space.fighters.flatMap((f) => (f.model && !h.knows.has(f.model) && figures.all.has(f.model) ? [f.model] : [])); for (const id of news) h.knows.add(id); h.worker.postMessage({ job: mine, frame: want.frame, ...(news.length && { figures: [...new Set(news)].map((id) => [id, figures.all.get(id)!]) }), ...(fresh && { space: want.space }), scale });
+    const want = w, mine = ++job, fresh = h.space !== want.space; h.busy = true; h.space = want.space; const news = modelsIn(want.space).filter((m) => !h.knows.has(m) && figures.all.has(m)); for (const id of news) h.knows.add(id); h.worker.postMessage({ job: mine, frame: want.frame, ...(news.length && { figures: [...new Set(news)].map((id) => [id, figures.all.get(id)!]) }), ...(fresh && { space: want.space }), scale });
     h.worker.onmessage = (e: MessageEvent<{ picture?: ImageBitmap; error?: string }>) => { h.busy = false; const p = e.data.picture; if (!p) { broken = true; return; } if (!known.has(want.space)) { p.close(); feed(); return; } const all = glance.all.get(want.space)!, k = at100(want.frame); const was = all.get(k) as ImageBitmap | undefined; if (was) { held -= was.width * was.height * 4; was.close(); } all.set(k, p); held += p.width * p.height * 4; feed(); };
   }
 }
 /** Draws the action of a scene ahead, from the playhead on. Asked again, it drops what is not wanted any more. */
 export function drawAhead(p: Project, scene: Scene, from: number, size: number, seconds = 8) {
-  if (broken || typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return; const layers = scene.layers.filter((l) => l.visible && l.content.type === 'space'), spaces = layers.map((l) => inked(l.content as Space, mixer(p, scene))); if (scale !== size || stamp !== figures.stamp) forget(new Set()); stamp = figures.stamp; if (spaces.some((q) => q.fighters.some((f) => f.model && !figures.all.has(f.model)))) { wants = []; return; } scale = size; forget(new Set(spaces)); wants = []; if (!layers.length) return;
+  if (broken || typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return; const layers = scene.layers.filter((l) => l.visible && l.content.type === 'space'), spaces = layers.map((l) => inked(l.content as Space, mixer(p, scene))); if (scale !== size || stamp !== figures.stamp) forget(new Set()); stamp = figures.stamp; if (spaces.some((q) => modelsIn(q).some((m) => !figures.all.has(m)))) { wants = []; return; } scale = size; forget(new Set(spaces)); wants = []; if (!layers.length) return;
   if (!hands.length) { const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)); hands = Array.from({ length: n }, () => { const worker = new Worker(new URL('../engine/space/ahead-worker.ts', import.meta.url), { type: 'module' }); worker.onerror = () => { broken = true; wants = []; }; return { worker, space: null, scale: 0, busy: false, knows: new Set() }; }); }
   for (const s of spaces) { known.add(s); if (!glance.all.has(s)) glance.all.set(s, new Map()); }
   const n = Math.min(scene.duration, Math.round(seconds * p.fps)); for (let i = 0; i < n; i++) { const f = (from + i) % scene.duration; layers.forEach((l, j) => { if (f >= l.start && f < (l.end ?? scene.duration)) wants.push({ space: spaces[j], frame: ((f - l.start) / p.fps) * 24 }); }); } feed();

@@ -53,7 +53,7 @@ export function checkFilm(project: Project): Issue[] {
       const c = layer.content;
       if (layer.start >= scene.duration) add('problem', `"${layer.name}" starts after the scene ends.`);
       if ((c.type === 'image' || c.type === 'video' || c.type === 'puppet') && !has.has(c.assetId)) add('problem', `"${layer.name}" has no material.`);
-      if (c.type === 'space') for (const f of c.fighters) if (f.model && !has.has(f.model)) add('problem', `The character that ${f.name} looks like is not in this film.`);
+      if (c.type === 'space') for (const f of c.fighters) if (f.model && !has.has(f.model)) add('problem', `The character that ${f.name} looks like is not in this film.`); if (c.type === 'space' && c.set && !has.has(c.set.model)) add('problem', 'The set that the action happens in is not in this film.');
       if (c.type === 'image') for (const q of c.poses ?? []) if (!has.has(q.assetId)) { add('problem', `"${layer.name}" misses a drawing at ${at(layer.start + q.frame)}.`); break; }
       if (c.type === 'puppet' && c.set) { const set = project.sets?.find((q) => q.id === c.set); if (!set) add('problem', `The character set of "${layer.name}" is not in this film.`); else if ([...set.views, ...set.pieces].some((q) => !has.has(q.assetId))) add('problem', `The set of "${layer.name}" misses a drawing.`); }
       if (c.type === 'puppet') for (const a of c.acts) { if (!(ACTS as readonly string[]).includes(a.act) && !project.motions?.some((m) => m.id === a.act)) add('problem', `"${layer.name}" has lost the movement it had at ${at(layer.start + a.frame)}.`); if (layer.start + a.frame >= scene.duration) { add('note', `"${layer.name}" has a movement at ${at(layer.start + a.frame)}, after the scene ends.`); break; } }

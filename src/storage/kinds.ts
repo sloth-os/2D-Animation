@@ -6,7 +6,7 @@ export const TYPES: Record<string, string> = {
   mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', opus: 'audio/opus', aac: 'audio/aac',
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/x-m4v',
   ttf: 'font/ttf', otf: 'font/otf', woff2: 'font/woff2', woff: 'font/woff',
-  figure: 'model/x-figure', glb: 'model/gltf-binary', vrm: 'model/vrm',
+  figure: 'model/x-figure', set: 'model/x-set', glb: 'model/gltf-binary', vrm: 'model/vrm',
 };
 export const ending = (name: string) => (/\.([^.]+)$/.exec(name)?.[1] ?? '').toLowerCase();
 export const kindOfName = (name: string): Asset['kind'] | null => { const t = Object.hasOwn(TYPES, ending(name)) ? TYPES[ending(name)].split('/')[0] : ''; return t === 'image' || t === 'audio' || t === 'video' || t === 'font' || t === 'model' ? t : null; };
