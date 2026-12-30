@@ -1,11 +1,14 @@
+import { createCanvas } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
 import { cleanSpace, newFighter, newSpace } from '../src/engine/space/clean.ts';
 import { solve } from '../src/engine/space/body.ts';
 import type { Beat } from '../src/engine/space/act.ts';
-import { momentsAt, readied, type Space } from '../src/engine/space/index.ts';
+import { momentsAt, newShot, putSpace, readied, spaceAt, type Space } from '../src/engine/space/index.ts';
 import { heard } from '../src/engine/space/direct.ts';
 import { degreesOf, framed, jointsFrom, jointsOf, partsOf, readBvh, takeOf, WIDE, writeBvh } from '../src/engine/space/mocap.ts';
 import { dot, len, sub, turned, type V3 } from '../src/engine/space/vec.ts';
+import { depthInNode, poseInNode } from '../src/pose/node.ts';
+import { motionInDepth } from '../src/pose/rigging.ts';
 import { allTools, runTool } from '../src/tools/registry.ts';
 import { host } from './help.ts';
 
@@ -48,4 +51,20 @@ describe('Recorded movements', () => {
     const got = JSON.parse(await go('get_fight', {})); expect(got.movements.map((m: { name: string }) => m.name)).toEqual(['Walk', 'Upper']); expect(got.beats.filter((b: { does: string }) => b.does === 'perform').map((b: { movement: string }) => b.movement)).toEqual(['Walk', 'Upper']); expect(await go('exchange_motion', { give: 'Ren', from: 0, to: 1 })).toMatch(/^HIERARCHY\nROOT Hips[\s\S]*Frames: 24\n/);
     await expect(go('exchange_motion', { bvh: 'nothing' })).rejects.toThrow(/not a BVH/); await expect(go('change_fight', { add_beats: [{ at: 3, who: 'Ren', does: 'perform', movement: 'swim' }] })).rejects.toThrow(/Say which movement: Walk, Upper/);
   });
+});
+
+/** A film of somebody who fights, as a camera that stands still sees it, and what their joints really do. */
+function filmed(frames: number) {
+  const W = 480, H = 400, s = cleanSpace(newSpace(W, H, { hold: 1, line: 1.5, impact: false, shake: 0, trails: 0, rush: false, fighters: [{ ...newFighter({ id: 'a', name: 'A', facing: 0, build: { height: 1.75 } }), at: [0, 0] }] as Space['fighters'], beats: [{ id: '1', frame: 16, who: 'a', do: 'cross' }, { id: '2', frame: 38, who: 'a', do: 'front_kick' }], shots: [newShot({ id: 's', view: 'free', at: [2.6, 1.3, 4.5], look: [0, 0.95, 0], lens: 48 })], place: { ground: 'plain', groundColor: '#b9b2a6', sky: 'plain', top: '#dcd8d0', bottom: '#dcd8d0', far: '#cccccc' } }), W, H); Object.freeze(s);
+  const c = createCanvas(W, H), g = c.getContext('2d');
+  return { truth: (f: number) => jointsFrom(momentsAt(s, f).get('a')!.body), async *pictures() { for (let f = 0; f < frames; f++) { g.setTransform(1, 0, 0, 1, W / 2, H / 2); putSpace(g as never, spaceAt(s, f)); yield { data: g.getImageData(0, 0, W, H).data as unknown as Uint8ClampedArray, width: W, height: H }; } } };
+}
+describe('a person in a video', () => {
+  it('is copied in depth, and a fighter does the same', async () => {
+    const film = filmed(56), { joints, fps } = await motionInDepth({ pixels: () => Promise.reject(new Error('no')), model: poseInNode, depth: depthInNode, pictures: film.pictures }, { id: 'v', seconds: 56 / 24 }); expect(fps).toBe(24); expect(joints).toHaveLength(56);
+    const t = takeOf({ id: 't', name: 'T', from: 'video', joints, fps }); expect(t.frames).toHaveLength(56);
+    // How high the kicking foot goes is seen from any side: high at the kick, low before it.
+    const foot = (f: number) => Math.max(...joints[f].ankles.map((a) => a[1])) - Math.min(...joints[f].ankles.map((a) => a[1])), real = (f: number) => { const a = film.truth(f).ankles; return Math.abs(a[0][1] - a[1][1]); }; expect(foot(38)).toBeGreaterThan(0.45); expect(foot(4)).toBeLessThan(0.3); expect(Math.abs(foot(38) - real(38))).toBeLessThan(0.35);
+  }, 60000);
+  it('says so when nobody can be seen', async () => { const empty = async function* () { for (let i = 0; i < 4; i++) yield { data: new Uint8ClampedArray(200 * 200 * 4).fill(200), width: 200, height: 200 }; }; await expect(motionInDepth({ pixels: () => Promise.reject(new Error('no')), model: poseInNode, depth: depthInNode, pictures: empty }, { id: 'v', seconds: 1 })).rejects.toThrow(/No person could be followed/); }, 30000);
 });

@@ -38,7 +38,7 @@ import { cleanAddress, locked, NO_STORE, placeFor, serverKey, tryStore, type Rel
 import { bringPsd, known, told } from './psd/film.ts';
 import { readPsd, type Psd } from './psd/read.ts';
 import { swapAsset } from './state/swap.ts';
-import { poseInBrowser, videoPictures } from './pose/browser.ts';
+import { depthInBrowser, poseInBrowser, videoPictures } from './pose/browser.ts';
 import { takeIn } from './notes/notes.ts';
 import { House, HouseError, type HouseInfo, type Saying } from './storage/house.ts';
 import { Desk } from './review/desk.ts';
@@ -432,6 +432,13 @@ export class Studio implements GatewayHost {
     let l = this.layer?.content.type === 'space' ? this.layer : this.scene.layers.find((q) => q.content.type === 'space'), fresh = false; if (!l) { fresh = true; const made = await run('stage_fight', { fighters: [{ name: 'Kai' }], sounds: false }); l = this.scene.layers.find((q) => q.id === made.id)!; }
     await run('exchange_motion', { layer: l.id, bvh: text, name, ...(fresh && { who: 'Kai' }) }); this.select(l.id); this.note(fresh ? `Kai does “${name}”.` : `“${name}” can be done by anybody in ${l.name}.`);
   }
+  /** Lets a fighter do what a person in a video does. The video stays in the material. */
+  async copyPerson(file: File, layer: string, who: string | undefined, at: number) {
+    const scene = this.scene.id; try {
+      if (kindOf(file.type, file.name) !== 'video') throw new Error('it is not a video'); const a = await this.keep(file, { name: file.name.replace(/\.[^.]+$/, ''), kind: 'video', provenance: { origin: 'imported' } }), r = await runTool(allTools, 'exchange_motion', { scene, layer, video: a.id, ...(who && { who, at }) }, this); if (r.isError) throw new Error(r.text);
+      this.note(`${who ?? 'Anybody here'} ${who ? 'does' : 'can do'} “${(JSON.parse(r.text) as { movement: string }).movement}”. Reaching towards the viewer is only read roughly: look it over, and drag what is off.`);
+    } catch (error) { this.note(`"${file.name}" could not be copied: ${error instanceof Error ? error.message : 'it could not be read.'}`, 'error'); }
+  }
   /** A character from a .glb or .vrm file. It takes the place of somebody who fights here, or comes in as one more. */
   async bringCharacter(file: File, who?: string) {
     const name = file.name.replace(/\.[^.]+$/, ''), bytes = new Uint8Array(await file.arrayBuffer()); this.note(`Reading “${name}”. This takes a few seconds.`);
@@ -531,7 +538,7 @@ export class Studio implements GatewayHost {
     return this.keep(blob, { name, kind: 'image', provenance: { ...old.provenance } });
   };
   rigging: NonNullable<GatewayHost['rigging']> = {
-    model: poseInBrowser,
+    model: poseInBrowser, depth: depthInBrowser,
     pixels: async (id) => { const img = this.media.image(id); if (!img) throw new Error(`There is no picture "${id}" on this device.`); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); },
     pictures: (id, from, to, fps) => this.pictures(id, from, to, fps),
   };

@@ -5,11 +5,13 @@ import { findFace, settle } from '../engine/rig/face.ts';
 import { findRig } from '../engine/rig/find.ts';
 import type { Motion } from '../engine/rig/move.ts';
 import { pieces } from '../engine/rig/mask.ts';
+import type { Joints } from '../engine/space/mocap.ts';
+import { copyInDepth, DepthFollower, type DepthModel } from './depth.ts';
 import type { PoseModel } from './model.ts';
 import { copyMotion, poseMotion } from './record.ts';
 
 /** What the studio lends for finding joints: its pictures as dots, the pose model, and the pictures of a video one after another. */
-export interface Rigging { pixels(assetId: string): Promise<Pixels>; model(): Promise<PoseModel>; pictures(assetId: string, from: number, to: number | undefined, fps: number): AsyncIterable<Pixels> }
+export interface Rigging { pixels(assetId: string): Promise<Pixels>; model(): Promise<PoseModel>; /** The model that also sees how far away every joint is. */ depth?(): Promise<DepthModel>; pictures(assetId: string, from: number, to: number | undefined, fps: number): AsyncIterable<Pixels> }
 
 /** Is most of the edge of a picture filled? Then its backdrop has to go before the figure can be cut into limbs. */
 export function hasBackdrop({ data, width, height }: Pixels): boolean { let solid = 0, n = 0; for (let x = 0; x < width; x += 2) for (const y of [0, height - 1]) { n++; if (data[(y * width + x) * 4 + 3] > 200) solid++; } for (let y = 0; y < height; y += 2) for (const x of [0, width - 1]) { n++; if (data[(y * width + x) * 4 + 3] > 200) solid++; } return solid > n * 0.6; }
@@ -43,4 +45,9 @@ export async function rigOf(r: Rigging, assetId: string, thing = false): Promise
 export async function motionFrom(r: Rigging, asset: { id: string; name: string; kind: string; seconds?: number }, o: { name?: string; from?: number; to?: number; loop?: boolean; signal?: AbortSignal; progress?: (share: number) => void }): Promise<Motion> {
   const about = { id: uid('mot'), name: o.name || asset.name, loop: o.loop, signal: o.signal }, model = await r.model(); if (asset.kind === 'image') return poseMotion(await model.figure(await r.pixels(asset.id)), about);
   const fps = 12, from = o.from ?? 0, to = Math.min(o.to ?? asset.seconds ?? from + 30, from + 30), all = Math.max(1, (to - from) * fps); return copyMotion(model, r.pictures(asset.id, from, to, fps), fps, { ...about, progress: (n) => o.progress?.(Math.min(1, n / all)) });
+}
+
+/** Copies what a person in a video does, with how near and far every joint is, for the fighters who stand in a room. */
+export async function motionInDepth(r: Rigging, asset: { id: string; seconds?: number }, o: { from?: number; to?: number; signal?: AbortSignal } = {}): Promise<{ joints: Joints[]; fps: number }> {
+  if (!r.depth) throw new Error('Depth cannot be read from videos here.'); const fps = 24, from = o.from ?? 0, to = Math.min(o.to ?? asset.seconds ?? from + 30, from + 30), eye = new DepthFollower(await r.depth(), await r.model()); return { joints: await copyInDepth(eye, r.pictures(asset.id, from, to, fps), fps, { signal: o.signal }), fps };
 }

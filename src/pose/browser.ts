@@ -2,14 +2,19 @@ import simd from '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm-simd.wasm
 import threaded from '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm-threaded-simd.wasm?url';
 import plain from '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm.wasm?url';
 import type { Pixels } from '../engine/cutout.ts';
-import { PoseModel } from './model.ts';
+import { DepthModel } from './depth.ts';
+import { PoseModel, type PoseFiles } from './model.ts';
 
-let model: Promise<PoseModel> | null = null;
-/** The pose model in a browser. It is fetched from the studio's own address the first time, and kept on this device by the service worker. */
-export function poseInBrowser(): Promise<PoseModel> {
-  const get = async (name: string) => { const r = await fetch(`./models/${name}`).catch(() => null); if (!r?.ok) throw new Error('The pose model could not be loaded. It is needed once with a connection to the studio; after that it works offline.'); return r; };
-  return model ??= PoseModel.load({ json: async () => (await get('movenet-thunder.json')).json(), weights: async () => (await get('movenet-thunder.bin')).arrayBuffer(), wasm: { 'tfjs-backend-wasm.wasm': plain, 'tfjs-backend-wasm-simd.wasm': simd, 'tfjs-backend-wasm-threaded-simd.wasm': threaded } }, true).catch((e) => { model = null; throw e; });
+let model: Promise<PoseModel> | null = null, deep: Promise<DepthModel> | null = null;
+/** A model is fetched from the studio's own address the first time, and kept on this device by the service worker. */
+function files(name: string): PoseFiles {
+  const get = async (n: string) => { const r = await fetch(`./models/${n}`).catch(() => null); if (!r?.ok) throw new Error('The pose model could not be loaded. It is needed once with a connection to the studio; after that it works offline.'); return r; };
+  return { json: async () => (await get(`${name}.json`)).json(), weights: async () => (await get(`${name}.bin`)).arrayBuffer(), wasm: { 'tfjs-backend-wasm.wasm': plain, 'tfjs-backend-wasm-simd.wasm': simd, 'tfjs-backend-wasm-threaded-simd.wasm': threaded } };
 }
+/** The pose model in a browser. */
+export const poseInBrowser = (): Promise<PoseModel> => (model ??= PoseModel.load(files('movenet-thunder'), true).catch((e) => { model = null; throw e; }));
+/** The one that sees in depth. */
+export const depthInBrowser = (): Promise<DepthModel> => (deep ??= DepthModel.load(files('blazepose-full'), true).catch((e) => { deep = null; throw e; }));
 /** The pictures of a video, `fps` a second, no larger than the model needs. */
 export async function* videoPictures(blob: Blob, from: number, to: number | undefined, fps: number): AsyncGenerator<Pixels> {
   const mb = await import('mediabunny'), input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(blob) });
