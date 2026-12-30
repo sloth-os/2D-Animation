@@ -22,6 +22,9 @@ export const FLY: Pose = P(G, { hips: [0, 0.42, 0], turn: [-14, -62, 6], chest: 
 export const LYING: Pose = P(G, { hips: [0, 0.07, 0], turn: [-6, -88, 0], chest: [0, 4, 0], head: [10, 2, 0], hands: [[0.75, -0.3, -0.12], [0.8, 0.2, -0.12]], feet: [[0.08, 0.07, 0.48], [0.12, 0.22, 0.24]], toes: [[30, 0], [10, 0]], knees: [0.4, 0.6] });
 /** Down, and not getting up. */
 export const STILL: Pose = P(LYING, { turn: [-6, -90, 0], hands: [[0.9, -0.35, -0.14], [0.6, 0.55, -0.14]], feet: [[0.09, 0.05, 0.5], [0.16, 0.05, 0.44]], toes: [[70, 20], [70, 20]], knees: [0.5, 0.7], head: [34, 6, 0] });
+/** Thrown with the back against a wall, and what is left of that when the wall lets go. */
+export const SPLAT: Pose = P(G, { hips: [0, 0.5, 0.03], turn: [0, -7, 5], chest: [0, -13, 4], head: [12, -26, 8], hands: [[0.86, 0.42, -0.1], [0.92, 0.06, -0.1]], feet: [[0.09, 0.07, 0.1], [0.15, 0.13, 0.2]], toes: [[40, 0], [26, 0]], knees: [0.5, 0.7] });
+export const SLUMP: Pose = P(G, { hips: [0, 0.085, 0], turn: [0, -14, 3], chest: [0, 20, 3], head: [14, 40, 6], hands: [[0.42, -0.82, 0.14], [0.5, -0.78, 0.2]], feet: [[0.1, 0.02, 0.5], [0.2, 0.02, 0.42]], toes: [[-62, 14], [-58, 26]], knees: [0.4, 0.7] });
 export const KNEEL: Pose = P(G, { hips: [0, 0.24, -0.02], turn: [-20, 24, 0], chest: [0, 26, 0], head: [16, -20, 0], hands: [[0.1, -0.7, 0.4], [0.2, -0.85, 0.25]], feet: [[0.06, 0, 0.12], [0.07, 0, -0.18]], toes: [[0, 0], [64, 10]], knees: [0.3, 0.3] });
 const kickArms: Pose['hands'] = [[0.1, -0.1, 0.5], [0.45, -0.45, 0.1]];
 export const ATTACKS = {

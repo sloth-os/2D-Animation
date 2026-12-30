@@ -9,7 +9,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { produce } from 'immer';
 import { chromium } from 'playwright-core';
 import { newLayer, newProject } from '../src/engine/defaults.ts';
-import { man, yard } from '../tests/models.ts';
+import { man, yard } from './models.ts';
 
 const base = process.argv[2] ?? 'http://localhost:5178', browser = await chromium.launch({ channel: 'chrome' }), page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }), errors: string[] = []; mkdirSync('out', { recursive: true });
 page.setDefaultTimeout(15_000); page.on('pageerror', (e) => errors.push(e.stack ?? e.message)); let step = 'opening'; const shots: string[] = [], shot = async (n: string) => { const path = `out/drawing-${n}.png`; await page.screenshot({ path }); shots.push(path); }, say = (s: string) => { step = s; };

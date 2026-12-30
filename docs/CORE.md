@@ -50,7 +50,7 @@ Every one of these can be used by an AI agent too, with the same functions behin
 | Timing sheet | Yes, with XDTS, a table and paper | Yes, printed too; its manual names no XDTS | Yes, with XDTS and PDF | Not listed |
 | Natural brushes | Five grains | Hundreds, also from Photoshop | The best of all | Yes |
 | Bone rigs and warps | Bones with weights, spines, chains | Yes, deeper, with a node view and master controllers | Puppet and warp | The deepest |
-| 3D space, particles, node compositing | Depth by parallax, weather, effects in a list | Yes | Part | Part |
+| 3D space, particles, node compositing | Fights and places in real depth, drawn as ink ([how](ACTION.md)), dust and stones, weather, effects in a list; no node view | Yes | Part | Part |
 | AI | A crew that works in the film with the same tools, on a model of your choice | Ember add-on: colouring, masks, larger pictures | Not listed | Not listed |
 | Charts, app demos, captions, delivery checks, shot list in one place | Yes | Not listed; a separate product for producers | Not listed | Not listed |
 | Several people in one film at once | No, one at a time with the others looking on | With Harmony Server | Not listed | Not listed |
@@ -74,7 +74,7 @@ Every one of these can be used by an AI agent too, with the same functions behin
 - The studio is new. No production has gone through it, and studios trust a tool for its years as much as for its features.
 - The files of Harmony, TVPaint and Moho cannot be opened. Layered Photoshop files, OpenTimelineIO and XDTS are the bridges. The XDTS files follow the published structure but were not opened in the other programs.
 - In-betweens are for drawings that show the same thing. A head that turns far, or a hand that opens, still needs an artist's breakdown between the keys.
-- No node view, no 3D models or 3D camera, no particles beyond weather and splashes, no Photoshop brushes, no sliders that drive a whole rig.
+- 3D characters, places and cameras live in the [action layer](ACTION.md) alone, and not in every scene. No node view, no particles that you can design yourself, no Photoshop brushes, no sliders that drive a whole rig.
 - Pens were tested with a mouse and in code, not with a tablet on a desk.
 - One person changes a film at a time.
 

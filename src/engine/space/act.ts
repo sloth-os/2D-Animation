@@ -1,6 +1,6 @@
 import { clamp, ease, lerp } from '../anim.ts';
 import { LIMBS, SPAN, solve, spotOf, type Body, type Build, type FaceKind, type Grip, type Placed, type Pose, type Spot } from './body.ts';
-import { ACTS, ATTACKS, FLY, GUARD, isAct, isAttack, KNEEL, LYING, mirror, RUN, STAND, STILL, SWORD, type Attack, type Step } from './moves.ts';
+import { ACTS, ATTACKS, FLY, GUARD, isAct, isAttack, KNEEL, LYING, mirror, RUN, SLUMP, SPLAT, STAND, STILL, SWORD, type Attack, type Step } from './moves.ts';
 import { add, dot, into, len, mid, mul, on, sub, unit, type V3 } from './vec.ts';
 import { isPair, joinHands, mirrored as otherHand, PAIRS, tumble } from './together.ts';
 import { weaponOf, type Wear } from './wear.ts';
@@ -21,7 +21,7 @@ export interface Beat { id: string; frame: number; who: string; do: string; to?:
 export interface Fix { id: string; frame: number; who: string; /** How many frames it takes to come and to go. */ over: number; hold: number; set: Partial<Record<keyof Pose, number[] | number[][]>>; face?: FaceKind; grips?: [Grip, Grip] }
 
 export interface Key { f: number; p: Placed; ease: NonNullable<Step['ease']>; root: [number, number]; yaw: number; wind: [number, number]; air: boolean; face: FaceKind; grips: [Grip, Grip]; rest?: 'guard' | 'stand' | 'lie'; strike?: boolean; flat?: boolean }
-export interface Event { f: number; kind: 'hit' | 'block' | 'whoosh' | 'dust' | 'skid' | 'slam' | 'step' | 'blast' | 'aura' | 'leap' | 'crash' | 'ghost' | 'lost'; at: V3; way: V3; power: number; who: string; to?: string; sound?: Attack['sound']; until?: number; /** How a cut leans. */ i?: number; thing?: string; spot?: Spot }
+export interface Event { f: number; kind: 'hit' | 'block' | 'whoosh' | 'dust' | 'skid' | 'slam' | 'step' | 'blast' | 'aura' | 'leap' | 'crash' | 'ghost' | 'lost' | 'splat'; at: V3; way: V3; power: number; who: string; to?: string; sound?: Attack['sound']; until?: number; /** How a cut leans. */ i?: number; thing?: string; spot?: Spot }
 export interface Track { fighter: Fighter; keys: Key[] }
 export interface Fight { tracks: Map<string, Track>; stops: { f: number; n: number }[]; events: Event[]; accents: number[]; last: number; /** When somebody has no weapon in their hands any more. */ bare: Map<string, { from: number; to: number }[]> }
 
@@ -86,8 +86,14 @@ export function stageFight(fighters: Fighter[], beats: Beat[], length: number, t
   const play = (t: Track, steps: Step[], f0: number, root: [number, number], yaw: number, wind: [number, number], o: { m?: boolean; scale?: number; strike?: number; skip?: number; face?: FaceKind; settle?: boolean } = {}) => { for (const s of steps) { if (s.at < (o.skip ?? -99)) continue; const r = s.go !== undefined || s.side !== undefined ? place3(root, yaw, (s.side ?? 0) * (o.m ? -1 : 1) * H(t), (s.go ?? 0) * H(t) * (o.scale ?? 1)) : root, base = (s.pose === GUARD || s.pose === SWORD) ? rest(t) : s.pose, last = s === steps[steps.length - 1]; push(t, { f: f0 + s.at, p: place(t.fighter.build, flip(base, o.m && base !== rest(t)), r, yaw, wind, s.up ?? 0), ease: s.ease ?? 'linear', root: r, yaw, wind, air: !!s.up, face: s.face ?? (last ? 'calm' : 'angry'), grips: s.grips ?? ['fist', 'fist'], ...(s.at === o.strike && { strike: true }), ...(last && o.settle !== false && { rest: 'guard' as const }) }); } };
   /** Falls, lies and gets up again. */
   const fly = (t: Track, f0: number, way: V3, power: number, high: number, yaw: number, stays = false) => {
-    const h = H(t), start = lastBefore(t, f0), wind = start.wind, root = start.root, T = Math.max(9, Math.round(Math.sqrt((8 * high * h) / HEAVY) * FPS)), flat = unit([way[0], 0, way[2]], [0, 0, 1]), dist = roomFor(things, root, flat, power * 0.72 * h), at = (k: number): [number, number] => [root[0] + flat[0] * dist * k, root[1] + flat[2] * dist * k], b = t.fighter.build, o = { yaw, wind };
+    const h = H(t), start = lastBefore(t, f0), wind = start.wind, root = start.root, T = Math.max(9, Math.round(Math.sqrt((8 * high * h) / HEAVY) * FPS)), flat = unit([way[0], 0, way[2]], [0, 0, 1]), wanted = power * 0.72 * h, dist = roomFor(things, root, flat, wanted), at = (k: number): [number, number] => [root[0] + flat[0] * dist * k, root[1] + flat[2] * dist * k], b = t.fighter.build, o = { yaw, wind };
     push(t, { ...o, f: f0 + 3, p: place(b, ACTS.launched.steps[0].pose, at(0.1), yaw, wind, 0.1), ease: 'out', root: at(0.1), air: true, face: 'hurt', grips: ['open', 'open'] });
+    // A wall in the way stops the flight there and then: flat against it, a moment of nothing, and down along it.
+    if (dist < wanted * 0.8 && wanted > 0.9 * h) {
+      const q = Math.min(0.62, dist / wanted), C = f0 + 3 + Math.max(3, T * q), back = near(yaw, (Math.atan2(-flat[0], -flat[2]) * 180) / Math.PI), up = Math.max(0.1, Math.min(high * 0.2, 0.42) * (0.55 + q)), w = { yaw: back, wind }, near2 = at(1), end: [number, number] = [near2[0] + flat[0] * 0.12, near2[1] + flat[2] * 0.12], clear: [number, number] = [near2[0] - flat[0] * 0.15 * h, near2[1] - flat[2] * 0.15 * h], open: [Grip, Grip] = ['open', 'open']; push(t, { ...w, f: C, p: place(b, SPLAT, end, back, wind, up), ease: 'in', root: end, air: false, face: 'hurt', grips: open }); push(t, { ...w, f: C + 6, p: place(b, SPLAT, end, back, wind, up * 0.94), ease: 'linear', root: end, air: false, face: 'hurt', grips: open }); push(t, { ...w, f: C + 15, p: place(b, SLUMP, end, back, wind), ease: 'in', root: end, air: false, face: 'hurt', grips: open });
+      const spot: V3 = [end[0] + flat[0] * 0.22, 0.55 * h + up * h, end[1] + flat[2] * 0.22]; events.push({ f: C, kind: 'splat', at: spot, way: mul(flat, -1), power: clamp(power * 0.6, 0.8, 2), who: t.fighter.id }); events.push({ f: C + 15, kind: 'dust', at: [end[0], 0, end[1]], way: [0, 0, 0], power: 0.8, who: t.fighter.id });
+      if (stays) { push(t, { ...w, f: C + 24, p: place(b, SLUMP, end, back, wind), ease: 'linear', root: end, air: false, face: 'shut', grips: open, rest: 'lie' }); return; } push(t, { ...w, f: C + 27, p: place(b, SLUMP, end, back, wind), ease: 'linear', root: end, air: false, face: 'hurt', grips: open }); push(t, { ...w, f: C + 36, p: place(b, KNEEL, clear, back, wind), ease: 'inOut', root: clear, air: false, face: 'angry' }); push(t, { ...w, f: C + 48, p: place(b, rest(t), clear, back, wind), ease: 'inOut', root: clear, air: false, face: 'angry', rest: 'guard' }); return;
+    }
     push(t, { ...o, f: f0 + 3 + T * 0.55, p: place(b, FLY, at(0.6), yaw, wind, Math.max(0.12, high * 0.16)), ease: 'linear', root: at(0.6), air: true, face: 'hurt', grips: ['open', 'open'] });
     const down = f0 + 3 + T; push(t, { ...o, f: down, p: place(b, LYING, at(1), yaw, wind), ease: 'linear', root: at(1), air: true, face: 'hurt', grips: ['open', 'open'], flat: true });
     events.push({ f: down, kind: 'slam', at: [at(1)[0], 0, at(1)[1]], way: flat, power: clamp(power * 0.6, 0.6, 2), who: t.fighter.id }); events.push({ f: down + 1, kind: 'skid', at: [at(1)[0], 0, at(1)[1]], way: flat, power: power * 0.5, who: t.fighter.id, until: down + 9 });
@@ -253,8 +259,15 @@ export function stageFight(fighters: Fighter[], beats: Beat[], length: number, t
       play(foe, steps2, C, l.root, facing, l.wind); const ks = foe.keys.slice(-3); ks.forEach((k, i) => { const d = (act.steps as Step[])[i].go! * -1 * scale * H(foe); k.root = [k.root[0] + flat[0] * d, k.root[1] + flat[2] * d]; k.p = place(foe.fighter.build, i === 2 ? rest(foe) : steps2[i].pose, k.root, facing, k.wind); }); if (force > 1.1) events.push({ f: C + 2, kind: 'skid', at: [ks[1].root[0], 0, ks[1].root[1]], way: flat, power: force * 0.5, who: foe.fighter.id, until: C + 8 });
   }
   function lastFree(t: Track, f: number) { let q = 0; for (const k of t.keys) if (k.f <= f && !k.rest) q = k.f; return q; }
-  const last = Math.max(length, ...[...tracks.values()].map((t) => t.keys[t.keys.length - 1].f)); events.sort((a, b) => a.f - b.f); accents.sort((a, b) => a - b); stops.sort((a, b) => a.f - b.f); return { tracks, stops, events, accents, last, bare };
+  // A pause is made up for before the next one starts.
+  const last = Math.max(length, ...[...tracks.values()].map((t) => t.keys[t.keys.length - 1].f)); events.sort((a, b) => a.f - b.f); accents.sort((a, b) => a - b); stops.sort((a, b) => a.f - b.f); for (let i = 0; i + 1 < stops.length; i++) { const room = stops[i + 1].f - stops[i].f; if (room > 0) stops[i].n = Math.min(stops[i].n, room / 3); } return { tracks, stops, events, accents, last, bare };
 }
+/** A pause is made up for only after a while, and who flies in the meantime comes down that much later: so do the dust and the noise of it. */
+export function settled({ stops, events }: Fight): void {
+  for (const e of events) { if (!LATE.has(e.kind) || stops.some((q) => q.f === e.f)) continue; const q = stops.find((x) => e.f > x.f && e.f < x.f + x.n * 3); if (q) e.f = q.f + q.n + ((e.f - q.f) * 2) / 3; }
+  events.sort((a, b) => a.f - b.f);
+}
+const LATE = new Set<Event['kind']>(['splat', 'slam', 'skid', 'dust', 'step', 'leap', 'ghost']);
 /** While a blow lands, time stands still for a moment, and then hurries to catch up, so that what follows stays where it was put. */
 export function warped(stops: Fight['stops'], f: number): number { for (const { f: c, n } of stops) { if (f < c) break; if (f < c + n) return c; const m = n * 2; if (f < c + n + m) return Math.max(c, c + ((f - c - n) * (n + m)) / m); } return f; }
 /** Which drawing is up: on twos, but every blow has its own drawing and the frames around it are on ones. */

@@ -1,6 +1,6 @@
 import { clamp, ease, lerp, random } from '../anim.ts';
 import { mix } from '../motion/theme.ts';
-import { drawing, momentOf, placedAt, rootOf, stageFight, warped, type Beat, type Event, type Fight, type Fighter, type Fix, type Moment } from './act.ts';
+import { drawing, momentOf, placedAt, rootOf, settled, stageFight, warped, type Beat, type Event, type Fight, type Fighter, type Fix, type Moment } from './act.ts';
 import { spotOf, SPAN, type Spot } from './body.ts';
 import { faceOf, figures, looseOf, stand, type Figure } from './figure.ts';
 import { drawActors, type Actor, type Drawn, type Line } from './mesh.ts';
@@ -81,7 +81,7 @@ function hang(track: NonNullable<ReturnType<Fight['tracks']['get']>>, fixes: Fix
 /** The fight, worked out once and kept while nothing about it changes. */
 export function readied(s: Space): Ready {
   const known = ready.get(s); if (known && known.stamp === figures.stamp) return known; const clock = clockOf(s.slows), at = clock.own, span = (f: number, long: number) => at(f + long) - at(f), beats = clock === SAME ? s.beats : s.beats.map((b) => ({ ...b, frame: at(b.frame), ...(b.long !== undefined && { long: span(b.frame, b.long) }) })), fixes = clock === SAME ? s.fixes : s.fixes.map((x) => ({ ...x, frame: at(x.frame), over: Math.max(0.5, span(x.frame - x.over, x.over)), hold: span(x.frame, x.hold) }));
-  const walls = inTheWay(s), lastBeat = Math.max(0, ...beats.map((b) => b.frame + (b.long ?? 0))), fight = stageFight(s.fighters.map(sized), beats, lastBeat + 30, walls.length ? [...s.things, ...walls] : s.things, s.takes), broken = crashes(s, fight, clock); if (clock !== SAME) fight.stops = fight.stops.map((q) => { const f = clock.film(q.f); return { f: q.f, n: Math.max(0.5, q.n * Math.min(1, span(f, 1))) }; });
+  const walls = inTheWay(s), lastBeat = Math.max(0, ...beats.map((b) => b.frame + (b.long ?? 0))), fight = stageFight(s.fighters.map(sized), beats, lastBeat + 30, walls.length ? [...s.things, ...walls] : s.things, s.takes), broken = crashes(s, fight, clock); if (clock !== SAME) fight.stops = fight.stops.map((q) => { const f = clock.film(q.f); return { f: q.f, n: Math.max(0.5, q.n * Math.min(1, span(f, 1))) }; }); settled(fight);
   const r: Ready = { fight, clock, walls, beats, fixes, accents: clock === SAME ? fight.accents : fight.accents.map(clock.film), broken, hung: new Map(), last: Math.ceil(clock.film(fight.last)) + 24, aside: new Map(), away: new Map(), stamp: figures.stamp };
   if (Object.isFrozen(s)) ready.set(s, r); return r;
 }
@@ -108,6 +108,8 @@ function hidden(s: Space, r: Ready, shot: Shot, frame: number, at: V3, look: V3)
   // Of those it is about, nobody's face is behind somebody else's back.
   const main = [...r.fight.tracks.values()].filter((t) => (shot.on && shot.with ? t.fighter.id === shot.on || t.fighter.id === shot.with : !shot.on)).map((t) => { const m = momentOf(t, [], f), b = m.body, w = t.fighter.wear; return { m, b, z: dot(sub(b.neck, at), u), r: b.size * (0.095 * Math.max(1, t.fighter.build.bulk) + (w.cape ? 0.05 : 0)) }; }).filter((q) => !q.m.flat && q.z > 0.1);
   for (const p of main) for (const q of main) if (p !== q && p.z < q.z - 0.25 && [q.b.head, q.b.neck].every((x) => { const d = unit(sub(x, at)), away2 = (a: V3, b: V3, wide: number) => { for (let i = 0; i <= 5; i++) { const c = sub(mid(a, b, i / 5), at), z = dot(c, d); if (len(sub(c, mul(d, z))) < wide) return true; } return false; }; return away2(p.b.neck, p.b.hips, p.r) || away2(p.b.head, p.b.neck, p.r * 0.7) || p.b.arms.some((a) => away2(a.shoulder, a.elbow, p.r * 0.5)); })) return true;
+  // In a place that a studio built nobody of them stands behind a pillar either.
+  if (r.walls.length && main.some((p) => blocks({ figure: figures.all.get(s.set!.model)!, ...s.set! }, at, p.b.neck, 0.35))) return true;
   return between(s, r, f, at, look, 0.92).length > 0;
 }
 /** What stands in the way in a place that a studio built, as blocks that never break. */
@@ -153,7 +155,7 @@ function filmed(s: Space, r: Ready, frame: number): { at: V3; look: V3; lens: nu
 }
 /** The camera at a frame, shaken by what lands. */
 export function cameraAt(s: Space, frame: number, r = readied(s)): Eye & { cut: number } {
-  const v = filmed(s, r, frame); let power = 0; for (const e of r.fight.events) { const age = frame - r.clock.film(e.f); if (age < 0 || age > 14) continue; const w = e.kind === 'hit' ? Math.max(0, e.power - 0.4) : e.kind === 'slam' || e.kind === 'crash' ? e.power * 1.3 : e.kind === 'block' ? e.power * 0.4 : 0; power += w * Math.exp(-age / 3.2); } const aura = r.fight.events.some((e) => e.kind === 'aura' && r.clock.own(frame) >= e.f && r.clock.own(frame) < (e.until ?? e.f)); if (aura) power += 0.35;
+  const v = filmed(s, r, frame); let power = 0; for (const e of r.fight.events) { const age = frame - r.clock.film(e.f); if (age < 0 || age > 14) continue; const w = e.kind === 'hit' ? Math.max(0, e.power - 0.4) : e.kind === 'slam' || e.kind === 'splat' || e.kind === 'crash' ? e.power * 1.3 : e.kind === 'block' ? e.power * 0.4 : 0; power += w * Math.exp(-age / 3.2); } const aura = r.fight.events.some((e) => e.kind === 'aura' && r.clock.own(frame) >= e.f && r.clock.own(frame) < (e.until ?? e.f)); if (aura) power += 0.35;
   const d = len(sub(v.at, v.look)), a = Math.min(2.4, power) * s.shake * d * 0.028 * (35 / v.lens), rnd = random(Math.round(frame) * 7919 + 11), j: V3 = [(rnd() - 0.5) * a, (rnd() - 0.5) * a, (rnd() - 0.5) * a]; return { ...eye(add(v.at, mul(j, 0.3)), add(v.look, j), v.lens, v.roll + (rnd() - 0.5) * Math.min(2, power) * s.shake * 1.6, s.height), cut: v.cut };
 }
 

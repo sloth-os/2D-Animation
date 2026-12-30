@@ -6,7 +6,7 @@ import { figures, looseOf, openFigure, packFigure, type Dots, type Figure } from
 import { momentsAt, newShot, putSpace, spaceAt, spaceStrokes, type Space } from '../src/engine/space/index.ts';
 import { len, sub } from '../src/engine/space/vec.ts';
 import { openGltf } from '../src/engine/space/gltf.ts';
-import { man } from './models.ts';
+import { man } from '../scripts/models.ts';
 
 const look = async (b: Uint8Array): Promise<Dots> => { const i = await loadImage(Buffer.from(b)), c = createCanvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height) as unknown as Dots; };
 const scene = (o: Partial<Space> = {}, model = 'man'): Space => { const s = cleanSpace(newSpace(640, 360, { fighters: [{ ...newFighter({ id: 'a', at: [-0.8, 0], facing: 90 }), model }, newFighter({ id: 'b', at: [0.8, 0], facing: -90 })], beats: [{ id: '1', frame: 24, who: 'a', to: 'b', do: 'cross' }], shots: [newShot({ id: 's' })], ...o }), 640, 360); return Object.freeze(s); };
