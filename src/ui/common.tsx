@@ -69,9 +69,10 @@ export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 export const nice = (s: string) => (s ? s[0].toUpperCase() + s.slice(1).replace(/([A-Z])/g, ' $1').replace(/[_-]/g, ' ').toLowerCase() : s);
 
 export function Dialog({ title, children, wide, onClose, footer }: { title: string; children: ComponentChildren; wide?: boolean; onClose: () => void; footer?: ComponentChildren }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  // Only a press that begins outside closes it: a line drawn past the edge must not.
+  const ref = useRef<HTMLDialogElement>(null), outside = useRef(false);
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal?.(); return () => d.close?.(); }, []);
-  return <dialog ref={ref} class={wide ? 'wide' : ''} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+  return <dialog ref={ref} class={wide ? 'wide' : ''} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onPointerDown={(e) => { outside.current = e.target === ref.current; }} onClick={(e) => { if (e.target === ref.current && outside.current) onClose(); }}>
     <div class="sheet"><header><h2>{title}</h2><Button icon="close" tip="Close" kind="quiet" onClick={onClose} /></header><div class="body">{children}</div>{footer && <footer>{footer}</footer>}</div>
   </dialog>;
 }

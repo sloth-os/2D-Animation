@@ -23,6 +23,13 @@ describe('a painting as a place', () => {
   it('looks as it was painted from where the painter stood', () => {
     for (const p of [paint(), paint({ cut: [{ id: 'post', name: 'Post', outline: post }] }), paint({ room: [0.3, 0.2, 0.7, 0.75] })]) { const d = look(scene(p, home(p))), c = createCanvas(W, H), g = c.getContext('2d'), full = createCanvas(640, 360); full.getContext('2d').putImageData(yard() as never, 0, 0); g.drawImage(full, 0, 0, W, H); const e = g.getImageData(0, 0, W, H).data; let off = 0; for (let i = 0; i < d.length; i++) off += Math.abs(d[i] - e[i]); expect(off / d.length).toBeLessThan(3); }
   });
+  it('stays itself when a sheet is used again, and when the board is zoomed and moved', () => {
+    const s = scene(paint(), home(paint())), right = look(s), used = new Map<string, ReturnType<typeof make>>(), pool = (w: number, h: number) => { const key = `${w}x${h}`, c = used.get(key) ?? make(w, h); used.set(key, c); const g = c.ctx as unknown as CanvasRenderingContext2D; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); return c; };
+    const put = (t: [number, number, number]) => { const c = createCanvas(W, H), g = c.getContext('2d'); g.setTransform(t[0], 0, 0, t[0], t[1], t[2]); putSpace(g as never, spaceAt(s, 0), pool); return g.getImageData(0, 0, W, H).data; };
+    put([W / 1280, W / 2, H / 2]); for (const c of used.values()) { const g = c.ctx as unknown as CanvasRenderingContext2D; g.fillStyle = '#ff00ff'; g.fillRect(0, 0, W, H); } expect(at(put([W / 1280, W / 2, H / 2]), 40, 40)).toEqual(at(right, 40, 40));
+    // Twice as near, and moved so that the right half of the picture is what one sees.
+    const near = put([W / 640, 0, H / 2]), x = 280; at(right, W / 2 + x / 2, 60).forEach((v, i) => expect(Math.abs(at(near, x, 30)[i] - v)).toBeLessThan(6));
+  });
   it('moves what is near more than what is far, and has painted in what was behind it', () => {
     const p = paint({ cut: [{ id: 'post', name: 'Post', outline: post }] }), a = look(scene(p, home(p))), b = look(scene(p, home(p, 0.6))), near = middle(a, red).x - middle(b, red).x, far = middle(a, yellow).x - middle(b, yellow).x; expect(near).toBeGreaterThan(far * 2); expect(far).toBeGreaterThan(0.5); const post2 = middle(b, red); expect(post2.n).toBeGreaterThan(middle(a, red).n * 0.7); expect(post2.n).toBeLessThan(middle(a, red).n * 1.4);
     // Closer, everything grows, and the post more than the wall.
