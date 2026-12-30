@@ -22,6 +22,8 @@ export interface Solid {
   rings?: Ring[];
   /** Or flat pieces with three corners or more. */
   faces?: V3[][]; /** The other side of cloth. */ back?: string;
+  /** What stands out of the rings and shows in the outline: a nose. `n` is the way it points. */
+  knobs?: { at: V3[]; n: V3 }[];
   /** Corners stay corners. */
   hard?: boolean;
   /** Where it grows out of another solid of the same colour there is no line. */
@@ -59,7 +61,7 @@ function flatten(s: Solid, e: Eye): Flat[] {
     // What is small in the picture needs fewer sides.
     let big = 0; for (const r of s.rings) big = Math.max(big, Math.hypot(r.u[0], r.u[1], r.u[2]), Math.hypot(r.v[0], r.v[1], r.v[2])); const px = (big * e.far) / Math.max(NEAR, Math.min(axis[0][2], axis[1][2])), by = px < 14 ? 2 : 1;
     const pts = s.rings.map((r) => (by === 1 ? COS : COS.filter((_, i) => i % 2 === 0)).map((c, i0): V2 => { const i = i0 * by, p = shown(e, [r.c[0] + r.u[0] * c + r.v[0] * SIN[i], r.c[1] + r.u[1] * c + r.v[1] * SIN[i], r.c[2] + r.u[2] * c + r.v[2] * SIN[i]]); return [p[0], p[1]]; })), hulls: V2[][] = [];
-    if (pts.length === 1) hulls.push(hull(pts[0])); const back = s.rings.map((r) => depth(e, r.c) < NEAR); for (let i = 0; i + 1 < pts.length; i++) if (!back[i] && !back[i + 1]) hulls.push(hull([...pts[i], ...pts[i + 1]])); return hulls.length ? [{ s, hulls, axis, box: box(hulls), near: Math.min(axis[0][2], axis[1][2]) }] : [];
+    if (pts.length === 1) hulls.push(hull(pts[0])); const back = s.rings.map((r) => depth(e, r.c) < NEAR); for (let i = 0; i + 1 < pts.length; i++) if (!back[i] && !back[i + 1]) hulls.push(hull([...pts[i], ...pts[i + 1]])); if (px > 9 && !back.some(Boolean)) for (const k of s.knobs ?? []) { const h = hull(k.at.map((p): V2 => { const q = shown(e, p); return [q[0], q[1]]; })); if (h.length > 2) hulls.push(h); } return hulls.length ? [{ s, hulls, axis, box: box(hulls), near: Math.min(axis[0][2], axis[1][2]) }] : [];
   }
   const outs: Flat[] = [], front: V2[][] = [], behind: V2[][] = [];
   for (const f of s.faces ?? []) { const n = cross(sub(f[1], f[0]), sub(f[2], f[0])), to = dot(n, sub(e.at, f[0])) > 0; if (!to && s.back === undefined) continue; const h = ahead(e, f).map((p): V2 => { const q = shown(e, p); return [q[0], q[1]]; }), g = hull(h); if (g.length < 3) continue; (to ? front : behind).push(g); }
@@ -115,7 +117,7 @@ export function draw(solids: Solid[], e: Eye, l: Light, pen: Pen, frame: [number
     if (s.glow !== undefined) { marks.push({ polys: f.hulls, color, alpha: s.glow, who }); continue; }
     marks.push({ polys: f.hulls, color, who });
     if (s.balls?.length) { if (s.lit) { const up: V2 = [lx, ly]; marks.push({ polys: s.balls.map((b): V2[] => { const p = shown(e, b.c), r = (b.r * e.far) / p[2]; return COS.map((c, i): V2 => [p[0] + up[0] * r * 0.24 + c * r * 0.74, p[1] + up[1] * r * 0.24 + SIN[i] * r * 0.74]); }), color: s.lit, who }); } }
-    else if (s.rings && s.rings.length > 1) { const dim = shadow(s.rings, e, l); if (dim.length) marks.push({ polys: dim, color: s.shade ?? dark(color, l), who }); }
+    else if (s.rings && s.rings.length > 1) { const dim = shadow(s.rings, e, l); for (const k of s.knobs ?? []) if (dot(k.n, l.to) < l.edge && Math.abs(dot(k.n, unit(sub(e.at, k.at[0])))) < 0.6) { const h = hull(k.at.map((p): V2 => { const q = shown(e, p); return [q[0], q[1]]; })); if (h.length > 2) dim.push(h); } if (dim.length) marks.push({ polys: dim, color: s.shade ?? dark(color, l), who }); }
     else if (s.faces) { const dim: V2[][] = []; for (const g of s.faces) { let n = unit(cross(sub(g[1], g[0]), sub(g[2], g[0]))); const to = dot(n, sub(e.at, g[0])) > 0; if ((to ? undefined : s.back) !== f.tone || (!to && s.back === undefined)) continue; if (!to) n = mul(n, -1); if (dot(n, l.to) < l.edge) { const h = hull(g.map((p): V2 => { const q = shown(e, p); return [q[0], q[1]]; })); if (h.length > 2) dim.push(h); } } if (dim.length) marks.push({ polys: dim, color: s.shade && !f.tone ? s.shade : dark(color, l), who }); }
     if (s.on) for (const d of s.on) detail(marks, d, e, pen, near, z, who);
     if (size <= 0) continue;
