@@ -8,7 +8,7 @@ import { add, ahead, around, cross, cutAway, depth, dot, hull, into, joined, len
  * thicker on the dark side. Nothing here is a picture of dots, so it is sharp at every size and can be handed to an animator as lines.
  */
 /** One flat piece of the drawing. `polys` are filled together, `line` is drawn with a pen of `size`. */
-export type Mark = { polys: V2[][]; color: string; alpha?: number; add?: boolean; soft?: V2; who?: string; /** The rings are areas and the holes in them, as they are. */ whole?: boolean } | { line: V2[]; press?: number[]; size: number; color: string; alpha?: number; add?: boolean; who?: string };
+export type Mark = { polys: V2[][]; color: string; alpha?: number; add?: boolean; soft?: V2; who?: string; /** The rings are areas and the holes in them, as they are. */ whole?: boolean; /** How many metres away it is, for what a lens makes of it. */ z?: number } | { line: V2[]; press?: number[]; size: number; color: string; alpha?: number; add?: boolean; who?: string; z?: number };
 
 /** A ring round a limb: its middle and two half widths. */
 export interface Ring { c: V3; u: V3; v: V3 }
@@ -111,8 +111,9 @@ export function draw(solids: Solid[], e: Eye, l: Light, pen: Pen, frame: [number
   const lx = dot(l.to, e.turn[0]), ly = -dot(l.to, e.turn[1]);
   // A line between two pieces that were drawn elsewhere comes when both are there.
   const wait = new Map<string, Line[]>(), here = new Set(flats.filter((f) => f.s.ready).map((f) => f.s.id!)), put = (q: Line) => marks.push(ink(thin(q.line), pen.size * q.k * Math.min(1.7, Math.max(0.35, (e.far / Math.max(0.3, q.near) / 260) ** 0.45)), pen.color, lx, ly, false, q.who)), open = new Map<Line, number>(); if (pen.size > 0) for (const q of lines) { const need = [...new Set([q.from, q.to])].filter((x) => here.has(x)); open.set(q, need.length); for (const x of need) { const w = wait.get(x); if (w) w.push(q); else wait.set(x, [q]); } }
-  for (const f of sorted(flats, e.at)) {
-    if (f.s.ready) { marks.push(...f.s.ready); for (const q of wait.get(f.s.id!) ?? []) { const n = open.get(q)! - 1; open.set(q, n); if (!n) put(q); } continue; }
+  let from = 0, far = 0; const tag = () => { for (; from < marks.length; from++) marks[from].z ??= far; }; for (const f of sorted(flats, e.at)) {
+    tag(); far = Math.max(0.12, (f.axis[0][2] + f.axis[1][2]) / 2);
+    if (f.s.ready) { marks.push(...f.s.ready.map((m) => ({ ...m, z: far }))); for (const q of wait.get(f.s.id!) ?? []) { const n = open.get(q)! - 1; open.set(q, n); if (!n) put(q); } continue; }
     const s = f.s, who = s.who, color = f.tone ?? s.color, z = Math.max(0.3, (f.axis[0][2] + f.axis[1][2]) / 2), near = Math.min(1.7, Math.max(0.35, (e.far / z / 260) ** 0.45)), size = pen.size * (s.pen ?? 1) * near;
     if (s.glow !== undefined) { marks.push({ polys: f.hulls, color, alpha: s.glow, who }); continue; }
     marks.push({ polys: f.hulls, color, who });
@@ -124,7 +125,7 @@ export function draw(solids: Solid[], e: Eye, l: Light, pen: Pen, frame: [number
     let lines = around(f.hulls); for (const w of (s.id && welds.get(s.id)) || []) { const o = byId.get(w.to); if (!o) continue; const c = shown(e, w.at), r = (w.r * e.far) / c[2] + size, ring: V2[] = []; for (let i = 0; i < SIDES; i += 2) ring.push([c[0] + COS[i] * r * 1.03, c[1] + SIN[i] * r * 1.03]); const inside = o.hulls.filter((q) => { let a = 1e9, b = 1e9, u = -1e9, v = -1e9; for (const [x, y] of q) { if (x < a) a = x; if (x > u) u = x; if (y < b) b = y; if (y > v) v = y; } return a < c[0] + r && u > c[0] - r && b < c[1] + r && v > c[1] - r; }).map((q) => common(q, ring)).filter((q) => q.length > 2); if (inside.length) lines = lines.flatMap((q) => cutAway(q, inside, 0.5)); }
     const all = joined(lines, 0.8); for (const q0 of all) { const q = thin(q0); if (q.length < 2) continue; /* A leftover no longer than the pen is wide would only be a speck. */ if (all.length > 1) { let long = 0; for (let i = 1; i < q.length; i++) long += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); if (long < size * 2.5) continue; } marks.push(ink(q, size, s.line ?? pen.color, lx, ly, !!s.hard, who)); }
   }
-  return marks;
+  tag(); return marks;
 }
 /** What two rounded shapes have in common. */
 function common(a: V2[], b: V2[]): V2[] { let outs = a; for (let i = 0; i < b.length && outs.length; i++) { const p = b[i], q = b[(i + 1) % b.length], inn = (v: V2) => (q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0]) >= 0, next: V2[] = []; for (let k = 0; k < outs.length; k++) { const u = outs[k], v = outs[(k + 1) % outs.length], x = inn(u), y = inn(v); if (x) next.push(u); if (x !== y) { const A = (q[0] - p[0]) * (u[1] - p[1]) - (q[1] - p[1]) * (u[0] - p[0]), B = (q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0]), t = A / (A - B); next.push([u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]); } } outs = next; } return outs; }

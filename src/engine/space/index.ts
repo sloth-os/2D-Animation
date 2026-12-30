@@ -1,32 +1,22 @@
 import { clamp, ease, lerp, random } from '../anim.ts';
+import { cameraAt, filmed, newShot, shotAt, VIEWS, type Rail, type Shot, type ViewKind } from './camera.ts';
 import { mix } from '../motion/theme.ts';
-import { drawing, momentOf, placedAt, rootOf, settled, stageFight, warped, type Beat, type Event, type Fight, type Fighter, type Fix, type Moment } from './act.ts';
-import { spotOf, SPAN, type Spot } from './body.ts';
+import { drawing, momentOf, rootOf, settled, stageFight, warped, type Beat, type Event, type Fight, type Fighter, type Fix, type Moment } from './act.ts';
+import { SPAN } from './body.ts';
 import { faceOf, figures, looseOf, stand, type Figure } from './figure.ts';
 import { drawActors, type Actor, type Drawn, type Line } from './mesh.ts';
+import { bend, bent, gridOf, groundAt, putSpace, straight, withOptics } from './optics.ts';
 import { blocks, drawPlace, within, type Stood } from './scenery.ts';
-import { dark, draw, put, strokes, type Light, type Mark, type Solid } from './paint.ts';
-import { add, cross, dot, eye, hull, into, len, mid, mul, on, out, shown, sub, turned, unit, type Eye, type V2, type V3 } from './vec.ts';
+import { dark, draw, strokes, type Light, type Mark, type Solid } from './paint.ts';
+import { add, cross, dot, hull, into, len, mid, mul, on, out, shown, sub, turned, unit, type Eye, type V2, type V3 } from './vec.ts';
 import { dress, heldBy, looseWeapon, strandsOf, weaponOf, type Strand, type Wear } from './wear.ts';
 import type { Take } from './mocap.ts';
 import { backdrop, hashOf, leavings, solidsOf, type Broken, type Paints, type Place, type Thing } from './world.ts';
 
-/** Where the camera stands to what happens. Each view keeps to its side of the fight, so that left stays left. */
-export const VIEWS = ['side', 'wide', 'front', 'over', 'close', 'low', 'high', 'chase', 'top', 'free'] as const;
-export type ViewKind = (typeof VIEWS)[number];
-export interface Shot {
-  id: string; frame: number; view: ViewKind; /** Whom it follows. Without it, everybody who is still on their feet. */ on?: string; /** Those two, and nobody else. */ with?: string; /** What it looks at on that figure. */ spot?: Spot;
-  /** The lens in millimetres: 18 is wide and wild, 35 ordinary, 85 flat and close. */ lens: number;
-  /** Degrees round what it looks at, beside its usual place; metres higher; and how near, 1 is usual. */ round: number; high: number; near: number; /** Degrees that the horizon leans. */ lean: number;
-  /** While it lasts: degrees a second round, how much nearer by its end, and metres it rises. */ orbit: number; push: number; rise: number;
-  /** How many frames it takes to come here from the shot before. 0 is a cut. */ glide: number;
-  /** For a free view: where it stands and what it looks at. */ at?: V3; look?: V3;
-}
-export const newShot = (o: Partial<Shot> = {}): Shot => ({ id: '', frame: 0, view: 'side', lens: 35, round: 0, high: 0, near: 1, lean: 0, orbit: 0, push: 0, rise: 0, glide: 0, ...o });
 /** Time runs slower, or faster, for a while. What lands, lands at the frame its beat names: only the way there is stretched. */
 export interface Slow { id: string; frame: number; long: number; /** 0.25 is four times as slow. */ speed: number }
 export interface Space {
-  type: 'space'; width: number; height: number; fighters: Fighter[]; things: Thing[]; place: Place; /** A place that a studio built, instead of or around our own things. */ set?: { model: string; at: V3; turn: number; scale: number }; beats: Beat[]; shots: Shot[]; fixes: Fix[]; slows?: Slow[]; /** Movements that somebody really made, for those who fight to do. */ takes?: Take[];
+  type: 'space'; width: number; height: number; fighters: Fighter[]; things: Thing[]; place: Place; /** A place that a studio built, instead of or around our own things. */ set?: { model: string; at: V3; turn: number; scale: number }; beats: Beat[]; shots: Shot[]; fixes: Fix[]; slows?: Slow[]; /** Ways that cameras really went, for shots to use. */ rails?: Rail[]; /** Movements that somebody really made, for those who fight to do. */ takes?: Take[];
   /** The way to the light in degrees round and up, the colour of shadows and how deep they are. */
   light: { round: number; up: number; shade: string; deep: number };
   ink: string; /** Thickness of the line in dots at 1080 lines. 0 draws none. */ line: number; /** Frames that each drawing stays, away from the blows. */ hold: number;
@@ -89,22 +79,15 @@ export function readied(s: Space): Ready {
 function clothOf(r: Ready, id: string) { let h = r.hung.get(id); if (!h) r.hung.set(id, (h = hang(r.fight.tracks.get(id)!, r.fixes, r.fight, Math.ceil(r.clock.own(r.last))))); return h; }
 /** How it hangs at a moment, which may lie between two frames when time runs slowly. */
 function hungAt(r: Ready, id: string, f: number): Map<string, V3[]> { const all = clothOf(r, id), end = Math.ceil(r.clock.own(r.last)), i = Math.min(end, Math.floor(f + 1e-6)), a = all.get(i) ?? new Map<string, V3[]>(), k = f - i, b = k > 0.02 ? all.get(Math.min(end, i + 1)) : undefined; return b ? new Map([...a].map(([q, p]) => [q, p.map((x, j) => mid(x, b.get(q)?.[j] ?? x, k))])) : a; }
+export { cameraAt, newShot, VIEWS, type Shot, type ViewKind };
 /** Which drawing is up at a frame, and the moment of the fight it shows. */
 export function timeOf(s: Space, frame: number, r = readied(s)): { shown: number; at: number } { const shown2 = drawing(r.accents, s.hold, frame); return { shown: shown2, at: warped(r.fight.stops, r.clock.own(shown2)) }; }
 /** Where a face is seen from, in degrees from the nose to the own left. */
 const faceFrom = (b: Moment['body'], e: Eye): number => { const d = sub(e.at, b.head); return (Math.atan2(dot(d, b.headTurn[0]), dot(d, b.headTurn[2])) * 180) / Math.PI; };
 export function momentsAt(s: Space, frame: number): Map<string, Moment> { const r = readied(s), { at } = timeOf(s, frame, r); return new Map([...r.fight.tracks].map(([id, t]) => [id, momentOf(t, r.fixes, at)])); }
 
-/** Where those the camera follows are, evened out over a third of a second so that it glides. */
-function subject(s: Space, r: Ready, shot: Shot, frame: number): { c: V3; wide: number; tall: number; line: V3; face: V3; ends: { p: V3; k: number; n: number }[] } {
-  const all = [...r.fight.tracks.values()], own0 = r.clock.own(shot.frame), up = all.filter((t) => { const k = placedAt(t, own0); return !(k.key.flat && !k.next && own0 - k.key.f > 8); }), who = shot.on ? all.filter((t) => t.fighter.id === shot.on || t.fighter.id === shot.with) : up.length ? up : all, two2 = !!shot.on && !shot.with, ends: { p: V3; k: number; n: number }[] = [], n = 5, far = shot.view === 'close' ? 3 : 7; let c: V3 = [0, 0, 0], wide = 0, tall = 0, sum = 0; const face: V3 = [0, 0, 0]; if (!who.length) return { c: [0, 1, 0], wide: 2, tall: 1.8, line: [1, 0, 0], face: [0, 0, 1], ends };
-  for (let i = -n; i <= n; i++) { const f = warped(r.fight.stops, Math.max(0, r.clock.own(frame) + (i / n) * far)), k = 1 - Math.abs(i) / (n + 1), ps = who.map((t) => momentOf(t, r.fixes, f).body), at = ps.map((b) => (two2 ? spotOf(b, shot.spot ?? (shot.view === 'close' ? 'head' : 'chest')) : spotOf(b, 'middle'))), m = at.reduce((x, y) => add(x, mul(y, 1 / at.length)), [0, 0, 0] as V3); let d = 0, h = 0; for (const p of at) { d = Math.max(d, Math.hypot(p[0] - m[0], p[2] - m[2]) * 2); h = Math.max(h, Math.abs(p[1] - m[1]) * 2); } c = add(c, mul(m, k)); wide += d * k; tall += h * k; sum += k; if (!two2) for (const b of ps) ends.push({ p: on(b.head, b.headTurn[1], b.headTall * 0.62), k, n: i }, { p: b.legs[0].ankle, k, n: i }, { p: b.legs[1].ankle, k, n: i }, { p: b.arms[0].wrist, k, n: i }, { p: b.arms[1].wrist, k, n: i }); for (const b of ps) { const z = b.headTurn[2]; face[0] += z[0] * k; face[2] += z[2] * k; } }
-  // The line between the two at the start of the shot: the camera stays on one side of it.
-  const at0 = (shot.on && shot.with ? [all.find((t) => t.fighter.id === shot.on)!, ...who.filter((t) => t.fighter.id !== shot.on)] : who.length > 1 ? who : all).map((t) => momentOf(t, [], warped(r.fight.stops, r.clock.own(shot.frame))).body.hips), first = s.fighters.map((f): V3 => [f.at[0], 0, f.at[1]]), base = first.length > 1 ? sub(first[1], first[0]) : [1, 0, 0] as V3, two = at0.length > 1 ? sub(at0[1], at0[0]) : base; let line = unit([two[0], 0, two[2]], unit([base[0], 0, base[2]], [1, 0, 0]));
-  return { c: mul(c, 1 / sum), wide: wide / sum, tall: tall / sum, line, face: unit([face[0], 0, face[2]], [0, 0, 1]), ends };
-}
 /** Whether somebody else or a wall stands between the camera and what it looks at. */
-function hidden(s: Space, r: Ready, shot: Shot, frame: number, at: V3, look: V3): boolean {
+export function hidden(s: Space, r: Ready, shot: Shot, frame: number, at: V3, look: V3): boolean {
   const way = sub(look, at), L = len(way), u = unit(way), f = warped(r.fight.stops, r.clock.own(frame));
   if (shot.on) for (const t of r.fight.tracks.values()) if (t.fighter.id !== shot.on && t.fighter.id !== shot.with) { const b = momentOf(t, [], f).body, wide = (L * 24) / shot.lens; for (const p of [b.head, b.neck, b.hips, b.arms[0].elbow, b.arms[1].elbow, b.legs[0].knee, b.legs[1].knee]) { const d = sub(p, at), z = dot(d, u); if (z > -0.2 && z < L - 0.25 && len(sub(d, mul(u, z))) < 0.16 + wide * 0.1 * (z / L)) return true; } }
   // Of those it is about, nobody's face is behind somebody else's back.
@@ -130,37 +113,6 @@ function away(s: Space, r: Ready, frame: number): Set<string> {
   if (s.things.length || r.walls.length) for (let k = 0; k <= n; k++) { const f = from + ((end - 0.5 - from) * k) / n, v = filmed(s, r, f), own = warped(r.fight.stops, r.clock.own(f)), near = Math.min(0.5, 0.7 / Math.max(0.1, len(sub(v.look, v.at)))); for (const id of between(s, r, own, v.at, v.look, near)) out.add(id); if (q && q.view !== 'free') for (const id of between(s, r, own, v.at, v.look, 0.92)) count.set(id, (count.get(id) ?? 0) + 1); }
   for (const [id, c] of count) if (c > n * 0.3) out.add(id); r.away.set(i, out); return out;
 }
-function framed(s: Space, r: Ready, shot: Shot, until: number, frame: number): { at: V3; look: V3; lens: number; roll: number } {
-  // Over a shoulder it looks at the other one, and does not swing round when somebody spins.
-  if (shot.view === 'over' && shot.on && !shot.with && s.fighters.length === 2) shot = { ...shot, with: s.fighters.find((f) => f.id !== shot.on)!.id };
-  if (shot.view === 'free' || shot.view === 'top') return viewed(s, r, shot, until, frame, 0); const key = JSON.stringify(shot); let step = r.aside.get(key);
-  if (step === undefined) { step = 0; const tests = [0.04, 0.3, 0.6, 0.95].map((k) => shot.frame + (Math.min(until, shot.frame + 60) - shot.frame) * k); let best = 99; for (const d of [0, 18, -18, 36, -36, 58, -58, 85, -85, 115, -115]) { const n = tests.filter((f) => { const v = viewed(s, r, shot, until, f, d); return hidden(s, r, shot, f, v.at, v.look); }).length; if (n < best) { best = n; step = d; } if (!n) break; } r.aside.set(key, step); }
-  return viewed(s, r, shot, until, frame, step);
-}
-function viewed(s: Space, r: Ready, shot: Shot, until: number, frame: number, aside: number): { at: V3; look: V3; lens: number; roll: number } {
-  const sec = (frame - shot.frame) / FPS, k = clamp((frame - shot.frame) / Math.max(1, until - shot.frame), 0, 1), lean = shot.lean; if (shot.view === 'free') { const a = shot.at ?? [0, 1.4, 6], l = shot.look ?? [0, 1, 0], near = 1 - shot.push * k * 0.8, d = sub(a, l), c = Math.cos((shot.orbit * sec * Math.PI) / 180), q = Math.sin((shot.orbit * sec * Math.PI) / 180); return { at: add(l, [(d[0] * c + d[2] * q) * near, d[1] * near + shot.rise * k, (-d[0] * q + d[2] * c) * near]), look: l, lens: shot.lens, roll: lean }; }
-  const S = subject(s, r, shot, frame), aspect = s.width / s.height, home = s.fighters.length > 1 ? unit([s.fighters[1].at[0] - s.fighters[0].at[0], 0, s.fighters[1].at[1] - s.fighters[0].at[1]], [1, 0, 0]) : [1, 0, 0] as V3, side: V3 = [-S.line[2], 0, S.line[0]], back = side[0] * -home[2] + side[2] * home[0] < 0 ? mul(side, -1) : side;
-  // Of the two sides of the line, the camera keeps to the one it began on.
-  const V: Record<Exclude<ViewKind, 'free'>, { way: V3; up: number; size: number; look: number }> = {
-    side: { way: back, up: 0.1, size: 2.3, look: 0 }, wide: { way: unit(add(back, mul(S.line, -0.35))), up: 0.9, size: 4.6, look: 0.1 }, front: { way: S.face, up: 0.05, size: 1.9, look: 0 }, over: { way: unit(add(mul(shot.on && shot.with ? S.line : S.face, -1), mul(back, 0.55))), up: 0.45, size: 1.7, look: 0.1 }, close: { way: unit(add(S.face, mul(back, 0.45))), up: 0, size: 0.62, look: 0 },
-    low: { way: unit(add(back, mul(S.line, 0.4))), up: -0.72, size: 2.1, look: 0.15 }, high: { way: unit(add(back, mul(S.line, 0.3))), up: 2.8, size: 3.2, look: -0.1 }, chase: { way: mul(S.face, -1), up: 0.55, size: 2.5, look: 0.1 }, top: { way: mul(back, 0.2), up: 5, size: 3.8, look: 0 } }, q = V[shot.view as Exclude<ViewKind, 'free'>];
-  const H = q.size + (shot.view === 'close' ? 0 : S.tall), W = S.wide + (shot.view === 'close' ? 0.5 : q.size * 0.55), past = shot.view === 'over' && !!shot.with, need = Math.max(past ? H * 0.74 : H, ((past ? W * 0.5 : W) / aspect) * 1.02) / shot.near / (1 + shot.push * k), dist = (need * shot.lens) / 24, ang = ((shot.round + aside + shot.orbit * sec) * Math.PI) / 180, c = Math.cos(ang), g = Math.sin(ang), w = q.way, way: V3 = [w[0] * c + w[2] * g, 0, -w[0] * g + w[2] * c], look = add(S.c, [0, q.look, 0]);
-  const at = add(look, mul(shot.view === 'top' ? unit([way[0], 1, way[2]]) : way, dist)); at[1] = Math.max(0.12, look[1] + q.up * (shot.view === 'top' ? 0 : Math.max(0.5, Math.min(2, dist / 4))) + shot.high + shot.rise * k + (shot.view === 'top' ? dist - 0.5 : 0)); // Nobody who matters is cut off: where they do not fit, it stands further back. Evened out like all the rest.
-  if (S.ends.length && shot.view !== 'top') { const e = eye(at, look, shot.lens, lean, s.height), by = new Map<number, { m: number; k: number }>(); for (const q of S.ends) { const p = shown(e, q.p), m = p[2] < 0.3 ? 2.2 : Math.max(Math.abs(p[0]) / (s.width * 0.44), Math.abs(p[1]) / (s.height * 0.45)), was = by.get(q.n); if (!was || was.m < m) by.set(q.n, { m, k: q.k }); } let sum = 0, all = 0; for (const { m, k } of by.values()) { sum += Math.min(3, Math.max(1, m)) * k; all += k; } const back = (sum / all) ** 1.1 * (past ? 0.82 : 1); // Who stands before the camera may be cut off at the waist.
-    if (back > 1.001) { const y = at[1]; for (const i of [0, 1, 2] as const) at[i] = look[i] + (at[i] - look[i]) * back; if (at[1] < 0.12) at[1] = Math.min(0.12, y); } }
-  return { at, look, lens: shot.lens, roll: lean };
-}
-/** Where the camera is before anything shakes it: in the shot that is on, or on its way from the one before. */
-function filmed(s: Space, r: Ready, frame: number): { at: V3; look: V3; lens: number; roll: number; cut: number } {
-  const shots = s.shots.length ? s.shots : [newShot({ id: 'auto' })]; let i = 0; while (i + 1 < shots.length && shots[i + 1].frame <= frame) i++; const q = shots[i], end = shots[i + 1]?.frame ?? r.last; let v = framed(s, r, q, end, Math.max(frame, q.frame));
-  if (q.glide > 0 && i > 0 && frame < q.frame + q.glide) { const o = framed(s, r, shots[i - 1], q.frame, frame), k = ease('inOut', clamp((frame - q.frame) / q.glide, 0, 1)), look = mid(o.look, v.look, k), a = sub(o.at, o.look), b = sub(v.at, v.look), d = mul(unit(add(mul(unit(a), 1 - k), mul(unit(b), k)), unit(b)), lerp(len(a), len(b), k)); v = { at: add(look, d), look, lens: lerp(o.lens, v.lens, k), roll: lerp(o.roll, v.roll, k) }; if (v.at[1] < 0.12) v.at[1] = 0.12; } return { ...v, cut: q.frame };
-}
-/** The camera at a frame, shaken by what lands. */
-export function cameraAt(s: Space, frame: number, r = readied(s)): Eye & { cut: number } {
-  const v = filmed(s, r, frame); let power = 0; for (const e of r.fight.events) { const age = frame - r.clock.film(e.f); if (age < 0 || age > 14) continue; const w = e.kind === 'hit' ? Math.max(0, e.power - 0.4) : e.kind === 'slam' || e.kind === 'splat' || e.kind === 'crash' ? e.power * 1.3 : e.kind === 'block' ? e.power * 0.4 : 0; power += w * Math.exp(-age / 3.2); } const aura = r.fight.events.some((e) => e.kind === 'aura' && r.clock.own(frame) >= e.f && r.clock.own(frame) < (e.until ?? e.f)); if (aura) power += 0.35;
-  const d = len(sub(v.at, v.look)), a = Math.min(2.4, power) * s.shake * d * 0.028 * (35 / v.lens), rnd = random(Math.round(frame) * 7919 + 11), j: V3 = [(rnd() - 0.5) * a, (rnd() - 0.5) * a, (rnd() - 0.5) * a]; return { ...eye(add(v.at, mul(j, 0.3)), add(v.look, j), v.lens, v.roll + (rnd() - 0.5) * Math.min(2, power) * s.shake * 1.6, s.height), cut: v.cut };
-}
-
 const lightOf = (s: Space): Light => { const a = (s.light.round * Math.PI) / 180, b = (s.light.up * Math.PI) / 180; return { to: [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)], shade: s.light.shade, deep: s.light.deep, edge: 0.1 }; };
 /** The way a fist, a foot or a blade has just come, as one curved shape that thins out behind. */
 function trails(s: Space, r: Ready, e: Eye, shown2: number): Mark[] {
@@ -211,10 +163,13 @@ const kept = new WeakMap<object, Map<string, Mark[]>>(); let keptAt = 0;
 export function spaceAt(s: Space, frame: number, o: Look = {}): Mark[] {
   if (!Object.isFrozen(s)) return pictured(s, frame, o); let all = keptAt === figures.stamp || (!s.set && !s.fighters.some((f) => f.model)) ? kept.get(s) : undefined; keptAt = figures.stamp; if (!all) kept.set(s, (all = new Map())); const key = `${Math.round(frame * 100)}${o.only ?? ''}`, known = all.get(key); if (known) return known; const made = pictured(s, frame, o); if (all.size > (s.set || s.fighters.some((f) => f.model) ? 60 : 240)) all.delete(all.keys().next().value!); all.set(key, made); return made;
 }
+/** What somebody does not see of themselves. */
+const HEAD = /:(head|ear|neck|hair|cap|rim|ridge|fringe|lock|pony|spike|tuft|bun|band|mask|helm|horn|hood|scarf|strand|trunk|pelvis|cape|skirt)/;
 function pictured(s: Space, frame: number, o: Look): Mark[] {
   const r = readied(s), f = clamp(frame, 0, r.last), { shown, at } = timeOf(s, f, r), d = r.clock.own(shown), e = cameraAt(s, f, r), l = lightOf(s), show = o.only ?? s.show, W = s.width / 2, H = s.height / 2, box: [number, number] = [W * 1.25, H * 1.25], pen = { color: s.ink, size: (s.line * s.height) / 1080 }, paints: Paints = { dust: s.dust, spark: s.spark, glow: s.glow, crack: mix(s.place.groundColor, '#5a4a3a', 0.35) }, world = show === 'all' || show === 'place', people = show !== 'place';
   const solids: Solid[] = [], shade: Solid[] = [], actors: Actor[] = [], who = new Set<string>(); const gone = away(s, r, f); if (world) for (const t of s.things) (gone.has(t.id) ? shade : solids).push(...solidsOf(t, r.broken, d, FPS, l));
-  if (people) for (const [id, t] of r.fight.tracks) { if (show !== 'all' && show !== 'fighters' && show !== id) continue; who.add(id); const m = momentOf(t, r.fixes, at), blink = (Math.floor(shown / 2) * 2 + (hashOf(id) % 61)) % 74 < 4; const wear = wornBy(r, t.fighter, at), g = figureOf(t.fighter), hung = hungAt(r, id, d), dressed = dress(m.body, wear, id, g ? new Map() : hung, { face: m.face, grips: m.grips, blink, from: faceFrom(m.body, e) }); if (g) { const armed = wear.weapon, both = ['daggers', 'staff', 'spear', 'greatsword'].includes(armed); shade.push(...dressed); actors.push({ id, figure: g, body: m.body, stand: stand(g, m.body, hung, armed === 'none' ? m.grips : [both ? 'fist' : m.grips[0], 'fist']), faces: faceOf(g, m.face, blink), holds: heldBy(m.body, wear, id) }); } else solids.push(...dressed); }
+  const now = shotAt(s, f), own = now?.view === 'eyes' || now?.view === 'fist' ? now.on ?? s.fighters[0]?.id : null;
+  if (people) for (const [id, t] of r.fight.tracks) { if (show !== 'all' && show !== 'fighters' && show !== id) continue; who.add(id); const m = momentOf(t, r.fixes, at), blink = (Math.floor(shown / 2) * 2 + (hashOf(id) % 61)) % 74 < 4; const wear = wornBy(r, t.fighter, at), g = figureOf(t.fighter), hung = hungAt(r, id, d), dressed = dress(m.body, wear, id, g ? new Map() : hung, { face: m.face, grips: m.grips, blink, from: faceFrom(m.body, e) }); if (g) { const armed = wear.weapon, both = ['daggers', 'staff', 'spear', 'greatsword'].includes(armed); shade.push(...dressed); actors.push({ id, figure: g, body: m.body, stand: stand(g, m.body, hung, armed === 'none' ? m.grips : [both ? 'fist' : m.grips[0], 'fist']), faces: faceOf(g, m.face, blink), holds: heldBy(m.body, wear, id) }); } else solids.push(...(id === own ? dressed.filter((q) => !HEAD.test(q.id ?? '')) : dressed)); }
   if (people && show !== 'place') solids.push(...manyArms(r, at)); if (people) solids.push(...lostWeapons(r, at, show === 'all' || show === 'fighters' ? null : show));
   // The place that a studio built comes first, because the sheets it is worked out on serve the characters after it.
   const room = stoodAt(s, r, f), kept2 = room && drawPlace(room, e, l, box, s.height, pen);
@@ -222,15 +177,21 @@ function pictured(s: Space, frame: number, o: Look): Mark[] {
   const fx = leavings(r.fight.events, d, FPS, e, l, paints), marks: Mark[] = [], shadow = mix(s.light.shade, s.place.groundColor, 0.25); if (world) marks.push(...backdrop(s.place, e, box, s.ink, 5)); if (show === 'all' || show === 'fighters') solids.push(...fx.solids); const hides = room && kept2 ? within(kept2, room, solids, made, e, l, pen, s.light.shade) : null; if (kept2 && world) marks.push(...kept2.marks); if (hides) marks.push(...hides.shade);
   if (world) marks.push(...fx.under); if (world && s.place.ground !== 'none') marks.push(...shades([...solids.filter((q) => !q.ready && !fx.solids.includes(q)), ...shade], new Set([...(room ? [] : who), ...s.things.map((t) => t.id)]), l, e, shadow));
   if (people && r.fight.events.some((v) => v.kind === 'ghost')) marks.push(...ghosts(r, e, l, at, box, pen));
-  marks.push(...draw(solids, e, l, pen, box, lines)); if (hides) marks.push(...hides.before); if (people) marks.push(...trails(s, r, e, d)); if (show === 'all' || show === 'fighters') marks.push(...fx.over, ...rushing(s, r, e, d, shown, W, H)); return show === 'all' ? stamped(s, r, marks, f, box[0], box[1]) : marks;
+  const first = marks.length; marks.push(...draw(solids, e, l, pen, box, lines)); const stands = first < marks.length; if (hides) marks.push(...(stands ? hides.before.map((m) => ({ ...m, z: 1 / Math.max(hides.near, 0.01) })) : hides.before)); if (people) marks.push(...trails(s, r, e, d)); if (show === 'all' || show === 'fighters') marks.push(...fx.over, ...rushing(s, r, e, d, shown, W, H)); const all = show === 'all' ? stamped(s, r, marks, f, box[0], box[1]) : marks;
+  // What the lens makes of it: straight lines bow, and what is not sharp or rushes past is left to whoever paints the picture.
+  if (o.still) return all; const k = e.bend ?? 0, whole: [number, number] = [W, H], made2 = k ? bend(all, k, whole) : all; if (all !== marks || (!e.sharp && !e.smear)) return made2;
+  const open = e.smear ?? 0, begins = now?.frame ?? 0, i = s.shots.indexOf(now!), ends = (s.shots[i + 1]?.frame ?? Infinity) - 0.01, t0 = Math.max(begins, f - open / 2), t1 = Math.min(ends, f + open / 2), far = new Map<string, number>(), goes = new Map<string, V3>(); for (const id of who) { const t = r.fight.tracks.get(id)!, b = momentOf(t, r.fixes, at).body; far.set(id, Math.max(0.3, dot(sub(mid(b.neck, b.head, 0.6), e.at), e.turn[2]))); if (open) goes.set(id, sub(momentOf(t, r.fixes, warped(r.fight.stops, Math.max(0, r.clock.own(t1)))).body.hips, momentOf(t, r.fixes, warped(r.fight.stops, Math.max(0, r.clock.own(t0)))).body.hips)); }
+  for (const m of made2) if (m.z !== undefined && m.who && far.has(m.who)) m.z = far.get(m.who);
+  const flat = (x: number, y: number): V2 => (k ? straight([x, y], k, whole) : [x, y]), g = kept2?.any ? kept2 : null, wall = (x: number, y: number) => { if (!g) return 0; const u = Math.floor(x * g.grid.q - g.grid.ox), v = Math.floor(y * g.grid.q - g.grid.oy); return u < 0 || v < 0 || u >= g.grid.w || v >= g.grid.h ? 0 : g.z[v * g.grid.w + u]; }, soil = s.place.ground !== 'none';
+  return withOptics(made2, { eye: e, glass: e, box: whole, tall: s.height, goes, ...(open && { from: cameraAt(s, t0, r), to: cameraAt(s, t1, r) }), deep: gridOf(whole, s.height / 90, (x, y) => { const [X, Y] = flat(x, y); return Math.max(wall(X, Y), soil ? groundAt(e, X, Y) : 0); }) });
 }
-export { put as putSpace, strokes as spaceStrokes };
+export { putSpace, strokes as spaceStrokes };
 /** What a pose by hand has to say so that a joint comes to a place in the picture, as far from the camera as it is now. */
 export function pulledTo(s: Space, frame: number, id: string, joint: string, to: V2): Fix['set'] {
-  const r = readied(s), t = r.fight.tracks.get(id), { at } = timeOf(s, frame, r); if (!t) return {}; const m = momentOf(t, r.fixes, at), b = m.body, H = b.size, e = cameraAt(s, frame, r), i = joint.startsWith('right') ? 1 : 0, side = i ? -1 : 1, from = joint === 'hips' ? b.hips : joint === 'head' ? b.head : joint === 'chest' ? b.neck : joint.endsWith('hand') ? b.arms[i].wrist : b.legs[i].ankle, z = dot(sub(from, e.at), e.turn[2]), p = add(on(e.at, e.turn[2], z), add(mul(e.turn[0], (to[0] * z) / e.far), mul(e.turn[1], (-to[1] * z) / e.far))), { root, yaw } = rootOf(t, at), a = (yaw * Math.PI) / 180, home = (q: V3): V3 => { const x = q[0] - root[0], y = q[2] - root[1]; return [(x * Math.cos(a) - y * Math.sin(a)) / H, q[1] / H, (x * Math.sin(a) + y * Math.cos(a)) / H]; }, legs = (0.045 + 0.512 * t.fighter.build.legs) / 0.557, tidy = (v: number) => Math.round(v * 1000) / 1000;
+  const r = readied(s), t = r.fight.tracks.get(id), { at } = timeOf(s, frame, r); if (!t) return {}; const m = momentOf(t, r.fixes, at), b = m.body, H = b.size, e = cameraAt(s, frame, r), way = e.bend ? straight(to, e.bend, [s.width / 2, s.height / 2]) : to, i = joint.startsWith('right') ? 1 : 0, side = i ? -1 : 1, from = joint === 'hips' ? b.hips : joint === 'head' ? b.head : joint === 'chest' ? b.neck : joint.endsWith('hand') ? b.arms[i].wrist : b.legs[i].ankle, z = dot(sub(from, e.at), e.turn[2]), p = add(on(e.at, e.turn[2], z), add(mul(e.turn[0], (way[0] * z) / e.far), mul(e.turn[1], (-way[1] * z) / e.far))), { root, yaw } = rootOf(t, at), a = (yaw * Math.PI) / 180, home = (q: V3): V3 => { const x = q[0] - root[0], y = q[2] - root[1]; return [(x * Math.cos(a) - y * Math.sin(a)) / H, q[1] / H, (x * Math.sin(a) + y * Math.cos(a)) / H]; }, legs = (0.045 + 0.512 * t.fighter.build.legs) / 0.557, tidy = (v: number) => Math.round(v * 1000) / 1000;
   if (joint.endsWith('hand')) { const d = into(b.handsTurn, sub(p, b.arms[i].shoulder)), q = [d[0] * side, d[1], d[2]].map((v) => tidy(v / b.reach)); return { hands: i ? [[], q] : [q, []] }; }
   if (joint.endsWith('foot')) { const q = home(p), v = [q[0] * side, Math.max(0, q[1] - 0.045), q[2]].map(tidy); return { feet: i ? [[], v] : [v, []] }; }
   if (joint === 'hips') { const q = home(p); return { hips: [q[0], q[1] / legs, q[2]].map(tidy) }; }
   const chest = joint === 'chest', base = chest ? b.hipsTurn : b.chestTurn, pin = chest ? b.hips : b.neck, d = unit(into(base, sub(p, pin))), now = chest ? m.placed.chest : m.placed.head; return { [chest ? 'chest' : 'head']: [now[0], tidy((Math.atan2(d[2], Math.max(0.05, d[1])) * 180) / Math.PI), tidy((Math.asin(Math.max(-1, Math.min(1, -d[0]))) * 180) / Math.PI)] };
 }
-export const boneSpots = (s: Space, frame: number, id: string): { name: string; at: V2; near: number }[] => { const m = momentsAt(s, frame).get(id); if (!m) return []; const e = cameraAt(s, frame), b = m.body, p = (name: string, x: V3) => { const q = shown(e, x); return { name, at: [q[0], q[1]] as V2, near: q[2] }; }; return [p('hips', b.hips), p('chest', on(b.ribs, b.chestTurn[1], 0.12 * b.size)), p('head', b.head), p('left_hand', b.arms[0].wrist), p('right_hand', b.arms[1].wrist), p('left_foot', b.legs[0].ankle), p('right_foot', b.legs[1].ankle)]; };
+export const boneSpots = (s: Space, frame: number, id: string): { name: string; at: V2; near: number }[] => { const m = momentsAt(s, frame).get(id); if (!m) return []; const e = cameraAt(s, frame), b = m.body, p = (name: string, x: V3) => { const q = shown(e, x), v: V2 = [q[0], q[1]]; return { name, at: e.bend ? bent(v, e.bend, [s.width / 2, s.height / 2]) : v, near: q[2] }; }; return [p('hips', b.hips), p('chest', on(b.ribs, b.chestTurn[1], 0.12 * b.size)), p('head', b.head), p('left_hand', b.arms[0].wrist), p('right_hand', b.arms[1].wrist), p('left_foot', b.legs[0].ankle), p('right_foot', b.legs[1].ankle)]; };
