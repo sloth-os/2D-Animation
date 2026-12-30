@@ -29,6 +29,8 @@ const swell = (t: number, from: number, to: number, edge = 0.03) => clamp((t - f
 
 export const SFX: Record<string, Sfx> = {
   footsteps: { label: 'Footsteps', seconds: 2, loop: true, make: () => { const lp = lowpass(); return (t, r) => { const k = t % 0.5, side = Math.floor(t / 0.5) % 2; return lp(noise(r), side ? 520 : 430) * env(k, 0.004, 0.035) * 3 + sine(side ? 88 : 76, k) * env(k, 0.003, 0.03) * 0.5; }; } },
+  thud: { label: 'Thud', seconds: 0.4, make: () => { const lp = lowpass(), g = glide(); return (t, r) => (g(95 - 45 * Math.min(1, t / 0.12)) * env(t, 0.003, 0.07) * 1.1 + lp(noise(r), 700) * env(t, 0.002, 0.03) * 1.6) * 0.8; } },
+  step: { label: 'One step', seconds: 0.2, make: () => { const lp = lowpass(); return (t, r) => lp(noise(r), 620) * env(t, 0.003, 0.03) * 2.4 + sine(84, t) * env(t, 0.003, 0.025) * 0.5; } },
   whoosh: { label: 'Whoosh', seconds: 0.7, make: () => { const lp = lowpass(); return (t, r) => { const k = Math.sin((t / 0.7) * Math.PI); return lp(noise(r), 300 + k * 2600) * k * k * 1.3; }; } },
   pop: { label: 'Pop', seconds: 0.2, make: () => { const g = glide(); return (t) => g(300 + 900 * Math.min(1, t / 0.05)) * env(t, 0.002, 0.03) * 0.9; } },
   boing: { label: 'Boing', seconds: 0.9, make: () => { const g = glide(); return (t) => g(180 + 90 * Math.sin(t * 46) * Math.exp(-t * 3.5) + 120 * Math.exp(-t * 4)) * env(t, 0.005, 0.28) * 0.8; } },

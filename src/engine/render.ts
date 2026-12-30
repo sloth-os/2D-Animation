@@ -1,3 +1,5 @@
+import { spaceAt, putSpace } from './space/index.ts';
+import { inked } from './space/clean.ts';
 import { TREATMENTS, treat } from './action.ts';
 import { clamp, ease, lerp, random, sample, TAU } from './anim.ts';
 import { characterBounds, drawCharacter, heart } from './character.ts';
@@ -303,6 +305,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       break;
     }
     case 'group': break;
+    case 'space': { const s = inked(c, mixed), t = ctx.getTransform?.(); void t; ctx.save(); ctx.beginPath(); ctx.rect(-c.width / 2, -c.height / 2, c.width, c.height); ctx.clip(); putSpace(ctx, spaceAt(s, (own / project.fps) * 24)); ctx.restore(); break; }
     case 'shape': drawShape(ctx, c, p.draw); break;
     case 'icon': drawIcon(ctx, c.name, 0, 0, c.width, c.height, c.color || lookFor(project, project.scenes[sceneIndex]).accent, c.strokeWidth, p.draw); break;
     case 'text': drawText(ctx, c, seconds); break;

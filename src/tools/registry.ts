@@ -9,9 +9,10 @@ import { puppetTools } from './puppet-tools.ts';
 import { validate } from './schema.ts';
 import { holdTools } from './hold-tools.ts';
 import { setTools } from './set-tools.ts';
+import { actionTools } from './action-tools.ts';
 
 /** Every tool, for the built-in agents, MCP and WebMCP alike. */
-export const allTools: Tool<GatewayHost>[] = [...(productionTools as Tool<GatewayHost>[]), ...(filmTools as Tool<GatewayHost>[]), ...(drawTools as Tool<GatewayHost>[]), ...(motionTools as Tool<GatewayHost>[]), ...(puppetTools as Tool<GatewayHost>[]), ...(setTools as Tool<GatewayHost>[]), ...(holdTools as Tool<GatewayHost>[]), ...(cameraTools as Tool<GatewayHost>[]), ...(betweenTools as Tool<GatewayHost>[]), ...gatewayTools];
+export const allTools: Tool<GatewayHost>[] = [...(productionTools as Tool<GatewayHost>[]), ...(filmTools as Tool<GatewayHost>[]), ...(drawTools as Tool<GatewayHost>[]), ...(motionTools as Tool<GatewayHost>[]), ...(puppetTools as Tool<GatewayHost>[]), ...(setTools as Tool<GatewayHost>[]), ...(actionTools as Tool<GatewayHost>[]), ...(holdTools as Tool<GatewayHost>[]), ...(cameraTools as Tool<GatewayHost>[]), ...(betweenTools as Tool<GatewayHost>[]), ...gatewayTools];
 export const findTool = (name: string) => allTools.find((t) => t.name === name);
 
 export type Outcome = ToolResult & { isError?: boolean };

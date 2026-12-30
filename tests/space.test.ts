@@ -1,0 +1,100 @@
+import { createCanvas } from '@napi-rs/canvas';
+import { describe, expect, it } from 'vitest';
+import { newProject } from '../src/engine/defaults.ts';
+import { renderScene } from '../src/engine/render.ts';
+import { sanitize } from '../src/engine/sanitize.ts';
+import { drawing, momentOf, stageFight, warped, type Beat } from '../src/engine/space/act.ts';
+import { CASTS, cleanSpace, newFighter, newSpace } from '../src/engine/space/clean.ts';
+import { covered, heard, judged } from '../src/engine/space/direct.ts';
+import { cameraAt, momentsAt, newShot, pulledTo, readied, spaceAt, spaceStrokes, type Space } from '../src/engine/space/index.ts';
+import { solidDistance } from '../src/engine/space/measure.ts';
+import { ATTACKS, type AttackName } from '../src/engine/space/moves.ts';
+import { around, bend, hull, len, shown, sub, turned, type V2, type V3 } from '../src/engine/space/vec.ts';
+import type { Cel, Content } from '../src/engine/types.ts';
+import { SFX } from '../src/engine/synth.ts';
+import { allTools, runTool } from '../src/tools/registry.ts';
+import { host } from './help.ts';
+
+const freeze = <T,>(o: T): T => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
+const two = (weapon: boolean, beats: Partial<Beat>[], o: Partial<Space> = {}): Space => freeze(newSpace(1280, 720, { fighters: [newFighter({ id: 'a', name: 'A', cast: weapon ? 'swordsman' : 'brawler', at: [-1.7, 0], facing: 90 }), newFighter({ id: 'b', name: 'B', cast: weapon ? 'knight' : 'rival', at: [1.7, 0], facing: -90 })], beats: beats.map((b, i): Beat => ({ id: `b${i}`, frame: 40, who: 'a', to: b.who === 'b' ? 'a' : 'b', do: 'cross', ...b })), ...o }));
+const names = Object.keys(ATTACKS) as AttackName[], armed = (n: AttackName) => ATTACKS[n].limb === 'weapon';
+
+describe('Bodies in depth', () => {
+  it('bends a limb without changing the length of its bones, and never reaches further than it is long', () => {
+    for (const to of [[0.3, 0.1, 0.2], [2, 0, 0], [0.01, 0, 0], [0, -0.4, 0.3]] as V3[]) { const r = bend([0, 0, 0], to, 0.3, 0.25, [0, 0, 1]); expect(len(r.joint)).toBeCloseTo(0.3, 5); expect(len(sub(r.end, r.joint))).toBeCloseTo(0.25, 5); }
+    const t = turned(33, 21, -48); for (const a of t) expect(len(a)).toBeCloseTo(1, 6);
+  });
+  it('keeps every bone as long as it is through a whole fight', () => {
+    const s = two(false, [{ do: 'roundhouse' }, { frame: 80, who: 'b', do: 'flying_kick' }, { frame: 130, do: 'uppercut', power: 1.4 }]), H = s.fighters[0].build.height; for (let f = 0; f < 190; f += 3) { const b = momentsAt(s, f).get('a')!.body; for (const a of b.arms) { expect(len(sub(a.elbow, a.shoulder))).toBeCloseTo(0.168 * H, 4); expect(len(sub(a.wrist, a.elbow))).toBeCloseTo(0.15 * H, 4); } for (const l of b.legs) expect(len(sub(l.knee, l.hip))).toBeCloseTo(0.262 * H * s.fighters[0].build.legs, 4); }
+  });
+  it('finds the one line round shapes that lie over each other or side by side', () => {
+    const box = (x: number, y: number, w: number): V2[] => hull([[x, y], [x + w, y], [x + w, y + w], [x, y + w]]), long = (l: V2[][]) => l.reduce((n, q) => n + q.slice(1).reduce((m, p, i) => m + Math.hypot(p[0] - q[i][0], p[1] - q[i][1]), 0), 0);
+    expect(around([box(0, 0, 10)])).toHaveLength(1); expect(long(around([box(0, 0, 10), box(10, 0, 10)]))).toBeCloseTo(60, 1); const l = around([box(0, 0, 10), box(5, 5, 10)]); expect(l).toHaveLength(1); expect(long(l)).toBeCloseTo(60, 1); expect(long(around([box(0, 0, 20), box(5, 5, 5)]))).toBeCloseTo(80, 1);
+  });
+});
+
+describe('Choreography', () => {
+  it.each(names)('lands the %s where it should, from near, from far and left-handed', (n) => {
+    for (const [far, mirror] of [[1.7, false], [0.5, false], [3.2, false], [1.7, true]] as const) { const s = two(armed(n), [{ do: n, frame: 60, ...(mirror && { mirror }) }]), t = freeze({ ...s, fighters: s.fighters.map((f, i) => ({ ...f, at: [i ? far : -far, 0] as [number, number] })) }), gap = solidDistance(t, t.beats[0]); expect(gap, `${n} from ${far * 2} m`).not.toBeNull(); expect(gap!, `${n} from ${far * 2} m${mirror ? ', left-handed' : ''}`).toBeLessThan(0.06); }
+  });
+  it('lands blows between people of very different size', () => {
+    for (const [a, b] of [['kid', 'knight'], ['knight', 'kid']]) for (const n of ['cross', 'front_kick', 'roundhouse'] as const) { const s = newSpace(1280, 720, { fighters: [newFighter({ id: 'a', cast: a, at: [-1.5, 0] }), newFighter({ id: 'b', cast: b, at: [1.5, 0], facing: -90 })], beats: [{ id: '1', frame: 50, who: 'a', to: 'b', do: n }] }), gap = solidDistance(s, s.beats[0])!; expect(gap, `${a} ${n} ${b}`).toBeLessThan(0.12); }
+  });
+  it('leaves feet where they stand: what bears weight does not slide', () => {
+    const s = two(false, [{ do: 'jab' }, { frame: 58, do: 'cross' }, { frame: 80, who: 'b', do: 'hook', result: 'blocked' }]), r = readied(s); let worst = 0; for (const t of r.fight.tracks.values()) for (let f = 30; f < 110; f++) { const p = momentOf(t, [], f).placed, q = momentOf(t, [], f + 1).placed; p.feet.forEach((a, i) => { const b = q.feet[i]; if (a.at[1] < 0.004 && b.at[1] < 0.004 && a.free < 0.02 && b.free < 0.02) worst = Math.max(worst, Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2])); }); } expect(worst).toBeLessThan(0.03);
+  });
+  it('throws people through the air, lets them fall as things fall, and nobody sinks into the ground', () => {
+    const s = two(false, [{ do: 'spin_kick', power: 1.4 }]), high: number[] = []; for (let f = 40; f < 110; f++) { const b = momentsAt(s, f).get('b')!.body; high.push(b.hips[1]); for (const p of [b.head, b.hips, ...b.legs.map((l) => l.ankle), ...b.arms.map((a) => a.wrist)]) expect(p[1]).toBeGreaterThan(-0.12); } expect(Math.max(...high)).toBeGreaterThan(high[0] + 0.1); expect(Math.min(...high)).toBeLessThan(0.3); expect(high[high.length - 1]).toBeGreaterThan(0.7);
+    const start = momentsAt(s, 36).get('b')!.body.hips[0], end = momentsAt(s, 109).get('b')!.body.hips[0]; expect(end - start).toBeGreaterThan(2);
+  });
+  it('stops time on a blow and catches up again, so that later blows stay on their frames', () => {
+    const stops = [{ f: 40, n: 4 }]; expect([39, 40, 41, 43, 44].map((f) => warped(stops, f))).toEqual([39, 40, 40, 40, 40]); expect(warped(stops, 52)).toBe(52); let was = 0; for (let f = 0; f < 80; f++) { const v = warped(stops, f); expect(v).toBeGreaterThanOrEqual(was); was = v; }
+    const s = two(false, [{ do: 'uppercut' }]); expect(JSON.stringify(momentsAt(s, 40).get('a')!.body)).toBe(JSON.stringify(momentsAt(s, 42).get('a')!.body));
+  });
+  it('draws on twos, with a drawing of its own for every blow', () => {
+    const f = (n: number) => drawing([41], 2, n); expect([30, 31, 32, 33].map(f)).toEqual([30, 30, 32, 32]); expect([38, 39, 40, 41, 42, 43, 44, 45, 46].map(f)).toEqual([38, 39, 40, 41, 42, 43, 43, 45, 45]); expect(drawing([41], 1, 33)).toBe(33);
+  });
+  it('blocks, dodges and misses do not hurt', () => {
+    for (const result of ['blocked', 'dodged', 'missed'] as const) for (const n of names) { const s = two(armed(n), [{ do: n, frame: 60, result }]), e = readied(s).fight.events; expect(e.filter((x) => x.kind === 'hit'), `${n} ${result}`).toHaveLength(0); for (let f = 60; f < 90; f += 6) expect(momentsAt(s, f).get('b')!.face, `${n} ${result}`).not.toBe('hurt'); }
+  });
+  it('breaks the wall somebody is thrown into, and stops at one that does not break', () => {
+    const wall = { id: 'w', name: 'Wall', kind: 'wall' as const, at: [3.6, 0, 0] as V3, size: [0.5, 2.5, 4] as V3, turn: 0, color: '#aa9988' }, s = two(false, [{ do: 'spin_kick', power: 1.4 }], { things: [wall] }); expect(readied(s).broken.has('w')).toBe(true); expect(readied(s).fight.events.some((e) => e.kind === 'crash')).toBe(true);
+    const firm = two(false, [{ do: 'spin_kick', power: 1.4 }], { things: [{ ...wall, firm: true }] }); expect(readied(firm).broken.size).toBe(0); for (let f = 40; f < 110; f += 2) expect(momentsAt(firm, f).get('b')!.body.hips[0]).toBeLessThan(3.45);
+  });
+  it('is the same every time', () => { const make = () => two(true, [{ do: 'spin_slash' }, { frame: 90, who: 'b', do: 'thrust', result: 'dodged' }]); for (const f of [12, 40, 47, 90]) expect(JSON.stringify(spaceAt(make(), f))).toBe(JSON.stringify(spaceAt(make(), f))); const F = stageFight(make().fighters, make().beats, 100); expect(F.tracks.size).toBe(2); });
+});
+
+describe('Camera, picture and drawings', () => {
+  it('keeps everybody in the picture and stays on its side of the fight', () => {
+    const s = two(false, [{ do: 'cross' }, { frame: 70, who: 'b', do: 'roundhouse' }]); for (const view of ['side', 'wide', 'low', 'high'] as const) for (const lens of [20, 35, 85]) { const t = freeze({ ...s, shots: [newShot({ id: 'x', view, lens })] }); for (let f = 0; f < 90; f += 15) { const e = cameraAt(t, f), at = [...momentsAt(t, f).values()].map((m) => shown(e, m.body.hips)); for (const p of at) { expect(Math.abs(p[0]), `${view} ${lens} ${f}`).toBeLessThan(640); expect(Math.abs(p[1])).toBeLessThan(360); } expect(at[0][0]).toBeLessThan(at[1][0]); } }
+  });
+  it('steps aside when somebody stands in the way of a close shot', () => { const s = two(false, [{ do: 'uppercut', frame: 50 }], { shots: [newShot({ id: 'c', view: 'close', on: 'b', lens: 50 })] }), e = cameraAt(s, 48), m = momentsAt(s, 48), other = m.get('a')!.body, head = m.get('b')!.body.head, way = sub(head, e.at), L = len(way); for (const p of [other.head, other.hips, other.neck]) { const d = sub(p, e.at), z = (d[0] * way[0] + d[1] * way[1] + d[2] * way[2]) / L; if (z > 0 && z < L - 0.3) expect(Math.sqrt(Math.max(0, len(d) ** 2 - z * z))).toBeGreaterThan(0.1); } });
+  it('turns a frame into lines and paint that look the same on paper', () => {
+    const s = two(true, [{ do: 'slash_side' }], { impact: false }), pic = (draw: (x: CanvasRenderingContext2D) => void) => { const c = createCanvas(320, 180), x = c.getContext('2d') as unknown as CanvasRenderingContext2D; x.setTransform(0.25, 0, 0, 0.25, 160, 90); draw(x); return x.getImageData(0, 0, 320, 180).data; };
+    const p = newProject(), scene = p.scenes[0]; p.width = 1280; p.height = 720; const layer = (content: Content) => { const q = structuredClone(p); q.scenes[0].layers = [{ ...structuredClone(base), content }]; return q; }, base = { id: 'l', name: 'L', visible: true, locked: false, start: 0, end: null, depth: 0, pinned: true, blend: 'normal' as const, transform: { x: { value: 640, keys: [] }, y: { value: 360, keys: [] }, scaleX: { value: 1, keys: [] }, scaleY: { value: 1, keys: [] }, rotation: { value: 0, keys: [] }, opacity: { value: 1, keys: [] } } }, res = { image: () => null, video: () => null, createCanvas: (w: number, h: number) => { const c = createCanvas(w, h); return { canvas: c, ctx: c.getContext('2d') }; } } as never; void scene; void pic;
+    const shot = (content: Content) => { const c = createCanvas(640, 360), x = c.getContext('2d') as unknown as CanvasRenderingContext2D; renderScene(x, layer(content), 0, Math.round((41 / 24) * p.fps), res, { scale: 0.5 }); return x.getImageData(0, 0, 640, 360).data; }, f = (Math.round((41 / 24) * p.fps) / p.fps) * 24;
+    const a = shot(s), b = shot({ type: 'drawing', cels: [{ id: 'c', frame: 0, strokes: spaceStrokes(spaceAt(s, f)) }] }); let off = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) off++; expect(off / (a.length / 4)).toBeLessThan(0.03);
+  });
+  it('gives impact frames only when asked, and never two pairs in half a second', () => {
+    const s = two(false, [{ do: 'uppercut', power: 1.2 }, { frame: 50, do: 'uppercut', power: 1.2 }]), stamped = (q: Space, f: number) => { const m = spaceAt(q, f)[0]; return 'polys' in m && (m.color === '#0b0912' || m.color === '#ffffff'); }; expect(stamped(s, 40)).toBe(true); expect(stamped(s, 42)).toBe(true); expect(stamped(s, 44)).toBe(false); expect(stamped(s, 50)).toBe(false); expect(stamped(freeze({ ...s, impact: false }), 40)).toBe(false);
+  });
+  it('lets a hand be pulled to where the pointer is', () => { const s = two(false, []), e = cameraAt(s, 20), b = momentsAt(s, 20).get('a')!.body, now = shown(e, b.arms[0].wrist), to: V2 = [now[0] - 20, now[1] - 40], set = pulledTo(s, 20, 'a', 'left_hand', to), t = freeze(cleanSpace({ ...s, fixes: [{ id: 'x', frame: 20, who: 'a', over: 4, hold: 0, set }] }, 1280, 720)), after = shown(cameraAt(t, 20), momentsAt(t, 20).get('a')!.body.arms[0].wrist); expect(Math.hypot(after[0] - to[0], after[1] - to[1])).toBeLessThan(6); });
+});
+
+describe('What goes with it', () => {
+  it('cuts a fight into shots, knows its sounds and says what is wrong', () => {
+    const s = two(false, [{ do: 'jab' }, { frame: 60, do: 'cross', result: 'blocked' }, { frame: 100, who: 'b', do: 'roundhouse' }, { frame: 160, do: 'spin_kick', power: 1.4 }]), shots = covered(s, 260); expect(shots.length).toBeGreaterThan(4); expect(shots[0]).toMatchObject({ frame: 0, view: 'wide' }); shots.slice(1).forEach((q, i) => expect(q.frame - shots[i].frame).toBeGreaterThanOrEqual(8)); for (const q of heard(s)) expect(SFX[q.sound], q.sound).toBeDefined(); expect(heard(s).filter((q) => q.sound === 'punch').length).toBe(3); expect(judged(s, 260)).toEqual([]);
+    expect(judged(two(false, [{ frame: 3 }, { frame: 6 }, { do: 'thrust', frame: 60 }]), 200).join(' ')).toMatch(/no time to wind up.*|has no weapon/);
+  });
+  it('makes something that can be drawn out of any file', () => {
+    const c = cleanSpace({ fighters: [{ id: 'a', wear: { top: 'javascript:1', weapon: 'gun' }, build: { height: 1e9 } }, { id: 'a' }, null], beats: [{ who: 'a', do: 'jab', frame: 'x' }, { who: 'zz', do: 'jab' }, { who: 'a', do: 'explode' }], shots: [{ lens: -4, view: 'moon', on: 'zz' }], things: [{ kind: 'x', size: [0, 0, 0] }], fixes: [{ who: 'a', set: { hands: [[1]], turn: [NaN, 1, 2] } }], hold: 99 }, 640, 360); expect(c.fighters).toHaveLength(3); expect(new Set(c.fighters.map((f) => f.id)).size).toBe(3); expect(c.beats).toHaveLength(1); expect(c.hold).toBe(6); expect(c.fighters[0].wear.top).toMatch(/^#/); expect(spaceAt(c, 10).length).toBeGreaterThan(20); expect(spaceAt(cleanSpace({}, 640, 360), 0).length).toBeGreaterThan(0);
+    for (const k of Object.keys(CASTS)) expect(spaceAt(newSpace(640, 360, { fighters: [newFighter({ id: 'a', cast: k })] }), 5).length, k).toBeGreaterThan(30);
+  });
+  it('is staged, changed, posed and turned into drawings by the tools', async () => {
+    const { h } = host(), go = async (n: string, a: unknown) => { const r = await runTool(allTools, n, a, h as never); expect(r.isError, `${n}: ${r.text}`).toBeFalsy(); return JSON.parse(r.text); }, bad = async (n: string, a: unknown) => { const r = await runTool(allTools, n, a, h as never); expect(r.isError).toBe(true); return r.text; };
+    await go('update_scene', { scene: 1, seconds: 6 }); const made = await go('stage_fight', { scene: 1, fighters: [{ name: 'Kai' }, { name: 'Ren', cast: 'ninja' }], beats: [{ at: 1.5, who: 'Kai', does: 'cross' }, { at: 3, who: 'Ren', does: 'leap_slash', result: 'blocked' }] }); expect(made.shots.length).toBeGreaterThan(1); expect(made.sounds).toBeGreaterThan(3); const sounds = () => h.store.project.audio.length, had = sounds();
+    const l = () => h.store.project.scenes[0].layers.find((x) => x.content.type === 'space')!, c = () => l().content as Space; await go('change_fight', { scene: 1, add_beats: [{ at: 4.5, who: 'Kai', does: 'spin_kick', power: 1.3 }], change_fighters: [{ name: 'Ren', top: '#ff0000', height: 1.9 }], add_things: [{ name: 'Wall', kind: 'wall', at: [6, 0] }], setting: { sky: 'city' }, style: { impact_frames: false } }); expect(c().beats).toHaveLength(3); expect(c().fighters[1].wear.top).toBe('#ff0000'); expect(c().impact).toBe(false); expect(sounds()).toBeGreaterThan(had); await go('pose_fighter', { scene: 1, who: 'Ren', at: 2, left_hand: [0.5, 0.8, 0.1], face: 'smirk' }); expect(momentsAt(c(), 48).get('f2')!.face).toBe('smirk'); const seen = await go('get_fight', { scene: 1, at: 2 }); expect(seen.beats).toHaveLength(3); expect(seen.at_that_moment).toHaveLength(2);
+    const drawn = await go('fight_to_drawings', { scene: 1, from: 1.4, to: 1.8 }); expect(drawn.made).toHaveLength(3); const q = h.store.project.scenes[0].layers.find((x) => x.name === 'Kai drawn')!; expect(q.content.type).toBe('drawing'); const cels = (q.content as { cels: Cel[] }).cels; expect(cels.length).toBeGreaterThan(3); expect(cels[0].strokes.some((x) => x.tool === 'ink')).toBe(true); expect(cels[0].strokes.some((x) => x.tool === 'fill')).toBe(true);
+    const again = sanitize(JSON.parse(JSON.stringify(h.store.project)))!; expect(again.scenes[0].layers.find((x) => x.content.type === 'space')!.content).toEqual(c()); await go('undo', {}); expect(await bad('change_fight', { scene: 1, remove: ['nobody'] })).toMatch(/nothing called/); expect(await bad('stage_fight', { scene: 1, fighters: [{ name: 'A' }, { name: 'a' }] })).toMatch(/name of its own/); await go('change_fight', { scene: 1, remove: ['Ren'] }); expect(c().beats).toHaveLength(2);
+  });
+});

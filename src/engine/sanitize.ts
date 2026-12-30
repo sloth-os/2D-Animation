@@ -1,3 +1,4 @@
+import { cleanSpace } from './space/clean.ts';
 import { STATES, type Plan } from '../notes/shots.ts';
 import { HEADS, type Drawn, type DrawnPart } from './drawn.ts';
 import { CARRIES, HANGS, type Held, type HoldKey } from './hold.ts';
@@ -110,6 +111,7 @@ function content(v: unknown): Content | null {
     case 'code': return { type: 'code', width: w, height: h, code: str(o.code, '', 20000), language: one(o.language, LANGUAGES, 'text'), title: str(o.title, '', 200), size: num(o.size, 26, 4, 400), lines: bool(o.lines, true), typing: bool(o.typing, false), dark: bool(o.dark, true), cues: cues(o.cues) };
     case 'formula': { const c = cues(o.cues), tex = str(o.tex, '', 4000), used = new Set([tex, ...c.map((q) => q.text)]); return { type: 'formula', tex, size: num(o.size, 110, 4, 2000), color: color(o.color, ''), width: w, height: h, writing: bool(o.writing, true), set: Object.fromEntries(Object.entries(obj(o.set)).filter(([k]) => used.has(k)).map(([k, f]) => [k, formula(f)])), cues: c }; }
     case 'screen': return { type: 'screen', device: one(o.device, DEVICES, 'browser'), width: w, height: h, source: str(o.source, '', 40000), url: str(o.url, '', 300), dark: bool(o.dark, false), follow: bool(o.follow, true), cues: cues(o.cues) };
+    case 'space': return cleanSpace(o, num(o.width, 1920, 16, 20000), num(o.height, 1080, 16, 20000));
     default: return null;
   }
 }

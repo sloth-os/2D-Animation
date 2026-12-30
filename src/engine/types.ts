@@ -1,3 +1,4 @@
+import type { Space } from './space/index.ts';
 import type { Plan } from '../notes/shots.ts';
 import type { Hand, MachineRules } from '../deliver/rights.ts';
 import type { Brand } from './brand.ts';
@@ -239,7 +240,9 @@ export type Content =
       /** Pages as text, a part a line. See `motion/screen.ts`. */
       source: string;
       url: string; dark: boolean; follow: boolean; cues: Cue[];
-    };
+    }
+  /** A fight or any other action staged in depth, that draws itself as ink and flat colour. Its frames count 24 to the second whatever the film's rate. See `space/`. */
+  | Space;
 export type Cued = Extract<Content, { cues: Cue[] }>;
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter';
