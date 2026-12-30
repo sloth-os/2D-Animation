@@ -45,7 +45,7 @@ import { Finder } from './review/finder.ts';
 import { browserKit } from './review/browser.ts';
 import { mediaLayer, type ToolImage } from './tools/film-tools.ts';
 import type { GatewayHost } from './tools/gateway-tools.ts';
-import { allTools } from './tools/registry.ts';
+import { allTools, runTool } from './tools/registry.ts';
 
 /** line: change drawn lines. pour: the paint bucket. drop: take a colour from the picture. bend: the spine of a drawing. */
 export type ToolName = 'select' | 'note' | BrushTool | 'pan' | 'line' | 'pour' | 'drop' | 'bend';
@@ -415,12 +415,19 @@ export class Studio implements GatewayHost {
       try {
         if (/\.(2dfilm|json)$/i.test(file.name)) { await this.openFile(file); continue; }
         if (/\.ps[db]$/i.test(file.name)) { await this.openLayers(file); continue; }
+        if (/\.bvh$/i.test(file.name)) { await this.bringMotion(file); continue; }
         const kind = kindOf(file.type, file.name);
         if (!kind) { this.note(`"${file.name}" is not a picture, sound or video.`, 'error'); continue; }
         const asset = await this.keep(file, { name: file.name.replace(/\.[^.]+$/, ''), kind, provenance: { origin: 'imported' } });
         if (kind === 'font') this.note(`The letters “${asset.name}” can be chosen wherever there are words.`); else if (place) this.placeAsset(asset);
       } catch (error) { this.note(`"${file.name}" could not be opened${error instanceof Error ? `: ${error.message}` : '.'}`, 'error'); }
     }
+  }
+  /** Motion capture goes to the figures of the action layer in view, or to a figure of its own when there is none. */
+  private async bringMotion(file: File) {
+    const text = await file.text(), name = file.name.replace(/\.[^.]+$/, ''), scene = this.scene.id, run = async (tool: string, a: Record<string, unknown>) => { const r = await runTool(allTools, tool, { scene, ...a }, this); if (r.isError) throw new Error(r.text); return JSON.parse(r.text) as { id?: string; movement?: string }; };
+    let l = this.layer?.content.type === 'space' ? this.layer : this.scene.layers.find((q) => q.content.type === 'space'), fresh = false; if (!l) { fresh = true; const made = await run('stage_fight', { fighters: [{ name: 'Kai' }], sounds: false }); l = this.scene.layers.find((q) => q.id === made.id)!; }
+    await run('exchange_motion', { layer: l.id, bvh: text, name, ...(fresh && { who: 'Kai' }) }); this.select(l.id); this.note(fresh ? `Kai does “${name}”.` : `“${name}” can be done by anybody in ${l.name}.`);
   }
   /** A Photoshop file that waits to be told how its layers go into the film. */
   layered: { doc: Psd; file: string } | null = null;

@@ -5,6 +5,7 @@ import { spotOf, type Spot } from './body.ts';
 import { draw, put, strokes, type Light, type Mark, type Solid } from './paint.ts';
 import { add, cross, dot, eye, hull, into, len, mid, mul, on, shown, sub, unit, type Eye, type V2, type V3 } from './vec.ts';
 import { dress, strandsOf, weaponOf, type Strand } from './wear.ts';
+import type { Take } from './mocap.ts';
 import { backdrop, hashOf, leavings, solidsOf, type Broken, type Paints, type Place, type Thing } from './world.ts';
 
 /** Where the camera stands to what happens. Each view keeps to its side of the fight, so that left stays left. */
@@ -22,7 +23,7 @@ export const newShot = (o: Partial<Shot> = {}): Shot => ({ id: '', frame: 0, vie
 /** Time runs slower, or faster, for a while. What lands, lands at the frame its beat names: only the way there is stretched. */
 export interface Slow { id: string; frame: number; long: number; /** 0.25 is four times as slow. */ speed: number }
 export interface Space {
-  type: 'space'; width: number; height: number; fighters: Fighter[]; things: Thing[]; place: Place; beats: Beat[]; shots: Shot[]; fixes: Fix[]; slows?: Slow[];
+  type: 'space'; width: number; height: number; fighters: Fighter[]; things: Thing[]; place: Place; beats: Beat[]; shots: Shot[]; fixes: Fix[]; slows?: Slow[]; /** Movements that somebody really made, for those who fight to do. */ takes?: Take[];
   /** The way to the light in degrees round and up, the colour of shadows and how deep they are. */
   light: { round: number; up: number; shade: string; deep: number };
   ink: string; /** Thickness of the line in dots at 1080 lines. 0 draws none. */ line: number; /** Frames that each drawing stays, away from the blows. */ hold: number;
@@ -74,7 +75,7 @@ function hang(track: NonNullable<ReturnType<Fight['tracks']['get']>>, fixes: Fix
 /** The fight, worked out once and kept while nothing about it changes. */
 export function readied(s: Space): Ready {
   const known = ready.get(s); if (known) return known; const clock = clockOf(s.slows), at = clock.own, span = (f: number, long: number) => at(f + long) - at(f), beats = clock === SAME ? s.beats : s.beats.map((b) => ({ ...b, frame: at(b.frame), ...(b.long !== undefined && { long: span(b.frame, b.long) }) })), fixes = clock === SAME ? s.fixes : s.fixes.map((x) => ({ ...x, frame: at(x.frame), over: Math.max(0.5, span(x.frame - x.over, x.over)), hold: span(x.frame, x.hold) }));
-  const lastBeat = Math.max(0, ...beats.map((b) => b.frame + (b.long ?? 0))), fight = stageFight(s.fighters, beats, lastBeat + 30, s.things), broken = crashes(s, fight, clock); if (clock !== SAME) fight.stops = fight.stops.map((q) => { const f = clock.film(q.f); return { f: q.f, n: Math.max(0.5, q.n * Math.min(1, span(f, 1))) }; });
+  const lastBeat = Math.max(0, ...beats.map((b) => b.frame + (b.long ?? 0))), fight = stageFight(s.fighters, beats, lastBeat + 30, s.things, s.takes), broken = crashes(s, fight, clock); if (clock !== SAME) fight.stops = fight.stops.map((q) => { const f = clock.film(q.f); return { f: q.f, n: Math.max(0.5, q.n * Math.min(1, span(f, 1))) }; });
   const r: Ready = { fight, clock, beats, fixes, accents: clock === SAME ? fight.accents : fight.accents.map(clock.film), broken, hung: new Map(), last: Math.ceil(clock.film(fight.last)) + 24, aside: new Map() };
   if (Object.isFrozen(s)) ready.set(s, r); return r;
 }
