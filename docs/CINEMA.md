@@ -78,9 +78,9 @@ A big studio gets there with people: painters throw paintings on simple 3D shape
 
 ## What was tested
 
-- 38 automated tests for the camera and the paintings, among all the others.
+- 39 automated tests for the camera and the paintings, among all the others.
 - By eye: every kind of move, the six styles on a fight and on a quiet scene, and *Five Lessons* at every half second.
-- By hand in Chrome on the public site: a camera was recorded, moved on the map, and a scene was shot in a style.
+- By hand in a browser on the public site: a camera was recorded, moved on the map, and a scene was shot in a style. A horizon was moved and a piece cut out of a painting. Five Lessons played at 8 to 13 pictures a second there, and more slowly the first time round than the second.
 - A picture of 960 dots across takes about a second in a 3D place. Lens effects add 0.1 to 0.9 seconds. Painted places are quicker, but a painting with trees cut out needs two or three seconds when it is first opened.
 
 ## What is missing
