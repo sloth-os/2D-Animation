@@ -8,7 +8,7 @@ import { cross, len, sub, unit, type V3 } from './vec.ts';
  */
 const NONE: Spans = { root: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], hip: [0, 0, 0], shoulder: [0, 0, 0], up: [0, 0, 0], crown: [0, 0, 0], tall: 1, upper: 1, fore: 1, thigh: 1, shin: 1, ankle: 0, girth: 0 };
 const CELL = 0.25;
-export async function placeFrom(bytes: Uint8Array, name: string, look: (bytes: Uint8Array, mime: string) => Promise<Dots>): Promise<Figure> {
+export async function placeFrom(bytes: Uint8Array, name: string, look: (bytes: Uint8Array, mime: string) => Promise<Dots>): Promise<Figure & { shift: { scale: number; home: V3 } }> {
   const g = openGltf(bytes), J = g.json, tree = treeOf(g), at: number[] = [], way: number[] = [], uv: number[] = [], tri: number[] = [], cloth: number[] = [], used = new Set<number>(), mats = (J.materials ?? []) as Record<string, any>[]; if (!J.meshes?.length) throw new Error('There is nothing to see in this file.');
   for (const node of tree.order) {
     const n = J.nodes[node]; if (n.mesh === undefined) continue; const M = tree.still[node], flip = M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5]) < 0;
@@ -30,7 +30,7 @@ export async function placeFrom(bytes: Uint8Array, name: string, look: (bytes: U
   const mark = tree.names.findIndex((n, i) => /^(middle|fight)$/i.test(n) && J.nodes[i].mesh === undefined), M0 = tree.still[mark], { home, walls } = ground(at, tri, lo, hi, M0 && [M0[12] * k0, M0[13] * k0, M0[14] * k0]); for (let i = 0; i < at.length; i += 3) for (const k of [0, 1, 2]) at[i + k] -= home[k]; [lo, hi] = [sub(lo, home), sub(hi, home)];
   const most = Math.max(...lo.map(Math.abs), ...hi.map(Math.abs)), size = sub(hi, lo), room: Room = { size, walls }; for (let i = 0; i < at.length; i++) at[i] /= most;
   const { paints, cloths, where } = await flatColours(g, [...used], cloth, tri, uv, look, { colors: Math.max(1, Math.min(6, Math.floor(250 / used.size))) }), terms = [J.asset?.copyright, J.asset?.extras?.author && `made by ${J.asset.extras.author}`, J.asset?.extras?.license && `licence ${J.asset.extras.license}`].filter(Boolean).map((t) => `Its file says: ${String(t).slice(0, 200)}.`), V = at.length / 3, weight = new Uint8Array(V * 4); for (let i = 0; i < V; i++) weight[i * 4] = 255;
-  return { name, height: most, spans: NONE, bones: [{ part: 'place', up: -1, p: [0, 0, 0] }], chains: [], paints, cloths, terms, room, at: Float32Array.from(at), way: Float32Array.from(way), uv: Float32Array.from(uv), joint: new Uint8Array(V * 4), weight, tri: Uint32Array.from(tri), cloth: Uint8Array.from(cloth, (c) => where.get(c)!), region: new Uint8Array(cloth.length), looks: {} };
+  return { shift: { scale: k0, home }, name, height: most, spans: NONE, bones: [{ part: 'place', up: -1, p: [0, 0, 0] }], chains: [], paints, cloths, terms, room, at: Float32Array.from(at), way: Float32Array.from(way), uv: Float32Array.from(uv), joint: new Uint8Array(V * 4), weight, tri: Uint32Array.from(tri), cloth: Uint8Array.from(cloth, (c) => where.get(c)!), region: new Uint8Array(cloth.length), looks: {} };
 }
 /** Where the floor is, where there is most room on it, and what stands in the way. */
 function ground(at: number[], tri: number[], lo: V3, hi: V3, said?: V3): { home: V3; walls: Room['walls'] } {

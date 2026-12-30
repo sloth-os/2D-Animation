@@ -20,6 +20,7 @@ export interface Shot {
   /** How many frames it takes to come here from the shot before. 0 is a cut. */ glide: number;
   /** For a free view: where it stands and what it looks at. */ at?: V3; look?: V3;
   /** How much of somebody fills the picture, whatever the view. */ size?: Size; /** Where in the picture it keeps them, from -1 to 1 to the right and up. 'thirds' leaves room before the face or before the way they go. */ put?: V2 | 'thirds';
+  /** It stays where it was put, even when somebody or something gets in the way. Otherwise it steps aside. */ stay?: boolean;
   /** The lens by its end, for a zoom. With `hold` the camera goes back or forth as it zooms, so that they stay as large while the place swells or shrinks behind them. */ zoom?: number; hold?: boolean;
   /** Degrees it leans by its end, and degrees it goes round them by its end. */ leanTo?: number; arc?: number;
   /** What changes until its end begins after `wait` frames, takes `over` frames, and goes at this pace. */ wait?: number; over?: number; pace?: Pace;
@@ -130,7 +131,7 @@ export function subject(s: Space, r: Ready, shot: Shot, frame: number): { c: V3;
 function framed(s: Space, r: Ready, shot: Shot, until: number, frame: number): { at: V3; look: V3; lens: number; roll: number } {
   // Over a shoulder it looks at the other one, and does not swing round when somebody spins.
   if (shot.view === 'over' && shot.on && !shot.with && s.fighters.length === 2) shot = { ...shot, with: s.fighters.find((f) => f.id !== shot.on)!.id };
-  if (['free', 'top', 'eyes', 'strapped', 'fist', 'rail'].includes(shot.view) || shot.path?.length) return viewed(s, r, shot, until, frame, 0); const key = JSON.stringify(shot); let step = r.aside.get(key);
+  if (shot.stay || ['free', 'top', 'eyes', 'strapped', 'fist', 'rail'].includes(shot.view) || shot.path?.length) return viewed(s, r, shot, until, frame, 0); const key = JSON.stringify(shot); let step = r.aside.get(key);
   if (step === undefined) { step = 0; const tests = [0.04, 0.3, 0.6, 0.95].map((k) => shot.frame + (Math.min(until, shot.frame + 60) - shot.frame) * k); let best = 99; for (const d of [0, 18, -18, 36, -36, 58, -58, 85, -85, 115, -115]) { const n = tests.filter((f) => { const v = viewed(s, r, shot, until, f, d); return hidden(s, r, shot, f, v.at, v.look); }).length; if (n < best) { best = n; step = d; } if (!n) break; } r.aside.set(key, step); }
   return viewed(s, r, shot, until, frame, step);
 }

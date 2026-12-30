@@ -6,7 +6,9 @@ import { cleanSpace, newFighter, newSpace } from '../src/engine/space/clean.ts';
 import { critique, directed, STYLES, type Style } from '../src/engine/space/director.ts';
 import { cameraAt, momentsAt, newShot, putSpace, spaceAt, type Space } from '../src/engine/space/index.ts';
 import { bent, opticsOf, straight } from '../src/engine/space/optics.ts';
-import { dot, len, shown, sub, type V2, type V3 } from '../src/engine/space/vec.ts';
+import { movedTo, Operator, planOf, rehearse } from '../src/engine/space/operate.ts';
+import { camerasIn, readChan, writeCamera, writeChan } from '../src/engine/space/rails.ts';
+import { dot, eye, len, shown, sub, type V2, type V3 } from '../src/engine/space/vec.ts';
 import { host } from './help.ts';
 import { newProject } from '../src/engine/defaults.ts';
 
@@ -60,6 +62,23 @@ describe('the director', () => {
   it('shoots people who only walk and stand, and a place with nobody in it', () => { const s = scene([{}], [{ frame: 10, do: 'walk', goal: [0.4, 0], long: 60 }]); for (const style of Object.keys(STYLES) as Style[]) expect(directed(s, 300, style).length, style).toBeGreaterThan(1); expect(directed(scene([{}], [], { fighters: [] }), 200, 'epic').length).toBeGreaterThan(0); });
   it('says what is wrong with a shot', () => {
     const what = (shots: Partial<Shot>[], beats: Partial<Beat>[] = []) => critique(scene(shots, beats), 120).map((q) => q.what); expect(what([{ view: 'side', lens: 40 }])).toEqual([]); expect(what([{ view: 'free', on: 'a', at: [0, 1, 8], look: [20, 1, 0] }])).toContain('outside'); expect(what([{}, { frame: 40, view: 'low' }, { frame: 45, on: 'a', view: 'close' }])).toContain('short'); expect(what([{ on: 'a', size: 'waist' }, { frame: 50, on: 'a', size: 'waist', round: 8 }])).toContain('jump'); expect(what([{ view: 'side' }, { frame: 50, view: 'side', size: 'knees', round: 180 }])).toContain('line'); expect(what([{ on: 'a', zoom: 80, hold: true }, { frame: 50, on: 'b', zoom: 80, hold: true }])).toContain('again'); expect(what([{ view: 'side', orbit: 400 }])).toContain('judder'); expect(what([{ view: 'side', orbit: 400, smear: 0.5 }])).not.toContain('judder'); expect(what([{ view: 'free', at: [-1.7, 1.5, 3], look: [-1.7, 1.5, 0], lens: 90, focus: { on: 'b', open: 2 } }])).toContain('focus');
+  });
+});
+describe('cameras from other programs', () => {
+  const s = scene([{ view: 'low', on: 'a', lens: 28, lean: 12, orbit: 40, hand: 'shoulder' }, { frame: 30, view: 'over', on: 'b', size: 'chest', lens: 70 }], fight), eyes = Array.from({ length: 60 }, (_, f) => cameraAt(s, f)), same = (rail: number[][], from = 0) => rail.forEach((q, i) => { const e = eyes[from + i], b = eye([q[0], q[1], q[2]], [q[3], q[4], q[5]], q[6], q[7], 720); expect(len(sub(e.at, b.at)), `place ${i}`).toBeLessThan(0.002); expect(len(sub(e.turn[2], b.turn[2])), `way ${i}`).toBeLessThan(0.002); expect(len(sub(e.turn[1], b.turn[1])), `up ${i}`).toBeLessThan(0.002); expect(Math.abs(e.far - b.far), `lens ${i}`).toBeLessThan(1); });
+  it('come back from a .chan file as they went', () => { same(readChan(writeChan(eyes, 720))); expect(readChan('1 0 1 5 0 0 0 40\n31 3 1 5 0 90 0 40', 30)).toHaveLength(25); expect(() => readChan('hello there')).toThrow(/camera file/); });
+  it('come back from a .glb file, one for each shot', () => { let n = 0; const all = camerasIn(writeCamera(eyes, [30], 1280, 720, 'Film'), () => `c${n++}`); expect(all.map((q) => q.name)).toEqual(['Film 1', 'Film 2']); expect(all[0].frames.length).toBeGreaterThanOrEqual(30); same(all[0].frames.slice(0, 30)); same(all[1].frames.slice(30, 60), 30); });
+  it('are kept, used and given by a tool', async () => { const { ok, store } = host(newProject()); await ok('update_scene', { scene: 1, seconds: 6 }); await ok('stage_fight', { scene: 1, fighters: [{ name: 'Ada' }], camera: [{ at: 0, view: 'side', orbit: 30 }] }); const c = () => store.project.scenes[0].layers.find((l) => l.content.type === 'space')!.content as Space, was = cameraAt(Object.freeze({ ...c(), shake: 0 }), 40); await ok('exchange_camera', { scene: 1, keep: true, from: 0, to: 4, name: 'Mine', at: 0 }); expect(c().shots[0]).toMatchObject({ view: 'rail' }); expect(c().shots[1]).toMatchObject({ frame: 96, view: 'side' }); expect(len(sub(cameraAt(c(), 40).at, was.at))).toBeLessThan(0.01); const text = await ok('exchange_camera', { scene: 1, give: true, from: 0, to: 1 }) as unknown as string; expect(String(text).trim().split('\n')).toHaveLength(24); });
+});
+describe('the camera in somebody’s hands', () => {
+  it('goes where it is dragged on the map, and keeps following', () => {
+    const drag = (shot: Partial<Shot>, to: V2, f = 20) => { const s = scene([shot], fight), n = movedTo(s, s.shots[0], f, to), t = freeze({ ...s, shots: [{ ...s.shots[0], ...n }] }) as Space; return cameraAt(t, f).at; };
+    for (const shot of [{ view: 'side', on: 'a', size: 'full' }, { view: 'low' }, { view: 'free', at: [0, 1.4, 6], look: [0, 1, 0] }, { view: 'free', path: [{ t: 0, at: [0, 1, 6] }, { t: 20, at: [2, 1, 6] }, { t: 60, at: [4, 1, 6] }] }] as Partial<Shot>[]) { const at = drag(shot, [4, 3]); expect(Math.hypot(at[0] - 4, at[2] - 3), JSON.stringify(shot)).toBeLessThan(shot.view === 'low' ? 1.6 : 0.6); }
+    const p = planOf(scene([{ on: 'a' }], fight), newShot({ id: 's0', on: 'a' }), 200, 30); expect(p.people).toHaveLength(2); expect(p.camera.way.length).toBeGreaterThan(10); expect(p.camera.half).toBeGreaterThan(0.2); expect(p.box[2]).toBeGreaterThan(3);
+  });
+  it('has a weight, and is recorded as it went', () => {
+    const e = cameraAt(scene([{ view: 'free', at: [0, 1.5, 6], look: [0, 1.5, 0] }]), 0), light = new Operator(e, 720), heavy = new Operator(e, 720); light.weight = 0; heavy.weight = 1; for (const o of [light, heavy]) for (let i = 0; i < 24; i++) { o.go(1 / 24, [0, 0, 1]); if (i === 3) o.look(0.5, 0.1); o.keep(); } expect(light.at[2]).toBeLessThan(heavy.at[2]); expect(heavy.at[2]).toBeLessThan(5.5); expect(light.yaw).toBeCloseTo(0.5, 1); const s = scene([{ view: 'rail', rail: 'c' }], [], { rails: [{ id: 'c', name: 'Mine', frames: heavy.frames }] }), a = cameraAt(s, 23), b = heavy.eye(720); expect(len(sub(a.at, b.at))).toBeLessThan(0.01); expect(len(sub(a.turn[2], b.turn[2]))).toBeLessThan(0.01);
+    const c = createCanvas(320, 180), g = c.getContext('2d'); rehearse(g as never, scene([{}], fight, { things: [{ id: 't', name: 'Box', kind: 'box', at: [0, 0, -2], size: [1, 1, 1], turn: 20, color: '#aa8855' }] }), light.eye(720), 30, 320, 180); const d = g.getImageData(0, 0, 320, 180).data, seen = new Set<number>(); for (let i = 0; i < d.length; i += 4) seen.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); expect(seen.size).toBeGreaterThan(20);
   });
 });
 describe('the camera in words', () => {

@@ -6,7 +6,7 @@ A film is one JSON document: scenes, layers, characters, sound clips and a list 
 
 ```
  person ─────────► editor ──────────────┐
- AI crew (pi) ───► 116 tools ────────────┤
+ AI crew (pi) ───► 117 tools ────────────┤
  MCP client ─► server ─► tab ─► tools ──┼──► Store ──► film.json ──► renderer ─► stage, export, headless
  WebMCP ─────────► tools ───────────────┘                    └─────► mixer ────► speakers, export
 ```

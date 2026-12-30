@@ -168,7 +168,7 @@ export class Headless implements GatewayHost {
   };
   private look = async (b: Uint8Array) => { const img = await this.napi.loadImage(Buffer.from(b)); return this.dots(img); };
   /** A character from a .glb or .vrm file, with the movements that came in it. */
-  async character(bytes: Uint8Array, name: string) { const made = await bringFigure(bytes, name, this.look); return { asset: made.figure ? await this.add(made.figure, { name, kind: 'model', mime: made.place ? 'model/x-set' : 'model/x-figure', provenance: { origin: 'imported' }, ...(made.terms.length && { rights: { licence: made.terms.join(' ') } }) }) : null, takes: made.takes, terms: made.terms }; }
+  async character(bytes: Uint8Array, name: string) { const made = await bringFigure(bytes, name, this.look); return { asset: made.figure ? await this.add(made.figure, { name, kind: 'model', mime: made.place ? 'model/x-set' : 'model/x-figure', provenance: { origin: 'imported' }, ...(made.terms.length && { rights: { licence: made.terms.join(' ') } }) }) : null, takes: made.takes, cameras: made.cameras, terms: made.terms }; }
   /** Any drawing as its dots. */
   private dots(img: { width: number; height: number }, width = img.width, height = img.height) { const x = this.napi.createCanvas(width, height).getContext('2d'); x.drawImage(img as never, 0, 0, width, height); return x.getImageData(0, 0, width, height); }
   rigging: NonNullable<GatewayHost['rigging']> = {

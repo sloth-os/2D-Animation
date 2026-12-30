@@ -29,7 +29,7 @@ import { changeFps } from './tools/film-tools.ts';
 
 const PIECE = 'piece:';
 export interface KeptPiece { id: string; name: string; at: number; /** More than none when it is whole scenes and not layers. */ scenes: number; layers: number; picture: string; file: Blob }
-import { keepTakes } from './tools/action-tools.ts';
+import { keepRails, keepTakes } from './tools/action-tools.ts';
 import type { Brought } from './engine/space/bring.ts';
 import { assetFile, kindOfName, TYPES, ending } from './storage/kinds.ts';
 import { Shelf, type ShelfFile } from './storage/shelf.ts';
@@ -418,6 +418,7 @@ export class Studio implements GatewayHost {
         if (/\.(2dfilm|json)$/i.test(file.name)) { await this.openFile(file); continue; }
         if (/\.ps[db]$/i.test(file.name)) { await this.openLayers(file); continue; }
         if (/\.bvh$/i.test(file.name)) { await this.bringMotion(file); continue; }
+        if (/\.chan$/i.test(file.name)) { await this.bringCamera(file); continue; }
         if (/\.(glb|vrm)$/i.test(file.name)) { await this.bringCharacter(file); continue; }
         const kind = kindOf(file.type, file.name);
         if (!kind) { this.note(`"${file.name}" is not a picture, sound or video.`, 'error'); continue; }
@@ -432,6 +433,10 @@ export class Studio implements GatewayHost {
     let l = this.layer?.content.type === 'space' ? this.layer : this.scene.layers.find((q) => q.content.type === 'space'), fresh = false; if (!l) { fresh = true; const made = await run('stage_fight', { fighters: [{ name: 'Kai' }], sounds: false }); l = this.scene.layers.find((q) => q.id === made.id)!; }
     await run('exchange_motion', { layer: l.id, bvh: text, name, ...(fresh && { who: 'Kai' }) }); this.select(l.id); this.note(fresh ? `Kai does “${name}”.` : `“${name}” can be done by anybody in ${l.name}.`);
   }
+  /** A camera from another program. The film looks through it from here on. */
+  private async bringCamera(file: File) {
+    const text = await file.text(), run = async (tool: string, a: Record<string, unknown>) => { const r = await runTool(allTools, tool, { scene: this.scene.id, ...a }, this); if (r.isError) throw new Error(r.text); }; if (!this.actionHere()) await run('stage_fight', { fighters: [{ name: 'Kai' }], sounds: false }); const l = this.actionHere()!, name = file.name.replace(/\.[^.]+$/, ''); await run('exchange_camera', { layer: l.id, chan: text, fps: this.project.fps, name, at: Math.max(0, (this.ui.frame - l.start) / this.project.fps) }); this.select(l.id); this.note(`The film now looks through “${name}”.`);
+  }
   /** Lets a fighter do what a person in a video does. The video stays in the material. */
   async copyPerson(file: File, layer: string, who: string | undefined, at: number) {
     const scene = this.scene.id; try {
@@ -444,7 +449,7 @@ export class Studio implements GatewayHost {
     const name = file.name.replace(/\.[^.]+$/, ''), bytes = new Uint8Array(await file.arrayBuffer()); this.note(`Reading “${name}”. This takes a few seconds.`);
     const { made, error } = await new Promise<{ made?: Brought; error?: string }>((done) => { const w = new Worker(new URL('./engine/space/bring-worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { done(e.data); w.terminate(); }; w.onerror = (e) => { done({ error: e.message || 'it could not be read here' }); w.terminate(); }; w.postMessage({ bytes, name }, [bytes.buffer]); }); if (!made) throw new Error(error);
     const asset = made.figure && await this.keep(new Blob([made.figure as BlobPart], { type: made.place ? 'model/x-set' : 'model/x-figure' }), { name, kind: 'model', provenance: { origin: 'imported' } }); if (asset && made.terms.length) this.store.update('Note what its maker allows', (d) => { const a = d.assets.find((x) => x.id === asset.id); if (a) a.rights = { ...a.rights, licence: made.terms.join(' ') }; });
-    if (asset) await this.castAsset(asset, who); if (made.takes.length) { const l = this.actionHere(); if (l) keepTakes(this.store, this.scene, l as never, made.takes); else if (!asset) throw new Error('make a fight first, then somebody can do this movement'); }
+    if (asset) await this.castAsset(asset, who); if (made.takes.length) { const l = this.actionHere(); if (l) keepTakes(this.store, this.scene, l as never, made.takes); else if (!asset) throw new Error('make a fight first, then somebody can do this movement'); } if (made.cameras.length) { let l = this.actionHere(); if (!l) { const r = await runTool(allTools, 'stage_fight', { scene: this.scene.id, fighters: [{ name: 'Kai' }], sounds: false }, this); if (r.isError) throw new Error(r.text); l = this.actionHere(); } if (l) { keepRails(this.store, this.scene, l as never, made.cameras, made.cameras[0].frames.length > 1 || made.place ? Math.max(0, (this.ui.frame - l.start) / this.project.fps) : undefined); if (!asset && !made.takes.length) { this.note(`The film now looks through “${made.cameras[0].name}”.`); return; } } }
     this.note([asset ? (made.place ? `The action now happens in “${name}”.` : `“${name}” is on the set.`) : `${made.takes.length === 1 ? 'One movement is' : `${made.takes.length} movements are`} ready to be done.`, ...made.terms.filter((t) => /not allow|Only|wants/.test(t))].join(' '));
   }
   private actionHere() { return this.layer?.content.type === 'space' ? this.layer : this.scene.layers.find((q) => q.content.type === 'space'); }
