@@ -32,7 +32,7 @@ export interface Soft { bias: number; mass: number; keep: number }
 export const softly = (hz: number, calm: number, h: number): Soft => { if (hz <= 0) return { bias: 0, mass: 1, keep: 0 }; const o = 2 * Math.PI * hz, a1 = 2 * calm + h * o, a2 = h * o * a1, a3 = 1 / (1 + a2); return { bias: o / a1, mass: a2 * a3, keep: a3 }; };
 
 export class Solids {
-  all: Solid[] = []; joints: Joint[] = []; gx = 0; gy = 9.81; t = 0; hits: Hit[] = []; /** Small steps in one step. */ parts = 4; /** How often it goes over all touches in a small step; 0 lets it choose. */ rounds = 0;
+  all: Solid[] = []; joints: Joint[] = []; gx = 0; gy = 9.81; t = 0; hits: Hit[] = []; /** Small steps in one step. */ parts = 4; /** Nothing goes faster than this: it could not be seen, and a knot that cannot be tied must not throw things out of the world. */ top = 1e9; /** How often it goes over all touches in a small step; 0 lets it choose. */ rounds = 0;
   private contacts = new Map<number, Contact>(); private list: Contact[] = []; private order: Solid[] = []; private step = 0; private apart = new Set<number>(); private T = newTouch(); private puts = new Map<number, Put[]>();
   /** Forces that somebody adds, called before each small step with its length. */ forces: ((h: number) => void) | null = null;
   /** What goes on between small steps, such as water. */ between: ((h: number) => void) | null = null;
@@ -69,7 +69,7 @@ export class Solids {
       for (const j of J) if (j.on) warm(j); for (const c of list) this.warm(c); const rounds = this.rounds || (list.length < 160 ? 4 : list.length < 600 ? 2 : 1), give = web.length ? 0.1 : rounds > 2 ? 0 : rounds > 1 ? 0.02 : 0.1;
       if (this.anyRow) this.pass(list, h, dt);
       for (let q = 0; q < rounds; q++) { for (const j of J) if (j.on) work(j, h, stiff, true); for (let i = 0; i < list.length; i++) this.press(list[q % 2 ? list.length - 1 - i : i], h, true, give); for (const w of web) w.solve(h, true); }
-      for (const b of this.all) { if (!b.on) continue; b.dx += h * b.vx; b.dy += h * b.vy; b.x += h * b.vx; b.y += h * b.vy; b.a += h * b.w; b.c = cos(b.a); b.s = sin(b.a); }
+      for (const b of this.all) { if (!b.on) continue; const v2 = b.vx * b.vx + b.vy * b.vy; if (v2 > this.top * this.top) { const k = this.top / Math.sqrt(v2); b.vx *= k; b.vy *= k; } const most = 0.8 / h; if (b.w > most) b.w = most; else if (b.w < -most) b.w = -most; b.dx += h * b.vx; b.dy += h * b.vy; b.x += h * b.vx; b.y += h * b.vy; b.a += h * b.w; b.c = cos(b.a); b.s = sin(b.a); }
       for (let q = 0; q < rounds; q++) { for (const j of J) if (j.on) work(j, h, stiff, false); for (let i = list.length - 1; i >= 0; i--) this.press(list[q % 2 ? list.length - 1 - i : i], h, false, give); for (const w of web) w.solve(h, false); }
     }
     // What bounces gets its speed back once, after all is solved.
