@@ -16,6 +16,8 @@ export function lookIn(kind: FaceKind, keys: readonly FaceKey[] | undefined, fra
 export const moodOf = (m: Mood, more: Partial<Look> = {}): Look => fit({ ...(MOODS[m] as Partial<Look>), ...more });
 export { signAt };
 
+/** Hair that hangs below the head. */
+const HANGS = new Set<string>(['long', 'wavy', 'ponytail', 'twintails', 'side', 'curly']);
 /** The ways of a head turned on its neck: + is to its own left, down, and over to its left. */
 function turned([x, y, z]: readonly [V3, V3, V3], l: Look): [V3, V3, V3] { const r = Math.PI / 180, spin = (a: V3, b: V3, k: number): [V3, V3] => { const c = Math.cos(k), s = Math.sin(k); return [add(mul(a, c), mul(b, -s)), add(mul(b, c), mul(a, s))]; }; const [x1, z1] = spin(x, z, l.turn * r), [z2, y1] = spin(z1, y, -l.nod * r), [x2, y2] = [x1, y1], [y3, x3] = spin(y2, x2, l.tilt * r); return [x3, y3, z2]; }
 
@@ -23,5 +25,5 @@ function turned([x, y, z]: readonly [V3, V3, V3], l: Look): [V3, V3, V3] { const
 export function headSolids(b: Body, h: HeadLook, l: Look, who: string, e: Eye, light: Light, pen: Pen, sec: number, o: { swing?: [number, number]; sign?: ReturnType<typeof signAt> } = {}): Solid[] {
   const T = b.headTall * 1.06, c = on(b.head, b.headTurn[1], 0.01 * T), p = shown(e, c); if (p[2] < b.headTall * 0.7) return []; const z = unit(sub(e.at, c)), flat = (v: V3): V3 => sub(v, mul(z, dot(v, z))), x = unit(flat(e.turn[0])), y = unit(sub(flat(e.turn[1]), mul(x, dot(flat(e.turn[1]), x)))), see = (v: V3): W3 => [dot(v, x), dot(v, y), dot(v, z)], ways = turned(b.headTurn as [V3, V3, V3], l), tall = (T * e.far) / p[2], eye = new Eye3([see(ways[0]), see(ways[1]), see(ways[2])], clamp(T / p[2], 0, 0.4));
   const at = { x: p[0], y: p[1], tall, sec, eye, who, light: see(light.to), dark: (q: string, k = 1) => dark(q, light, k), pen: { color: pen.color, size: clamp(pen.size * Math.min(1.7, Math.max(0.35, (e.far / p[2] / 260) ** 0.45)), tall * 0.0065, tall * 0.0145) }, swing: o.swing, sign: o.sign }, mark = (layer: 'back' | 'front') => headMarks(h, l, { ...at, layer }), back = mark('back'), up = b.headTurn[1], out: Solid[] = [];
-  if (back.length) out.push({ who, id: `${who}:hair`, axis: [sub(on(c, up, -0.35 * T), mul(z, 0.42 * T)), sub(on(c, up, 0.35 * T), mul(z, 0.42 * T))], rank: 0, color: h.hair, ready: back }); out.push({ who, id: `${who}:head`, axis: [add(on(c, up, -0.32 * T), mul(z, 0.06 * T)), add(on(c, up, 0.3 * T), mul(z, 0.06 * T))], rank: 5, color: h.skin, ready: mark('front') }); return out;
+  if (back.length) out.push({ who, id: `${who}:hair`, axis: [sub(on(c, up, (HANGS.has(h.hairStyle) ? -0.95 : -0.35) * T), mul(z, 0.42 * T)), sub(on(c, up, 0.35 * T), mul(z, 0.42 * T))], rank: 0, color: h.hair, ready: back }); out.push({ who, id: `${who}:head`, axis: [add(on(c, up, -0.32 * T), mul(z, 0.06 * T)), add(on(c, up, 0.3 * T), mul(z, 0.06 * T))], rank: 5, color: h.skin, ready: mark('front') }); return out;
 }

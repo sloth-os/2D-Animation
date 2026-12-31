@@ -12,7 +12,7 @@ interface At { w: number; h: number; /** Output pixels for a pixel of the film. 
 export function soften(from: CanvasImageSource, radius: number, w: number, h: number, make: Make): Sheet {
   const out = make(w, h); if (radius < 0.3) { out.ctx.drawImage(from, 0, 0); return out; }
   let sw = w, sh = h, r = radius, at = from, aw = w, ah = h;
-  while (r > 5 && sw > 8 && sh > 8) { sw = Math.max(4, Math.ceil(sw / 2)); sh = Math.max(4, Math.ceil(sh / 2)); r /= 2; const half = make(sw, sh); half.ctx.imageSmoothingEnabled = true; half.ctx.drawImage(at, 0, 0, aw, ah, 0, 0, sw, sh); at = half.canvas; aw = sw; ah = sh; }
+  while (r > 2.4 && sw > 8 && sh > 8) { sw = Math.max(4, Math.ceil(sw / 2)); sh = Math.max(4, Math.ceil(sh / 2)); r /= 2; const half = make(sw, sh); half.ctx.imageSmoothingEnabled = true; half.ctx.drawImage(at, 0, 0, aw, ah, 0, 0, sw, sh); at = half.canvas; aw = sw; ah = sh; }
   const small = make(sw, sh); small.ctx.drawImage(at, 0, 0); const image = small.ctx.getImageData(0, 0, sw, sh); boxes(image.data, sw, sh, r); small.ctx.putImageData(image, 0, 0);
   // Back up in steps of two, or the dots of the small one would show.
   let up: Sheet = small, uw = sw, uh = sh; while (uw * 2 < w || uh * 2 < h) { const nw = Math.min(w, uw * 2), nh = Math.min(h, uh * 2), next = make(nw, nh); next.ctx.imageSmoothingEnabled = true; next.ctx.drawImage(up.canvas, 0, 0, uw, uh, 0, 0, nw, nh); up = next; uw = nw; uh = nh; }

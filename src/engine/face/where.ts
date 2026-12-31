@@ -27,3 +27,8 @@ export function arrive(keys: FaceKey[], own: number, fps: number, change: Partia
 }
 /** Lays keys over others: what stood in their time makes room. */
 export function laidOver(had: readonly FaceKey[], keys: readonly FaceKey[]): FaceKey[] { if (!keys.length) return [...had]; const from = keys[0].frame, to = keys[keys.length - 1].frame; return [...had.filter((k) => k.frame < from), ...keys, ...had.filter((k) => k.frame > to)]; }
+/** How far one figure of an action layer turns head and eyes to look at another: the body does its share, the eyes go a little further. */
+export function bearing(f: FaceSpot, g: FaceSpot, frame: number): { x: number; turn: number; y: number } | null {
+  const c = f.layer.content; if (c.type !== 'space') return null; const a = c.fighters.find((q) => q.id === f.who), b = c.fighters.find((q) => q.id === g.who); if (!a || !b) return null; const facing = [...c.beats].reverse().find((q) => q.who === a.id && q.faces !== undefined && q.frame <= frame)?.faces ?? a.facing, to = (Math.atan2(b.at[0] - a.at[0], b.at[1] - a.at[1]) * 180) / Math.PI, off = ((((to - facing) % 360) + 540) % 360) - 180, high = b.build.height * (1 - 0.55 / b.build.heads) - a.build.height * (1 - 0.55 / a.build.heads), far = Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]) || 1;
+  const turn = Math.max(-62, Math.min(62, off * 0.72)), rest = off - turn; return { turn: Math.round(turn), x: Math.max(-0.8, Math.min(0.8, rest / 45)), y: Math.max(-0.6, Math.min(0.6, -high / far)) };
+}
