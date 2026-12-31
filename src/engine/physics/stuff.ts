@@ -28,13 +28,16 @@ export class Stuff {
   /** Chooses how small a step must be so that deep water keeps its height, and how stiff each kind may be. */
   tune(names: Kind[], deep: number, fast: number): void {
     const g = Math.sqrt(this.gx * this.gx + this.gy * this.gy), c = Math.max(Math.sqrt((g * deep) / 0.1), fast * 1.8, 2, ...names.filter((k) => k.way === 'jelly').map((k) => k.firm * 1.5)); this.dt = Math.max(1 / 6000, Math.min(1 / 480, (0.4 * this.dx) / c)); const top = (0.4 * this.dx) / this.dt;
-    this.kinds = names.map((k) => { const d = k.dens, c2 = Math.min(c, top) ** 2, vol = (this.dx * this.dx) / 4, thick = Math.min(k.thick, (0.06 * this.dx * this.dx) / this.dt); if (k.way === 'flow') return { ...k, thick, K: (d * c2) / 3, bulk: 0.2 * Math.sqrt(c2) * this.dx * d, mu: 0, la: 0, vol, mass: d * vol, slope: 0 }; const f = k.way === 'jelly' ? Math.min(k.firm, top / 1.5) : Math.min(c, top) * 0.8, E = d * f * f, nu = k.way === 'jelly' ? 0.4 : 0.25, a = (k.steep * Math.PI) / 180, s = a - (a * a * a) / 6 + (a ** 5) / 120; return { ...k, K: 0, bulk: 0, mu: E / (2 * (1 + nu)), la: (E * nu) / ((1 + nu) * (1 - 2 * nu)), vol, mass: d * vol, slope: Math.sqrt(2 / 3) * ((2 * s) / (3 - s)) }; });
+    this.c2 = Math.min(c, top) ** 2; this.kinds = names.map((k) => { const d = k.dens, c2 = Math.min(c, top) ** 2, vol = (this.dx * this.dx) / 4, thick = Math.min(k.thick, (0.06 * this.dx * this.dx) / this.dt); if (k.way === 'flow') return { ...k, thick, K: (d * c2) / 3, bulk: 0.2 * Math.sqrt(c2) * this.dx * d, mu: 0, la: 0, vol, mass: d * vol, slope: 0 }; const f = k.way === 'jelly' ? Math.min(k.firm, top / 1.5) : Math.min(c, top) * 0.8, E = d * f * f, nu = k.way === 'jelly' ? 0.4 : 0.25, a = (k.steep * Math.PI) / 180, s = a - (a * a * a) / 6 + (a ** 5) / 120; return { ...k, K: 0, bulk: 0, mu: E / (2 * (1 + nu)), la: (E * nu) / ((1 + nu) * (1 - 2 * nu)), vol, mass: d * vol, slope: Math.sqrt(2 / 3) * ((2 * s) / (3 - s)) }; });
   }
   add(x: number, y: number, vx: number, vy: number, kind: number, from: number): boolean {
     if (this.n >= this.most) return false; const i = this.n++; this.x[i] = x; this.y[i] = y; this.vx[i] = vx; this.vy[i] = vy; this.kind[i] = kind; this.from[i] = from; this.rho[i] = 1; this.hx[i] = x; this.hy[i] = y; this.jp[i] = 1; for (let k = 0; k < 4; k++) { this.f[k][i] = k === 0 || k === 3 ? 1 : 0; this.c[k][i] = 0; } this.born++; return true;
   }
   private drop(i: number): void { const l = --this.n; if (i === l) return; for (const a of [this.x, this.y, this.vx, this.vy, this.rho, this.hx, this.hy, this.jp, ...this.f, ...this.c]) a[i] = a[l]; this.kind[i] = this.kind[l]; this.from[i] = this.from[l]; }
 
+  private c2 = 100;
+  /** How tightly a liquid lies so far below its surface when it is at rest. A pool that is filled so stands still from the start. */
+  rest(deep: number): number { return ex(ln(1 + (3 * this.gy * Math.max(0, deep)) / this.c2) / 3) / 1.02; }
   /** Marks the nodes that lie in solid things. Call it when they have moved. */
   soak(all: Solid[]): void {
     const { near, full, dx } = this; for (const w of this.wet) { near[w.at] = -1; full[w.at] = 0; } this.wet = []; let key = 0; for (const b of all) if (b.on && b.im + b.ii === 0 && b.vx === 0 && b.vy === 0 && b.w === 0) key += (b.id + 1) * (b.id + 7) + b.x + b.y * 3 + b.a * 7; if (key !== this.stillKey) { this.stillKey = key; this.still = []; for (const b of all) if (b.on && !b.ghost && b.im + b.ii === 0 && b.vx === 0 && b.vy === 0 && b.w === 0) this.dip(b, this.still); }

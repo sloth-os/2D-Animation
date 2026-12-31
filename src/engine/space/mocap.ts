@@ -3,7 +3,7 @@ import { solve, SPAN, type Body, type Build, type Placed } from './body.ts';
 import { add, along, bend, both, cross, dot, into, len, mid, mul, on, out, PLAIN, RAD, sub, turned, unit, type Turn, type V3 } from './vec.ts';
 
 /** A movement that somebody really made, kept in the numbers a figure is posed by, so that anybody can do it. */
-export interface Take { id: string; name: string; /** Each frame, 24 to the second: see `packed`. */ frames: number[][]; from: 'bvh' | 'model' | 'video' | 'hand' }
+export interface Take { id: string; name: string; /** Each frame, 24 to the second: see `packed`. */ frames: number[][]; from: 'bvh' | 'model' | 'video' | 'hand' | 'fall' }
 /** Where the joints are at a moment, in any measure, y up. Left is the figure's own left. */
 export interface Joints {
   hips: V3; neck: V3; ribs: V3; head: V3; /** Which way the head looks and where its top is. */ headTurn?: Turn; chestTurn?: Turn; hipsTurn?: Turn;

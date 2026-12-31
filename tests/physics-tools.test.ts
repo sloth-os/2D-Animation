@@ -1,7 +1,9 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
 import { mixdown } from '../src/engine/mix.ts';
-import { putPhysics } from '../src/engine/physics/draw.ts';
+import { momentAt, putPhysics, whereIs } from '../src/engine/physics/draw.ts';
+import { limbsAt, wholeOf } from '../src/engine/physics/figures.ts';
+import { runOf } from '../src/engine/physics/takes.ts';
 import { LOOKS, type Physics } from '../src/engine/physics/scene.ts';
 import { READIES, READY } from '../src/engine/physics/ready.ts';
 import { Take } from '../src/engine/physics/world.ts';
@@ -27,4 +29,22 @@ describe('every ready scene', () => {
   it.each(READIES)('%s runs and is drawn', (k) => { const p = READY[k].make(640, 360); p.fine = 60; const run = new Take(p); run.to(1.2); const c = createCanvas(320, 180), x = c.getContext('2d'); x.setTransform(0.5, 0, 0, 0.5, 160, 90); putPhysics(x as never, run, 1.2, () => null, (() => null) as never); expect(inked(x.getImageData(0, 0, 320, 180).data as never)).toBeGreaterThan(120); });
   it('can be drawn in every look, with arrows and graphs', () => { const p = READY.tank.make(640, 360); p.fine = 60; p.show = { ...p.show, speed: true, force: true, energy: true, grid: true, clock: true, middle: true, path: true }; p.graphs = [{ id: 'g', who: 'cork', what: 'height', at: [2, -2], size: [3, 1.4], color: '', title: '' }]; const run = new Take(p); run.to(0.8); for (const style of LOOKS) { const q = { ...p, look: { ...p.look, style } }, c = createCanvas(320, 180), x = c.getContext('2d'); x.setTransform(0.5, 0, 0, 0.5, 160, 90); putPhysics(x as never, Object.assign(Object.create(run), { p: q }), 0.8, () => null, (() => null) as never); expect(inked(x.getImageData(0, 0, 320, 180).data as never), style).toBeGreaterThan(500); } });
   it('is part of a film like any other layer', async () => { const { ok, store } = host(), scene = store.project.scenes[0].id; await ok('stage_physics', { scene, ready: 'dominoes', sounds: false }); const c = createCanvas(320, 180), a = createCanvas(320, 180); renderFilm(c.getContext('2d') as never, store.project, 30, res, { scale: 320 / store.project.width }); renderFilm(a.getContext('2d') as never, store.project, 0, res, { scale: 320 / store.project.width }); expect(Buffer.compare(Buffer.from(c.data()), Buffer.from(a.data()))).not.toBe(0); });
+});
+describe('figures and physics', () => {
+  const wall = (x: number, floor: number) => Array.from({ length: 8 }, (_, i) => ({ id: `b${i}`, shape: 'box', width: 0.5, height: 0.4, at: [x, floor - 0.2 - i * 0.405], matter: 'plastic' }));
+  const ring = async (beats: Record<string, unknown>[], two = false) => { const h = host(), scene = h.store.project.scenes[0].id; await h.ok('stage_fight', { scene, name: 'Ring', sounds: false, fighters: [{ name: 'Kai', at: [-1.2, 0] }, ...(two ? [{ name: 'Bo', at: [1.2, 0] }] : [])], beats, camera: [{ at: 0, view: 'free', camera_at: [0, 1.2, 8], look_at: [0, 1.1, 0], lens: 40 }] }); await h.ok('stage_physics', { scene, sounds: false, bodies: two ? [{ id: 'crate', shape: 'box', width: 0.7, height: 0.7, at: [4.6, 2.8], matter: 'wood' }] : wall(-0.25, 3.168) }); return { ...h, scene }; };
+  it('lets a fist push a pile over, with the floor under the feet', async () => {
+    const { ok, scene, store } = await ring([{ at: 1.2, who: 'Kai', does: 'cross' }]), before = await ok('get_physics', { scene }); expect(before.happens.at_the_end.every((b: { at: number[] }) => Math.abs(b.at[0] + 0.25) < 0.15)).toBe(true);
+    const r = await ok('figures_meet_physics', { scene, figures: ['Ring'] }); expect(r.floor_at_y).toBeLessThan(3); expect(r.at_the_end.filter((b: { at: number[] }) => Math.abs(b.at[0] + 0.25) > 0.3).length).toBeGreaterThan(3); expect(JSON.stringify(r.first_meetings)).not.toContain('Ring');
+    const again = sanitize(JSON.parse(JSON.stringify(store.project))).scenes[0].layers.find((l) => l.content.type === 'physics')!.content as Physics; expect(again.meets).toHaveLength(1); expect(again.crew).toBeUndefined(); expect(again.floor).toBeCloseTo(r.floor_at_y, 1);
+    const free = await ok('figures_meet_physics', { scene, figures: [] }); expect(free.at_the_end.every((b: { at: number[] }) => Math.abs(b.at[0] + 0.25) < 0.15)).toBe(true);
+  });
+  it('lets somebody go limp, and gives the fall to the fight', async () => {
+    const { ok, run, scene, store } = await ring([{ at: 1.2, who: 'Kai', does: 'front_kick', to: 'Bo' }], true), r = await ok('figures_meet_physics', { scene, figures: ['Ring'], limp: [{ who: 'Bo', at: 1.25, push: [2, -1] }] }); expect(r.limp[0].who).toBe('Bo');
+    const s = () => store.project.scenes[0], ringer = () => s().layers.find((l) => l.name === 'Ring')!, c = ringer().content; if (c.type !== 'space') throw new Error(); expect(c.takes!.some((t) => t.from === 'fall')).toBe(true);
+    // The figure is drawn where the physics has its limbs, and lies low in the end.
+    const phys = s().layers.find((l) => l.content.type === 'physics')!, whole = wholeOf(store.project, s(), phys), go = runOf(whole, 3), M = whole.metre; for (const f of [36, 48, 66]) { const m = momentAt(go, f / 24), limbs = limbsAt(store.project, s(), ringer(), f).filter((q) => q.who.endsWith(':f2')); for (const part of ['trunk', 'left thigh', 'right forearm']) { const l = limbs.find((q) => q.part === part)!, w = whereIs(m, go.things.findIndex((q) => q.id === `${l.who}/${part}`)), x = (l.a[0] + l.b[0]) / 2 - store.project.width / 2, y = (l.a[1] + l.b[1]) / 2 - store.project.height / 2; expect(Math.hypot(x / M - w.x, y / M - w.y)).toBeLessThan(0.35); } }
+    const head = (f: number) => limbsAt(store.project, s(), ringer(), f).find((q) => q.who.endsWith(':f2') && q.part === 'head')!.b[1]; expect(head(80)).toBeGreaterThan(head(20) + 100);
+    await ok('figures_meet_physics', { scene, limp: [] }); expect(head(80)).toBeLessThan(head(20) + 60); expect((await run('figures_meet_physics', { scene, limp: [{ who: 'Nobody' }] })).text).toMatch(/Nobody called/);
+  });
 });

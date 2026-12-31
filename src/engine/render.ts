@@ -3,6 +3,7 @@ import { spaceAt, putSpace } from './space/index.ts';
 import { glanced } from './space/glance.ts';
 import { tinted } from './physics/clean.ts';
 import { carried, putPhysics } from './physics/draw.ts';
+import { wholeOf } from './physics/figures.ts';
 import { runOf } from './physics/takes.ts';
 import { inked } from './space/clean.ts';
 import { TREATMENTS, treat } from './action.ts';
@@ -100,7 +101,7 @@ export function placeOf(project: Project, scene: Scene, layer: Layer, frame: num
   const held = layer.held ? heldAt(project, scene, layer, frame) : null;
   if (held) { const by = held.by.parent && deep < 24 ? above(project, scene, held.by, frame, deep) : null; return by ? { matrix: multiply(by.matrix, held.matrix), plane: by.plane } : { matrix: held.matrix, plane: held.by }; }
   const own = localMatrix(layer, frame), up = layer.parent && deep < 24 ? above(project, scene, layer, frame, deep) : null;
-  if (up && layer.rides) { const base = scene.layers.find((l) => l.id === layer.parent); if (base?.content.type === 'physics') { const t = Math.max(0, (frame - base.start) / project.fps), on = carried(runOf(base.content, t), layer.rides, t); return { matrix: multiply(multiply(up.matrix, on), own), plane: up.plane }; } }
+  if (up && layer.rides) { const base = scene.layers.find((l) => l.id === layer.parent); if (base?.content.type === 'physics') { const t = Math.max(0, (frame - base.start) / project.fps), on = carried(runOf(wholeOf(project, scene, base), t), layer.rides, t); return { matrix: multiply(multiply(up.matrix, on), own), plane: up.plane }; } }
   return up ? { matrix: multiply(up.matrix, own), plane: up.plane } : { matrix: own, plane: layer };
 }
 const above = (project: Project, scene: Scene, layer: Layer, frame: number, deep: number) => { const up = scene.layers.find((l) => l.id === layer.parent); return up ? placeOf(project, scene, up, frame, deep + 1) : null; };
@@ -311,7 +312,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       break;
     }
     case 'group': break;
-    case 'physics': { const q = tinted(c, mixed); ctx.save(); ctx.beginPath(); ctx.rect(-c.width / 2, -c.height / 2, c.width, c.height); ctx.clip(); putPhysics(ctx, runOf(q, Math.max(0, seconds)), Math.max(0, seconds), (id, across) => res.image(id, across), (w, h) => res.createCanvas(w, h)); ctx.restore(); break; }
+    case 'physics': { const q = tinted(wholeOf(project, project.scenes[sceneIndex], layer), mixed); ctx.save(); ctx.beginPath(); ctx.rect(-c.width / 2, -c.height / 2, c.width, c.height); ctx.clip(); putPhysics(ctx, runOf(q, Math.max(0, seconds)), Math.max(0, seconds), (id, across) => res.image(id, across), (w, h) => res.createCanvas(w, h)); ctx.restore(); break; }
     case 'space': { if (c.painting) openPaintings(c.painting, (id) => res.image(id), (w, h) => res.createCanvas(w, h)); const s = inked(c, mixed), at24 = (own / project.fps) * 24, ahead = glanced(s, at24); if (ahead) { ctx.drawImage(ahead, -c.width / 2, -c.height / 2, c.width, c.height); break; } ctx.save(); ctx.beginPath(); ctx.rect(-c.width / 2, -c.height / 2, c.width, c.height); ctx.clip(); putSpace(ctx, spaceAt(s, at24), (w, h) => res.createCanvas(w, h)); ctx.restore(); break; }
     case 'shape': drawShape(ctx, c, p.draw); break;
     case 'icon': drawIcon(ctx, c.name, 0, 0, c.width, c.height, c.color || lookFor(project, project.scenes[sceneIndex]).accent, c.strokeWidth, p.draw); break;

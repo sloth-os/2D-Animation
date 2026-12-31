@@ -3,12 +3,19 @@ import type { Form, V } from './shape.ts';
 
 /** A physics layer: things as they stand at the start, what holds them together, and what happens. Everything after that follows by itself. Metres from the middle of the layer, y down as in the picture, degrees that turn clockwise, and seconds of its own time. */
 export interface Physics {
-  type: 'physics'; width: number; height: number; /** Dots for one metre. */ metre: number; /** The pull, in metres a second for each second. */ pull: V; /** How thick the air is: 1 is ours, 0 is empty space. */ air: number; wind: V; /** Walls round the picture: none, only a floor, a floor and sides, or all four. */ walls: 'none' | 'floor' | 'cup' | 'box';
+  type: 'physics'; width: number; height: number; /** Dots for one metre. */ metre: number; /** The pull, in metres a second for each second. */ pull: V; /** How thick the air is: 1 is ours, 0 is empty space. */ air: number; wind: V; /** Walls round the picture: none, only a floor, a floor and sides, or all four. */ walls: 'none' | 'floor' | 'cup' | 'box'; /** How far below the middle the floor lies, in metres. Left out, it is near the lower edge. */ floor?: number;
   /** Everything draws everything else, as stars do: how strongly, where 1 makes a ton pull as hard as the earth does, one metre away. */ gravity: number;
   bodies: Body[]; joints: Tie[]; pours: Pour[]; smokes: Puff[]; events: Happening[]; slows: Slow[]; /** How it should end. */ wish: Wish | null; /** The try that ends that way: how far each chosen thing is nudged. */ nudge: number;
   /** Which chance is used for how things break and where drops go. */ seed: number; /** Fineness of water and smoke: how many grid cells go across the picture. */ fine: number;
   look: Look; show: Show; graphs: Graph[]; /** The view goes with this thing. */ follow: string; /** Sounds for what hits what, and how loud. */ noise: number;
+  /** Layers whose figures push what lies here, and who of them goes limp, and when. */ meets?: string[]; dolls?: Doll[]; /** What those figures do, read from their layers. It is never kept. */ crew?: Crew;
 }
+/** From this second of the physics on somebody is only weight and bones. */
+export interface Doll { id: string; layer: string; /** Which figure, where a layer has more than one. */ who: string; from: number; /** A shove as it happens, in metres a second, and turns a second. */ push: V; spin: number; /** How much strength is left in the joints: 0 is a rag. */ stiff: number }
+/** Written where a limb is not in the picture. */
+export const GONE_AT = -1e6;
+/** Where each limb is in each frame: both ends, in thousandths of a metre. */
+export interface Crew { sig: string; rate: number; limbs: { id: string; who: string; part: string; r: number; face: number; at: number[] }[] }
 export const MATTER = {
   wood: { dens: 650, rub: 0.5, bounce: 0.25, strength: 14, roll: 0.01, color: '#c98f4e' }, stone: { dens: 2500, rub: 0.7, bounce: 0.12, strength: 11, roll: 0.01, color: '#8d8f94' }, brick: { dens: 1900, rub: 0.75, bounce: 0.08, strength: 7, roll: 0.02, color: '#b5553a' }, glass: { dens: 2500, rub: 0.3, bounce: 0.35, strength: 3.2, roll: 0.002, color: '#a9dbe8' }, metal: { dens: 7800, rub: 0.35, bounce: 0.35, strength: Infinity, roll: 0.002, color: '#8796a5' }, gold: { dens: 19300, rub: 0.35, bounce: 0.12, strength: Infinity, roll: 0.004, color: '#e8b23a' },
   rubber: { dens: 1100, rub: 1, bounce: 0.82, strength: Infinity, roll: 0.012, color: '#e0463f' }, ice: { dens: 917, rub: 0.04, bounce: 0.15, strength: 6, roll: 0.002, color: '#cfeaf5' }, plastic: { dens: 950, rub: 0.4, bounce: 0.5, strength: Infinity, roll: 0.006, color: '#4a8fe0' }, cork: { dens: 240, rub: 0.6, bounce: 0.45, strength: Infinity, roll: 0.02, color: '#d8a878' }, foam: { dens: 60, rub: 0.7, bounce: 0.35, strength: Infinity, roll: 0.03, color: '#f2efe6' }, paper: { dens: 90, rub: 0.5, bounce: 0.05, strength: Infinity, roll: 0.05, color: '#f4efe0' }, clay: { dens: 1800, rub: 0.9, bounce: 0, strength: Infinity, roll: 0.08, color: '#a8683f' }, flesh: { dens: 1000, rub: 0.8, bounce: 0.05, strength: Infinity, roll: 0.05, color: '#eab08c' },
@@ -38,7 +45,7 @@ export interface Slow { t: number; long: number; speed: number; ease: number }
 /** first: it is the first to get there. lands: it comes to rest there. number: a die shows it. hits: these two meet. misses: they do not. */
 export interface Wish { how: 'first' | 'lands' | 'number' | 'hits' | 'misses' | 'last'; who: string; at: V; size: V; other: string; number: number }
 export const LOOKS = ['ink', 'flat', 'shaded', 'blueprint', 'neon', 'chalk'] as const;
-export interface Look { style: (typeof LOOKS)[number]; line: number; ink: string; /** Hold each picture for so many film pictures: 2 is drawn on twos. */ hold: number; /** Smear lines behind what is fast. */ smear: number; foam: number; shadow: number; ground: string }
+export interface Look { style: (typeof LOOKS)[number]; line: number; ink: string; /** Hold each picture for so many film pictures: 2 is drawn on twos. */ hold: number; /** Smear lines behind what is fast. */ smear: number; foam: number; shadow: number; /** The colour of the ground: empty for the usual one, none to draw no ground at all. */ ground: string }
 export interface Show { speed: boolean; force: boolean; path: boolean; energy: boolean; names: boolean; middle: boolean; grid: boolean; clock: boolean; scale: number }
 export interface Graph { id: string; who: string; what: 'height' | 'speed' | 'turn' | 'energy' | 'force' | 'across'; at: V; size: V; color: string; title: string }
 
@@ -59,4 +66,4 @@ export function inner(slows: readonly Slow[], t: number): number {
 /** The other way round: when a second of the physics shows in the layer. */
 export function outer(slows: readonly Slow[], t: number): number { let lo = 0, hi = t + slows.reduce((n, s) => n + s.long, 0) + 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (inner(slows, m) < t) lo = m; else hi = m; } return hi; }
 /** The part that decides what happens. Two scenes that agree in it move the same. */
-export const essence = (p: Physics): string => JSON.stringify([p.width, p.height, p.metre, p.pull, p.air, p.wind, p.walls, p.gravity, p.nudge, p.seed, p.fine, p.slows, p.joints.map((j) => ({ ...j, color: 0, hidden: 0, thick: j.kind === 'rope' ? j.thick : 0 })), p.bodies.map((b) => ({ ...b, color: 0, image: 0, label: 0, mark: 0, number: b.number, hidden: 0, trail: 0, name: 0, note: 0 })), p.pours.map((b) => ({ ...b, color: 0, image: 0 })), p.smokes.map((b) => ({ ...b, color: 0 })), p.events]);
+export const essence = (p: Physics): string => JSON.stringify([p.width, p.height, p.metre, p.pull, p.air, p.wind, p.walls, p.floor ?? null, p.gravity, p.nudge, p.seed, p.fine, p.slows, p.joints.map((j) => ({ ...j, color: 0, hidden: 0, thick: j.kind === 'rope' ? j.thick : 0 })), p.bodies.map((b) => ({ ...b, color: 0, image: 0, label: 0, mark: 0, number: b.number, hidden: 0, trail: 0, name: 0, note: 0 })), p.pours.map((b) => ({ ...b, color: 0, image: 0 })), p.smokes.map((b) => ({ ...b, color: 0 })), p.events, p.crew?.sig ?? 0, p.crew && p.dolls]);
