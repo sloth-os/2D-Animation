@@ -21,11 +21,13 @@ Eyes dart and blink by themselves, a large turn takes a blink along, and the upp
 
 **Act the lines of this scene** reads what the words feel. The speaker looks at whom they speak to before the first word, the feeling changes a moment before the words that carry it, the eyes leave where the line hesitates, and an echo stays. Everybody else who has a face listens and reacts a moment later. It takes less than a second, needs no network, and leaves ordinary keys behind.
 
+It reads feelings in English, German, French, Spanish, Italian, Portuguese, Russian, Japanese, Chinese and Korean, and guesses which one it is when nobody says so.
+
 With a recording, what is said louder is meant more. It goes by the words, so it does not know irony. Give the line a mood, or change the moment by hand.
 
 ## Speech
 
-Each line is taken apart into its sounds, 16 kinds of mouth, by the rules of English, German, French, Spanish, Italian, Portuguese, Russian, Greek, Japanese and Korean. With a recording, each sound is put where it is heard. Without words, the sounds are taken from the recording alone, in any language.
+Each line is taken apart into its sounds, 16 kinds of mouth, by the rules of English, German, French, Spanish, Italian, Portuguese, Russian, Greek, Japanese and Korean, and Chinese signs as Mandarin says them. With a recording, each sound is put where it is heard. Where a Japanese line has a sign that can be read in many ways, what is heard there counts. Without words, the sounds are taken from the recording alone, in any language.
 
 - Lips always meet on M, B and P, however fast somebody speaks, and teeth touch the lip on F and V.
 - Neighbours colour each other: lips round before an "oo" is heard.
@@ -87,5 +89,5 @@ Pages read: [Character Animator](https://helpx.adobe.com/au/adobe-character-anim
 - **One hand.** The new heads have our line. They can be redesigned, but not yet redrawn stroke by stroke and still turn.
 - **It reads words, not meaning.** Irony, and anything said between the lines, needs a mood from you.
 - **Nobody with a real face has tried the camera yet.** The tests use a drawn one.
-- **Only English was heard with real recordings.** The rules of the other languages are tested on words.
+- **Voices were tried in ten languages, made by a speech model.** Hiss, vowels, shut lips and pauses fell where they are heard in all of them. No native speaker has looked at the mouths yet.
 - **Hands do not go to the face** by themselves, and bodies are simpler than heads.

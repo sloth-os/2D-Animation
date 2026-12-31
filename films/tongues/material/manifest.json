@@ -1,0 +1,83 @@
+{
+ "de": {
+  "file": "de.mp3",
+  "mime": "audio/mpeg",
+  "hash": "d876ff091665",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00378,
+  "asked": "Mama, bitte! Ich habe so große Angst. Was, wenn sie nein sagen?"
+ },
+ "fr": {
+  "file": "fr.mp3",
+  "mime": "audio/mpeg",
+  "hash": "9e3979aa4480",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0045,
+  "asked": "Je suis désolé, Papa. C’est ma faute. Mais demain, on recommence ensemble !"
+ },
+ "es": {
+  "file": "es.mp3",
+  "mime": "audio/mpeg",
+  "hash": "5545bd445c73",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00456,
+  "asked": "¡Por fin! Mamá, ven a ver esto. Es la carta que esperábamos, y dicen que sí."
+ },
+ "it": {
+  "file": "it.mp3",
+  "mime": "audio/mpeg",
+  "hash": "97366046bec8",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0036,
+  "asked": "Non capisco. Cosa hai fatto? Basta, spegni subito la musica!"
+ },
+ "pt": {
+  "file": "pt.mp3",
+  "mime": "audio/mpeg",
+  "hash": "eeabb5bd6fba",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00348,
+  "asked": "Que saudade, vovó! Você está bem? Trouxe um bolo para nós."
+ },
+ "ru": {
+  "file": "ru.mp3",
+  "mime": "audio/mpeg",
+  "hash": "e11e72f8a0b0",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00354,
+  "asked": "Мама, смотри! Это письмо для меня. Я так боюсь его открыть."
+ },
+ "ja": {
+  "file": "ja.mp3",
+  "mime": "audio/mpeg",
+  "hash": "677b6877be87",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00156,
+  "asked": "えっ、本当？ まさか、私に手紙が来たの？ うれしい！"
+ },
+ "zh": {
+  "file": "zh.mp3",
+  "mime": "audio/mpeg",
+  "hash": "1a9ea493fd15",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00132,
+  "asked": "妈妈，你看！是给我的信。我好害怕，不敢打开。"
+ },
+ "ko": {
+  "file": "ko.mp3",
+  "mime": "audio/mpeg",
+  "hash": "58f382a2aad4",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0021,
+  "asked": "엄마, 이것 봐요! 편지가 왔어요. 너무 무서워서 못 열겠어요."
+ }
+}

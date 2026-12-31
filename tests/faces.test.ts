@@ -1,5 +1,5 @@
 import { createCanvas } from '@napi-rs/canvas';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -13,9 +13,10 @@ import { drawHead, headMarks, PLAIN_HEAD } from '../src/engine/face/head.ts';
 import { blend, fit, LOOK_KEYS, LOOK_LIMITS, mirrored, mixLook, MOOD_GROUPS, MOOD_NAMES, MOODS, PLAIN, SIGNS, strong, type FaceKey, type Look } from '../src/engine/face/look.ts';
 import { keysFrom, lookFrom, Steady } from '../src/engine/face/read.ts';
 import { soundsOf } from '../src/engine/face/sounds.ts';
-import { cueOf, heardSounds, matchSounds, mouthOf, spoken } from '../src/engine/face/speech.ts';
+import { cueOf, hear, heardSounds, matchSounds, mouthOf, spoken } from '../src/engine/face/speech.ts';
 import { tongueOf } from '../src/engine/face/tongues.ts';
 import { arrive, laidOver } from '../src/engine/face/where.ts';
+import { LINES as SPOKEN } from '../films/tongues/lines.ts';
 import { DEFAULT_LOOK } from '../src/engine/defaults.ts';
 import { mouthFromText } from '../src/engine/lipsync.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
@@ -105,7 +106,7 @@ it('does it all through the tools, on people, puppets and figures, and keeps it 
 
 /** Whether every number in it is a real number. */
 const whole = (v: unknown): boolean => { if (typeof v === 'number') return Number.isFinite(v); if (v === null) return false; if (typeof v !== 'object') return true; for (const k in v) if (!whole((v as Record<string, unknown>)[k])) return false; return true; };
-it('never loses the corner of a mouth, however the head is turned', () => { for (const n of ['elder', 'woman', 'hero']) for (let i = 0; i < 260; i++) { const m = headMarks(HEADS[n].head, fit({ turn: -80 + i * 0.617, nod: (i % 23) - 11, smile: Math.sin(i), open: (i % 7) / 7, upper: (i % 5) / 5, bite: i % 11 ? 0 : 0.7 }), { x: 0, y: 0, tall: 90, sec: 1 }); expect(whole(m)).toBe(true); } });
+it.each(['elder', 'woman', 'hero'] as const)('never loses the corner of a mouth, however the head of the %s is turned', (n) => { for (let i = 0; i < 260; i++) { const m = headMarks(HEADS[n].head, fit({ turn: -80 + i * 0.617, nod: (i % 23) - 11, smile: Math.sin(i), open: (i % 7) / 7, upper: (i % 5) / 5, bite: i % 11 ? 0 : 0.7 }), { x: 0, y: 0, tall: 90, sec: 1 }); expect(whole(m)).toBe(true); } });
 
 it('nods and leans the same way in a room as on paper, blinks once for a turn, and keeps a beard on the side that is seen', async () => {
   const { headSolids } = await import('../src/engine/space/face.ts'), { cleanSpace, newFighter, newSpace } = await import('../src/engine/space/clean.ts'), { newShot, spaceAt } = await import('../src/engine/space/index.ts'); expect(headSolids).toBeTypeOf('function');
@@ -118,8 +119,14 @@ it('nods and leans the same way in a room as on paper, blinks once for a turn, a
 it('reads feelings and sounds in ten languages, and guesses the language when nobody says it', () => {
   const lines: [string, string, string][] = [['de', 'Ich habe solche Angst.', 'scared'], ['de', 'Ich bin nicht traurig.', 'content'], ['fr', "Je suis désolé. C'est ma faute.", 'sad'], ['es', 'Te quiero mucho, abuela.', 'loving'], ['es', 'No tengo miedo.', 'determined'], ['it', 'Non capisco niente.', 'confused'], ['pt', 'Estou com tanta saudade de você.', 'sad'], ['ru', 'Я тебя люблю.', 'loving'], ['ja', '怖くない！', 'determined'], ['ja', 'ごめんなさい。', 'guilty'], ['zh', '我好害怕。', 'scared'], ['zh', '我不怕你！', 'determined'], ['ko', '너무 무서워요.', 'scared'], ['en', 'I am so proud of you.', 'proud'], ['en', 'No!', 'excited'], ['en', 'Come on, Dad.', 'plain']];
   for (const [lang, text, mood] of lines) { expect([text, tongueOf(text)]).toEqual([text, lang]); expect([text, feelings(text)[0].mood]).toEqual([text, mood]); }
+  expect(feelings('Basta, spegni subito la musica!', 'plain', 'it')).toMatchObject([{ mood: 'angry' }]); expect(feelings('Stop it! Go away!').map((f) => f.mood)).toEqual(['angry']);
   const of = (t: string, l?: string) => soundsOf(t, l).map((s) => s.s).join(' '); expect(of('妈', 'zh')).toBe('M A'); expect(of('我好', 'zh')).toBe('W O K A U'); expect(of('學', 'zh')).toBe('SH U E'); expect(soundsOf('手紙が', 'ja').map((s) => !!s.any)).toEqual([true, true, true, true, false, false]);
   // Where a Japanese line has a sign that can be said in many ways, what is heard there counts.
   const rate = 16000, tone = (f1: number, f2: number, s: number) => Float32Array.from({ length: rate * s }, (_, i) => { const t = i / rate; let v = 0; for (let h = 1; h < 28; h++) { const f = 130 * h; v += Math.sin(2 * Math.PI * f * t) * (Math.exp(-(((f - f1) / 110) ** 2)) + 0.6 * Math.exp(-(((f - f2) / 160) ** 2))); } return v * 0.1 * Math.min(1, t * 30, (s - t) * 30); }), quiet = new Float32Array(rate * 0.2), parts = [quiet, tone(300, 2300, 0.3), tone(780, 1250, 0.3), quiet], pcm = new Float32Array(parts.reduce((a, p) => a + p.length, 0)); let n = 0; for (const p of parts) { pcm.set(p, n); n += p.length; }
   const cues = matchSounds({ channels: [pcm], sampleRate: rate }, '家あ')!, at = (t: number) => cues.filter((c) => c.t <= t).at(-1)!.s; expect(['I', 'E']).toContain(at(0.35)); expect(at(0.68)).toBe('A');
+});
+
+it.each(['de', 'ja', 'zh', 'ko'])('puts the sounds of a real voice where they are heard, in %s', async (lang) => {
+  const h = await Headless.open(join(await mkdtemp(join(tmpdir(), 'voice-')), 'a.2dfilm')), a = await h.add(await readFile(`films/tongues/material/${lang}.mp3`), { name: lang, kind: 'audio', mime: 'audio/mpeg' } as never), pcm = h.sound(a.id)!, all = hear(pcm), cues = matchSounds(pcm, SPOKEN[lang], lang)!, at = all.map((_, i) => { const t = i * pcm.channels[0].length / pcm.sampleRate / all.length; return cues.filter((c) => c.t <= t).at(-1)!.s!; }), mean = (of: readonly string[], what: 'hiss' | 'loud') => { const l = all.filter((_, i) => of.includes(at[i])).map((s) => s[what]); expect(l.length).toBeGreaterThan(0); return l.reduce((a, v) => a + v, 0) / l.length; };
+  expect(mean(['S', 'SH'], 'hiss')).toBeGreaterThan(0.85); expect(mean(['A', 'E', 'I', 'O', 'U'], 'hiss')).toBeLessThan(0.05); expect(mean(['A', 'E', 'I', 'O', 'U'], 'loud')).toBeGreaterThan(mean(['M'], 'loud') + 0.2); expect(mean(['rest'], 'loud')).toBeLessThan(0.1);
 });
