@@ -17,7 +17,7 @@ const ROWS: [number, number, number, number][] = [[-0.5, 0.055, 0.262, -0.17], [
 function row(y: number, c: 1 | 2 | 3): number { const n = ROWS.length; let i = 0; while (i < n - 2 && ROWS[i + 1][0] < y) i++; const a = ROWS[Math.max(0, i - 1)], b = ROWS[i], d = ROWS[i + 1], e = ROWS[Math.min(n - 1, i + 2)], h = d[0] - b[0], t = clamp((y - b[0]) / h, 0, 1), m0 = i ? (d[c] - a[c]) / (d[0] - a[0]) : (d[c] - b[c]) / h, m1 = i < n - 2 ? (e[c] - b[c]) / (e[0] - b[0]) : (d[c] - b[c]) / h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b[c] + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * d[c] + (t3 - t2) * h * m1; }
 /** The chin lies well before the ears, so the rows down there have their middle further to the front. */
 const centre = (y: number) => 0.2 * clamp((-0.25 - y) / 0.25, 0, 1) ** 1.7;
-const soft = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, bump = (v: number, w: number) => Math.exp(-((v / w) ** 2));
+const soft = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, bump = (v: number, w: number) => { const q = v / w, e = q * q; return e > 30 ? 0 : Math.exp(-e); };
 
 /** The skin of a head with a face on it, as a body that can be seen from every side. */
 export class Face3 {
@@ -33,9 +33,9 @@ export class Face3 {
   front(x: number, y: number): number {
     const [w, f] = this.rows(y), { s, l, m } = this, sn = clamp(x / w, -0.999, 0.999), ax = Math.abs(x), flat = Math.sqrt(1 - sn * sn) ** 0.86, c = centre(y); let z = c + (f - c) * flat;
     // The hollow of the eyes, the ridge over them, the cheeks and the chin.
-    z -= 0.024 * bump(ax - s.eye.x * 0.95, 0.075) * bump(y - s.eye.y, 0.06); z += 0.016 * bump(ax - 0.1, 0.11) * bump(y - 0.085, 0.04); z += (0.012 + 0.014 * Math.max(0, l.smile) + 0.012 * l.squint) * bump(ax - 0.19, 0.075) * bump(y + 0.14 - 0.03 * Math.max(0, l.smile), 0.065); z += 0.02 * bump(x, 0.075) * bump(y + 0.452, 0.034);
+    const eyes = bump(y - s.eye.y, 0.06), ridges = bump(y - 0.085, 0.04), cheeks = bump(y + 0.14 - 0.03 * Math.max(0, l.smile), 0.065), chin = bump(y + 0.452, 0.034); if (eyes) z -= 0.024 * bump(ax - s.eye.x * 0.95, 0.075) * eyes; if (ridges) z += 0.016 * bump(ax - 0.1, 0.11) * ridges; if (cheeks) z += (0.012 + 0.014 * Math.max(0, l.smile) + 0.012 * l.squint) * bump(ax - 0.19, 0.075) * cheeks; if (chin) z += 0.02 * bump(x, 0.075) * chin;
     if (s.snout) { const q = s.snout, up = bump(y - q.high, y > q.high ? 0.085 : 0.12), a = bump(ax, q.wide) * up; z += q.long * a; }
-    else { const n = NOSES[s.nose], y1 = n.high, t = clamp((0.05 - y) / (0.05 - y1), 0, 1), ridge = t ** lerp(2.4, 1.05, clamp(n.ridge, 0, 1)) + (n.ridge > 1 ? 0.35 * bump(t - 0.5, 0.2) : 0), under = y < y1 ? soft(y1 - 0.034 - 0.012 * Math.max(0, n.up), y1, y) : 1; z += n.long * ridge * under * bump(x, n.wide * (0.62 + 0.55 * t)) + 0.014 * bump(ax - n.wide * 0.95, 0.018) * bump(y - y1, 0.02); }
+    else if (y < 0.05 && ax < NOSES[s.nose].wide * 8) { const n = NOSES[s.nose], y1 = n.high, t = clamp((0.05 - y) / (0.05 - y1), 0, 1), ridge = t ** lerp(2.4, 1.05, clamp(n.ridge, 0, 1)) + (n.ridge > 1 ? 0.35 * bump(t - 0.5, 0.2) : 0), under = y < y1 ? soft(y1 - 0.034 - 0.012 * Math.max(0, n.up), y1, y) : 1; z += n.long * ridge * under * bump(x, n.wide * (0.62 + 0.55 * t)) + 0.014 * bump(ax - n.wide * 0.95, 0.018) * bump(y - y1, 0.02); }
     // Lips, and the opening between them.
     const h = s.mouth.half, u = (x - m.x * h) / (h * m.wide), v = (s.mouth.y - y) / h; if (Math.abs(u) < 1.25 && v > -1.2 && v < 2.4) { const e = Math.max(0, 1 - Math.min(1, Math.abs(u)) ** 2), t = m.top(u), b = m.low(u), out = 0.013 + 0.032 * l.round + 0.014 * Math.max(0, -l.wide); z += out * e * (0.8 * m.upperLip * bump(v - (t - 0.13), 0.17) + m.lowerLip * bump(v - (b + 0.17), 0.2)) - 0.013 * e * l.press * bump(v - t, 0.2); if (m.gap && v > t && v < b) z -= 0.07 * e * Math.min(1, (v - t) / 0.12, (b - v) / 0.12); }
     return z;

@@ -21,7 +21,7 @@ Eyes dart and blink by themselves, a large turn takes a blink along, and the upp
 
 **Act the lines of this scene** reads what the words feel. The speaker looks at whom they speak to before the first word, the feeling changes a moment before the words that carry it, the eyes leave where the line hesitates, and an echo stays. Everybody else who has a face listens and reacts a moment later. It takes less than a second, needs no network, and leaves ordinary keys behind.
 
-It goes by the words, so it does not know irony. Give the line a mood, or change the moment by hand.
+With a recording, what is said louder is meant more. It goes by the words, so it does not know irony. Give the line a mood, or change the moment by hand.
 
 ## Speech
 

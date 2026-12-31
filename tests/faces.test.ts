@@ -7,7 +7,7 @@ import { Headless } from '../server/headless.ts';
 import { faceInNode } from '../src/pose/node.ts';
 import { alive, lookAt, voiced } from '../src/engine/face/act.ts';
 import { cleanHead, cleanLooks, headForLook, HEADS } from '../src/engine/face/clean.ts';
-import { feelings, hearLine, playLine } from '../src/engine/face/feel.ts';
+import { feelings, hearLine, loudness, playLine } from '../src/engine/face/feel.ts';
 import { HAIRS } from '../src/engine/face/hair.ts';
 import { drawHead, headMarks, PLAIN_HEAD } from '../src/engine/face/head.ts';
 import { blend, fit, LOOK_KEYS, LOOK_LIMITS, mirrored, mixLook, MOOD_GROUPS, MOOD_NAMES, MOODS, PLAIN, SIGNS, strong, type FaceKey, type Look } from '../src/engine/face/look.ts';
@@ -75,6 +75,7 @@ it('draws every head from every side, with every mood, hair and sign', () => {
 it('reads what a line feels, and plays both who speaks and who listens', () => {
   const m = (t: string) => feelings(t).map((f) => f.mood); expect(m('Oh, thank goodness, you are safe. I was so worried!')).toEqual(['surprised', 'relieved', 'worried']); expect(m('I am not afraid of you!')).toEqual(['determined']); expect(m('GET OUT!')).toEqual(['angry']); expect(feelings('GET OUT!')[0].much).toBeGreaterThan(feelings('Get out.')[0].much); expect(m('The bus stops here.')).toEqual(['plain']); expect(feelings('?!')).toEqual([]); const all = 'Wait... you kept it? I love you.', f = feelings(all); expect(f[0].from).toBe(0); expect(f.at(-1)!.to).toBe(all.length); expect(f[0].trails).toBe(true); expect(f[1].asks).toBe(true);
   const line = { text: all, mouth: mouthFromText(all, 3), seconds: 3, fps: 24, start: 48, to: { x: 0.5, turn: 12 } }, me = playLine(line), you = hearLine({ ...line, to: { x: -0.5, turn: -12 } }); for (const keys of [me, you]) { expect(keys.length).toBeGreaterThan(2); for (let i = 1; i < keys.length; i++) expect(keys[i].frame).toBeGreaterThan(keys[i - 1].frame); } expect(me[0].frame).toBeLessThan(48); expect(you[0].frame).toBeGreaterThan(48); expect(me[1].look.turn).toBeGreaterThanOrEqual(0); expect(you[0].look.turn).toBeLessThan(0);
+  const loud = loudness({ channels: [Float32Array.from({ length: 48000 }, (_, i) => Math.sin(i * 0.2) * (i < 24000 ? 0.1 : 0.6))], sampleRate: 16000 }); expect(loud(0, 1.4)).toBeLessThan(0.85); expect(loud(1.6, 3)).toBeGreaterThan(1.15); expect(playLine({ ...line, loud: () => 0.7 })[1].look.brows).not.toBe(me[1].look.brows);
   const had = [key(0, 2, {}), key(20, 2, {}), key(90, 2, {})]; expect(laidOver(had, [key(10, 1, {}), key(30, 1, {})]).map((k) => k.frame)).toEqual([0, 10, 30, 90]); const k2 = [...had]; arrive(k2, 50, 24, { smile: 1 }); expect(k2.map((k) => k.frame + k.over)).toContain(50); arrive(k2, 50, 24, { open: 1 }); expect(k2).toHaveLength(4); expect(k2[2].look).toMatchObject({ smile: 1, open: 1 });
 });
 
@@ -101,7 +102,9 @@ it('does it all through the tools, on people, puppets and figures, and keeps it 
   const c = createCanvas(480, 480), x = c.getContext('2d'); x.fillStyle = '#cfd8dd'; x.fillRect(0, 0, 480, 480); drawHead(x as never, { ...HEADS.hero.head, eye: { ...HEADS.hero.head.eye, style: 'real' } }, fit({ ...PLAIN, smile: 1, open: 0.4, turn: 20 }), { x: 240, y: 240, tall: 300, sec: 0.5 }); const pic = await h.add(c.toBuffer('image/png'), { name: 'Face', kind: 'image', mime: 'image/png', provenance: { origin: 'imported' } }); await t('copy_face', { asset: pic.id, scene: 1, layer: 'Tom', at: 3 }); const copied = (layer('Tom').content as Extract<Content, { type: 'character' }>).looks!.find((k) => k.frame === 144)!; expect(copied.look.smile).toBeGreaterThan(0.5); expect(copied.look.turn).toBeGreaterThan(10);
 });
 
-it('never loses the corner of a mouth, however the head is turned', () => { for (const n of ['elder', 'woman', 'hero']) for (let i = 0; i < 260; i++) { const m = headMarks(HEADS[n].head, fit({ turn: -80 + i * 0.617, nod: (i % 23) - 11, smile: Math.sin(i), open: (i % 7) / 7, upper: (i % 5) / 5, bite: i % 11 ? 0 : 0.7 }), { x: 0, y: 0, tall: 90, sec: 1 }); expect(/null|NaN/.test(JSON.stringify(m))).toBe(false); } });
+/** Whether every number in it is a real number. */
+const whole = (v: unknown): boolean => { if (typeof v === 'number') return Number.isFinite(v); if (v === null) return false; if (typeof v !== 'object') return true; for (const k in v) if (!whole((v as Record<string, unknown>)[k])) return false; return true; };
+it('never loses the corner of a mouth, however the head is turned', () => { for (const n of ['elder', 'woman', 'hero']) for (let i = 0; i < 260; i++) { const m = headMarks(HEADS[n].head, fit({ turn: -80 + i * 0.617, nod: (i % 23) - 11, smile: Math.sin(i), open: (i % 7) / 7, upper: (i % 5) / 5, bite: i % 11 ? 0 : 0.7 }), { x: 0, y: 0, tall: 90, sec: 1 }); expect(whole(m)).toBe(true); } });
 
 it('nods and leans the same way in a room as on paper, blinks once for a turn, and keeps a beard on the side that is seen', async () => {
   const { headSolids } = await import('../src/engine/space/face.ts'), { cleanSpace, newFighter, newSpace } = await import('../src/engine/space/clean.ts'), { newShot, spaceAt } = await import('../src/engine/space/index.ts'); expect(headSolids).toBeTypeOf('function');
