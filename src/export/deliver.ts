@@ -77,6 +77,7 @@ export function deliverHere(p: Project, media: Media, order: Order, folder: Fold
   return deliver(p, order, {
     sound: media.sound, progress: o.progress, signal: o.signal,
     put: async (name, bytes) => { const f = await folder.put(name); await f.write(bytes); await f.close(); },
+    media,
     layered: (film, scene, frame, height) => layeredHere(film, media, scene, frame, height),
     picture: async (j, progress) => {
       const f = await folder.put(j.name);

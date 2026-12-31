@@ -250,7 +250,7 @@ export class Headless implements GatewayHost {
   /** Everything a destination asks for, in a folder. */
   async deliver(dir: string, order: Order, o: { progress?: (what: string, done: number, total: number) => void; project?: Project } = {}) {
     const put = async (name: string) => { const file = join(dir, name); await mkdir(dirname(file), { recursive: true }); return file; };
-    return deliver(o.project ?? this.store.project, order, { layered: async (film, scene, frame, height) => this.layered(scene, frame, height, film), sound: (id) => this.sounds.get(id) ?? null, put: async (name, bytes) => writeFile(await put(name), bytes), picture: async (j, progress) => { const out = await put(j.name); await this.master(out, j, progress); await appendFile(out, j.mark); }, progress: o.progress });
+    return deliver(o.project ?? this.store.project, order, { media: this.resources, layered: async (film, scene, frame, height) => this.layered(scene, frame, height, film), sound: (id) => this.sounds.get(id) ?? null, put: async (name, bytes) => writeFile(await put(name), bytes), picture: async (j, progress) => { const out = await put(j.name); await this.master(out, j, progress); await appendFile(out, j.mark); }, progress: o.progress });
   }
 }
 /** Television's colours, worked out as such and marked as such, so that no player has to guess. */

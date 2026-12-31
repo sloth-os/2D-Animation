@@ -11,6 +11,8 @@ import { sample } from '../src/engine/anim.ts';
 import { area } from '../src/engine/physics/shape.ts';
 import { layerCorners, renderFilm } from '../src/engine/render.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
+import { afterEffects } from '../src/engine/physics/after.ts';
+import { drawComp, runScript } from './fake-after-effects.ts';
 import { host } from './help.ts';
 
 const res = { image: () => null, video: () => null, createCanvas: (w: number, h: number) => { const c = createCanvas(Math.max(1, w), Math.max(1, h)); return { canvas: c, ctx: c.getContext('2d') }; } } as never;
@@ -56,6 +58,15 @@ describe('outlines and keys', () => {
   it('follows the true outline of letters, which stand where they stood', async () => {
     const { ok, store, h } = host(); (h as { media?: unknown }).media = res; const scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'LOW', name: 'Title', size: 300, y: 260 }); const before = shown(store, 0), r = await ok('layers_to_physics', { scene, layers: ['Title'], at: 0, sounds: false, walls: 'none' }); expect(r.things).toBe(3); expect(away(before, shown(store, 0))).toBeLessThan(60);
     const c = store.project.scenes[0].layers.find((l) => l.content.type === 'physics')!.content as Physics, [L, O] = c.bodies.map((b) => (b.form.form === 'shape' ? b.form.points : [])); expect(L.length).toBeGreaterThan(5); expect(Math.abs(area(L))).toBeLessThan(0.75 * (Math.max(...L.map((q) => q[0])) - Math.min(...L.map((q) => q[0]))) * (Math.max(...L.map((q) => q[1])) - Math.min(...L.map((q) => q[1])))); const far = O.map((q) => Math.hypot(...q)); expect(Math.max(...far) / Math.min(...far)).toBeLessThan(1.7); expect(O.length).toBeGreaterThan(8);
+  });
+  it('hands everything over to After Effects, where it stands as it stands here', async () => {
+    const { ok, store, h } = host(); (h as { media?: unknown }).media = res; const scene = store.project.scenes[0].id; store.update('Paper', (d) => { d.scenes[0].background = '#101820'; }); await ok('add_text', { scene, text: 'Oh', name: 'Title', size: 300, y: 260, color: '#ffffff', pinned: false }); await ok('layers_to_physics', { scene, layers: ['Title'], at: 0.5, sounds: false }); await ok('change_physics', { scene, look: { style: 'flat', ground: '#445566', smear: 0, shadow: 0 }, bodies: [{ id: 'ball', shape: 'ball', radius: 0.4, at: [-4, -2], velocity: [0.6, 0], color: '#ff8800' }, { id: 'glass', shape: 'box', width: 0.2, height: 2, at: [3.5, 2], matter: 'brick' }, { id: 'stone', shape: 'ball', radius: 0.4, at: [6, 1.8], matter: 'stone', velocity: [-16, 0] }], joints: [{ id: 'r', kind: 'rope', a: '', b: 'ball', at: [-4, -3.4], to: [-4, -2] }] }); await ok('animate', { scene, layer: 'camera', keys: [{ at: 0, zoom: 1, rotation: 0 }, { at: 2, zoom: 1.3, rotation: 8 }] });
+    const p = store.project, s = p.scenes[0], l = s.layers.find((x) => x.content.type === 'physics')!, r = afterEffects(p, s, l, res), made = runScript(r.script); expect(r.layers).toBeGreaterThan(8); expect(r.left).toEqual([]); expect(made.layers.some((x) => x.name.includes('piece'))).toBe(true); expect(made.layers.some((x) => x.name === 'Rope 1')).toBe(true);
+    // Small letters are smoothed a little differently, and the dust of the breaking stays with us.
+    for (const [f, most] of [[6, 400], [14, 400], [26, 1100], [40, 400]]) { const theirs = drawComp(made, f / p.fps, 320).getContext('2d').getImageData(0, 0, 320, 180).data; expect(away(shown(store, f), theirs), `picture ${f}`).toBeLessThan(most); }
+  });
+  it('leaves a title where the eye saw it when the camera is close', async () => {
+    const { ok, store, h } = host(); (h as { media?: unknown }).media = res; const scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'LOW', name: 'Title', size: 300, y: 260 }); await ok('animate', { scene, layer: 'camera', keys: [{ at: 0, zoom: 2 }] }); await ok('layers_to_physics', { scene, layers: ['Title'], at: 0.5, sounds: false, walls: 'none' }); expect(away(shown(store, 11), shown(store, 12))).toBeLessThan(60);
   });
   it('turns what fell into keys that move just the same', async () => {
     const { ok, store } = host(), scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'Up', name: 'Title', size: 200, y: 200 }); await ok('layers_to_physics', { scene, layers: ['Title'], at: 0, sounds: false }); const frames = [0, 9, 20, 40], was = frames.map((x) => shown(store, x));

@@ -22,6 +22,8 @@ const HELP = `2D Animation Studio
   node server/main.ts review FILE [--out DIR] [--look quick|normal|thorough] [--brief TEXT]
                                               Review a finished video or a film: every frame is measured, and with
                                               --look the model in LLM_BASE_URL looks at pictures from it
+  node server/main.ts after-effects FILE.2dfilm DIR   Write a script for After Effects for every physics layer: each thing
+                                              becomes a shape layer with keys
   node server/main.ts details FILE.2dfilm     Name what is painted in the film's pictures and spoken of, with the model in
                                               LLM_BASE_URL, so that a camera that cuts can show it
 
@@ -45,6 +47,7 @@ async function main() {
     process.stderr.write(`\nSaved ${output}\n`); return;
   }
   if (args[0] === 'deliver') { const { deliverCommand } = await import('./deliver-command.ts'); process.exitCode = await deliverCommand(args.slice(1)); return; }
+  if (args[0] === 'after-effects') { const { afterCommand } = await import('./after-command.ts'); await afterCommand(args.slice(1)); return; }
   if (args[0] === 'details') { const { detailsCommand } = await import('./details-command.ts'); await detailsCommand(args.slice(1), config); return; }
   if (args[0] === 'review') { const { reviewCommand } = await import('./review-command.ts'); process.exitCode = await reviewCommand(args.slice(1), config); return; }
 

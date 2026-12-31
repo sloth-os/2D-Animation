@@ -7,6 +7,7 @@ import { captionFaults, cues, toImsc, toScc, toSrt, toVtt, type CaptionKindText,
 import type { CaptionKind, Destination, Pictures } from './destinations.ts';
 import { leaderSeconds, popAt, type Leader } from './leader.ts';
 import { holdings, machineShare, markFor, rightsPage, rightsTable } from './rights.ts';
+import type { Resources } from '../engine/render.ts';
 import { plates } from '../psd/film.ts';
 import { rows } from '../notes/shots.ts';
 import { cueSheet, page, type Check, type DeliveryRecord } from './papers.ts';
@@ -30,6 +31,8 @@ export interface Workshop {
   picture(job: PictureJob, progress: (done: number, total: number) => void): Promise<void>;
   /** A moment of a scene as a layered Photoshop file. */
   layered?(p: Project, scene: number, frame: number, height: number): Promise<Uint8Array>;
+  /** Pictures and fonts, for the outlines of letters that fall. */
+  media?: Resources;
   progress?: (what: string, done: number, total: number) => void;
   signal?: AbortSignal;
 }
@@ -103,6 +106,7 @@ export async function deliver(p: Project, order: Order, w: Workshop): Promise<De
     for (const [i, s] of lay.entries()) { const h = heard[i]; w.signal?.throwIfAborted(); await w.put(s.file, toBroadcastWav(slowed(mixRaw(p, w.sound, h.from, h.to, (c) => c.id === h.clip.id), slow), { title: s.name, start: (oneHour(rate) + s.at) / perSecond(rate), when })); w.progress?.('Writing the sounds', i + 1, lay.length); }
     if (lay.length) files.push({ name: 'sounds', what: `${lay.length} sounds, each in a file of its own, as loud as in the film` });
     await put(`${base}.otio`, toOtio(cut), 'The cut, for Resolve, Nuke Studio and other OpenTimelineIO programs'); await put(`${base}.xml`, toXml(cut), 'The cut for Premiere and Resolve, with sound'); await put(`${base}.edl`, toEdl(cut), 'The cut as an edit list (CMX 3600)');
+    if (w.media) { const falls = p.scenes.flatMap((q) => q.layers.filter((l) => l.content.type === 'physics' && l.visible).map((l) => ({ q, l }))), { afterEffects } = await import('../engine/physics/after.ts'), { settled } = await import('../engine/physics/takes.ts'), { wholeOf } = await import('../engine/physics/figures.ts'); for (const [i, { q, l }] of falls.entries()) { w.signal?.throwIfAborted(); w.progress?.('Writing the physics for After Effects', i, falls.length); await settled(wholeOf(p, q, l), (q.duration - l.start) / p.fps); await w.put(`physics/${String(p.scenes.indexOf(q) + 1).padStart(2, '0')}_${plain(q.name)}_${plain(l.name)}.jsx`, new TextEncoder().encode(afterEffects(p, q, l, w.media).script)); } if (falls.length) files.push({ name: 'physics/*.jsx', what: `${falls.length} scripts for After Effects: every thing that falls as a shape layer with its keys` }); }
     check('The cut', true, `${cut.shots.length} shots and ${lay.length} sounds on ${cut.tracks.length} tracks`);
   }
   if (order.with?.length) {
