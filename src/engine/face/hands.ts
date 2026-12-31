@@ -34,8 +34,8 @@ export const MOOD_HANDS: Partial<Record<Mood, Hands>> = { shocked: 'mouth', terr
 export interface HandsNow { from: Hands; to: Hands; k: number; /** Seconds since it began. */ sec: number }
 export function handsAt(keys: readonly FaceKey[] | undefined, frame: number, fps = 24): HandsNow | null {
   if (!keys?.some((q) => q.hands && q.hands !== 'none')) return null;
-  let to: Hands = 'none', from: Hands = 'none', since = -1e9, over = 1; for (const q of keys) { if (q.frame > frame) break; const h = q.hands ?? 'none'; if (h !== to) { from = to; to = h; since = q.frame; over = Math.max(q.over, fps * (h === 'none' ? 0.45 : 0.32)); } }
-  const k = clamp((frame - since) / over, 0, 1); return to === 'none' && (k >= 1 || from === 'none') ? null : { from, to, k: ease(to === 'none' ? 'inOut' : 'out', k), sec: Math.max(0, frame - since) / fps };
+  let to: Hands = 'none', from: Hands = 'none', since = -1e9, over = 1; for (const q of keys) { if (q.frame > frame) break; const h = q.hands ?? 'none'; if (h !== to) { from = to; to = h; since = q.frame; /* A moment that takes no time is there at once, as when a scene opens. */ over = q.over ? Math.max(q.over, fps * (h === 'none' ? 0.45 : 0.32)) : 0; } }
+  const k = over ? clamp((frame - since) / over, 0, 1) : 1; return to === 'none' && (k >= 1 || from === 'none') ? null : { from, to, k: ease(to === 'none' ? 'inOut' : 'out', k), sec: Math.max(0, frame - since) / fps };
 }
 export interface HandGoes { spot: HandSpot; /** How much of the way from where it would be without this. */ much: number }
 /** One hand: `lead` does what one hand does. Between two gestures it goes over by where it would have been. */
