@@ -8,29 +8,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Director } from '../director.ts';
+import { LINES } from './lines.ts';
 
 const args = process.argv.slice(2), has = (n: string) => args.includes(`--${n}`), value = (n: string) => (has(n) ? args[args.indexOf(`--${n}`) + 1] : undefined);
 const here = dirname(fileURLToPath(import.meta.url)), url = process.env.MM_GATEWAY_URL, make = has('make');
 export const KITCHEN = 'Hand-painted background for an animated feature film: gouache and watercolour with a little dry brush, large calm shapes, a few fine dark ink lines close by, rich but quiet warm colours, strong light and shadow. Seen straight on from the eye height of somebody who sits, symmetrical one-point perspective. The inside of an old, small, cosy kitchen on a rainy evening. The back wall is parallel to the picture and lies in the middle: a large window with dark blue rain and blurred street lights outside, below it a counter with a kettle and a few cups, a shelf with jars, copper pans on hooks. The left wall has a tall wooden cupboard, the right wall an old green stove and a closed door. A warm lamp hangs from the ceiling in the middle above. The wooden floor in front is wide, flat and completely empty, its boards run towards the back, and there is no table and no chair. No people, no animals, no writing, no signs, no frame, no border.';
-/** What is said, and by whom: n is Nora, o is Otto. */
-export const LINES: Record<string, string> = {
-  n1: 'It came.',
-  o1: 'Then open it.',
-  n2: 'I can’t. What if they say no?',
-  o2: 'Then you will play again tomorrow, and I will complain about the noise.',
-  n3: 'You never complain!',
-  o3: 'I complain every morning. Very quietly.',
-  n4: 'Oh.',
-  o4: 'Nora?',
-  n5: 'They don’t want me in the autumn.',
-  n6: 'They want me now. On Monday!',
-  o5: 'Ha! I knew it!',
-  n7: 'Grandpa? Are you crying?',
-  o6: 'No. It is the onions.',
-  n8: 'We are having soup from a can.',
-  o7: 'Very strong onions.',
-  n9: 'I love you.',
-};
 export const VOICES: Record<string, Record<string, unknown>> = { n: { voice: 'lovely_girl' }, o: { voice: 'deep_voiced_man', speed: 0.92 } };
 const gateway = url ? { url, key: process.env.MM_GATEWAY_KEY ?? '' } : undefined;
 const d = await Director.open(value('film') ?? '/tmp/letter.2dfilm', join(here, 'material'), { gateway, generate: make, budget: Number(value('budget') ?? 1), pictures: value('pictures') ?? 'any' });

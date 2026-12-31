@@ -5,7 +5,7 @@ import { bend, lay, plainColours, type Sheet } from './draw.ts';
 import { follow, mixStance, amplify, poseBetween, solve, stanceAt, stanceOf, stooped, type Act, type Motion, type Stance, type Stoop, type Turned } from './move.ts';
 import { brushed, cutParts, inHead, refit, type Part, type Parts } from './parts.ts';
 import { paintFace } from './facepaint.ts';
-import { alive } from '../face/act.ts';
+import { alive, blinksNear } from '../face/act.ts';
 import { joined, lookAt, lookOf, mixLook, PLAIN, turnPart, type Look } from './look.ts';
 
 export type Puppet = Extract<Content, { type: 'puppet' }>;
@@ -47,7 +47,7 @@ export function faceFor(c: Puppet, own: number, fps: number, seed = 0): Look {
   let l = joined(lookAt(c.looks ?? [], own, c.life > 0), from);
   // The eyes wander off now and then while nobody told them where to look.
   if (lives && !l.x && !l.y) { const beat = Math.floor(sec / 1.9 + seed * 0.31), r = (n: number) => { const v = Math.sin((beat + seed * 7.7) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; if (r(0) > 0.55) l = { ...l, x: (r(1) - 0.5) * 0.7 * Math.min(1, c.life), y: (r(2) - 0.5) * 0.3 * Math.min(1, c.life) }; }
-  return alive(l, sec, seed, c.life);
+  return alive(l, sec, seed, c.life, false, blinksNear(c.looks, own));
 }
 
 type Order = { part: Part; at: Float32Array }[];

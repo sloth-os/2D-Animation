@@ -9,6 +9,13 @@ const WHEN: Record<string, [number, number]> = { eyes: [0, 0.4], lids: [0.02, 0.
 const PART: Record<keyof Look, string> = { turn: 'head', nod: 'head', tilt: 'head', x: 'eyes', y: 'eyes', focus: 'eyes', pupils: 'lids', lids: 'lids', lidsBy: 'lids', squint: 'nose', joy: 'lids', brows: 'brows', browsBy: 'brows', frown: 'brows', pinch: 'brows', sneer: 'nose', puff: 'mouth', smile: 'mouth', smileBy: 'mouth', open: 'mouth', jaw: 'mouth', slide: 'mouth', wide: 'mouth', round: 'mouth', upper: 'mouth', lower: 'mouth', press: 'mouth', bite: 'mouth', teeth: 'mouth', tongue: 'mouth', tremble: 'mouth', tears: 'skin', blush: 'skin', sweat: 'skin', shine: 'lids' };
 const LOOKS = Object.keys(PART) as (keyof Look)[];
 
+/** Does a change take a blink along? A large turn of the head or a long way for the eyes does, but not twice within a second, or it looks like fluttering. */
+function shuts(keys: readonly FaceKey[], i: number): boolean {
+  const large = (j: number) => { const k = keys[j], was = j ? keys[j - 1].look : PLAIN, to = k.look; return !k.take && k.over > 0 && (was.lids ?? 1) > 0.4 && (to.lids ?? 1) > 0.4 && (Math.abs(to.turn - was.turn) > 12 || (k.flow !== undefined && Math.hypot(to.x - was.x, to.y - was.y) > 0.85)); }; if (!large(i)) return false; for (let j = i - 1; j >= 0 && keys[i].frame - keys[j].frame < 24; j--) if (large(j)) return false; return true;
+}
+/** Whether a change blinks close to a frame, so that the eyes need no blink of their own there. */
+export function blinksNear(keys: readonly FaceKey[] | undefined, frame: number, fps = 24): boolean { if (!keys) return false; for (let i = 0; i < keys.length; i++) { const d = frame - keys[i].frame; if (d > fps * 0.9) continue; if (d < -fps * 0.7) break; if (shuts(keys, i)) return true; } return false; }
+
 /** What was set by hand for a moment. The eyes arrive before the head does, and a large turn takes a blink with it. */
 export function lookAt(keys: readonly FaceKey[], frame: number, blinks: boolean, fps = 24): Look {
   let now: Look = PLAIN; for (let i = 0; i < keys.length && keys[i].frame <= frame; i++) {
@@ -17,7 +24,7 @@ export function lookAt(keys: readonly FaceKey[], frame: number, blinks: boolean,
     else if (t >= 1 && !k.take) now = to; else { now = { ...to }; for (const q of LOOKS) { const [a, b] = WHEN[PART[q]], f = k.flow, u = clamp((t - a * f) / Math.max(0.05, lerp(1, b, f) - a * f), 0, 1); now[q] = lerp(was[q], to[q], PART[q] === 'eyes' && f > 0 ? ease('out', u) : ease(k.ease, u)); } }
     // Before a start the face draws together, and goes a little too far when it lets go.
     if (k.take && next > frame) { const since = (frame - k.frame) / fps, long = Math.max(k.over / fps, 0.12), g = k.take * Math.sin(clamp(since / (long * 0.55), 0, 1) * Math.PI) ** 1.2, after = (frame - k.frame - k.over) / fps, over = after >= -0.02 ? k.take * 0.3 * Math.exp(-Math.max(0, after) * 9) * Math.cos(Math.max(0, after) * 17) : 0; now = { ...now }; if (over) for (const q of LOOKS) if (PART[q] !== 'eyes' && PART[q] !== 'skin') now[q] += (to[q] - was[q]) * over; now.lids *= 1 - Math.min(1, g * 1.15); now.brows -= g * 0.75; now.squint = Math.max(now.squint, g * 0.8); now.open *= 1 - g; now.press = Math.max(now.press, g * 0.5); now.nod += g * 7; now = fit(now); }
-    if (blinks && !k.take && k.over > 0 && t < 1 && was.lids > 0.4 && to.lids > 0.4 && (Math.abs(to.turn - was.turn) > 12 || (k.flow !== undefined && Math.hypot(to.x - was.x, to.y - was.y) > 0.75))) now = { ...now, lids: now.lids * (1 - Math.sin(clamp((t - (k.flow === undefined ? 0.12 : 0.05)) / 0.6, 0, 1) * Math.PI) ** 0.8) };
+    if (blinks && t < 1 && shuts(keys, i)) now = { ...now, lids: now.lids * (1 - Math.sin(clamp((t - (k.flow === undefined ? 0.12 : 0.05)) / 0.6, 0, 1) * Math.PI) ** 0.8) };
   } return now;
 }
 /** The sign that hangs over the head at a frame, and for how many frames it has. */
@@ -28,12 +35,12 @@ export function blinkAt(sec: number, seed: number, rate = 1): number {
   if (rate <= 0) return 0; const slot = 3.4 / rate, n = Math.floor(sec / slot); let most = 0; for (const i of [n - 1, n]) { const r = rnd(i * 7.13 + seed * 3.77), at = (i + 0.12 + r * 0.72) * slot, twice = rnd(i * 3.31 + seed * 9.1) > 0.84; for (const a of twice ? [at, at + 0.3] : [at]) { const t = sec - a; if (t < 0 || t > 0.29) continue; most = Math.max(most, t < 0.075 ? soft(t / 0.075) : t < 0.115 ? 1 : 1 - soft((t - 0.115) / 0.17)); } } return most;
 }
 /** What a living face does by itself: it blinks as often as it feels, the eyes dart about while they rest on something, and lids go with them. */
-export function alive(l: Look, sec: number, seed: number, life: number, speaks = false): Look {
+export function alive(l: Look, sec: number, seed: number, life: number, speaks = false, blinked = false): Look {
   if (life <= 0) return l; const out = { ...l }, k = Math.min(1.5, life), calm = clamp(l.lids, 0, 1);
-  if (calm > 0.25 && !l.joy) { const nervous = l.sweat + l.tears * 0.6 + Math.max(0, -l.frown) * 0.35 + (speaks ? 0.35 : 0) - (l.lids > 1.2 ? 0.75 : 0) - l.pinch * Math.max(0, l.frown) * 0.5; out.lids *= 1 - blinkAt(sec, seed, clamp((0.9 + nervous * 0.8) * Math.min(1.2, k), 0.12, 2.2)); }
+  if (calm > 0.25 && !l.joy && !blinked) { const nervous = l.sweat + l.tears * 0.6 + Math.max(0, -l.frown) * 0.35 + (speaks ? 0.35 : 0) - (l.lids > 1.2 ? 0.75 : 0) - l.pinch * Math.max(0, l.frown) * 0.5; out.lids *= 1 - blinkAt(sec, seed, clamp((0.9 + nervous * 0.8) * Math.min(1.2, k), 0.12, 2.2)); }
   if (calm > 0.3) { const beat = Math.floor(sec * 1.35 + rnd(seed) * 3), a = rnd(beat * 1.7 + seed), hold = rnd(beat * 5.9 + seed) > 0.42 ? 1 : 0; out.x += hold * (a - 0.5) * 0.16 * k; out.y += hold * (rnd(beat * 2.9 + seed * 2) - 0.5) * 0.1 * k; }
   // The upper lid rests on the iris, so it goes where the eye goes.
-  if (out.lids > 0.05) out.lids = clamp(out.lids * (1 - 0.3 * Math.max(0, out.y)) + 0.07 * Math.max(0, -out.y) * calm, 0, 1.5);
+  if (out.lids > 0.05) out.lids = clamp(out.lids * (1 - 0.08 * Math.max(0, out.y)) + 0.07 * Math.max(0, -out.y) * calm, 0, 1.5);
   if (l.tremble) { const w = l.tremble * 0.13; out.lower += Math.sin(sec * 61) * w; out.smile += Math.sin(sec * 47 + 1) * w * 0.7; out.wide += Math.sin(sec * 53 + 2) * w * 0.5; } return out;
 }
 /** Where the voice leans on a word: brows and head go with it, 0 to 1. */

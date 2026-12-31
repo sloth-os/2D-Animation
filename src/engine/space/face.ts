@@ -1,5 +1,5 @@
 import { clamp } from '../anim.ts';
-import { alive, lookAt, signAt, voiced, type Speech } from '../face/act.ts';
+import { alive, blinksNear, lookAt, signAt, voiced, type Speech } from '../face/act.ts';
 import { headMarks, type HeadLook } from '../face/head.ts';
 import { fit, joined, MOODS, PLAIN, type FaceKey, type Look, type Mood } from '../face/look.ts';
 import { Eye3, type V3 as W3 } from '../face/skull.ts';
@@ -11,7 +11,7 @@ import { add, dot, mul, on, shown, sub, unit, type Eye, type V3 } from './vec.ts
 const KINDS: Record<FaceKind, Partial<Look>> = { calm: {}, angry: { ...MOODS.angry, pinch: 0.5, press: 0.3 }, shout: { ...MOODS.furious, open: 0.9 }, hurt: MOODS.hurt, smirk: { ...MOODS.sly, x: 0, smileBy: 0.5 }, shut: { lids: 0 }, wide: MOODS.shocked };
 /** What somebody's face does at a frame: what the fight asks for, what was set by hand, what is said, and the small things of life. Frames are 24 a second. */
 export function lookIn(kind: FaceKind, keys: readonly FaceKey[] | undefined, frame: number, seed: number, said: Speech | null): Look {
-  const own = keys?.length ? lookAt(keys, frame, true) : PLAIN, l = joined(own, kind === 'calm' ? {} : KINDS[kind]); return voiced(alive(l, frame / 24, seed, 1, !!said?.mouth), said);
+  const own = keys?.length ? lookAt(keys, frame, true) : PLAIN, l = joined(own, kind === 'calm' ? {} : KINDS[kind]); return voiced(alive(l, frame / 24, seed, 1, !!said?.mouth, blinksNear(keys, frame)), said);
 }
 export const moodOf = (m: Mood, more: Partial<Look> = {}): Look => fit({ ...(MOODS[m] as Partial<Look>), ...more });
 export { signAt };
@@ -19,7 +19,7 @@ export { signAt };
 /** Hair that hangs below the head. */
 const HANGS = new Set<string>(['long', 'wavy', 'ponytail', 'twintails', 'side', 'curly']);
 /** The ways of a head turned on its neck: + is to its own left, down, and over to its left. */
-function turned([x, y, z]: readonly [V3, V3, V3], l: Look): [V3, V3, V3] { const r = Math.PI / 180, spin = (a: V3, b: V3, k: number): [V3, V3] => { const c = Math.cos(k), s = Math.sin(k); return [add(mul(a, c), mul(b, -s)), add(mul(b, c), mul(a, s))]; }; const [x1, z1] = spin(x, z, l.turn * r), [z2, y1] = spin(z1, y, -l.nod * r), [x2, y2] = [x1, y1], [y3, x3] = spin(y2, x2, l.tilt * r); return [x3, y3, z2]; }
+function turned([x, y, z]: readonly [V3, V3, V3], l: Look): [V3, V3, V3] { const r = Math.PI / 180, spin = (a: V3, b: V3, k: number): [V3, V3] => { const c = Math.cos(k), s = Math.sin(k); return [add(mul(a, c), mul(b, -s)), add(mul(b, c), mul(a, s))]; }; const [x1, z1] = spin(x, z, l.turn * r), [z2, y1] = spin(z1, y, l.nod * r), [x2, y2] = [x1, y1], [y3, x3] = spin(y2, x2, -l.tilt * r); return [x3, y3, z2]; }
 
 /** The drawn head of a figure in a scene, seen by the camera: hair behind it and the head itself, each waiting for its turn among all the rest. */
 export function headSolids(b: Body, h: HeadLook, l: Look, who: string, e: Eye, light: Light, pen: Pen, sec: number, o: { swing?: [number, number]; sign?: ReturnType<typeof signAt> } = {}): Solid[] {

@@ -216,6 +216,11 @@ Say who does what to whom, and when. The studio poses the bodies in real depth, 
 
 Things fall, roll, swing, float, break and burn by themselves, drawn in ink and flat colour, with a sound for every hit. There is water, honey, sand, snow, jelly, smoke and fire, and 16 ready scenes. Say how it ends: this marble wins, the die shows six, every bounce falls on its note. Titles fall by the true outline of each letter, a fighter kicks through a wall, and whoever is hit goes limp. Turn the movement into keys, or take it to After Effects. It is under **Add**, **Physics**. [How it works, next to other tools, and where it falls short](docs/PHYSICS.md).
 
+## Act with faces
+
+Heads that turn to every side from one design, with 53 feelings, 35 movements and a mouth for every sound of ten languages. Drag the head, its eyes, brows or mouth.
+Lines act themselves: the studio reads what the words feel, and whoever listens reacts. Or turn your camera on and play it yourself. See [Faces](docs/FACES.md).
+
 ## Film it with a real camera
 
 ![Six pictures from Five Lessons](docs/cinema.webp)
@@ -428,7 +433,7 @@ The studio is open: free for anything, paid client work too, under the [GNU AGPL
 
 ## What has been tested
 
-- 573 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 575 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - A shared studio in Chrome, on each push: an administrator sets it up and invites somebody, a film goes from hand to hand, a client opens a link with a passcode, writes and approves, and the record knows all of it.
@@ -443,4 +448,4 @@ The end-to-end test spends a little money each time. It takes the keys and model
 
 Not tested, for want of accounts or devices: a hosted or local language model writing a whole film, looking at one in a review or finding what is painted in a picture, Finder and Explorer on the asset folder, Safari, Firefox, a phone, a pen and a microphone.
 
-More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [moving one drawing](docs/RIGGING.md), [character sets](docs/SETS.md), [hands that hold things](docs/HOLDING.md), [a camera that follows](docs/CAMERA.md), [physics](docs/PHYSICS.md), [from pose to pose](docs/BETWEEN.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).
+More: [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [vectors](docs/VECTORS.md), [faces](docs/FACES.md), [moving one drawing](docs/RIGGING.md), [character sets](docs/SETS.md), [hands that hold things](docs/HOLDING.md), [a camera that follows](docs/CAMERA.md), [physics](docs/PHYSICS.md), [from pose to pose](docs/BETWEEN.md), [reviews](docs/REVIEW.md) and [the asset folder](docs/FILES.md). Icons and the formula typesetter are other people's work: see [the notices](public/third-party.txt).

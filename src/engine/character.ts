@@ -1,7 +1,7 @@
 import { clamp, lerp, shade, TAU } from './anim.ts';
 import { animalBounds, drawAnimal, isAnimal, mixStand, muzzle, standOf, type Stand } from './animal.ts';
 import { drawLimb, drawPart, headFor, type Art, type DrawnPart } from './drawn.ts';
-import { alive, lookAt, signAt, voiced, type Speech } from './face/act.ts';
+import { alive, blinksNear, lookAt, signAt, voiced, type Speech } from './face/act.ts';
 import { drawHead } from './face/head.ts';
 import { joined, MOODS, type FaceKey, type Look as FaceLook } from './face/look.ts';
 import type { Action, Build, Ctx, Expression, Look } from './types.ts';
@@ -124,7 +124,7 @@ export function faceOf(expression: Expression): Face {
 export const feeling = (e: Expression): Partial<FaceLook> => (e === 'neutral' ? { smile: 0.12 } : e === 'love' ? MOODS.loving : MOODS[e]);
 /** The whole face of a character at a frame: what it feels, what was set by hand, what it says, and the small things of life. */
 export function castFace(expressions: Performance['expressions'], looks: readonly FaceKey[] | undefined, frame: number, fps: number, seed: number, said: Speech | null, asleep = false): FaceLook {
-  const over = Math.round(fps * 0.34), keys: FaceKey[] = expressions.map((e, i) => ({ frame: e.frame, over: i ? over : 0, ease: 'inOut', flow: 0.6, look: joined(lookAt([], 0, false), feeling(e.expression)) })), l = joined(lookAt(looks ?? [], frame, true, fps), lookAt(keys, frame, true, fps)); return asleep ? { ...l, lids: 0, joy: 0 } : voiced(alive(l, frame / fps, seed, 1, !!said?.mouth), said);
+  const over = Math.round(fps * 0.34), keys: FaceKey[] = expressions.map((e, i) => ({ frame: e.frame, over: i ? over : 0, ease: 'inOut', flow: 0.6, look: joined(lookAt([], 0, false), feeling(e.expression)) })), l = joined(lookAt(looks ?? [], frame, true, fps), lookAt(keys, frame, true, fps)); return asleep ? { ...l, lids: 0, joy: 0 } : voiced(alive(l, frame / fps, seed, 1, !!said?.mouth, blinksNear(looks, frame, fps)), said);
 }
 
 /** The step in force at a frame, the one before it, and how far the change-over has come. */
