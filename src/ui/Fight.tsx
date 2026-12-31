@@ -4,6 +4,8 @@ import { download, fileName } from '../export/other.ts';
 import { uid } from '../engine/defaults.ts';
 import { apply, invert, type Matrix } from '../engine/render.ts';
 import { GOES, RESULTS, type Beat, type Result } from '../engine/space/act.ts';
+import { facesIn } from '../engine/face/where.ts';
+import { FaceDesk, HeadDesign } from './Face.tsx';
 import { CASTS } from '../engine/space/clean.ts';
 import { judged } from '../engine/space/direct.ts';
 import { boneSpots, pulledTo, type Space } from '../engine/space/index.ts';
@@ -58,6 +60,7 @@ export function FightPanel({ layer, c }: { layer: Layer; c: Space }) {
           <div class="two">{!chosen.model && <Num label="Bulk" digits={2} step={0.05} min={0.5} max={2.5} value={chosen.build.bulk} onChange={(v) => set('Change build', (d) => { d.fighters[i].build.bulk = v; }, 'fb')} />}<Num label="Faces" suffix="°" step={15} value={chosen.facing} onChange={(v) => set('Turn', (d) => { d.fighters[i].facing = v; }, 'ff')} /></div>
           <div class="two"><Num label="Stands right" suffix="m" digits={2} step={0.1} value={chosen.at[0]} onChange={(v) => set('Move', (d) => { d.fighters[i].at[0] = v; }, 'fx')} /><Num label="Nearer to us" suffix="m" digits={2} step={0.1} value={chosen.at[1]} onChange={(v) => set('Move', (d) => { d.fighters[i].at[1] = v; }, 'fz')} /></div>
           {!chosen.model && <div class="chips">{(['belt', 'scarf', 'gloves', 'headband', 'mask', 'cape'] as const).map((k) => <button type="button" key={k} class={w[k] ? 'on' : ''} aria-pressed={w[k]} onClick={() => wear(`Change ${k}`, (x) => { x[k] = !x[k]; })}>{nice(k)}</button>)}</div>}
+          {!chosen.model && (chosen.head ? <><details><summary>Design the face</summary><HeadDesign head={chosen.head} onChange={(label, h, merge) => set(label, (d) => { d.fighters[i].head = h as Draft<typeof h>; }, merge)} /></details>{(() => { const spot = facesIn(s.project, s.scene).find((x) => x.layer.id === layer.id && x.who === chosen.id); return spot && <FaceDesk spot={spot} />; })()}</> : <Button icon="spark" tip="A head that shows 53 feelings and speaks sound by sound" onClick={() => void tool('design_face', { scene: s.scene.id, who: chosen.id, like: 'hero', skin: w.skin, hair: w.hair, eyes: w.eyes })}>Give {chosen.name} a full face</Button>)}
           <div class="row-buttons"><Button tip="For programs that work in three dimensions" onClick={async () => { const r = await tool('exchange_motion', { scene: s.scene.id, layer: layer.id, give: chosen.id }); if (typeof r === 'string') download(new Blob([r], { type: 'text/plain' }), fileName(`${s.project.name} ${chosen.name}`, '.bvh')); }}>Save the movement as BVH</Button><Button icon="trash" onClick={() => change({ remove: [chosen.id] })}>Take {chosen.name} out</Button></div></>; })()}
     </>}
     {page === 'shots' && <>

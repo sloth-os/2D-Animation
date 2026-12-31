@@ -4,7 +4,7 @@ import { sample } from '../engine/anim.ts';
 import { figureAt, isBusy } from '../engine/hold.ts';
 import { apply, invert, type Matrix } from '../engine/render.ts';
 import { along, JOINTS, LIMB_JOINTS, LIMBS, mid, tall, type Joint, type Limb, type Point } from '../engine/rig/bones.ts';
-import { LOOK_KEYS, LOOK_LIMITS, lookAt, MOODS, PLAIN, setLook, type FaceKey, type Look, type Mood } from '../engine/rig/look.ts';
+import { lookAt, setLook, type FaceKey, type Look } from '../engine/rig/look.ts';
 import { ACTS } from '../engine/rig/move.ts';
 import { boneNamed, BONES } from '../engine/rig/parts.ts';
 import { GRIPS, jointOn, reachFor } from '../engine/rig/pose.ts';
@@ -14,6 +14,8 @@ import { turnFrom, wearAt, wearFrom, yawAt, type CastSet, type WearKey } from '.
 import type { Layer, Project } from '../engine/types.ts';
 import { Button, Check, drag, nice, Num, Select, studio, useStudio } from './common.tsx';
 import { editLayer, tool } from './edit.ts';
+import { facesIn } from '../engine/face/where.ts';
+import { FaceDesk } from './Face.tsx';
 
 const LABELS: Record<string, string> = { no: 'Shake head', look: 'Look round', shiver: 'Shiver' };
 /** What a movement of a puppet is called. */
@@ -24,31 +26,14 @@ const wordy = (l: Limb) => nice(l.replace(/([A-Z])/, ' $1').toLowerCase());
 
 /** Sets part of the look so that it has arrived at the playhead. */
 const face = (layer: Layer, change: Partial<Look>, label = 'Act with the face') => edit(layer, label, (c) => setLook((c.looks ??= []) as FaceKey[], Math.max(0, studio.ui.frame - layer.start), studio.project.fps, change), 'face');
-const tidy = (v: number, by = 100) => Math.round(v * by) / by;
 
-/** A square to steer two things at once, as with a joystick. */
-function Pad({ label, x, y, onChange }: { label: string; x: number; y: number; onChange: (x: number, y: number) => void }) {
-  const held = (v: number) => Math.max(-1, Math.min(1, v)), take = (el: SVGSVGElement, e: { clientX: number; clientY: number }) => { const b = el.getBoundingClientRect(); onChange(held(((e.clientX - b.left) / b.width) * 2.3 - 1.15), held(((e.clientY - b.top) / b.height) * 2.3 - 1.15)); };
-  return <div class="pad"><span>{label}</span><svg viewBox="-1.15 -1.15 2.3 2.3" tabindex={0} role="application" aria-label={`${label}: drag, or use the arrow keys`} onDblClick={() => onChange(0, 0)} onPointerDown={(e) => { const el = e.currentTarget; el.focus(); take(el, e); drag(e, (_x, _y, m) => take(el, m)); }}
-    onKeyDown={(e) => { const [a, b] = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key] ?? []; if (a === undefined) return; e.preventDefault(); e.stopPropagation(); onChange(held(tidy(x + a)), held(tidy(y + b!))); }}>
-    <rect x="-1.1" y="-1.1" width="2.2" height="2.2" rx="0.25" /><path d="M-1 0h2M0 -1v2" /><circle cx={x} cy={y} r="0.17" /></svg></div>;
-}
-const Slide = ({ label, k, l, layer, min, max }: { label: string; k: keyof Look; l: Look; layer: Layer; min?: number; max?: number }) => <label class="field slide"><span>{label}</span><input type="range" min={min ?? LOOK_LIMITS[k][0]} max={max ?? LOOK_LIMITS[k][1]} step="0.05" value={l[k]} onInput={(e) => face(layer, { [k]: Number(e.currentTarget.value) })} /></label>;
-
-function FacePanel({ layer, c, own }: { layer: Layer; c: Puppet; own: number }) {
-  // On a figure that is mirrored, right is still right.
-  const s = studio, l = lookAt(c.looks ?? [], own, false), side = sample(layer.transform.scaleX, s.ui.frame) < 0 ? -1 : 1;
+function FacePanel({ layer, c }: { layer: Layer; c: Puppet }) {
+  const s = studio;
   const mark = () => { edit(layer, 'Mark the face', (x) => { const J = x.rig.joints, m = mid(J.neck, J.head, 0.5), d = tall(x.rig) * 0.045, high = Math.max(8, Math.hypot(J.head[0] - J.neck[0], J.head[1] - J.neck[1]) * 0.55); x.rig.face = { at: [...m] as Point, size: [high, high], nose: [m[0], m[1] + high * 0.25] }; if (!x.rig.eyes.length) x.rig.eyes = [{ at: [m[0] - d, m[1]], size: d * 0.6 }, { at: [m[0] + d, m[1]], size: d * 0.6 }]; if (!x.rig.mouth) x.rig.mouth = { at: [m[0], m[1] + high * 0.55], size: high * 0.6 }; }); s.set({ fixing: layer.id, weights: null }); };
   // Figures from before faces were known have not been looked at yet.
   const seek = async () => { const r = await tool('adjust_rig', { scene: s.scene.id, layer: layer.id, find_face: true }); if (r && typeof r.face !== 'string') s.note('Its face was found. Steer the head and the eyes with the two squares.'); else if (r) s.note('No face was found. If both eyes can be seen, mark them.'); };
   if (!c.rig.face) return <section><h3>Face</h3>{c.rig.face === undefined ? <><p class="hint">If both eyes can be seen, the head can turn and the face can act.</p><Button onClick={() => void seek()}>Find the face</Button></> : <><p class="hint">No face was found. If both eyes can be seen, mark them, and the head can turn.</p><Button onClick={mark}>Mark the face</Button></>}</section>;
-  const mood = (m: Mood) => face(layer, { ...PLAIN, turn: l.turn, nod: l.nod, x: l.x, y: l.y, ...MOODS[m] }, `Look: ${m}`), is = (m: Mood) => LOOK_KEYS.every((k) => ['turn', 'nod', 'x', 'y'].includes(k) || Math.abs(l[k] - ((MOODS[m] as Partial<Look>)[k] ?? PLAIN[k])) < 0.02);
-  return <section><h3>Face <small>as it is at the playhead</small></h3>
-    <div class="two pads"><Pad label="Turn the head" x={(l.turn / 40) * side} y={l.nod / 30} onChange={(x, y) => face(layer, { turn: Math.round(x * 40 * side), nod: Math.round(y * 30) })} /><Pad label="Eyes" x={l.x * side} y={l.y} onChange={(x, y) => face(layer, { x: tidy(x * side), y: tidy(y) })} /></div>
-    <div class="chips pick">{(Object.keys(MOODS) as Mood[]).map((m) => <button type="button" key={m} class={is(m) ? 'on' : ''} aria-pressed={is(m)} onClick={() => mood(m)}>{nice(m)}</button>)}</div>
-    <div class="two"><Slide label="Lids" k="lids" l={l} layer={layer} /><Slide label="Brows" k="brows" l={l} layer={layer} /><Slide label="Sorrow to anger" k="frown" l={l} layer={layer} /><Slide label="Smile" k="smile" l={l} layer={layer} /><Slide label="Mouth" k="open" l={l} layer={layer} /></div>
-    {!!c.looks?.length && <div class="row-buttons"><Button onClick={() => edit(layer, 'Clear the face', (x) => { delete x.looks; })}>Clear the face</Button></div>}
-  </section>;
+  const spot = facesIn(s.project, s.scene).find((f) => f.layer.id === layer.id); return spot ? <FaceDesk spot={spot} /> : null;
 }
 
 const TAIL = 'Hanging part ', boneName = (b: string) => (b.startsWith('tail') ? TAIL + (Number(b.slice(4)) + 1) : nice(b.replace(/([A-Z])/, ' $1').toLowerCase()));
@@ -110,7 +95,7 @@ export function PuppetPanel({ layer, c }: { layer: Layer; c: Puppet }) {
     </section>
     {set ? <SetPanel layer={layer} c={c} set={set} own={own} /> : <><section><h3>Pose</h3><p class="hint">{c.poses.length ? `${c.poses.length} ${c.poses.length === 1 ? 'pose' : 'poses'}. Go to another moment and drag again: it moves smoothly from one to the next.` : 'Drag a hand, a foot, the head or the hips on the stage.'}</p>
       {c.poses.length > 0 && <div class="row-buttons"><Button onClick={() => edit(layer, 'Let go', (x) => put(x.poses, { frame: own, ease: 'inOut', turns: {} }))} tip="From here on it does only what it acts">Let go here</Button><Button onClick={() => edit(layer, 'Clear poses', (x) => { x.poses = []; })}>Clear poses</Button></div>}</section>
-    <FacePanel layer={layer} c={c} own={own} /></>}
+    <FacePanel layer={layer} c={c} /></>}
     <section><h3>Copy a movement</h3>{sources.length ? <><Select label="From" value={chosen?.id ?? ''} options={sources.map((a) => ({ id: a.id, name: `${a.name}${a.kind === 'image' ? ' (one pose)' : ''}` }))} onChange={(v) => { setFrom(v); setSpan([0, 0]); }} />{chosen?.kind === 'video' && <div class="two"><Num label="From second" value={first} step={0.5} min={0} max={long} digits={2} onChange={(v) => setSpan([v, span[1]])} /><Num label="To second" value={last} step={0.5} min={0} max={long} digits={2} onChange={(v) => setSpan([span[0], v])} /></div>}<Button disabled={busy} onClick={() => void copy()}>{busy ? 'Watching…' : chosen?.kind === 'image' ? 'Copy the pose' : 'Copy the movement'}</Button></> : null}<p class="hint">{sources.length ? 'It is read on this device. Best is one whole person, head to feet, with a still camera.' : 'Import a video of a person moving, then copy it here.'}</p></section>
     {set ? <section><h3>Voice</h3><Select label="Speaks the lines of" value={c.characterId ?? ''} options={[{ id: '', name: 'Nobody' }, ...p.characters.map((x) => ({ id: x.id, name: x.name }))]} onChange={speaks} /></section> : <><section><h3>Skeleton</h3>
       <Check label="Fix the skeleton" hint="Shows the drawing as it is, with its joints to drag" value={fixing} onChange={(v) => s.set({ fixing: v ? layer.id : null, weights: null })} />

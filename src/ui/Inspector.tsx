@@ -1,3 +1,6 @@
+import { canHaveHead } from '../engine/face/clean.ts';
+import { facesIn } from '../engine/face/where.ts';
+import { FaceDesk, SoundsPanel } from './Face.tsx';
 import { PhysicsPanel } from './Physics.tsx';
 import { FightPanel } from './Fight.tsx';
 import type { Draft } from 'immer';
@@ -116,10 +119,11 @@ function ContentPanel({ layer, set }: { layer: Layer; set: (label: string, fn: (
   switch (c.type) {
     case 'character': {
       const who = p.characters.find((x) => x.id === c.characterId), action = [...c.actions].reverse().find((a) => a.frame <= f)?.action ?? 'idle', mood = [...c.expressions].reverse().find((a) => a.frame <= f)?.expression ?? 'neutral';
+      const spot = facesIn(p, s.scene).find((x) => x.layer.id === layer.id);
       const put = <L extends { frame: number }>(list: L[], item: L) => { const i = list.findIndex((x) => x.frame >= item.frame); if (i < 0) list.push(item); else if (list[i].frame === item.frame) list[i] = item; else list.splice(i, 0, item); };
       return <section><h3>Acting <small>from the playhead on</small></h3>
         <div class="chips pick">{ACTIONS.map((a) => <button type="button" key={a} class={a === action ? 'on' : ''} aria-pressed={a === action} onClick={() => edit('character', `Act: ${a}`, (x) => put(x.actions, { frame: f, action: a }))}>{nice(a)}</button>)}</div>
-        <h3>Feeling</h3><div class="chips pick">{EXPRESSIONS.map((a) => <button type="button" key={a} class={a === mood ? 'on' : ''} aria-pressed={a === mood} onClick={() => edit('character', `Feel: ${a}`, (x) => put(x.expressions, { frame: f, expression: a }))}>{nice(a)}</button>)}</div>
+        {spot && !spot.plain ? <FaceDesk spot={spot} /> : <><h3>Feeling</h3><div class="chips pick">{EXPRESSIONS.map((a) => <button type="button" key={a} class={a === mood ? 'on' : ''} aria-pressed={a === mood} onClick={() => edit('character', `Feel: ${a}`, (x) => put(x.expressions, { frame: f, expression: a }))}>{nice(a)}</button>)}</div>{who && !who.drawn && canHaveHead(who.look) && <Button icon="spark" tip="A head that turns to every side, with 53 feelings and a mouth for every sound" onClick={() => void tool('design_face', { who: who.id })}>Give {who.name} a full face</Button>}</>}
         <div class="row-buttons"><Button onClick={() => { const x = sample(layer.transform.x, f), to = x < p.width / 2 ? p.width * 0.75 : p.width * 0.25; void tool('direct_character', { scene: s.scene.id, character: layer.id, replace: false, cues: [{ at: f / p.fps, action: 'walk', move_to_x: Math.round(to), move_seconds: Math.max(0.5, Math.abs(to - x) / 230) }, { at: f / p.fps + Math.max(0.5, Math.abs(to - x) / 230), action: 'idle' }] }); }}>Walk across</Button><Button onClick={() => edit('character', 'Turn round', (x) => { x.facing = x.facing === 'left' ? 'right' : 'left'; })}>Turn round</Button>{(c.actions.length > 1 || c.expressions.length > 1) && <Button onClick={() => edit('character', 'Clear acting', (x) => { x.actions = x.actions.slice(0, 1); x.expressions = x.expressions.slice(0, 1); })}>Clear cues</Button>}{who && <Button icon="pencil" onClick={() => s.set({ dialog: { character: who.id } })}>Change look</Button>}</div>
       </section>;
     }
@@ -152,6 +156,7 @@ function ClipPanel({ clip }: { clip: AudioClip }) {
     {talk && <>{clip.source.type === 'silent' ? <Text label="Words" area rows={3} value={clip.text} onChange={(v) => setLineText(clip, v)} /> : <blockquote>{clip.text || clip.name}</blockquote>}
       <Select label="Who says it" value={clip.characterId ?? ''} options={[{ id: '', name: 'Narrator' }, ...p.characters.map((c) => ({ id: c.id, name: c.name }))]} onChange={(v) => editClip(clip.id, 'Change speaker', (c) => { c.characterId = v || null; })} />
       <Recorder clip={clip} />
+      <SoundsPanel clip={clip} />
       <div class="row-buttons"><Button icon="spark" disabled={!s.gateway() || clip.source.type !== 'silent' && !clip.text} tip={s.gateway() ? undefined : 'Connect mm-gateway in Settings first'} onClick={() => void tool('generate_speech', { line: clip.id, wait_seconds: 0 })}>Voice with mm-gateway</Button>{clip.source.type !== 'silent' && <Button onClick={() => editClip(clip.id, 'Remove voice', (c) => { c.source = { type: 'silent' }; })}>Remove voice</Button>}</div></>}
     {!talk && <p class="hint">{clip.source.type === 'asset' ? asset?.name ?? 'The recording is missing.' : `${clip.name}, made on this device`}</p>}
     {!talk && clip.source.type === 'asset' && asset && <Button onClick={() => editClip(clip.id, 'Make it a line', (c) => { c.track = 'dialogue'; c.mouth = s.mouthFor(asset.id); c.text = ''; })}>Use as a character’s voice</Button>}

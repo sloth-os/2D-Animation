@@ -16,6 +16,8 @@ import { readable, type StoreSettings } from '../storage/remote.ts';
 import { allTools } from '../tools/registry.ts';
 import { Button, Check, Color, Dialog, Icon, nice, Num, Select, Text, useStudio, LicenseLine } from './common.tsx';
 import { Templates } from './Blocks.tsx';
+import { canHaveHead, headForLook } from '../engine/face/clean.ts';
+import { HeadDesign } from './Face.tsx';
 import { Portrait } from './Panels.tsx';
 import { Production } from './Production.tsx';
 import { ReviewDialog } from './Review.tsx';
@@ -191,6 +193,7 @@ function CharacterDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <div class="colors"><Color label={person ? 'Skin' : c.look.species === 'robot' ? 'Metal' : 'Fur'} value={c.look.skin} onChange={(v) => look('skin', v)} />{person && <Color label="Hair" value={c.look.hair} onChange={(v) => look('hair', v)} />}<Color label="Top" value={c.look.top} onChange={(v) => look('top', v)} /><Color label="Bottom" value={c.look.bottom} onChange={(v) => look('bottom', v)} /><Color label="Shoes" value={c.look.shoes} onChange={(v) => look('shoes', v)} />{c.look.accessory !== 'none' || c.look.species === 'robot' ? <Color label={c.look.accessory === 'none' ? 'Light' : nice(c.look.accessory)} value={c.look.accessoryColor} onChange={(v) => look('accessoryColor', v)} /> : null}</div>
         {voices.length ? <Select label="Voice" value={c.voice ?? ''} options={[{ id: '', name: 'The gateway’s default' }, ...voices.map((v) => ({ id: v.id, name: v.name }))]} onChange={(v) => change('Change voice', (x) => { if (v) x.voice = v; else delete x.voice; })} /> : <Text label="Voice" value={c.voice ?? ''} placeholder="default" onChange={(v) => change('Change voice', (x) => { if (v) x.voice = v; else delete x.voice; }, 'cvoice')} hint="A voice id from mm-gateway, for generated speech" />}
       </div></div>
+    {!c.drawn && canHaveHead(c.look) && <section><h3>Face</h3>{c.look.face ? <><HeadDesign head={c.look.face} onChange={(label, h, merge) => change(label, (x) => { x.look.face = h; x.look.skin = h.skin; x.look.hair = h.hair; }, merge)} /><Button onClick={() => change('Simple face', (x) => { delete x.look.face; })}>Use the simple round face</Button></> : <Button icon="spark" onClick={() => change('Full face', (x) => { x.look.face = headForLook(x.look); })}>Give {c.name} a full face</Button>}</section>}
   </Dialog>;
 }
 
