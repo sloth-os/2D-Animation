@@ -1,3 +1,4 @@
+import type { FaceModel } from './face-net.ts';
 import { backdrop, type Pixels } from '../engine/cutout.ts';
 import { uid } from '../engine/defaults.ts';
 import type { Rig } from '../engine/rig/bones.ts';
@@ -11,7 +12,7 @@ import type { PoseModel } from './model.ts';
 import { copyMotion, poseMotion } from './record.ts';
 
 /** What the studio lends for finding joints: its pictures as dots, the pose model, and the pictures of a video one after another. */
-export interface Rigging { pixels(assetId: string): Promise<Pixels>; model(): Promise<PoseModel>; /** The model that also sees how far away every joint is. */ depth?(): Promise<DepthModel>; pictures(assetId: string, from: number, to: number | undefined, fps: number): AsyncIterable<Pixels> }
+export interface Rigging { pixels(assetId: string): Promise<Pixels>; model(): Promise<PoseModel>; /** The model that also sees how far away every joint is. */ depth?(): Promise<DepthModel>; /** The model that reads a face. */ face?(): Promise<FaceModel>; pictures(assetId: string, from: number, to: number | undefined, fps: number): AsyncIterable<Pixels> }
 
 /** Is most of the edge of a picture filled? Then its backdrop has to go before the figure can be cut into limbs. */
 export function hasBackdrop({ data, width, height }: Pixels): boolean { let solid = 0, n = 0; for (let x = 0; x < width; x += 2) for (const y of [0, height - 1]) { n++; if (data[(y * width + x) * 4 + 3] > 200) solid++; } for (let y = 0; y < height; y += 2) for (const x of [0, width - 1]) { n++; if (data[(y * width + x) * 4 + 3] > 200) solid++; } return solid > n * 0.6; }

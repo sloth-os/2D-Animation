@@ -8,6 +8,10 @@ The files come from the npm package @vladmandic/human-models 3.0.4 (MIT License,
 Copyright Google LLC, from MediaPipe. Licensed under the Apache License, Version 2.0, whose text stands at the end of this file.
 The files come from the npm package @vladmandic/human-models 3.0.4 (MIT License, Copyright (c) Vladimir Mandic), unchanged but for their names.
 
+=== MediaPipe Face Landmarker (models/face.*, reads a face in a picture) ===
+Copyright Google LLC, from MediaPipe. Licensed under the Apache License, Version 2.0, whose text stands at the end of this file.
+The three networks of face_landmarker.task (float16, version 1) were turned into plain numbers with scripts/face-model.py. The numbers are unchanged.
+
 === TensorFlow.js 4.22 (runs those models) ===
 Copyright Google LLC. Licensed under the Apache License, Version 2.0, whose text stands at the end of this file.
 

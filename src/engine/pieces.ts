@@ -13,7 +13,7 @@ type Named = { id: string; name?: string };
 /** Moves all that a layer does by a number of frames. */
 export function delay(l: Draft<Layer>, by: number) {
   const keys = (a?: { keys: { frame: number }[] }) => { for (const k of a?.keys ?? []) k.frame += by; }; l.start += by; if (l.end !== null) l.end += by; Object.values(l.transform).forEach(keys); keys(l.held); for (const e of l.effects ?? []) { keys(e.amount); keys(e.size); } const c = l.content;
-  if (c.type === 'drawing') keys(c.bend); else if (c.type === 'character') for (const q of [...c.actions, ...c.expressions]) q.frame += by; else if (c.type === 'prop') for (const q of c.light ?? []) q.frame += by;
+  if (c.type === 'drawing') keys(c.bend); else if (c.type === 'character') for (const q of [...c.actions, ...c.expressions, ...(c.looks ?? [])]) q.frame += by; else if (c.type === 'puppet') for (const q of [...c.acts, ...c.poses, ...(c.looks ?? []), ...(c.turns ?? []), ...(c.wears ?? [])]) q.frame += by; else if (c.type === 'prop') for (const q of c.light ?? []) q.frame += by;
 }
 /** What of a film is spoken of in these layers, and in what they speak of. */
 function needed(p: Project, scenes: Scene[], extra = ''): Partial<Project> {

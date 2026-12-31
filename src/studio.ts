@@ -39,7 +39,7 @@ import { cleanAddress, locked, NO_STORE, placeFor, serverKey, tryStore, type Rel
 import { bringPsd, known, told } from './psd/film.ts';
 import { readPsd, type Psd } from './psd/read.ts';
 import { swapAsset } from './state/swap.ts';
-import { depthInBrowser, poseInBrowser, videoPictures } from './pose/browser.ts';
+import { depthInBrowser, faceInBrowser, poseInBrowser, videoPictures } from './pose/browser.ts';
 import { takeIn } from './notes/notes.ts';
 import { House, HouseError, type HouseInfo, type Saying } from './storage/house.ts';
 import { Desk } from './review/desk.ts';
@@ -545,7 +545,7 @@ export class Studio implements GatewayHost {
     return this.keep(blob, { name, kind: 'image', provenance: { ...old.provenance } });
   };
   rigging: NonNullable<GatewayHost['rigging']> = {
-    model: poseInBrowser, depth: depthInBrowser,
+    model: poseInBrowser, depth: depthInBrowser, face: faceInBrowser,
     pixels: async (id) => { const img = this.media.image(id); if (!img) throw new Error(`There is no picture "${id}" on this device.`); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); },
     pictures: (id, from, to, fps) => this.pictures(id, from, to, fps),
   };

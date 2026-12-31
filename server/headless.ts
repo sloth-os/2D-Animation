@@ -40,7 +40,7 @@ import { reviewForAgent } from '../src/review/tool.ts';
 import type { Sight } from '../src/review/find.ts';
 import type { Kit, Source } from '../src/review/types.ts';
 import { Footage } from './footage.ts';
-import { depthInNode, poseInNode } from '../src/pose/node.ts';
+import { depthInNode, faceInNode, poseInNode } from '../src/pose/node.ts';
 import { nodeKit } from './review-file.ts';
 
 type Napi = typeof import('@napi-rs/canvas');
@@ -173,7 +173,7 @@ export class Headless implements GatewayHost {
   /** Any drawing as its dots. */
   private dots(img: { width: number; height: number }, width = img.width, height = img.height) { const x = this.napi.createCanvas(width, height).getContext('2d'); x.drawImage(img as never, 0, 0, width, height); return x.getImageData(0, 0, width, height); }
   rigging: NonNullable<GatewayHost['rigging']> = {
-    model: poseInNode, depth: depthInNode,
+    model: poseInNode, depth: depthInNode, face: faceInNode,
     pixels: async (id) => { const img = this.images.get(id) as { width: number; height: number } | undefined; if (!img) throw new Error(`There is no picture "${id}".`); return this.dots(img); },
     pictures: (id, from, to, fps) => this.pictures(id, from, to, fps),
   };

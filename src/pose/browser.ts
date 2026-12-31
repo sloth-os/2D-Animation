@@ -3,9 +3,10 @@ import threaded from '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm-threa
 import plain from '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm.wasm?url';
 import type { Pixels } from '../engine/cutout.ts';
 import { DepthModel } from './depth.ts';
+import { FaceModel } from './face-net.ts';
 import { PoseModel, type PoseFiles } from './model.ts';
 
-let model: Promise<PoseModel> | null = null, deep: Promise<DepthModel> | null = null;
+let model: Promise<PoseModel> | null = null, deep: Promise<DepthModel> | null = null, face: Promise<FaceModel> | null = null;
 /** A model is fetched from the studio's own address the first time, and kept on this device by the service worker. */
 function files(name: string): PoseFiles {
   const get = async (n: string) => { const r = await fetch(`./models/${n}`).catch(() => null); if (!r?.ok) throw new Error('The pose model could not be loaded. It is needed once with a connection to the studio; after that it works offline.'); return r; };
@@ -15,6 +16,8 @@ function files(name: string): PoseFiles {
 export const poseInBrowser = (): Promise<PoseModel> => (model ??= PoseModel.load(files('movenet-thunder'), true).catch((e) => { model = null; throw e; }));
 /** The one that sees in depth. */
 export const depthInBrowser = (): Promise<DepthModel> => (deep ??= DepthModel.load(files('blazepose-full'), true).catch((e) => { deep = null; throw e; }));
+/** The one that reads a face. */
+export const faceInBrowser = (): Promise<FaceModel> => (face ??= FaceModel.load(files('face'), true).catch((e) => { face = null; throw e; }));
 /** The pictures of a video, `fps` a second, no larger than the model needs. */
 export async function* videoPictures(blob: Blob, from: number, to: number | undefined, fps: number): AsyncGenerator<Pixels> {
   const mb = await import('mediabunny'), input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(blob) });

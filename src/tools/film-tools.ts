@@ -23,6 +23,9 @@ import { type Resources, layerCorners } from '../engine/render.ts';
 import { named, without } from '../engine/cels.ts';
 import { leave } from '../engine/belong.ts';
 import { simplify, taper } from '../engine/strokes.ts';
+import { canHaveHead, headForLook, HEADS } from '../engine/face/clean.ts';
+import type { HeadLook } from '../engine/face/head.ts';
+import { MOOD_GROUPS, SIGNS } from '../engine/face/look.ts';
 import { makeSfx, MOODS, SFX } from '../engine/synth.ts';
 import {
   ACCESSORIES, ACTIONS, BUILDS, CAMERA_PROPS, EASES, EXPRESSIONS, GRAINS, HAIR_STYLES, LOOPS, MOVES, SHAPES, SPECIES, STANCES, TEXT_EFFECTS, TRANSITIONS,
@@ -180,7 +183,7 @@ export function describeLayer(project: Project, scene: Scene, layer: Layer) {
   const keys: Record<string, unknown> = {};
   for (const p of Object.keys(t) as (keyof typeof t)[]) if (t[p].keys.length) keys[p] = t[p].keys.map((k) => [sec(k.frame, fps), Math.round(k.value * 100) / 100, k.ease]);
   const q = layerCorners(project, scene, layer, layer.start);
-  const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]) }
+  const detail = c.type === 'character' ? { character: project.characters.find((x) => x.id === c.characterId)?.name, facing: c.facing, actions: c.actions.map((x) => [sec(x.frame, fps), x.action]), expressions: c.expressions.map((x) => [sec(x.frame, fps), x.expression]), ...(c.looks?.length && { face_cues: c.looks.map((x) => sec(x.frame + layer.start, fps)) }) }
     : c.type === 'drawing' ? { drawings: c.cels.map((x) => ({ at: sec(x.frame, fps), called: named(c.cels).get(x.id), ...(x.like ? { shown_again: true } : { strokes: x.strokes.length }), ...(x.role && { role: x.role }) })), ...(c.bend && { bends_at: c.bend.keys.map((k) => sec(k.frame, fps)) }) }
     : c.type === 'physics' ? { bodies: c.bodies.length, joints: c.joints.length, fill: c.pours.map((q) => q.kind), look: c.look.style, more: 'get_physics' } : c.type === 'space' ? describeSpace(c, true) : c.type === 'group' ? { holds: scene.layers.filter((l) => l.parent === layer.id).map((l) => l.name) } : c.type === 'text' ? { text: c.text, size: c.size, color: c.color } : c.type === 'prop' ? { kind: c.kind, colors: c.colors, ...(c.light && { light: c.light.map((q) => ({ at: sec(q.frame, fps), on: q.on })) }) } : c.type === 'shape' ? { shape: c.kind, fill: c.fill, size: [c.width, c.height] }
     : c.type === 'puppet' ? { ...(c.set && { set: project.sets?.find((q) => q.id === c.set)?.name ?? c.set, faces: (c.turns ?? []).map((x) => [sec(x.frame + layer.start, fps), x.yaw]), ...(c.wears?.length && { wears: c.wears.map((x) => ({ at: sec(x.frame + layer.start, fps), head: x.head ?? 'auto', left_hand: x.left ?? 'auto', right_hand: x.right ?? 'auto', ...(x.turn && { head_turn: x.turn }), ...(x.pose && { pose: x.pose }) })) }) }), asset: c.assetId, size: [c.width, c.height], facing: c.rig.facing, does: c.acts.map((x) => [sec(x.frame + layer.start, fps), project.motions?.find((m) => m.id === x.act)?.name ?? x.act, x.strength, x.speed]), ...(c.poses.length && { posed_at: c.poses.map((x) => sec(x.frame + layer.start, fps)) }), ...(c.rig.sure !== undefined && { joints_sure: c.rig.sure }), face: !!c.rig.face, ...(c.looks?.length && { looks_at: c.looks.map((x) => sec(x.frame + layer.start, fps)) }), life: c.life, ...(c.hold > 1 && { hold: c.hold }), ...(c.characterId && { speaks_for: project.characters.find((x) => x.id === c.characterId)?.name }) }
@@ -229,7 +232,7 @@ export const filmTools: Tool[] = [
     run: () => {
       const props: Record<string, unknown> = {};
       for (const [k, p] of Object.entries(PROPS)) if (k !== 'lamp') (props[p.group] ??= {} as any)[k as never] = { size: p.size, colors: p.parts, ...(p.edge && { top: 'yes' }), ...(p.light && { light: 'yes' }), ...(p.note && { note: p.note }) } as never;
-      return json({ props, sound_effects: Object.fromEntries(Object.entries(SFX).map(([k, v]) => [k, { seconds: v.seconds, loops: !!v.loop }])), music_moods: Object.keys(MOODS), actions: ACTIONS, expressions: EXPRESSIONS, species: SPECIES, stances: STANCES, builds: BUILDS, hair_styles: HAIR_STYLES, accessories: ACCESSORIES, transitions: TRANSITIONS, eases: EASES, character_height: 'An adult is about 400 px tall at scale 1, a child about 310. x, y is the point on the ground between the feet.' });
+      return json({ props, sound_effects: Object.fromEntries(Object.entries(SFX).map(([k, v]) => [k, { seconds: v.seconds, loops: !!v.loop }])), music_moods: Object.keys(MOODS), actions: ACTIONS, expressions: EXPRESSIONS, moods_of_a_face: MOOD_GROUPS, signs_over_a_head: SIGNS, heads: Object.keys(HEADS), species: SPECIES, stances: STANCES, builds: BUILDS, hair_styles: HAIR_STYLES, accessories: ACCESSORIES, transitions: TRANSITIONS, eases: EASES, character_height: 'An adult is about 400 px tall at scale 1, a child about 310. x, y is the point on the ground between the feet.' });
     },
   }),
   tool({
@@ -302,11 +305,11 @@ export const filmTools: Tool[] = [
     run: (a, { store }) => { const s = findScene(store.project, a.scene); if (store.project.scenes.length === 1) fail('A film needs at least one scene.'); store.update(`Delete scene ${s.name}`, (d) => removeScene(d, s.id)); return json({ deleted: s.name }); },
   }),
   tool({
-    name: 'add_character', title: 'Cast a character', description: 'Add a character to the cast. The puppet is drawn in code, acts and lip-syncs offline, and looks the same in every scene. Then use place_character.',
-    parameters: S.obj({ name: S.str(), description: S.str('Who they are, in a sentence'), ...LOOK, voice: S.str('Voice id from list_voices, for generated speech') }, ['name']),
+    name: 'add_character', title: 'Cast a character', description: 'Add a character to the cast. The puppet is drawn in code, acts and lip-syncs offline, and looks the same in every scene. Then use place_character. design_face changes its face; act_face and play_line act with it.',
+    parameters: S.obj({ name: S.str(), description: S.str('Who they are, in a sentence'), ...LOOK, voice: S.str('Voice id from list_voices, for generated speech'), simple_face: S.bool('A simple round face from the side, in place of a full one that turns to every side and shows every feeling') }, ['name']),
     run: (a, { store }) => {
       if (store.project.characters.some((c) => c.name.toLowerCase() === a.name.toLowerCase())) fail(`${a.name} is already in the cast. Use update_character.`);
-      const c = newCharacter(a.name, lookOf(a), a.description ?? ''); if (a.voice) c.voice = a.voice;
+      const c = newCharacter(a.name, lookOf(a), a.description ?? ''); if (a.voice) c.voice = a.voice; if (!a.simple_face && canHaveHead(c.look)) c.look.face = headForLook(c.look);
       store.update(`Cast ${a.name}`, (d) => { d.characters.push(c); });
       return json({ character: c.name, id: c.id });
     },
@@ -315,7 +318,7 @@ export const filmTools: Tool[] = [
     name: 'update_character', title: 'Change a character', description: 'Change a character’s name, look, description or voice in every scene at once.', parameters: S.obj({ character: S.str('Name or id'), name: S.str(), description: S.str(), ...LOOK, voice: S.str() }, ['character']),
     run: (a, { store }) => {
       const c = findCharacter(store.project, a.character);
-      store.update(`Change ${c.name}`, (d) => { const x = d.characters.find((y) => y.id === c.id)!; Object.assign(x.look, lookOf(a)); for (const k of ['name', 'description', 'voice'] as const) if (a[k] != null) x[k] = a[k]; });
+      store.update(`Change ${c.name}`, (d) => { const x = d.characters.find((y) => y.id === c.id)!; const was = x.look.face; Object.assign(x.look, lookOf(a)); if (was) { if (!canHaveHead(x.look)) delete x.look.face; else if (a.species && a.species !== c.look.species) x.look.face = headForLook(x.look) as Draft<HeadLook>; else x.look.face = { ...was, ...(a.skin && { skin: a.skin }), ...(a.hair && { hair: a.hair }), ...(a.hair_style && { hairStyle: headForLook(x.look).hairStyle }) }; } for (const k of ['name', 'description', 'voice'] as const) if (a[k] != null) x[k] = a[k]; });
       return json({ ok: true });
     },
   }),
@@ -690,7 +693,7 @@ export function changeFps(d: Draft<Project>, fps: number) {
       if (l.content.type === 'video' && l.content.time) keys(l.content.time);
       if (l.content.type === 'puppet') { for (const q of l.content.acts) q.frame = f(q.frame); for (const q of l.content.poses) q.frame = f(q.frame); for (const q of [...(l.content.looks ?? []), ...(l.content.turns ?? []), ...(l.content.wears ?? [])]) { q.frame = f(q.frame); q.over = f(q.over); } }
       if (l.content.type === 'image' && l.content.poses) for (const q of l.content.poses) { q.frame = f(q.frame); if (q.bend) q.bend.over = Math.max(1, f(q.bend.over)); }
-      if (l.content.type === 'character') { for (const c of l.content.actions) c.frame = f(c.frame); for (const c of l.content.expressions) c.frame = f(c.frame); }
+      if (l.content.type === 'character') { for (const c of l.content.actions) c.frame = f(c.frame); for (const c of l.content.expressions) c.frame = f(c.frame); for (const q of l.content.looks ?? []) { q.frame = f(q.frame); q.over = f(q.over); } }
     }
   }
   for (const c of d.audio) { c.start = f(c.start); c.duration = Math.max(1, f(c.duration)); c.fadeIn = f(c.fadeIn); c.fadeOut = f(c.fadeOut); }

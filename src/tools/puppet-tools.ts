@@ -3,7 +3,6 @@ import { sample, setKey, setValue } from '../engine/anim.ts';
 import { cutOut } from '../engine/cutout.ts';
 import { pace } from '../engine/go.ts';
 import { JOINTS, LIMBS, type Dab, type Joint, type Point, type Rig } from '../engine/rig/bones.ts';
-import { LOOK_LIMITS, MOODS, PLAIN, type FaceKey, type Look, type Mood } from '../engine/rig/look.ts';
 import { ACTS, type PoseKey } from '../engine/rig/move.ts';
 import { BONES } from '../engine/rig/parts.ts';
 import type { Puppet } from '../engine/rig/puppet.ts';
@@ -18,6 +17,10 @@ const snake = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), 
 const LAYER = S.str('Layer name or id of the puppet'), ACT = `One of: ${ACTS.join(', ')}. Or the name or id of a copied movement`;
 const material = (p: Project, ref: string) => p.assets.find((x) => x.id === ref) ?? p.assets.find((x) => x.name.toLowerCase() === ref.toLowerCase()) ?? fail(`There is no material "${ref}".`);
 const puppetOf = (l: Layer): Puppet => (l.content.type === 'puppet' ? l.content : fail(`"${l.name}" is not a puppet. Make it one with rig_picture first.`));
+/** Figures from before faces were known have not been looked at yet. */
+export async function ready(h: Parameters<Tool['run']>[1], scene: string, layer: Layer) {
+  const c = puppetOf(layer); let now = c; if (c.rig.face === undefined && h.rigging) now = await lookForFace(h, scene, layer); if (!now.rig.face && !c.set) fail(`No face is known on "${layer.name}". Mark it with adjust_rig: face, eyes and mouth.`);
+}
 const known = (p: Project, act: string) => ((ACTS as readonly string[]).includes(act) ? act : p.motions?.find((m) => m.id === act || m.name.toLowerCase() === act.toLowerCase())?.id ?? fail(`There is no act "${act}". There are: ${ACTS.join(', ')}${p.motions?.length ? `, and the copied movements ${p.motions.map((m) => `"${m.name}"`).join(', ')}` : ''}.`));
 const put = <T extends { frame: number }>(list: T[], item: T) => { const i = list.findIndex((q) => q.frame >= item.frame); if (i < 0) list.push(item); else if (list[i].frame === item.frame) list[i] = item; else list.splice(i, 0, item); };
 const says = (r: Rig) => ({ kind: r.kind, facing: r.facing, sure: r.sure, joints: Object.fromEntries((r.kind === 'thing' ? (['head', 'neck', 'hips'] as Joint[]) : JOINTS).map((j) => [snake(j), r.joints[j].map(Math.round)])), ...(r.still.length && r.kind === 'figure' && { not_moved: r.still.map(snake) }), behind_the_body: r.behind.map(snake), hanging_parts: r.tails.length, face: r.face ? { x: Math.round(r.face.at[0]), y: Math.round(r.face.at[1]), width: Math.round(r.face.size[0] * 2), height: Math.round(r.face.size[1] * 2), nose: r.face.nose.map(Math.round), eyes: r.eyes.map((e) => [...e.at, e.size].map(Math.round)), ...(r.mouth && { mouth: [...r.mouth.at, r.mouth.size].map(Math.round) }), use: 'act_face turns the head and changes the look' } : 'none found: adjust_rig can mark it, if both eyes can be seen',
@@ -84,21 +87,6 @@ export const puppetTools: Tool[] = [
       const p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer); puppetOf(layer);
       const keys: PoseKey[] = a.poses.map((q: any) => ({ frame: Math.max(0, Math.round(q.at * p.fps) - layer.start), ease: (q.ease ?? 'inOut') as Ease, turns: Object.fromEntries(Object.entries(q.turns ?? {}).map(([b, v]) => [camel(b), Math.round((((v as number) * Math.PI) / 180) * 1e4) / 1e4])), ...(q.shift && { hips: [(q.shift[0] ?? 0) / 100, (q.shift[1] ?? 0) / 100] as Point }) }));
       store.update(`Pose ${layer.name}`, (d) => { const c = inLayer(d, s.id, layer.id).content; if (c.type !== 'puppet') return; if (a.replace !== false) c.poses = []; for (const k of keys) put(c.poses, k as Draft<PoseKey>); }); return json({ poses: keys.length });
-    },
-  }),
-  tool({
-    name: 'act_face', title: 'Act with a face', description: `Turn the head of a puppet, move its eyes and change its look, on top of what its act does with them. Each cue begins at its time, takes \`takes\` seconds and then stays until the next. What a cue leaves out stays as it was; a mood sets the whole look and keeps the turn of the head. The eyes arrive before the head by themselves, and a large turn blinks. It replaces new drawings for looks, talks and quiet reactions. Moods: ${Object.keys(MOODS).join(', ')}.`,
-    parameters: S.obj({ scene: SCENE, layer: LAYER, cues: S.list(S.obj({ at: AT, takes: S.num('Seconds. Default 0.35', 0, 60), mood: S.one(Object.keys(MOODS)), turn: S.num('Degrees that the head turns towards the right of the film, below 0 towards the left. As drawn is 0', ...LOOK_LIMITS.turn), nod: S.num('Degrees down, below 0 up', ...LOOK_LIMITS.nod), look_x: S.num('Eyes: -1 left, 1 right', -1, 1), look_y: S.num('Eyes: -1 up, 1 down', -1, 1), lids: S.num('0 shut, 1 as drawn, 1.5 wide', ...LOOK_LIMITS.lids), brows: S.num('-1 low, 1 raised', -1, 1), frown: S.num('1 angry, -1 sorrowful', -1, 1), smile: S.num('-1 to 1', -1, 1), mouth_open: S.num(undefined, 0, 1), joy: S.num('With shut lids: 1 shuts them upwards, laughing', 0, 1) }, ['at']), 'In time order', 1), replace: S.bool('Forget the earlier cues first. Default true') }, ['scene', 'layer', 'cues']),
-    run: async (a, h) => {
-      const { store } = h, p = store.project, s = findScene(p, a.scene), layer = findLayer(s, a.layer); let c = puppetOf(layer);
-      // Figures from before faces were known have not been looked at yet.
-      if (c.rig.face === undefined && h.rigging) c = await lookForFace(h, s.id, layer); const drawn = c.set ? p.sets?.find((q) => q.id === c.set) : undefined, has = (m?: string) => !!m && !!drawn?.pieces.some((q) => q.for === 'head' && q.name === m); if (!c.rig.face && !drawn) fail(`No face is known on "${layer.name}". Mark it with adjust_rig: face, eyes and mouth.`);
-      const kept = a.replace === false ? c.looks ?? [] : []; let now: Look = kept.at(-1)?.look ?? PLAIN; const keys: FaceKey[] = [...a.cues].sort((x: any, y: any) => x.at - y.at).map((q: any) => {
-        const side = sample(layer.transform.scaleX, Math.round(q.at * p.fps)) < 0 ? -1 : 1, own: Partial<Look> = { turn: q.turn == null ? undefined : q.turn * side, nod: q.nod, x: q.look_x == null ? undefined : q.look_x * side, y: q.look_y, lids: q.lids, brows: q.brows, frown: q.frown, smile: q.smile, open: q.mouth_open, joy: q.joy }, given = Object.fromEntries(Object.entries(own).filter(([, v]) => v != null)); now = { ...(q.mood ? { ...PLAIN, turn: now.turn, nod: now.nod, x: now.x, y: now.y, ...(has(q.mood) ? {} : MOODS[q.mood as Mood]) } : now), ...given }; return { frame: Math.max(0, Math.round(q.at * p.fps) - layer.start), over: Math.round((q.takes ?? 0.35) * p.fps), ease: 'inOut' as Ease, look: now };
-      });
-      store.update(`Act with the face of ${layer.name}`, (d) => { const l = inLayer(d, s.id, layer.id).content; if (l.type !== 'puppet') return; l.looks = structuredClone(kept) as Draft<FaceKey[]>; for (const k of keys) put(l.looks, k as Draft<FaceKey>);
-        // Moods that the set has a head for are that head, and no bent face.
-        if (drawn) for (const q of a.cues) if (q.mood) wearFrom(l, Math.max(0, Math.round(q.at * p.fps) - layer.start), { head: has(q.mood) ? q.mood : 'plain' }); }); return json({ cues: keys.length, ...(drawn && { drawn_heads: [...new Set(a.cues.map((q: any) => q.mood).filter(has))] }) });
     },
   }),
   tool({

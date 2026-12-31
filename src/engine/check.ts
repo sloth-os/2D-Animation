@@ -1,3 +1,4 @@
+import { FACE_FPS, facesIn } from './face/where.ts';
 import { picturesOf } from './space/painting.ts';
 import { sample } from './anim.ts';
 import { spans } from './film.ts';
@@ -22,6 +23,16 @@ export interface Issue { level: 'problem' | 'note'; scene?: string; text: string
 /** Where in the picture the point lies that a layer stands on. */
 function layerMatrixPoint(project: Project, scene: Scene, layer: Layer, frame: number): [number, number] | null {
   const m = layerMatrix(project, scene, layer, frame); return [m[4], m[5]];
+}
+/** Faces that do nothing while words are spoken: a line said without any feeling, and a listener who stares through a long talk. */
+export function stillFace(project: Project, scene: Scene, clip: Project['audio'][number]): string[] {
+  const secs = clip.duration / project.fps, out: string[] = []; if (secs < 1.6 || !clip.text.trim()) return out;
+  for (const f of facesIn(project, scene)) {
+    if (f.plain || f.speaks !== clip.characterId || !isShown(f.layer, clip.start)) continue; const c = f.layer.content, rate = f.kind === 'figure' ? FACE_FPS : project.fps, from = ((clip.start - f.layer.start) / project.fps - 0.6) * rate, to = ((clip.start + clip.duration - f.layer.start) / project.fps) * rate, moves = [...(f.looks ?? []), ...(c.type === 'character' ? c.expressions.slice(1) : [])].some((k) => k.frame >= from && k.frame <= to);
+    if (!moves) out.push(`${f.name} says "${clip.text.slice(0, 30)}" with a face that feels nothing. play_line acts it, and act_face does it by hand.`); if (f.kind !== 'figure') { const far = [...(f.looks ?? [])].reverse().find((k) => k.frame <= (from + to) / 2)?.look.turn ?? 0; if (Math.abs(far) > 75) out.push(`${f.name} speaks "${clip.text.slice(0, 30)}" turned so far away that the mouth can hardly be seen.`); }
+  }
+  if (clip.mouth.length && !clip.mouth.some((m) => m.s) && facesIn(project, scene).some((f) => !f.plain && f.speaks === clip.characterId)) out.push(`The mouth for "${clip.text.slice(0, 30)}" only opens and shuts. fit_speech gives it the sounds of the words.`);
+  return out;
 }
 /** The camera looks over the edge of the set: past the sky, the wall, the sea or the ground, which go from side to side. */
 export function pastTheSet(project: Project, scene: Scene): string | null {
@@ -205,6 +216,7 @@ export function checkFilm(project: Project): Issue[] {
     if (clip.sceneId && index < 0) out.push({ level: 'problem', text: `Sound "${clip.name}" belongs to a scene that is gone.` });
     if (clip.source.type === 'asset' && !has.has(clip.source.assetId)) out.push({ level: 'problem', scene, text: `Sound "${clip.name}" has no recording.` });
     if (index >= 0 && clip.track === 'dialogue' && clip.start + clip.duration > project.scenes[index].duration) out.push({ level: 'problem', scene, text: `The line "${clip.text.slice(0, 40)}" runs ${at(clip.start + clip.duration - project.scenes[index].duration)} past the end of the scene.` });
+    if (index >= 0 && clip.track === 'dialogue') out.push(...stillFace(project, project.scenes[index], clip).map((text): Issue => ({ level: 'note', scene, text })));
     if (clip.track === 'dialogue') for (const other of lines) if (other !== clip && other.id > clip.id && other.sceneId === clip.sceneId && clip.start < other.start + other.duration && other.start < clip.start + clip.duration) out.push({ level: 'note', scene, text: `Two lines overlap: "${clip.text.slice(0, 30)}" and "${other.text.slice(0, 30)}".` });
   }
   const silent = lines.filter((c) => c.source.type === 'silent').length;

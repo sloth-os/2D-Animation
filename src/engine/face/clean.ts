@@ -40,6 +40,8 @@ export const HEADS: Record<string, { label: string; head: HeadLook }> = Object.f
 } as Record<string, [string, Part]>).map(([k, [label, p]]) => [k, { label, head: headOf(p) }]));
 
 const CUT: Record<HairStyle, HeadLook['hairStyle']> = { none: 'bald', short: 'tousled', long: 'long', bob: 'bob', curly: 'curly', spiky: 'spiky', bun: 'bun' };
+/** Whether a character can have a full head: a robot, a donkey and a rooster keep their own, and so does whoever goes on all fours. */
+export const canHaveHead = (l: Pick<CastLook, 'species' | 'stance'>) => ['person', 'cat', 'dog', 'bear', 'rabbit'].includes(l.species) && !(l.stance === 'fours' && l.species !== 'person');
 /** The head that fits a character of the cast: its colours, its hair and what it wears. */
 export function headForLook(l: CastLook): HeadLook {
   const animal = ['cat', 'dog', 'bear', 'rabbit'].includes(l.species), child = l.build === 'child', base = animal ? HEADS[l.species].head : headOf({ hairStyle: CUT[l.hairStyle], bones: child ? { cheeks: 0.5, chin: -0.4, jaw: -0.3 } : {}, eye: child ? { size: 1.15 } : {} }), wears = l.accessory === 'hat' || l.accessory === 'crown' ? { kind: l.accessory, color: hex(l.accessoryColor, '#c0504f') } : null;
