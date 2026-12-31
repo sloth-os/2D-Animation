@@ -1,0 +1,35 @@
+import { clamp, lerp } from '../anim.ts';
+import type { Look, Sign } from './look.ts';
+import { bent, laid, oval, type Pad } from './pad.ts';
+import type { Face3, V2, V3 } from './skull.ts';
+
+const soft = (t: number) => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); }, both = (t: number, a = 6, b = 3) => clamp(Math.min(1, t * a) * Math.min(1, (1 - t) * b), 0, 1);
+/** A drop that hangs or runs, with its light. */
+export function drop(pad: Pad, x: number, y: number, r: number, stretch = 1, color = '#bfe3ff', ink = '#4d7fae', w = 1) { const s = -1.9 * stretch; pad.rim([laid(bent([0, s, 0.35, -0.9, 1, -0.3, 1, 0.1, 1, 0.65, 0.55, 1.1, 0, 1.1, -0.55, 1.1, -1, 0.65, -1, 0.1, -1, -0.3, -0.35, -0.9, 0, s], 6), x, y, r)], color, ink, w * 0.5); pad.fill(oval(x - r * 0.35, y + r * 0.1, r * 0.24, r * 0.24, 0, 10), '#ffffff'); }
+
+/** Tears and sweat that run over a face, wherever it is seen from. */
+export function wet(pad: Pad, l: Look, f: Face3, P: (p: V3) => V2, T: number, W: number, sec: number, eye: { half: number; x: number; y: number }, yaw: number) {
+  const way = Math.sign(yaw) || 1; if (l.tears > 0.42) for (const side of [-1, 1]) {
+    if (side === way && Math.abs(yaw) > 48) continue; const k = soft((l.tears - 0.42) / 0.5), x0 = side * (eye.x + eye.half * 0.25), y0 = eye.y - eye.half * 0.72, run = (t: number): V2 => P(f.on(x0 + side * (0.012 * Math.sin(t * 4) + 0.02 * t), lerp(y0, -0.44, t), 0.004));
+    if (l.tears > 0.78) { const w = T * (0.012 + (0.016 * (l.tears - 0.78)) / 0.22), L: V2[] = [], R: V2[] = []; for (let i = 0; i <= 14; i++) { const p = run(i / 14), q = w * (0.75 + 0.3 * Math.sin(i * 1.4 - sec * 11)); L.push([p[0] - q, p[1]]); R.push([p[0] + q, p[1]]); } const all = [...L, ...R.reverse()]; pad.fill(all, '#c9e7ff', 0.82); pad.line(all, W * 0.6, '#7fb2dc', 0.82, true); }
+    for (const q of [0, 0.5]) { if (l.tears < 0.6 && q) continue; const t = ((sec * 0.62 + q + (side > 0 ? 0.27 : 0)) % 1) ** 1.6, p = run(t), r = T * 0.0165 * k * (t < 0.08 ? t / 0.08 : 1); if (r > 0.3) drop(pad, p[0], p[1], r, 1 + t * 0.3, '#d5ecff', '#6ea6d6', W * 0.7); }
+  }
+  if (l.sweat > 0.1) for (const [i, [x, y]] of ([[-0.29, 0.16], [0.27, 0.2], [-0.315, 0.0]] as const).entries()) { if (l.sweat < 0.25 + i * 0.28 || (Math.sign(x) === way && Math.abs(yaw) > 40)) continue; const t = (sec * 0.35 + i * 0.41) % 1, p = P(f.on(x, y - soft(t) * 0.11, 0.006)), r = T * 0.021 * (i === 2 ? 0.7 : 1) * Math.min(1, t * 6) * Math.min(1, (1 - t) * 7); if (r > 0.3) drop(pad, p[0], p[1], r, 1.05, '#cfeaff', '#5f97c6', W * 0.75); }
+}
+const star = (points: number, inn: number, out: number): V2[] => Array.from({ length: points * 2 }, (_, q) => { const r = q % 2 ? inn : out, g = (q / (points * 2)) * Math.PI * 2 - Math.PI / 2; return [Math.cos(g) * r, Math.sin(g) * r]; });
+const HEART = bent([0, 0.9, -1.7, -0.25, -0.75, -1.25, 0, -0.4, 0.75, -1.25, 1.7, -0.25, 0, 0.9]), VEIN = bent([0.28, 1, 0.29, 0.5, 0.5, 0.29, 1, 0.28]), HOOK = bent([-0.6, -0.65, -0.55, -1.5, 0.7, -1.5, 0.65, -0.6, 0.6, -0.05, 0, 0, 0, 0.55]), ZED: V2[] = [[-0.8, -0.9], [0.8, -0.9], [-0.8, 0.9], [0.8, 0.9]], FLAG = bent([0.05, 0.85, 0.05, 0.2, 0.05, -0.6, 0.05, -1.2, 0.5, -1.0, 0.95, -0.6, 0.75, 0]);
+/** Comic signs round a head. They pop up, live a little and stay by it. */
+export function signOf(pad: Pad, sign: Sign, since: number, sec: number, at: { x: number; y: number; tall: number; top: V2; near: V2 }) {
+  const T = at.tall, age = since / 24, pop = age < 0.22 ? 1.25 * Math.sin((age / 0.22) * Math.PI * 0.62) : 1; if (pop <= 0) return;
+  if (sign === 'vein') for (let i = 0; i < 4; i++) { const k = T * 0.075 * pop * (1 + 0.1 * Math.max(0, Math.sin(sec * 9))); pad.brush(laid(VEIN, at.near[0], at.near[1], k, 0.2 + (i * Math.PI) / 2), () => k * 0.34, '#d6283b'); }
+  if (sign === 'gloom') for (let i = 0; i < 9; i++) { const x = at.near[0] + (at.near[0] < at.x ? 1 : -1) * i * T * 0.04, y = at.near[1] - T * 0.06; pad.brush([[x, y], [x, y + T * (0.2 + 0.09 * Math.sin(i * 2.4)) * Math.min(1, age * 4)]], (t) => T * 0.011 * (1 - 0.6 * t), '#3a3e6e', 0.75); }
+  if (sign === 'hearts') for (let i = 0; i < 3; i++) { const t = (sec * 0.5 + i / 3) % 1, x = at.top[0] + T * (0.12 + 0.12 * i) + Math.sin(sec * 3 + i * 2) * T * 0.02, y = at.top[1] + T * 0.12 - t * T * 0.34, k = T * (0.045 + 0.018 * i) * pop * Math.min(1, t * 6) * Math.min(1, (1 - t) * 5); pad.rim([laid(HEART, x, y, k, Math.sin(sec * 2 + i) * 0.2)], '#ec3f66', '#a51f43', T * 0.004); }
+  if (sign === 'stars') for (let i = 0; i < 4; i++) { const a = -0.4 - i * 0.62; pad.rim([laid(star(4, 0.28, 1.1), at.x + Math.cos(a) * T * 0.62, at.y + Math.sin(a) * T * 0.62, T * 0.055 * pop * (0.5 + 0.5 * Math.abs(Math.sin(sec * 5 + i * 1.7))))], '#ffd84a', '#b77a12', T * 0.004); }
+  if (sign === 'spiral') for (let i = 0; i < 3; i++) { const a = sec * 2.6 + (i / 3) * Math.PI * 2; pad.rim([laid(star(5, 0.45, 1.1), at.top[0] + Math.cos(a) * T * 0.34, at.top[1] - T * 0.04 + Math.sin(a) * T * 0.085, T * 0.045 * pop * (1 + 0.25 * Math.sin(a)), a)], '#ffe06a', '#2a2233', T * 0.004); }
+  if (sign === 'steam') for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const t = (sec * 1.5 + i / 3) % 1, k = T * (0.03 + 0.07 * t) * pop, x = at.x + s * T * (0.42 + t * 0.3), y = at.y - T * (0.02 + t * 0.12); pad.fill([oval(x, y, k), oval(x + s * 0.9 * k, y + 0.2 * k, k * 0.7)], '#ffffff', (1 - t) * 0.9); }
+  if (sign === 'question') { const x = at.top[0] + T * 0.27, y = at.top[1] - T * 0.06 + Math.sin(sec * 3) * T * 0.012, k = T * 0.11 * pop; for (const [w, c] of [[0.72, '#ffffff'], [0.4, '#3b6fd4']] as const) { pad.brush(laid(HOOK, x, y, k, 0.18), () => w * k, c); const d = laid([[0, 1.12]], x, y, k, 0.18)[0]; pad.fill(oval(d[0], d[1], w * k * 0.56), c); } }
+  if (sign === 'shock') for (const [w, c] of [[0.034, '#ffffff'], [0.015, '#e0a21a']] as const) for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.3, r = T * (0.72 + 0.1 * (i % 2)) * Math.min(1, 0.7 + age * 2), q = r + T * 0.13 * pop; pad.brush([[at.x + Math.cos(a) * r, at.y + Math.sin(a) * r], [at.x + Math.cos(a) * q, at.y + Math.sin(a) * q]], () => T * w, c); }
+  if (sign === 'snooze') for (let i = 0; i < 3; i++) { const t = (sec * 0.3 + i / 3) % 1, x = at.top[0] + T * (0.2 + t * 0.3) + Math.sin(t * 6) * T * 0.03, y = at.top[1] + T * 0.08 - t * T * 0.42, k = T * (0.03 + t * 0.05) * pop; for (const [w, c] of [[0.8, '#ffffff'], [0.42, '#4a63b8']] as const) for (let q = 0; q < 3; q++) pad.brush(laid([ZED[q], ZED[q + 1]], x, y, k, -0.15), () => w * k, c, both(t)); }
+  if (sign === 'notes') for (let i = 0; i < 2; i++) { const t = (sec * 0.45 + i / 2) % 1, x = at.top[0] + T * (i ? -0.36 : 0.34) + Math.sin(t * 7) * T * 0.03, y = at.top[1] + T * 0.12 - t * T * 0.3, k = T * 0.05 * pop; pad.fill(oval(x - 0.4 * k, y + 0.9 * k, 0.5 * k, 0.36 * k, -0.3), '#7a45c9', both(t)); pad.brush(laid(FLAG, x, y, k), () => 0.26 * k, '#7a45c9', both(t)); }
+  if (sign === 'drop') drop(pad, at.near[0] * 0.35 + (at.top[0] + (at.near[0] > at.x ? 1 : -1) * T * 0.34) * 0.65, at.top[1] + T * (0.1 + 0.08 * soft(Math.min(1, age * 3))), T * 0.05 * pop, 1.1, '#cfeaff', '#4f86b8', T * 0.009);
+}

@@ -1,29 +1,10 @@
-import { clamp, ease, lerp } from '../anim.ts';
-import type { Ease } from '../types.ts';
+import { clamp } from '../anim.ts';
+import { fit, PLAIN, type FaceKey, type Look } from '../face/look.ts';
+export { lookAt } from '../face/act.ts';
+export { joined, LOOK_KEYS, LOOK_LIMITS, mixLook, MOODS, PLAIN, type FaceKey, type Look, type Mood } from '../face/look.ts';
 import { smooth, type Face, type Point, type Rig } from './bones.ts';
 import type { Act } from './move.ts';
 import type { Part } from './parts.ts';
-
-/** What a face does. Everything is 0 as drawn, but `lids`, which are 1. */
-export interface Look {
-  /** Degrees that the head turns towards the right of the picture, and nods down. */ turn: number; nod: number;
-  /** Where the eyes look, -1 to 1: to the right of the picture, and down. */ x: number; y: number;
-  /** 0 shuts the eyes, 1 is as drawn, 1.5 is wide with surprise. */ lids: number;
-  /** Brows up, or down below 0. */ brows: number; /** The inner ends of the brows down, as in anger, or up below 0, as in sorrow. */ frown: number;
-  /** Corners of the mouth up, or down below 0. */ smile: number; /** 0 to 1. */ open: number; /** Eyes that shut upwards, as in joy, 0 to 1. */ joy: number;
-}
-export const PLAIN: Look = { turn: 0, nod: 0, x: 0, y: 0, lids: 1, brows: 0, frown: 0, smile: 0, open: 0, joy: 0 };
-export const LOOK_KEYS = Object.keys(PLAIN) as (keyof Look)[];
-export const LOOK_LIMITS: Record<keyof Look, [number, number]> = { turn: [-40, 40], nod: [-30, 30], x: [-1, 1], y: [-1, 1], lids: [0, 1.5], brows: [-1, 1], frown: [-1, 1], smile: [-1, 1], open: [0, 1], joy: [0, 1] };
-/** From a frame on, the face goes over to a look and keeps it. */
-export interface FaceKey { frame: number; /** Frames that it takes. */ over: number; ease: Ease; look: Look }
-
-/** Ready-made faces. */
-export const MOODS = {
-  plain: {}, happy: { smile: 0.8, brows: 0.25, lids: 0.95 }, joyful: { smile: 1, joy: 1, lids: 0, brows: 0.45, open: 0.45 }, sad: { smile: -0.7, frown: -0.9, brows: 0.1, lids: 0.72, y: 0.35, nod: 6 }, angry: { smile: -0.55, frown: 1, brows: -0.45, lids: 0.8 },
-  surprised: { lids: 1.45, brows: 1, open: 0.55 }, scared: { lids: 1.4, brows: 0.75, frown: -0.8, smile: -0.5, open: 0.2 }, worried: { frown: -0.8, brows: 0.3, smile: -0.35 }, sleepy: { lids: 0.35, brows: 0.15, nod: 7 }, asleep: { lids: 0, nod: 12 }, sly: { lids: 0.55, smile: 0.6, frown: 0.45, x: 0.5 }, thoughtful: { x: 0.6, y: -0.7, brows: 0.3, frown: 0.2 }, proud: { smile: 0.55, lids: 0.6, nod: -9, brows: 0.35 },
-} as const satisfies Record<string, Partial<Look>>;
-export type Mood = keyof typeof MOODS;
 
 /** What the face does by itself in an act, so that a nod is a nod and not a tilt. */
 export function lookOf(act: Act | string, t: number): Partial<Look> {
@@ -38,21 +19,10 @@ export function lookOf(act: Act | string, t: number): Partial<Look> {
     case 'shiver': return { frown: -0.6 * soft, smile: -0.5 * soft, lids: 1 - 0.25 * soft }; case 'punch': case 'kick': return { frown: 0.9 * soft, brows: -0.3 * soft, smile: -0.3 * soft }; case 'bow': return { nod: 14 * S(clamp((t % 3) / 2.2, 0, 1) * Math.PI) ** 0.6 }; default: return {};
   }
 }
-const fit = (l: Look): Look => Object.fromEntries(LOOK_KEYS.map((k) => [k, clamp(l[k], ...LOOK_LIMITS[k])])) as unknown as Look;
-/** Two looks at once: what is set by hand comes on top of what an act does. */
-export const joined = (a: Look, b: Partial<Look>): Look => fit(Object.fromEntries(LOOK_KEYS.map((k) => [k, k === 'lids' ? a.lids * (b.lids ?? 1) : k === 'open' || k === 'joy' ? Math.max(a[k], b[k] ?? 0) : a[k] + (b[k] ?? 0)])) as unknown as Look);
-export const mixLook = (a: Look, b: Look, k: number): Look => Object.fromEntries(LOOK_KEYS.map((q) => [q, lerp(a[q], b[q], k)])) as unknown as Look;
-/** What was set by hand for a moment. The eyes arrive before the head does, and a large turn takes a blink with it. */
-export function lookAt(keys: FaceKey[], frame: number, blinks: boolean): Look {
-  let now = PLAIN; for (let i = 0; i < keys.length && keys[i].frame <= frame; i++) {
-    const k = keys[i], end = Math.min(frame, keys[i + 1]?.frame ?? Infinity), t = k.over > 0 ? clamp((end - k.frame) / k.over, 0, 1) : 1, e = ease(k.ease, t), early = ease('out', clamp(t * 1.9, 0, 1)), was = now; now = mixLook(was, k.look, e); now.x = lerp(was.x, k.look.x, early); now.y = lerp(was.y, k.look.y, early); if (blinks && Math.abs(k.look.turn - was.turn) > 12 && t < 1 && was.lids > 0.4 && k.look.lids > 0.4) now.lids *= 1 - Math.sin(clamp((t - 0.12) / 0.6, 0, 1) * Math.PI) ** 0.8;
-  } return now;
-}
-
 /** Sets a look that has arrived at a frame. What is not given stays as it was. */
 export function setLook(keys: FaceKey[], own: number, fps: number, change: Partial<Look>) {
   const had = keys.find((k) => k.frame + k.over === own); if (had) { had.look = fit({ ...had.look, ...change }); return; }
-  const before = keys.filter((k) => k.frame < own).at(-1), start = Math.max(0, before ? before.frame + Math.min(before.over, own - before.frame - 1) : 0), over = Math.max(0, Math.min(Math.round(fps * 0.3), own - start)), key: FaceKey = { frame: own - over, over, ease: 'inOut', look: fit({ ...(before?.look ?? PLAIN), ...change }) }, i = keys.findIndex((k) => k.frame > key.frame); if (i < 0) keys.push(key); else keys.splice(i, 0, key);
+  const before = keys.filter((k) => k.frame < own).at(-1), start = Math.max(0, before ? before.frame + Math.min(before.over, own - before.frame - 1) : 0), over = Math.max(0, Math.min(Math.round(fps * 0.3), own - start)), key: FaceKey = { frame: own - over, over, ease: 'inOut', flow: 0.5, look: fit({ ...(before?.look ?? PLAIN), ...change }) }, i = keys.findIndex((k) => k.frame > key.frame); if (i < 0) keys.push(key); else keys.splice(i, 0, key);
 }
 
 /** How far a drawn face is turned already, sideways and down, as angles. */

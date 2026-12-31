@@ -535,7 +535,7 @@ export class Studio implements GatewayHost {
     if (clip) voiceLine(this.store, clipId, asset, this.media.sound(asset.id));
     return asset;
   }
-  mouthFor(assetId: string) { const pcm = this.media.sound(assetId); return pcm ? mouthFromAudio(pcm) : []; }
+  mouthFor(assetId: string, text?: string) { const pcm = this.media.sound(assetId); return pcm ? mouthFromAudio(pcm, text, this.project.language) : []; }
   repaint: NonNullable<GatewayHost['repaint']> = async (id, name, painter) => {
     const old = this.project.assets.find((a) => a.id === id), img = this.media.image(id); if (!old || !img) throw new Error(`There is no picture "${id}" on this device.`);
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d')!; x.drawImage(img, 0, 0);

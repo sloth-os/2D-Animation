@@ -30,7 +30,7 @@ export function inLanguage(p: Project, code: string): Project {
   return { ...p, language: t.code, tongues: undefined,
     audio: p.audio.map((c) => {
       const own = c.track === 'dialogue' ? t.lines[c.id] : undefined; if (!own?.text) return t.dub && c.track === 'dialogue' && c.text.trim() ? { ...c, source: { type: 'silent' } } : c; if (!t.dub) return { ...c, text: own.text };
-      const duration = own.duration ?? c.duration; return { ...c, text: own.text, duration, offset: 0, source: own.assetId ? { type: 'asset', assetId: own.assetId } : { type: 'silent' }, mouth: own.mouth ?? mouthFromText(own.text, duration / p.fps), ...(own.volume !== undefined && { volume: own.volume }) };
+      const duration = own.duration ?? c.duration; return { ...c, text: own.text, duration, offset: 0, source: own.assetId ? { type: 'asset', assetId: own.assetId } : { type: 'silent' }, mouth: own.mouth ?? mouthFromText(own.text, duration / p.fps, undefined, t.code), ...(own.volume !== undefined && { volume: own.volume }) };
     }),
     scenes: p.scenes.map((s) => (s.layers.some((l) => (PARTS_WITH_WORDS[l.content.type] ?? []).some((part) => t.words[part === 'text' ? l.id : `${l.id}:${part}`])) ? { ...s, layers: s.layers.map((l) => {
       const parts = PARTS_WITH_WORDS[l.content.type]; if (!parts) return l; let c = l.content as Content & Record<string, unknown>; for (const part of parts) { const said = t.words[part === 'text' ? l.id : `${l.id}:${part}`]; if (said) c = { ...c, [part]: said }; }

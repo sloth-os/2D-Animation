@@ -5,6 +5,7 @@ import { bend, lay, plainColours, type Sheet } from './draw.ts';
 import { follow, mixStance, amplify, poseBetween, solve, stanceAt, stanceOf, stooped, type Act, type Motion, type Stance, type Stoop, type Turned } from './move.ts';
 import { brushed, cutParts, inHead, refit, type Part, type Parts } from './parts.ts';
 import { paintFace } from './facepaint.ts';
+import { alive } from '../face/act.ts';
 import { joined, lookAt, lookOf, mixLook, PLAIN, turnPart, type Look } from './look.ts';
 
 export type Puppet = Extract<Content, { type: 'puppet' }>;
@@ -40,12 +41,13 @@ export function fit(cut: Parts, rig: Rig): Parts { if (!rig.face && !rig.dabs?.l
 export interface PuppetFace { look: Look; open: number; round: number }
 /** What the face does at a frame: what goes with the act, what was set by hand, and the small looks about of something alive. */
 export function faceFor(c: Puppet, own: number, fps: number, seed = 0): Look {
-  const sec = own / fps, alive = c.life > 0 && !!c.rig.face; let i = -1; while (i + 1 < c.acts.length && c.acts[i + 1].frame <= own) i++;
+  const sec = own / fps, lives = c.life > 0 && !!c.rig.face; let i = -1; while (i + 1 < c.acts.length && c.acts[i + 1].frame <= own) i++;
   const act = (n: number): Look => { const a = c.acts[n]; if (!a || !c.rig.face) return PLAIN; const l = lookOf(a.act, (Math.max(0, own - a.frame) / fps) * a.speed), k = Math.min(1.5, a.strength); return joined(PLAIN, Object.fromEntries(Object.entries(l).map(([q, v]) => [q, q === 'lids' ? 1 + (v - 1) * k : v * k]))); };
   let from = act(i); const over = fps * 0.28; if (i > 0 && own - c.acts[i].frame < over) { const k = (own - c.acts[i].frame) / over; from = mixLook(act(i - 1), from, k * k * (3 - 2 * k)); }
   let l = joined(lookAt(c.looks ?? [], own, c.life > 0), from);
-  if (alive && !l.x && !l.y) { const beat = Math.floor(sec / 1.9 + seed * 0.31), r = (n: number) => { const v = Math.sin((beat + seed * 7.7) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; if (r(0) > 0.55) l = { ...l, x: (r(1) - 0.5) * 0.7 * Math.min(1, c.life), y: (r(2) - 0.5) * 0.3 * Math.min(1, c.life) }; }
-  const blink = (sec + seed * 0.37) % 3.7; if (c.life > 0 && blink < 0.17) l = { ...l, lids: l.lids * Math.abs(blink - 0.085) / 0.085 }; return l;
+  // The eyes wander off now and then while nobody told them where to look.
+  if (lives && !l.x && !l.y) { const beat = Math.floor(sec / 1.9 + seed * 0.31), r = (n: number) => { const v = Math.sin((beat + seed * 7.7) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }; if (r(0) > 0.55) l = { ...l, x: (r(1) - 0.5) * 0.7 * Math.min(1, c.life), y: (r(2) - 0.5) * 0.3 * Math.min(1, c.life) }; }
+  return alive(l, sec, seed, c.life);
 }
 
 type Order = { part: Part; at: Float32Array }[];

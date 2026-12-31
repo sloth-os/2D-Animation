@@ -1,3 +1,4 @@
+import type { Sound } from './face/sounds.ts';
 import type { Hits } from './physics/hits.ts';
 import type { Physics } from './physics/scene.ts';
 import type { Space } from './space/index.ts';
@@ -115,7 +116,7 @@ export const ACTIONS = [
   'idle', 'walk', 'run', 'jump', 'wave', 'talk', 'point', 'think', 'cheer', 'dance', 'sit', 'sad', 'sleep', 'reach', 'kick', 'kneel',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
-export const EXPRESSIONS = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'worried', 'sleepy', 'love'] as const;
+export const EXPRESSIONS = [...(['neutral', 'happy', 'sad', 'angry', 'surprised', 'worried', 'sleepy', 'love'] as const), ...(['content', 'amused', 'laughing', 'joyful', 'excited', 'loving', 'hopeful', 'relieved', 'moved', 'proud', 'confident', 'playful', 'polite', 'asleep', 'yawning', 'bored', 'tired', 'crying', 'grieving', 'disappointed', 'lonely', 'guilty', 'pleading', 'hurt', 'shocked', 'amazed', 'anxious', 'scared', 'terrified', 'shy', 'embarrassed', 'annoyed', 'furious', 'raging', 'disgusted', 'contemptuous', 'jealous', 'stubborn', 'sly', 'wicked', 'thoughtful', 'curious', 'doubtful', 'confused', 'determined', 'dazed'] as const)] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 
 export const SPECIES = ['person', 'cat', 'dog', 'bear', 'rabbit', 'robot', 'donkey', 'rooster'] as const;
@@ -325,6 +326,8 @@ export interface MouthCue {
   open: number;
   /** 0 spread … 1 round. */
   round: number;
+  /** What is said from here on, and how strongly. Lines from before there were sounds have only the two numbers above. */
+  s?: Sound; k?: number;
 }
 
 export type SoundSource =
@@ -355,6 +358,8 @@ export interface AudioClip {
   text: string;
   characterId: string | null;
   mouth: MouthCue[];
+  /** How the line is said: how much the jaw and the lips move. 1 is usual. */
+  manner?: { jaw: number; lips: number };
 }
 
 export interface Provenance {

@@ -139,13 +139,13 @@ export function paste(insert = false) {
 export function deletePicked() { const list = new Set(picked()); if (!list.size) return false; editStrokes('Delete lines', (s) => s.filter((_, i) => !list.has(i))); studio.set({ picked: null }); return true; }
 export function addLine(characterId: string | null, text = 'Hello!') {
   const p = studio.project, seconds = speechSeconds(text), who = p.characters.find((c) => c.id === characterId);
-  const clip = newClip({ name: `${who?.name ?? 'Narrator'}: ${text.slice(0, 30)}`, track: 'dialogue', sceneId: studio.scene.id, start: studio.ui.frame, duration: Math.round(seconds * p.fps), source: { type: 'silent' }, text, characterId, mouth: mouthFromText(text, seconds) });
+  const clip = newClip({ name: `${who?.name ?? 'Narrator'}: ${text.slice(0, 30)}`, track: 'dialogue', sceneId: studio.scene.id, start: studio.ui.frame, duration: Math.round(seconds * p.fps), source: { type: 'silent' }, text, characterId, mouth: mouthFromText(text, seconds, undefined, p.language) });
   studio.store.update('Add a line', (d) => { d.audio.push(clip); }); studio.set({ clipId: clip.id, layerId: null, camera: false, right: 'inspect' });
 }
 export function setLineText(clip: AudioClip, text: string) {
   editClip(clip.id, 'Change line', (c) => {
     c.text = text; c.name = `${studio.project.characters.find((x) => x.id === c.characterId)?.name ?? 'Narrator'}: ${text.slice(0, 30)}`;
-    if (c.source.type === 'silent') { const s = speechSeconds(text); c.duration = Math.max(1, Math.round(s * studio.project.fps)); c.mouth = mouthFromText(text, s); }
+    if (c.source.type === 'silent') { const s = speechSeconds(text); c.duration = Math.max(1, Math.round(s * studio.project.fps)); c.mouth = mouthFromText(text, s, undefined, studio.project.language); }
   }, 'line');
 }
 

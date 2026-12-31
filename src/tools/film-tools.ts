@@ -555,7 +555,7 @@ export const filmTools: Tool[] = [
     parameters: S.obj({ scene: SCENE, text: S.str('Exactly what is said'), character: S.str('Who says it. Leave out for a narrator'), at: AT, seconds: S.num('How long it takes. Worked out from the words by default', 0.2) }, ['scene', 'text', 'at']),
     run: (a, { store }) => {
       const p = store.project, s = findScene(p, a.scene), who = a.character ? findCharacter(p, a.character) : null, seconds = a.seconds ?? speechSeconds(a.text);
-      const clip = newClip({ name: `${who?.name ?? 'Narrator'}: ${a.text.slice(0, 30)}`, track: 'dialogue', sceneId: s.id, start: Math.round(a.at * p.fps), duration: Math.max(1, Math.round(seconds * p.fps)), source: { type: 'silent' }, text: a.text, characterId: who?.id ?? null, mouth: mouthFromText(a.text, seconds) });
+      const clip = newClip({ name: `${who?.name ?? 'Narrator'}: ${a.text.slice(0, 30)}`, track: 'dialogue', sceneId: s.id, start: Math.round(a.at * p.fps), duration: Math.max(1, Math.round(seconds * p.fps)), source: { type: 'silent' }, text: a.text, characterId: who?.id ?? null, mouth: mouthFromText(a.text, seconds, undefined, p.language) });
       const need = clip.start + clip.duration + Math.round(p.fps * 0.25), grew = need > s.duration;
       store.update('Add a line', (d) => { d.audio.push(clip); if (grew) inScene(d, s.id).duration = need; });
       return json({ sound: clip.id, seconds: sec(clip.duration, p.fps), ends_at: sec(clip.start + clip.duration, p.fps), ...(grew && { scene_now_lasts: sec(need, p.fps) }) });
@@ -593,7 +593,7 @@ export const filmTools: Tool[] = [
         if (a.at != null) c.start = Math.round(a.at * p.fps); if (a.seconds != null) c.duration = Math.max(1, Math.round(a.seconds * p.fps));
         if (a.volume != null) c.volume = a.volume; if (a.loop != null) c.loop = a.loop; if (a.fade_in != null) c.fadeIn = Math.round(a.fade_in * p.fps); if (a.fade_out != null) c.fadeOut = Math.round(a.fade_out * p.fps);
         if (a.text != null) { c.text = a.text; if (a.seconds == null) c.duration = Math.round(speechSeconds(a.text) * p.fps); }
-        if ((a.text != null || a.seconds != null) && c.track === 'dialogue' && c.source.type === 'silent') c.mouth = mouthFromText(c.text, c.duration / p.fps);
+        if ((a.text != null || a.seconds != null) && c.track === 'dialogue' && c.source.type === 'silent') c.mouth = mouthFromText(c.text, c.duration / p.fps, undefined, p.language);
       });
       return json({ ok: true });
     },

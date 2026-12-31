@@ -14,7 +14,8 @@ import { THEMES } from './motion/theme.ts';
 import { PROPS } from './props.ts';
 import { drawable, type DrawnThing, type ThingPart } from './things.ts';
 import { JOINTS, LIMBS, type Face, type Point, type Rig } from './rig/bones.ts';
-import { LOOK_KEYS, LOOK_LIMITS, PLAIN, type FaceKey, type Look } from './rig/look.ts';
+import { LOOK_KEYS, LOOK_LIMITS, PLAIN, SIGNS, type FaceKey, type Look } from './face/look.ts';
+import { isSound } from './face/speech.ts';
 import { RECORDED, type Motion as Copied, type PoseKey } from './rig/move.ts';
 import { boneNamed, BONES } from './rig/parts.ts';
 import type { CastSet, Piece, View } from './rig/set.ts';
@@ -79,7 +80,7 @@ function rig(v: unknown, w: number, h: number): Rig {
     tails: list(o.tails, 12).map(obj).map((t) => ({ base: spot(t.base), tip: spot(t.tip), loose: num(t.loose, 0.5, 0, 2) })), eyes: list(o.eyes, 4).map(face), mouth: o.mouth ? face(o.mouth) : null, ...(o.face ? { face: head(o.face, size) } : o.face === null ? { face: null } : {}), ...(list(o.dabs).length ? { dabs: list(o.dabs, 2000).map(obj).filter((d) => boneNamed(str(d.bone, '', 24)) >= 0 && list(d.points).length).map((d) => ({ bone: str(d.bone, 'hips', 24), ...(typeof d.part === 'string' && d.part ? { part: d.part.slice(0, 24) } : {}), way: one(d.way, ['more', 'less', 'even'] as const, 'more'), points: list(d.points, 2000).map((q) => spot(q)), size: num(d.size, 20, 0.5, 8192), strength: num(d.strength, 0.5, 0, 1) })) } : {}), ...(typeof o.sure === 'number' ? { sure: num(o.sure, 0, 0, 1) } : {}) };
 }
 const head = (v: unknown, size: Point): Face => { const o = obj(v), s = pair(o.size, [size[0] / 4, size[1] / 8]); return { at: spot(o.at, [size[0] / 2, size[1] / 6]), size: [clamp(s[0], 2, 8192), clamp(s[1], 2, 8192)], nose: spot(o.nose, spot(o.at)) }; };
-const looks = (v: unknown): FaceKey[] => steps(list(v, 2000), (o, frame) => { const l = obj(o.look); return { frame, over: int(o.over, 6, 0, 1e5), ease: one(o.ease, EASES, 'inOut'), look: Object.fromEntries(LOOK_KEYS.map((k) => [k, num(l[k], PLAIN[k], ...LOOK_LIMITS[k])])) as unknown as Look }; });
+const looks = (v: unknown): FaceKey[] => steps(list(v, 2000), (o, frame) => { const l = obj(o.look); return { frame, over: int(o.over, 6, 0, 1e5), ease: one(o.ease, EASES, 'inOut'), look: Object.fromEntries(LOOK_KEYS.map((k) => [k, num(l[k], PLAIN[k], ...LOOK_LIMITS[k])])) as unknown as Look, ...(typeof o.flow === 'number' && { flow: num(o.flow, 0.5, 0, 1) }), ...(typeof o.take === 'number' && { take: num(o.take, 0, 0, 1) }), ...(typeof o.sign === 'string' && { sign: one(o.sign, SIGNS, 'none') }) }; });
 const poseKeys = (v: unknown): PoseKey[] => steps(list(v, 2000), (o, frame) => { const t = obj(o.turns); return { frame, ease: one(o.ease, EASES, 'inOut'), turns: Object.fromEntries(BONES.filter((b) => typeof t[b] === 'number').map((b) => [b, num(t[b], 0, -20, 20)])), ...(Array.isArray(o.hips) ? { hips: spot(o.hips) } : {}) }; });
 const copied = (v: unknown): Copied | null => { const o = obj(v), id = str(o.id, '', 64); if (!/^mot_[\w-]+$/.test(id)) return null; const frames = list(o.frames, 1800).map((f) => list(f, RECORDED.length)).filter((f) => f.length === RECORDED.length).map((f) => f.map((x) => num(x, 0, -50, 50))); return frames.length ? { id, name: str(o.name, 'Movement', 200), fps: num(o.fps, 12, 1, 60), facing: one(o.facing, ['left', 'right', 'front'] as const, 'front'), loop: bool(o.loop, false), frames } : null; };
 const worn = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 60) : null);
@@ -166,7 +167,7 @@ const clip = (v: unknown): AudioClip => {
     id: str(o.id, '', 64) || uid('aud'), name: str(o.name, 'Sound', 200), track: one(o.track, ['dialogue', 'music', 'sfx'] as const, 'sfx'), sceneId: typeof o.sceneId === 'string' ? o.sceneId : null,
     start: int(o.start, 0), duration: int(o.duration, 24, 1), offset: num(o.offset, 0, 0, 1e5), volume: num(o.volume, 1, 0, 12), fadeIn: int(o.fadeIn, 0), fadeOut: int(o.fadeOut, 0), loop: bool(o.loop, false),
     source: source(o.source), text: str(o.text, '', 4000), characterId: typeof o.characterId === 'string' ? o.characterId : null,
-    mouth: list(o.mouth, 20000).map(obj).map((m) => ({ t: num(m.t, 0, 0, 1e5), open: num(m.open, 0, 0, 1), round: num(m.round, 0, 0, 1) })).sort((a, b) => a.t - b.t),
+    mouth: list(o.mouth, 20000).map(obj).map((m) => ({ t: num(m.t, 0, 0, 1e5), open: num(m.open, 0, 0, 1), round: num(m.round, 0, 0, 1), ...(isSound(m.s) && { s: m.s }), ...(typeof m.k === 'number' && { k: num(m.k, 1, 0, 2) }) })).sort((a, b) => a.t - b.t), ...(o.manner ? { manner: { jaw: num(obj(o.manner).jaw, 1, 0, 2.5), lips: num(obj(o.manner).lips, 1, 0, 2.5) } } : {}),
   };
 };
 const character = (v: unknown): Character => {
