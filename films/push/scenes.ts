@@ -22,7 +22,7 @@ export async function build({ figures, h, ok, P, picture, scene, sheets, want, w
   }
   if (want('music')) {
     const id = await scene('Listen', 7.4); picture(id, 'forest'); const layer = P().scenes.at(-1).layers[0].id; h.store.update('Far', (d: any) => { d.scenes.at(-1).layers.find((l: any) => l.id === layer).pinned = true; });
-    await ok('physics_music', { scene: id, melody: 'mountain', name: 'Melody', look: { line: 2 } }); await ok('set_effects', { scene: id, layer: 'Melody', effects: [{ kind: 'glow', amount: 0.9, size: 26 }] }); await cam(id, [{ at: 0, x: 960, y: 540, zoom: 1.9 }, { at: 5.5, x: 960, y: 540, zoom: 2.3, ease: 'inOut' }, { at: 7.5, x: 960, y: 540, zoom: 2.2 }]); await word(id, 'Listen.'); sheets.push(['music', [0.9, 2, 3, 4.5, 6, 7.5]]);
+    await ok('physics_music', { scene: id, melody: 'mountain', name: 'Melody', look: { line: 2 } }); await ok('set_effects', { scene: id, layer: 'Melody', effects: [{ kind: 'glow', amount: 0.9, size: 26 }] }); await cam(id, [{ at: 0, x: 960, y: 540, zoom: 1.9 }, { at: 5.5, x: 960, y: 540, zoom: 2.3, ease: 'inOut' }, { at: 7.3, x: 960, y: 540, zoom: 2.2 }]); await word(id, 'Listen.'); sheets.push(['music', [0.9, 2, 3, 4.5, 6, 7.5]]);
   }
   if (want('tank')) {
     const id = await scene('Float', 6.5); picture(id, 'dawn'); const F = 0.44 * 5.2, W = 9.24, all: [string, string, number, number][] = [['Stone', 'stone', 0.5, 1.1], ['Cork', 'cork', 0.5, 0.1], ['Ice', 'ice', 0.62, 0.02], ['Wood', 'wood', 0.55, 0.1], ['Gold', 'gold', 0.42, 0.8]], L = 3.4;

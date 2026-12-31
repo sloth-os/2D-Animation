@@ -82,7 +82,8 @@ export function checkFilm(project: Project): Issue[] {
         if (Math.max(...xs) > 0 && Math.min(...xs) < project.width && Math.max(...ys) > 0 && Math.min(...ys) < project.height) { seen = true; break; }
       }
       if (sampled && !seen) add('problem', `"${layer.name}" is never inside the picture.`);
-      else if (c.type !== 'character' && c.type !== 'image' && c.type !== 'video' && c.type !== 'screen') {
+      // What falls may leave the picture.
+      else if (!layer.rides && c.type !== 'character' && c.type !== 'image' && c.type !== 'video' && c.type !== 'screen') {
         // Words that run off the edge once the layer has arrived.
         const f = Math.min(end - 1, Math.round((from + end) / 2)), q = scene.camera.zoom.keys.length || sample(scene.camera.zoom, f) > 1.02 ? null : layerCorners(project, scene, layer, f), spill = q && Math.max(-Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])) - project.width, -Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1])) - project.height);
         if (spill && spill > project.width * 0.03) add('note', `"${layer.name}" reaches about ${Math.round(spill)} px outside the picture.`);

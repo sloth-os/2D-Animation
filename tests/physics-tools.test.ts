@@ -8,6 +8,7 @@ import { LOOKS, type Physics } from '../src/engine/physics/scene.ts';
 import { READIES, READY } from '../src/engine/physics/ready.ts';
 import { Take } from '../src/engine/physics/world.ts';
 import { sample } from '../src/engine/anim.ts';
+import { checkFilm } from '../src/engine/check.ts';
 import { area } from '../src/engine/physics/shape.ts';
 import { layerCorners, renderFilm } from '../src/engine/render.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
@@ -67,6 +68,9 @@ describe('outlines and keys', () => {
   });
   it('leaves a title where the eye saw it when the camera is close', async () => {
     const { ok, store, h } = host(); (h as { media?: unknown }).media = res; const scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'LOW', name: 'Title', size: 300, y: 260 }); await ok('animate', { scene, layer: 'camera', keys: [{ at: 0, zoom: 2 }] }); await ok('layers_to_physics', { scene, layers: ['Title'], at: 0.5, sounds: false, walls: 'none' }); expect(away(shown(store, 11), shown(store, 12))).toBeLessThan(60);
+  });
+  it('finds nothing wrong with letters that fall out of the picture', async () => {
+    const { ok, store } = host(), scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'Off', name: 'Title', size: 200, y: 200 }); await ok('layers_to_physics', { scene, layers: ['Title'], at: 0.2, sounds: false, walls: 'none' }); expect(checkFilm(store.project).filter((f) => f.text.includes('outside the picture'))).toEqual([]);
   });
   it('turns what fell into keys that move just the same', async () => {
     const { ok, store } = host(), scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'Up', name: 'Title', size: 200, y: 200 }); await ok('layers_to_physics', { scene, layers: ['Title'], at: 0, sounds: false }); const frames = [0, 9, 20, 40], was = frames.map((x) => shown(store, x));

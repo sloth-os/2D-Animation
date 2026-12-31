@@ -526,7 +526,7 @@ export function contentBox(project: Project, layer: Layer, frame: number): Box |
   switch (c.type) {
     case 'drawing': return strokesBounds(drawnAt(layer, frame, true));
     case 'text': {
-      const rows = (c.accent ? c.text.replaceAll('*', '') : c.text).split('\n'), w = c.width || Math.max(...rows.map((r) => r.length)) * c.size * 0.56;
+      const rows = (c.accent ? c.text.replaceAll('*', '') : c.text).split('\n'), w = c.width || Math.max(...rows.map((r) => r.length)) * c.size * /* fonts that people bring for titles are narrower than ours */ (c.font.startsWith('font-') ? 0.48 : 0.56);
       const h = rows.reduce((n, r) => n + (c.width ? Math.max(1, Math.ceil((r.length * c.size * 0.53) / c.width)) : 1), 0) * c.size * 1.2;
       return { x: c.width || c.align === 'center' ? -w / 2 : c.align === 'left' ? 0 : -w, y: -h / 2, width: w, height: h };
     }
