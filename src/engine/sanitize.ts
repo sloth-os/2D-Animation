@@ -1,3 +1,4 @@
+import { cleanPhysics } from './physics/clean.ts';
 import { cleanSpace } from './space/clean.ts';
 import { STATES, type Plan } from '../notes/shots.ts';
 import { HEADS, type Drawn, type DrawnPart } from './drawn.ts';
@@ -111,6 +112,7 @@ function content(v: unknown): Content | null {
     case 'code': return { type: 'code', width: w, height: h, code: str(o.code, '', 20000), language: one(o.language, LANGUAGES, 'text'), title: str(o.title, '', 200), size: num(o.size, 26, 4, 400), lines: bool(o.lines, true), typing: bool(o.typing, false), dark: bool(o.dark, true), cues: cues(o.cues) };
     case 'formula': { const c = cues(o.cues), tex = str(o.tex, '', 4000), used = new Set([tex, ...c.map((q) => q.text)]); return { type: 'formula', tex, size: num(o.size, 110, 4, 2000), color: color(o.color, ''), width: w, height: h, writing: bool(o.writing, true), set: Object.fromEntries(Object.entries(obj(o.set)).filter(([k]) => used.has(k)).map(([k, f]) => [k, formula(f)])), cues: c }; }
     case 'screen': return { type: 'screen', device: one(o.device, DEVICES, 'browser'), width: w, height: h, source: str(o.source, '', 40000), url: str(o.url, '', 300), dark: bool(o.dark, false), follow: bool(o.follow, true), cues: cues(o.cues) };
+    case 'physics': return cleanPhysics(o, num(o.width, 1920, 16, 20000), num(o.height, 1080, 16, 20000));
     case 'space': return cleanSpace(o, num(o.width, 1920, 16, 20000), num(o.height, 1080, 16, 20000));
     default: return null;
   }
@@ -132,7 +134,7 @@ function layer(v: unknown): Layer | null {
   return {
     id: str(o.id, '', 64) || uid('lay'), name: str(o.name, 'Layer', 120), visible: bool(o.visible, true), locked: bool(o.locked, false),
     start: int(o.start, 0), end: o.end === null || o.end === undefined ? null : int(o.end, 0), depth: num(o.depth, 0, -2, 1), pinned: bool(o.pinned, false),
-    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shutter, 0, 0, 4) ? { shutter: num(o.shutter, 0, 0, 4) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), ...(o.held ? held(o.held) : {}), ...(str(o.parent, '', 64) && { parent: str(o.parent, '', 64) }), ...(Array.isArray(o.pivot) && { pivot: spot(o.pivot) }), ...(obj(o.mask).by ? { mask: { by: str(obj(o.mask).by, '', 64), way: one(obj(o.mask).way, ['in', 'out'] as const, 'in') } } : {}), ...effects(o.effects), ...(num(obj(o.boil).by, 0, 0, 60) ? { boil: { by: num(obj(o.boil).by, 0, 0, 60), hold: int(obj(o.boil).hold, 3, 1, 24) } } : {}), content: c,
+    blend: one(o.blend, ['normal', 'multiply', 'screen', 'overlay', 'lighter'] as const, 'normal'), transform, ...(o.motion ? { motion: motion(o.motion) } : {}), ...(num(o.shutter, 0, 0, 4) ? { shutter: num(o.shutter, 0, 0, 4) } : {}), ...(num(o.shadow, 0, 0, 1) ? { shadow: num(o.shadow, 0, 0, 1) } : {}), ...(o.held ? held(o.held) : {}), ...(str(o.parent, '', 64) && str(o.rides, '', 40) && { rides: str(o.rides, '', 40) }), ...(str(o.parent, '', 64) && { parent: str(o.parent, '', 64) }), ...(Array.isArray(o.pivot) && { pivot: spot(o.pivot) }), ...(obj(o.mask).by ? { mask: { by: str(obj(o.mask).by, '', 64), way: one(obj(o.mask).way, ['in', 'out'] as const, 'in') } } : {}), ...effects(o.effects), ...(num(obj(o.boil).by, 0, 0, 60) ? { boil: { by: num(obj(o.boil).by, 0, 0, 60), hold: int(obj(o.boil).hold, 3, 1, 24) } } : {}), content: c,
   };
 }
 /** A layer may only go with, or be cut by, a layer of its own scene, and never with itself by a roundabout way. */
@@ -155,6 +157,7 @@ function source(v: unknown): SoundSource {
   if (o.type === 'asset') return { type: 'asset', assetId: str(o.assetId, '', 64) };
   if (o.type === 'sfx') return { type: 'sfx', name: str(o.name, 'pop', 40), seed: int(o.seed, 1) };
   if (o.type === 'music') return { type: 'music', mood: str(o.mood, 'calm', 40), seed: int(o.seed, 1) };
+  if (o.type === 'hits') { const n = list(o.strikes, 4200).map((x) => int(x, 0, -1e6, 1e7)); return { type: 'hits', strikes: n.slice(0, Math.floor(n.length / 6) * 6), rush: list(o.rush, 43200).map((x) => int(x, 0, 0, 100)), what: one(o.what, ['water', 'thick', 'sand'] as const, 'water') }; }
   return { type: 'silent' };
 }
 const clip = (v: unknown): AudioClip => {

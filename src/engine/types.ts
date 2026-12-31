@@ -1,3 +1,5 @@
+import type { Hits } from './physics/hits.ts';
+import type { Physics } from './physics/scene.ts';
 import type { Space } from './space/index.ts';
 import type { Plan } from '../notes/shots.ts';
 import type { Hand, MachineRules } from '../deliver/rights.ts';
@@ -242,7 +244,8 @@ export type Content =
       url: string; dark: boolean; follow: boolean; cues: Cue[];
     }
   /** A fight or any other action staged in depth, that draws itself as ink and flat colour. Its frames count 24 to the second whatever the film's rate. See `space/`. */
-  | Space;
+  | Space
+  | Physics;
 export type Cued = Extract<Content, { cues: Cue[] }>;
 
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'lighter';
@@ -282,6 +285,8 @@ export interface Layer {
   held?: Held;
   /** The layer it goes along with, as a hand goes with an arm. A layer that belongs to a group is drawn with the group. */
   parent?: string;
+  /** When that is a physics layer: the thing in it that carries this layer. Its place is then seen from the middle of that thing. */
+  rides?: string;
   /** The point it turns and grows around, in layer space. Without it that is its own 0, 0. */
   pivot?: [number, number];
   /** Another layer cuts it: only what lies inside that layer is seen, or only what lies outside. That layer may be hidden. */
@@ -326,6 +331,8 @@ export type SoundSource =
   | { type: 'asset'; assetId: string }
   | { type: 'sfx'; name: string; seed: number }
   | { type: 'music'; mood: string; seed: number }
+  /** What a physics layer sounds like: every hit, by what it is made of. */
+  | ({ type: 'hits' } & Hits)
   /** A line with no recording yet: captions and mouth movement only. */
   | { type: 'silent' };
 

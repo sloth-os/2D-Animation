@@ -1,17 +1,19 @@
 import { clamp } from './anim.ts';
 import { clipStart, filmLength, spans } from './film.ts';
+import { makeHits } from './physics/hits.ts';
 import { makeMusic, makeSfx, RATE } from './synth.ts';
 import type { AudioClip, Pcm, Project } from './types.ts';
 
 /** Decoded recordings by asset id. A clip whose recording is absent stays silent. */
 export type AudioLookup = (assetId: string) => Pcm | null;
 
-const cache = new Map<string, Pcm>();
+const cache = new Map<string, Pcm>(), struck = new WeakMap<object, Pcm>();
 /** The sound behind a clip. Synthesised sound is cached: it depends only on its name, seed and length. */
 export function clipPcm(clip: AudioClip, fps: number, lookup: AudioLookup): Pcm | null {
   const s = clip.source;
   if (s.type === 'silent') return null;
   if (s.type === 'asset') return lookup(s.assetId);
+  if (s.type === 'hits') { let pcm = struck.get(s); if (!pcm) { pcm = makeHits(s, clip.duration / fps + clip.offset + 0.1); struck.set(s, pcm); } return pcm; }
   const seconds = Math.ceil(clip.duration / fps + clip.offset), key = s.type === 'sfx' ? `s:${s.name}:${s.seed}` : `m:${s.mood}:${s.seed}:${seconds}`;
   let pcm = cache.get(key);
   if (!pcm) {
