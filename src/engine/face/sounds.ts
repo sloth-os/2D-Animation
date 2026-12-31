@@ -1,9 +1,11 @@
+import { mandarin } from './han.ts';
+
 /** What a mouth can be seen to say. Many letters look alike: M, B and P are one shape. */
 export const SOUNDS = ['rest', 'M', 'F', 'TH', 'D', 'L', 'S', 'SH', 'R', 'K', 'A', 'E', 'I', 'O', 'U', 'W'] as const;
 export type Sound = (typeof SOUNDS)[number];
 export const SOUND_WORDS: Record<Sound, string> = { rest: 'Quiet', M: 'M, B, P', F: 'F, V', TH: 'Th', D: 'D, T, N', L: 'L', S: 'S, Z', SH: 'Sh, Ch, J', R: 'R', K: 'K, G, H', A: 'Ah', E: 'Eh', I: 'Ee', O: 'Oh', U: 'Oo', W: 'W' };
 /** One sound of a word: how long it lasts against the others, and how strongly it is said. */
-export interface Said { s: Sound; long: number; k: number }
+export interface Said { s: Sound; long: number; k: number; /** Nobody knows how it is said: whatever is heard there counts. */ any?: true }
 
 const VOWEL = new Set<Sound>(['A', 'E', 'I', 'O', 'U']), LONG: Partial<Record<Sound, number>> = { A: 1.7, E: 1.35, I: 1.4, O: 1.75, U: 1.4, S: 1.15, SH: 1.15, F: 1, M: 0.95, TH: 0.8, D: 0.7, L: 0.8, R: 0.85, K: 0.8, W: 0.8 };
 export const isVowel = (s: Sound) => VOWEL.has(s);
@@ -42,7 +44,8 @@ const again = (list: Said[]): Said[] => list.filter((q, i) => !i || q.s !== list
 /** The sounds of one word. `lang` is a code such as `en` or `de`. */
 export function soundsOf(text: string, lang = 'en'): Said[] {
   const w = text.toLowerCase().normalize('NFC').replace(/[’']/g, ''), key = lang.slice(0, 2);
-  if (/[\u3041-\u30ff]/.test(w)) { const out: Said[] = []; for (const c of w) { if (c === 'ー') { const l = out.at(-1); if (l) l.long += 1.2; continue; } if (c === 'っ' || c === 'ッ') { const l = out.at(-1); if (l) l.long += 0.4; continue; } const h = c >= '\u30a1' ? String.fromCharCode(c.charCodeAt(0) - 0x60) : c; if ('ゃゅょ'.includes(h)) { out.pop(); out.push(...say(h === 'ゃ' ? 'A' : h === 'ゅ' ? 'U' : 'O')); continue; } const s = KANAS.get(h); if (s) out.push(...say(s)); else if (/[\u3400-\u9fff]/.test(c)) out.push(...dense(c)); } return out; }
+  if (key === 'ja' && /[\u3400-\u9fff]/.test(w) && !/[\u3041-\u30ff]/.test(w)) return [...w].flatMap(unread);
+  if (/[\u3041-\u30ff]/.test(w)) { const out: Said[] = []; for (const c of w) { if (/[\u3400-\u9fff]/.test(c)) { out.push(...unread(c)); continue; } if (c === 'ー') { const l = out.at(-1); if (l) l.long += 1.2; continue; } if (c === 'っ' || c === 'ッ') { const l = out.at(-1); if (l) l.long += 0.4; continue; } const h = c >= '\u30a1' ? String.fromCharCode(c.charCodeAt(0) - 0x60) : c; if ('ゃゅょ'.includes(h)) { out.pop(); out.push(...say(h === 'ゃ' ? 'A' : h === 'ゅ' ? 'U' : 'O')); continue; } const s = KANAS.get(h); if (s) out.push(...say(s)); else if (/[\u3400-\u9fff]/.test(c)) out.push(...dense(c)); } return out; }
   if (/[\uac00-\ud7a3]/.test(w)) return [...w].flatMap((c) => { const n = c.charCodeAt(0) - 0xac00; if (n < 0 || n > 11171) return []; const s = [LEAD[Math.floor(n / 588)], ...MID[Math.floor((n % 588) / 28)].split('+'), TAIL[n % 28]].filter((q) => q !== '-'); return say(s.join(' ')); });
   if (/[\u3400-\u9fff]/.test(w)) return [...w].flatMap(dense);
   if (/[\u0370-\u04ff]/.test(w)) return again(say([...w].map((c) => CYR[c.normalize('NFD')[0]] ?? CYR[c] ?? '').join(' ')));
@@ -50,5 +53,7 @@ export function soundsOf(text: string, lang = 'en'): Said[] {
   const plain = w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); if (!plain) return /\p{L}/u.test(w) ? [...w].filter((c) => /\p{L}/u.test(c)).flatMap(dense) : [];
   const had = Object.hasOwn(WORDS, plain) ? WORDS[plain] : null, out = say(had ?? read(plain, key === 'en' ? RULES : [], true), WEAK.has(plain)); return again(out);
 }
+/** A Chinese sign in a Japanese line can be said in many ways, so nobody knows it from the sign alone. */
+const unread = (c: string): Said[] => { const n = c.codePointAt(0)!; return say(`${['D', 'SH', 'M', 'K', 'S', 'L', 'F', 'D'][n % 8]} ${['A', 'I', 'O', 'E', 'U', 'A', 'I', 'O'][(n >> 3) % 8]}`).map((q) => ({ ...q, any: true })); };
 /** A sign whose sound is not known opens and shuts the mouth once, always in the same way. */
-const dense = (c: string): Said[] => { const n = c.codePointAt(0)!; return say(`${['D', 'SH', 'M', 'K', 'S', 'L', 'F', 'D'][n % 8]} ${['A', 'I', 'O', 'E', 'U', 'A', 'I A', 'A U'][(n >> 3) % 8]}`); };
+const dense = (c: string): Said[] => { const known = mandarin(c); if (known) return say(known.join(' ')); const n = c.codePointAt(0)!; return say(`${['D', 'SH', 'M', 'K', 'S', 'L', 'F', 'D'][n % 8]} ${['A', 'I', 'O', 'E', 'U', 'A', 'I A', 'A U'][(n >> 3) % 8]}`); };

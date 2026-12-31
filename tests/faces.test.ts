@@ -14,6 +14,7 @@ import { blend, fit, LOOK_KEYS, LOOK_LIMITS, mirrored, mixLook, MOOD_GROUPS, MOO
 import { keysFrom, lookFrom, Steady } from '../src/engine/face/read.ts';
 import { soundsOf } from '../src/engine/face/sounds.ts';
 import { cueOf, heardSounds, matchSounds, mouthOf, spoken } from '../src/engine/face/speech.ts';
+import { tongueOf } from '../src/engine/face/tongues.ts';
 import { arrive, laidOver } from '../src/engine/face/where.ts';
 import { DEFAULT_LOOK } from '../src/engine/defaults.ts';
 import { mouthFromText } from '../src/engine/lipsync.ts';
@@ -112,4 +113,13 @@ it('nods and leans the same way in a room as on paper, blinks once for a turn, a
   const calm = mid({}), down = mid({ nod: 25 }), up = mid({ nod: -20 }), lean = mid({ tilt: 20 }); expect(down[1]).toBeGreaterThan(calm[1] + 2); expect(up[1]).toBeLessThan(calm[1] - 2); expect(lean[0]).toBeGreaterThan(calm[0] + 1);
   const keys = [key(0, 0, {}), key(24, 10, { turn: 40 }, { flow: 0.5 }), key(36, 10, { turn: 0 }, { flow: 0.5 }), key(90, 10, { turn: 40 }, { flow: 0.5 })], shut = Array.from({ length: 110 }, (_, i) => lookAt(keys, i, true).lids < 0.5); expect(shut.filter((v, i) => v && !shut[i - 1])).toHaveLength(2);
   const wide = (yaw: number) => { const m = headMarks({ ...HEADS.elder.head, hair: '#ffffff' }, PLAIN, { x: 0, y: 0, tall: 100, sec: 1, yaw }); return m.length; }; expect(wide(180)).toBeLessThan(wide(60));
+});
+
+it('reads feelings and sounds in ten languages, and guesses the language when nobody says it', () => {
+  const lines: [string, string, string][] = [['de', 'Ich habe solche Angst.', 'scared'], ['de', 'Ich bin nicht traurig.', 'content'], ['fr', "Je suis désolé. C'est ma faute.", 'sad'], ['es', 'Te quiero mucho, abuela.', 'loving'], ['es', 'No tengo miedo.', 'determined'], ['it', 'Non capisco niente.', 'confused'], ['pt', 'Estou com tanta saudade de você.', 'sad'], ['ru', 'Я тебя люблю.', 'loving'], ['ja', '怖くない！', 'determined'], ['ja', 'ごめんなさい。', 'guilty'], ['zh', '我好害怕。', 'scared'], ['zh', '我不怕你！', 'determined'], ['ko', '너무 무서워요.', 'scared'], ['en', 'I am so proud of you.', 'proud'], ['en', 'No!', 'excited'], ['en', 'Come on, Dad.', 'plain']];
+  for (const [lang, text, mood] of lines) { expect([text, tongueOf(text)]).toEqual([text, lang]); expect([text, feelings(text)[0].mood]).toEqual([text, mood]); }
+  const of = (t: string, l?: string) => soundsOf(t, l).map((s) => s.s).join(' '); expect(of('妈', 'zh')).toBe('M A'); expect(of('我好', 'zh')).toBe('W O K A U'); expect(of('學', 'zh')).toBe('SH U E'); expect(soundsOf('手紙が', 'ja').map((s) => !!s.any)).toEqual([true, true, true, true, false, false]);
+  // Where a Japanese line has a sign that can be said in many ways, what is heard there counts.
+  const rate = 16000, tone = (f1: number, f2: number, s: number) => Float32Array.from({ length: rate * s }, (_, i) => { const t = i / rate; let v = 0; for (let h = 1; h < 28; h++) { const f = 130 * h; v += Math.sin(2 * Math.PI * f * t) * (Math.exp(-(((f - f1) / 110) ** 2)) + 0.6 * Math.exp(-(((f - f2) / 160) ** 2))); } return v * 0.1 * Math.min(1, t * 30, (s - t) * 30); }), quiet = new Float32Array(rate * 0.2), parts = [quiet, tone(300, 2300, 0.3), tone(780, 1250, 0.3), quiet], pcm = new Float32Array(parts.reduce((a, p) => a + p.length, 0)); let n = 0; for (const p of parts) { pcm.set(p, n); n += p.length; }
+  const cues = matchSounds({ channels: [pcm], sampleRate: rate }, '家あ')!, at = (t: number) => cues.filter((c) => c.t <= t).at(-1)!.s; expect(['I', 'E']).toContain(at(0.35)); expect(at(0.68)).toBe('A');
 });

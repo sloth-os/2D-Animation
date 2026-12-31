@@ -237,12 +237,13 @@ export const filmTools: Tool[] = [
   }),
   tool({
     name: 'update_film', title: 'Change the film settings', description: 'Change the film name, script, visual style notes, captions, picture size or frame rate. Changing the size does not move what is already placed.',
-    parameters: S.obj({ name: S.str(), script: S.str('The screenplay'), style: S.str('Visual style notes used for every generated picture'), captions: S.bool('Burn the spoken lines into the picture'), width: S.int(undefined, 64, 4096), height: S.int(undefined, 64, 4096), fps: S.int(undefined, 1, 60) }),
+    parameters: S.obj({ name: S.str(), script: S.str('The screenplay'), style: S.str('Visual style notes used for every generated picture'), captions: S.bool('Burn the spoken lines into the picture'), language: S.str('The language that is spoken, such as en, de, ja or pt-BR. Mouths and feelings are read by it'), width: S.int(undefined, 64, 4096), height: S.int(undefined, 64, 4096), fps: S.int(undefined, 1, 60) }),
     run: (a, { store }) => {
       store.update('Change film settings', (d) => {
         // A camera that looks at the middle keeps looking at the middle.
         for (const [axis, was, now] of [['x', d.width, a.width], ['y', d.height, a.height]] as const) if (now) for (const s of d.scenes) for (const k of [s.camera[axis], ...s.camera[axis].keys]) if (k.value === was / 2) k.value = now / 2;
         for (const k of ['name', 'script', 'style', 'captions', 'width', 'height'] as const) if (a[k] != null) (d as any)[k] = a[k];
+        if (a.language) { if (!/^[a-z]{2,3}(-[a-z\d]{2,8})*$/i.test(a.language)) throw new ToolError(`"${a.language}" is no language code. Use one such as en, de, ja or pt-BR.`); d.language = a.language; }
         if (a.fps && a.fps !== d.fps) changeFps(d, a.fps);
       });
       return json({ ok: true });
