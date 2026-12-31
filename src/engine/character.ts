@@ -1,6 +1,9 @@
 import { clamp, lerp, shade, TAU } from './anim.ts';
 import { animalBounds, drawAnimal, isAnimal, mixStand, muzzle, standOf, type Stand } from './animal.ts';
 import { drawLimb, drawPart, headFor, type Art, type DrawnPart } from './drawn.ts';
+import { alive, lookAt, signAt, voiced, type Speech } from './face/act.ts';
+import { drawHead } from './face/head.ts';
+import { joined, MOODS, type FaceKey, type Look as FaceLook } from './face/look.ts';
 import type { Action, Build, Ctx, Expression, Look } from './types.ts';
 
 /**
@@ -113,8 +116,15 @@ export function faceOf(expression: Expression): Face {
     case 'worried': return { ...f, smile: -0.4, browTilt: -0.7, browRaise: 0.4 };
     case 'sleepy': return { ...f, smile: 0.1, eyeOpen: 0.3, browRaise: -0.2 };
     case 'love': return { ...f, smile: 1, blush: 1, heart: 1, eyeSize: 1.15 };
-    default: return f;
+    case 'neutral': return f;
+    default: { const l = MOODS[expression] as Partial<FaceLook>, lids = l.lids ?? 1; return { ...f, smile: l.smile ?? 0.1, mouthOpen: l.open ?? 0, mouthRound: l.round ?? 0, eyeOpen: Math.min(1, lids), eyeSize: 1 + Math.max(0, lids - 1) * 0.7, lookX: l.x ?? 0, lookY: l.y ?? 0, browRaise: l.brows ?? 0, browTilt: l.frown ?? 0, blush: Math.max(0, l.blush ?? 0) }; }
   }
+}
+/** What a character feels, in the words of a full face. */
+export const feeling = (e: Expression): Partial<FaceLook> => (e === 'neutral' ? { smile: 0.12 } : e === 'love' ? MOODS.loving : MOODS[e]);
+/** The whole face of a character at a frame: what it feels, what was set by hand, what it says, and the small things of life. */
+export function castFace(expressions: Performance['expressions'], looks: readonly FaceKey[] | undefined, frame: number, fps: number, seed: number, said: Speech | null, asleep = false): FaceLook {
+  const over = Math.round(fps * 0.34), keys: FaceKey[] = expressions.map((e, i) => ({ frame: e.frame, over: i ? over : 0, ease: 'inOut', flow: 0.6, look: joined(lookAt([], 0, false), feeling(e.expression)) })), l = joined(lookAt(looks ?? [], frame, true, fps), lookAt(keys, frame, true, fps)); return asleep ? { ...l, lids: 0, joy: 0 } : voiced(alive(l, frame / fps, seed, 1, !!said?.mouth), said);
 }
 
 /** The step in force at a frame, the one before it, and how far the change-over has come. */
@@ -144,6 +154,8 @@ export interface Performance {
   expressions: { frame: number; expression: Expression }[];
   /** Mouth shape from the dialogue being spoken, if any. */
   mouth: { open: number; round: number } | null;
+  /** For a character with a full face: what is said, and what was set by hand. */
+  said?: Speech | null; looks?: readonly FaceKey[];
   /** Keeps two puppets from blinking together. */
   seed: number;
 }
@@ -201,11 +213,13 @@ export function drawCharacter(ctx: Ctx, perf: Performance) {
   }
   ctx.scale(b.scale, b.scale);
   const art = perf.art && { ...perf.art, head: headFor(perf.art.drawn, { expression: e.k < 0.5 ? e.before.expression : e.now.expression, open: perf.mouth?.open ?? 0, shut: a.now.action === 'sleep' || (blink < 0.13 && ['neutral', 'worried'].includes(e.now.expression)) }) };
-  drawBody(ctx, perf.look, pose, face, b, busy, art);
+  const own = perf.look.face, asleep = a.now.action === 'sleep', full: Full | null = own && !art && perf.look.species !== 'robot' && perf.look.species !== 'donkey' && perf.look.species !== 'rooster' ? (layer) => { const at = (f: number) => castFace(expressions, perf.looks, f, fps, perf.seed, f === frame ? perf.said ?? null : null, asleep), l = at(frame), was = at(frame - 0.1 * fps), left = perf.facing === 'left'; if (left) ctx.scale(-1, 1); drawHead(ctx, own, l, { x: 0, y: -76, tall: 150, sec: frame / fps + perf.seed, yaw: left ? -26 : 26, layer, swing: [(l.turn - was.turn) * 10, (l.nod - was.nod) * 10], sign: perf.looks && signAt(perf.looks, frame) }); if (left) ctx.scale(-1, 1); } : null;
+  drawBody(ctx, perf.look, pose, face, b, busy, art, full);
   ctx.restore();
 }
 
-function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build], busy?: Busy | null, art?: (Art & { head: DrawnPart }) | null) {
+type Full = (layer: 'back' | 'front') => void;
+function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build], busy?: Busy | null, art?: (Art & { head: DrawnPart }) | null, full?: Full | null) {
   const animal = look.species !== 'person', robot = look.species === 'robot';
   const thigh = LEG * b.leg, shin = SHIN * b.leg, w = b.wide;
   const ground = groundOf(p, b);
@@ -264,7 +278,9 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.beginPath(); ctx.roundRect(-62 * w, shoulderY, 46, 78, 16); ctx.fillStyle = look.accessoryColor; ctx.fill();
     ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
   }
-  const face = () => { ctx.save(); ctx.translate(3, -TORSO + 2); ctx.rotate(p.headTilt - p.lean * 0.6); ctx.scale(b.head, b.head);
+  // A full head has a neck, and its hair hangs down behind the body.
+  const onNeck = (draw: () => void) => { ctx.save(); ctx.translate(3, -TORSO + 2); ctx.rotate(p.headTilt - p.lean * 0.6); ctx.scale(b.head, b.head); draw(); ctx.restore(); }; if (full) { onNeck(() => full('back')); ctx.beginPath(); ctx.moveTo(-15, -TORSO - 34); ctx.lineTo(21, -TORSO - 34); ctx.lineTo(24, -TORSO + 14); ctx.lineTo(-20, -TORSO + 14); ctx.closePath(); ctx.fillStyle = shade(look.skin, -0.12); ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke(); }
+  const face = () => { if (full) { onNeck(() => full('front')); return; } ctx.save(); ctx.translate(3, -TORSO + 2); ctx.rotate(p.headTilt - p.lean * 0.6); ctx.scale(b.head, b.head);
     // Fur that hangs down behind the neck is rounded into it, where the drawing ends in a corner.
     if (art?.drawn.mane) { const n = (art.drawn.neck ?? 30) / b.head, jaw = -15 / b.head; ctx.beginPath(); ctx.moveTo(-400, -700); ctx.lineTo(400, -700); ctx.lineTo(400, 70); ctx.lineTo(-n, 70); ctx.lineTo(-n, jaw + 15); ctx.bezierCurveTo(-n - 4, jaw - 16, -n - 26, jaw - 26, -n - 60, jaw - 62); ctx.lineTo(-400, jaw - 62); ctx.closePath(); ctx.clip(); }
     if (!art || !drawPart(ctx, art, art.head)) head(ctx, look, f, blob); ctx.restore(); };

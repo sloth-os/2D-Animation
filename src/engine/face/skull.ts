@@ -24,10 +24,10 @@ export class Face3 {
   readonly s: Skull; readonly l: Look; readonly m: MouthForm; private drop: number; private side: number; private kept = new Map<number, [number, number, number]>();
   constructor(s: Skull, l: Look) { this.s = s; this.l = l; this.m = mouthForm(l); this.drop = this.m.chin * 0.105; this.side = l.slide * 0.045; }
   /** How far a height goes down when the jaw opens. */
-  private lower(y: number) { return this.drop * soft(-0.25, -0.44, y) - (this.l.press * 0.006 + Math.max(0, -this.l.jaw) * 0.02) * soft(-0.3, -0.44, y); }
+  private lower(y: number) { return this.s.bones.chin * 0.055 * soft(-0.2, -0.5, y) + this.drop * soft(-0.25, -0.44, y) - (this.l.press * 0.006 + Math.max(0, -this.l.jaw) * 0.02) * soft(-0.3, -0.44, y); }
   private rows(y: number): [number, number, number] {
     const q = Math.round(y * 2000), had = this.kept.get(q); if (had) return had; const { bones: b } = this.s, l = this.l, jaw = soft(-0.12, -0.42, y) * soft(-0.52, -0.46, y), cheek = bump(y + 0.2, 0.11), grin = Math.max(0, l.smile) * bump(y + 0.19, 0.08) * 0.012;
-    const w = row(y, 1) * (1 + b.wide * 0.1) + b.jaw * 0.055 * jaw + b.cheeks * 0.03 * cheek + l.puff * 0.055 * bump(y + 0.27, 0.1) + grin - 0.012 * this.m.chin * jaw, f = row(y, 2) + b.chin * 0.03 * bump(y + 0.45, 0.05) + l.puff * 0.012 * cheek, k = row(y, 3) * (1 + b.back * 0.14); const out: [number, number, number] = [Math.max(0.003, w), f, k]; this.kept.set(q, out); return out;
+    const w = row(y, 1) * (1 + b.wide * (b.wide > 0 ? 0.2 : 0.12)) + b.jaw * 0.055 * jaw + b.cheeks * 0.03 * cheek + l.puff * 0.055 * bump(y + 0.27, 0.1) + grin - 0.012 * this.m.chin * jaw, f = row(y, 2) + b.chin * 0.03 * bump(y + 0.45, 0.05) + l.puff * 0.012 * cheek, k = row(y, 3) * (1 + b.back * 0.14); const out: [number, number, number] = [Math.max(0.003, w), f, k]; this.kept.set(q, out); return out;
   }
   /** How far the face stands out at a place of its front. */
   front(x: number, y: number): number {

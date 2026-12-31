@@ -1,10 +1,14 @@
 import { clamp } from '../anim.ts';
-import { fit, PLAIN, type FaceKey, type Look } from '../face/look.ts';
+import { fit as fitAll, LOOK_LIMITS as ALL, PLAIN, type FaceKey, type Look } from '../face/look.ts';
 export { lookAt } from '../face/act.ts';
-export { joined, LOOK_KEYS, LOOK_LIMITS, mixLook, MOODS, PLAIN, type FaceKey, type Look, type Mood } from '../face/look.ts';
+export { joined, LOOK_KEYS, mixLook, MOODS, PLAIN, type FaceKey, type Look, type Mood } from '../face/look.ts';
 import { smooth, type Face, type Point, type Rig } from './bones.ts';
 import type { Act } from './move.ts';
 import type { Part } from './parts.ts';
+
+/** A face that comes from one picture can turn only so far. */
+export const LOOK_LIMITS: typeof ALL = { ...ALL, turn: [-40, 40], nod: [-30, 30] };
+const fit = (l: Look): Look => { const q = fitAll(l); return { ...q, turn: clamp(q.turn, ...LOOK_LIMITS.turn), nod: clamp(q.nod, ...LOOK_LIMITS.nod) }; };
 
 /** What the face does by itself in an act, so that a nod is a nod and not a tilt. */
 export function lookOf(act: Act | string, t: number): Partial<Look> {
@@ -39,6 +43,6 @@ export function turnPlace(f: Face, x: number, y: number, turn: number, nod: numb
 }
 /** How far each knot of a part goes with the head, or null when it stays. */
 export function turnPart(part: Part, rig: Rig, l: Pick<Look, 'turn' | 'nod'>, on: (tail: number) => boolean): Float32Array | null {
-  const f = rig.face; if (!f || (Math.abs(l.turn) < 0.05 && Math.abs(l.nod) < 0.05)) return null; const tail = /^tail(\d+)$/.exec(part.name); if (part.name !== 'body' && !(tail && on(Number(tail[1])))) return null;
+  const f = rig.face; l = { turn: clamp(l.turn, -42, 42), nod: clamp(l.nod, -32, 32) }; if (!f || (Math.abs(l.turn) < 0.05 && Math.abs(l.nod) < 0.05)) return null; const tail = /^tail(\d+)$/.exec(part.name); if (part.name !== 'body' && !(tail && on(Number(tail[1])))) return null;
   const n = part.at.length / 2, out = new Float32Array(n * 2), own = drawnTurn(f); for (let i = 0; i < n; i++) { let w = 0; for (let q = i * 4; q < i * 4 + 4; q++) if (part.pull[q] && (part.bone[q] === 2 || (tail && part.bone[q] > 12))) w += part.pull[q]; if (w < 0.01) continue; const [x, y] = turnPlace(f, part.at[i * 2], part.at[i * 2 + 1], l.turn, l.nod, own); out[i * 2] = x * w; out[i * 2 + 1] = y * w; } return out;
 }

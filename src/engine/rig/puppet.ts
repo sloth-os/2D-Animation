@@ -77,7 +77,7 @@ export function drawPuppet(ctx: Ctx, c: Puppet, parts: Parts, bones: Turned[], f
   const out: Parameters<typeof compose>[1] = [], first = new Set(holds.filter((h) => !h.limb)), before = () => { for (const h of first) out.push(h); first.clear(); };
   for (const { part, at } of around(placed(c, parts, bones, face.look, m, down), holds)) {
     if (isArm(part.name as Limb) && !c.rig.behind.includes(part.name as Limb)) before(); const mine = holds.filter((h) => h.limb === part.name); for (const h of mine) if (!h.front) out.push(h);
-    out.push({ part, at, scale, skin: part.name === 'body' ? paintFace(part, c.rig, { ...face.look, open: Math.max(face.look.open, face.open), round: face.round }) : part.skin }); for (const h of mine) if (h.front) out.push(h);
+    out.push({ part, at, scale, skin: part.name === 'body' ? paintFace(part, c.rig, { ...face.look, open: Math.max(face.look.open, face.open), round: Math.max(face.look.round, face.round) }) : part.skin }); for (const h of mine) if (h.front) out.push(h);
   }
   before(); compose(ctx, out, sheet);
 }

@@ -1,3 +1,5 @@
+import type { HeadLook } from './face/head.ts';
+import type { FaceKey } from './face/look.ts';
 import type { Sound } from './face/sounds.ts';
 import type { Hits } from './physics/hits.ts';
 import type { Physics } from './physics/scene.ts';
@@ -14,7 +16,6 @@ import type { Detail } from './details.ts';
 import type { Bend } from './between/bend.ts';
 import type { Held } from './hold.ts';
 import type { Rig } from './rig/bones.ts';
-import type { FaceKey } from './rig/look.ts';
 import type { Motion as Copied, PoseKey } from './rig/move.ts';
 import type { CastSet, TurnKey, WearKey } from './rig/set.ts';
 
@@ -145,6 +146,8 @@ export interface Look {
   accessoryColor: string;
   stance?: Stance;
   beard?: boolean;
+  /** A head that turns, feels and speaks in full, in place of the plain round one. */
+  face?: HeadLook;
 }
 export interface Character {
   id: string;
@@ -211,6 +214,8 @@ export type Content =
       type: 'character'; characterId: string; facing: 'left' | 'right';
       actions: { frame: number; action: Action }[];
       expressions: { frame: number; expression: Expression }[];
+      /** What its face does by hand, on top of what it feels. Only for a character whose look has a `face`. */
+      looks?: FaceKey[];
     }
   | {
       type: 'number'; from: number; to: number; seconds: number; decimals: number; prefix: string; suffix: string;

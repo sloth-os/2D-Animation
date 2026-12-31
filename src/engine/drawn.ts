@@ -1,4 +1,5 @@
 import { clamp, lerp } from './anim.ts';
+import { MOODS, type Look } from './face/look.ts';
 import type { Ctx, Expression } from './types.ts';
 
 /**
@@ -19,8 +20,8 @@ export interface Art { drawn: Drawn; image: (assetId: string) => CanvasImageSour
 
 /** Which face fits what is felt and said at a moment. */
 export function headFor(d: Drawn, now: { expression: Expression; open: number; shut: boolean }): DrawnPart {
-  const mood = now.expression === 'happy' || now.expression === 'love' ? 'happy' : now.expression === 'sad' || now.expression === 'worried' || now.expression === 'angry' ? 'sad' : 'calm', speaks = now.open > 0.2;
-  const want: HeadName[] = now.shut || (now.expression === 'sleepy' && !speaks) ? ['shut'] : now.expression === 'surprised' ? ['surprised'] : speaks ? [`${mood}_talk`, 'calm_talk'] : [mood];
+  const felt = now.expression === 'neutral' ? 0 : now.expression === 'love' ? 1 : (MOODS[now.expression] as Partial<Look>).smile ?? 0, mood = felt > 0.3 ? 'happy' : felt < -0.3 ? 'sad' : 'calm', speaks = now.open > 0.2;
+  const want: HeadName[] = now.shut || (['sleepy', 'asleep', 'yawning'].includes(now.expression) && !speaks) ? ['shut'] : ['surprised', 'shocked', 'amazed', 'terrified'].includes(now.expression) ? ['surprised'] : speaks ? [`${mood}_talk`, 'calm_talk'] : [mood];
   return want.map((n) => d.heads[n]).find((h) => h) ?? d.heads.calm;
 }
 /** A part that does not bend, with its joint at the origin. */

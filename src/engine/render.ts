@@ -10,6 +10,7 @@ import { TREATMENTS, treat } from './action.ts';
 import { clamp, ease, lerp, random, sample, TAU } from './anim.ts';
 import { characterBounds, drawCharacter, heart } from './character.ts';
 import { clipStart, locate, spans } from './film.ts';
+import { speechAt, voiced, type Speech } from './face/act.ts';
 import { sampleMouth } from './lipsync.ts';
 import { drawBlock, numberText } from './motion/block.ts';
 import { pose, type Pose } from './motion/enter.ts';
@@ -313,7 +314,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
     }
     case 'group': break;
     case 'physics': { const q = tinted(wholeOf(project, project.scenes[sceneIndex], layer), mixed); ctx.save(); ctx.beginPath(); ctx.rect(-c.width / 2, -c.height / 2, c.width, c.height); ctx.clip(); putPhysics(ctx, runOf(q, Math.max(0, seconds)), Math.max(0, seconds), (id, across) => res.image(id, across), (w, h) => res.createCanvas(w, h)); ctx.restore(); break; }
-    case 'space': { if (c.painting) openPaintings(c.painting, (id) => res.image(id), (w, h) => res.createCanvas(w, h)); const s = inked(c, mixed), at24 = (own / project.fps) * 24, ahead = glanced(s, at24); if (ahead) { ctx.drawImage(ahead, -c.width / 2, -c.height / 2, c.width, c.height); break; } ctx.save(); ctx.beginPath(); ctx.rect(-c.width / 2, -c.height / 2, c.width, c.height); ctx.clip(); putSpace(ctx, spaceAt(s, at24), (w, h) => res.createCanvas(w, h)); ctx.restore(); break; }
+    case 'space': { if (c.painting) openPaintings(c.painting, (id) => res.image(id), (w, h) => res.createCanvas(w, h)); const s = inked(c, mixed), at24 = (own / project.fps) * 24, said = saidIn(project, sceneIndex, c, layer.start + own), ahead = said ? null : glanced(s, at24); if (ahead) { ctx.drawImage(ahead, -c.width / 2, -c.height / 2, c.width, c.height); break; } ctx.save(); ctx.beginPath(); ctx.rect(-c.width / 2, -c.height / 2, c.width, c.height); ctx.clip(); putSpace(ctx, spaceAt(s, at24, said ? { said } : {}), (w, h) => res.createCanvas(w, h)); ctx.restore(); break; }
     case 'shape': drawShape(ctx, c, p.draw); break;
     case 'icon': drawIcon(ctx, c.name, 0, 0, c.width, c.height, c.color || lookFor(project, project.scenes[sceneIndex]).accent, c.strokeWidth, p.draw); break;
     case 'text': drawText(ctx, c, seconds); break;
@@ -329,12 +330,12 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       const set = c.set ? project.sets?.find((q) => q.id === c.set) : undefined; if (set) {
         const at = heldFrame(c, own), mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null, d = figure?.d ?? dress(c, set, at, project.fps, project.motions ?? [], hash(layer.id) % 10);
         const dots = (id: string, [w, h]: Point) => { const image = res.image(id); if (!image) return null; const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); }, parts = (id: string, rig: Rig) => { const image = res.image(id); return image && partsOf(image as object, rig, () => dots(id, rig.size)!); };
-        if (!drawSet(ctx, d, set, { open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, parts, dots, (a, b) => res.createCanvas(a, b), holds, !!figure?.stoop)) missing(ctx, c, 'Picture is not on this device'); break;
+        if (!drawSet(ctx, d, set, { open: mouth?.open ?? 0, round: mouth?.round ?? 0, ...(mouth?.mouth && { say: (l) => voiced(l, mouth) }) }, parts, dots, (a, b) => res.createCanvas(a, b), holds, !!figure?.stoop)) missing(ctx, c, 'Picture is not on this device'); break;
       }
       const image = res.image(c.assetId); if (!image) { missing(ctx, c, 'Picture is not on this device'); break; }
       const at = heldFrame(c, own), [w, h] = c.rig.size, parts = partsOf(image as object, c.rig, () => { const s = res.createCanvas(w, h); s.ctx.drawImage(image, 0, 0, w, h); return s.ctx.getImageData(0, 0, w, h); });
       const mouth = c.characterId ? mouthAt(project, sceneIndex, c.characterId, layer.start + at) : null;
-      drawPuppet(ctx, c, parts, figure?.bones ?? bonesFor(c, at, project.fps, project.motions ?? []), { look: faceFor(c, at, project.fps, hash(layer.id) % 10), open: mouth?.open ?? 0, round: mouth?.round ?? 0 }, (a, b) => res.createCanvas(a, b), holds, !!figure?.stoop);
+      drawPuppet(ctx, c, parts, figure?.bones ?? bonesFor(c, at, project.fps, project.motions ?? []), { look: voiced(faceFor(c, at, project.fps, hash(layer.id) % 10), mouth), open: 0, round: 0 }, (a, b) => res.createCanvas(a, b), holds, !!figure?.stoop);
       break;
     }
     case 'video': {
@@ -347,7 +348,7 @@ function drawContent(ctx: Ctx, project: Project, sceneIndex: number, layer: Laye
       if (!character) break;
       drawCharacter(ctx, {
         look: character.look, art: character.drawn ? { drawn: character.drawn, image: (id) => res.image(id) } : null, facing: c.facing, frame, fps: project.fps, actions: c.actions, expressions: c.expressions,
-        mouth: mouthAt(project, sceneIndex, character.id, frame), seed: hash(character.id) % 10, busy: busyWith(project, project.scenes[sceneIndex], layer, frame, inHand(ctx, project, sceneIndex, layer, frame, res, options)),
+        ...(() => { const said = mouthAt(project, sceneIndex, character.id, frame); return { mouth: said, said }; })(), looks: c.looks, seed: hash(character.id) % 10, busy: busyWith(project, project.scenes[sceneIndex], layer, frame, inHand(ctx, project, sceneIndex, layer, frame, res, options)),
       });
       break;
     }
@@ -372,7 +373,7 @@ export function videosAt(project: Project, frame: number): { assetId: string; se
   return out;
 }
 
-export function mouthAt(project: Project, sceneIndex: number, characterId: string, local: number) {
+export function mouthAt(project: Project, sceneIndex: number, characterId: string, local: number): Speech | null {
   const scene = project.scenes[sceneIndex];
   let all: ReturnType<typeof spans> | null = null;
   for (const clip of project.audio) {
@@ -382,11 +383,15 @@ export function mouthAt(project: Project, sceneIndex: number, characterId: strin
       if (clip.sceneId) continue;
       from -= (all ??= spans(project))[sceneIndex].start;
     }
-    if (local >= from && local < from + clip.duration) return sampleMouth(clip.mouth, (local - from) / project.fps + clip.offset);
+    if (local >= from && local < from + clip.duration) { const t = (local - from) / project.fps + clip.offset; return speechAt(clip.mouth, t, project.fps, sampleMouth(clip.mouth, t), clip.manner); }
   }
   return null;
 }
 
+/** What the figures of a scene with a camera say at a frame, for those that have a drawn head and a voice. */
+function saidIn(project: Project, sceneIndex: number, c: Extract<Content, { type: 'space' }>, local: number): Record<string, Speech> | null {
+  let out: Record<string, Speech> | null = null; for (const f of c.fighters) { if (!f.head || !f.characterId) continue; const said = mouthAt(project, sceneIndex, f.characterId, local); if (said) (out ??= {})[f.id] = said; } return out;
+}
 function missing(ctx: Ctx, c: { width: number; height: number }, text: string) {
   ctx.fillStyle = '#d8d4e2'; ctx.fillRect(-c.width / 2, -c.height / 2, c.width, c.height);
   ctx.fillStyle = '#4b4560'; ctx.font = `600 ${Math.max(12, Math.min(c.width / 14, 28))}px ${FONTS.sans}`;

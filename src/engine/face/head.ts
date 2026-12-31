@@ -1,6 +1,7 @@
 import { clamp, lerp } from '../anim.ts';
 import { mix } from '../motion/theme.ts';
 import { put, type Mark } from '../space/paint.ts';
+import { hull } from '../space/vec.ts';
 import type { Ctx } from '../types.ts';
 import { browForm, eyeForm, type EyeShape } from './forms.ts';
 import { hairOf, type Hair } from './hair.ts';
@@ -13,11 +14,12 @@ import { Eye3, Face3, NOSES, outlineOf, type Bones, type Nose, type Skull, type 
 export interface HeadLook {
   skin: string; hair: string; eyes: string; /** Painted lips. */ lips: string | null; bones: Bones; nose: Nose; snout?: Snout;
   eye: { style: EyeStyle; size: number; tall: number; slant: number; gap: number; lashes: number }; brow: { thick: number; arch: number; color?: string }; mouth: { size: number };
-  hairStyle: Hair; ears: Ears; beard: Beard; glasses: string | null; freckles: boolean; /** 0 is young, 1 is old: folds and hollows. */ age: number;
+  hairStyle: Hair; ears: Ears; beard: Beard; glasses: string | null; hat?: { kind: Hat; color: string }; freckles: boolean; /** 0 is young, 1 is old: folds and hollows. */ age: number;
   /** How strong the shadows are, 0 for flat colour. */ shade: number; /** How thick the lines are, 1 is usual. */ line: number; ink?: string;
 }
 export const EYE_STYLES = ['anime', 'cartoon', 'real', 'dot'] as const; export type EyeStyle = (typeof EYE_STYLES)[number];
 export const EARS = ['human', 'pointed', 'cat', 'dog', 'bear', 'rabbit', 'none'] as const; export type Ears = (typeof EARS)[number];
+export const HATS = ['hat', 'cap', 'crown', 'band'] as const; export type Hat = (typeof HATS)[number];
 export const BEARDS = ['none', 'stubble', 'moustache', 'goatee', 'full'] as const; export type Beard = (typeof BEARDS)[number];
 export const PLAIN_HEAD: HeadLook = { skin: '#f2c4a0', hair: '#4a2c20', eyes: '#4d7fb8', lips: null, bones: { wide: 0, jaw: 0, chin: 0, cheeks: 0, back: 0 }, nose: 'button', eye: { style: 'anime', size: 1, tall: 0, slant: 0, gap: 0, lashes: 0.5 }, brow: { thick: 1, arch: 0 }, mouth: { size: 1 }, hairStyle: 'tousled', ears: 'human', beard: 'none', glasses: null, freckles: false, age: 0, shade: 1, line: 1 };
 
@@ -56,7 +58,7 @@ export function headMarks(h: HeadLook, l: Look, at: HeadAt): Mark[] {
   }
   ears(w, true); pad.rim(page(hair.over), h.hair, hairInk, W); if (h.shade > 0) { pad.fill(page(hair.dark), hairDim); if (!at.dark) pad.fill(page(hair.light), mix(h.hair, '#fff0dc', 0.2)); } for (const q of page(hair.lines)) pad.brush(q, (t) => W * 0.85 * Math.min(1, t * 2.2), hairInk);
   if (!away) { for (const side of [-1, 1] as const) { const closer = side === -way || Math.abs(yaw) < 1; if (Math.abs(yaw) > 66 && !closer) continue; brow(w, side, closer); } if (h.glasses) glasses(w, h.glasses); wet(pad, l, f, P, T, W, at.sec, s.eye, yaw); }
-  if (at.sign) signOf(pad, at.sign.sign, at.sign.since, at.sec, { x: at.x, y: at.y, tall: T, top: P([0, 0.5, 0]), near: P([way > 0 ? -0.24 : 0.24, 0.3, 0.2]) }); return pad.marks;
+  if (h.hat) hatOf(w, h.hat); if (at.sign) signOf(pad, at.sign.sign, at.sign.since, at.sec, { x: at.x, y: at.y, tall: T, top: P([0, 0.5, 0]), near: P([way > 0 ? -0.24 : 0.24, 0.3, 0.2]) }); return pad.marks;
 }
 
 /** Hair throws its shadow on the brow: the ends of the locks once more, a little lower, but only where there is skin. */
@@ -118,7 +120,7 @@ function brow({ pad, h, l, f, P, T, aside }: Work, side: -1 | 1, closer: boolean
   pad.brush(US(14).map((u): V2 => { const bx = b.x(u) * half, y0 = y - b.y(u) * half; return P([side * (x + bx), y0, f.front(side * x, Math.min(0.3, y0)) + 0.014 - slope * bx * 0.8]); }), (t) => thick * (t < 0.12 ? 0.55 + t * 3.75 : 1 - 0.78 * ((t - 0.12) / 0.88) ** 1.5) * (1 + 0.12 * l.pinch), h.brow.color ?? mix(h.hair, '#1a0f1c', 0.35));
 }
 function mouth({ pad, h, l, f, Q, P, W, ink, skin, crease, yaw, way }: Work) {
-  const m = f.m, { y, half } = f.s.mouth, over = clamp((Math.abs(yaw) - 38) / 45, 0, 1), at = (u: number, v: number, out = 0.004): V2 => Q(f.on((m.x + u * m.wide) * half, y - v * half, out)), from = way > 0 ? -1 : lerp(-1, -0.04, over), to = way > 0 ? lerp(1, 0.04, over) : 1, us = US(26, from, to), back = us.slice().reverse(), lipC = h.lips ?? mix(skin, '#b8434a', 0.34), painted = !!h.lips, band = (a: (u: number) => number, b: (u: number) => number) => [...us.map((u) => at(u, clamp(a(u), m.top(u), m.low(u)))), ...back.map((u) => at(u, clamp(b(u), m.top(u), m.low(u))))];
+  const m = f.m, { y, half } = f.s.mouth, over = clamp((Math.abs(yaw) - 38) / 45, 0, 1), at = (u: number, v: number, out = 0.004): V2 => Q(f.on((m.x + u * m.wide) * half, y - v * half, out)), from = way > 0 ? -1 : lerp(-1, 0.1, over), to = way > 0 ? lerp(1, -0.1, over) : 1, us = US(26, from, to), back = us.slice().reverse(), lipC = h.lips ?? mix(skin, '#b8434a', 0.34), painted = !!h.lips, band = (a: (u: number) => number, b: (u: number) => number) => [...us.map((u) => at(u, clamp(a(u), m.top(u), m.low(u)))), ...back.map((u) => at(u, clamp(b(u), m.top(u), m.low(u))))];
   if (painted || h.eye.style === 'real') { const k = painted ? 0.2 : 0.14, a = painted ? 1 : 0.7; pad.fill([...us.map((u) => at(u, m.top(u) - k * m.upperLip * (1 - u ** 4) * (1 - 0.32 * Math.exp(-((u * 7) ** 2))))), ...back.map((u) => at(u, m.top(u)))], lipC, a); pad.fill([...us.map((u) => at(u, m.low(u))), ...back.map((u) => at(u, m.low(u) + 0.27 * (painted ? 1 : 0.8) * m.lowerLip * (1 - u ** 2) ** 0.7))], lipC, a); }
   if (m.gap > 0.045) {
     const hole = [...us.map((u) => at(u, m.top(u))), ...back.map((u) => at(u, m.low(u)))]; pad.fill(hole, '#4b1222'); pad.fill(band((u) => m.tongue(u), (u) => m.low(u)), '#d8606c'); if (m.gap > 0.6 && over < 0.6) pad.brush([at(0, m.tongue(0) + 0.06), at(0, m.low(0) - 0.04)], (t) => W * 0.8 * thin(t), '#a63c4c', 0.7);
@@ -148,7 +150,17 @@ function ears({ pad, h, f, eye, P, near, skin, dim, ink, W }: Work, front: boole
 function beard({ pad, h, f, P, W }: Work) {
   const { y, half } = f.s.mouth, m = f.m, stub = h.beard === 'stubble', color = mix(h.hair, h.skin, stub ? 0.72 : 0.06), hairInk = mix(h.hair, '#120a18', 0.62), up = y + 0.075, w = Math.max(0.8, m.wide) * half * 1.35;
   if (h.beard !== 'goatee' && !stub) for (const s of [-1, 1]) pad.rim([[...US(8, 0, 1).map((t) => P(f.on(s * t * w, up - 0.012 - 0.03 * t * t - 0.012 * t, 0.012))), ...US(8, 1, 0).map((t) => P(f.on(s * t * w, up - 0.046 - 0.03 * t * t - 0.014 * Math.sin(t * 3), 0.014)))]], color, hairInk, W * 0.7);
-  if (h.beard === 'moustache') return; const wide = h.beard === 'goatee' ? 0.13 : 0.4, top = (x: number) => (Math.abs(x) < half * 1.35 ? y - 0.045 - m.low(0) * half : lerp(y - 0.03, -0.02, clamp((Math.abs(x) - half * 1.35) / 0.24, 0, 1) ** 1.6)), xs = US(30).map((u) => u * wide), out = stub ? 0.002 : 0.02, low = (x: number) => -0.5 - (stub ? 0 : 0.075) * (1 - (x / wide) ** 2), p = [...xs.map((x) => P(f.on(x, top(x), out))), ...xs.slice().reverse().map((x) => { const q = f.on(x * 0.96, Math.max(-0.485, low(x)), out, true); return P([q[0], q[1] + Math.min(0, low(x) + 0.485), q[2]]); })]; if (stub) pad.fill(p, color, 0.45); else pad.rim([p], color, hairInk, W * 0.8);
+  if (h.beard === 'moustache') return; const goat = h.beard === 'goatee', far = goat ? 24 : 97, hang = stub ? 0 : goat ? 0.075 : 0.1, grow = stub ? 1.004 : 1.05, ds = US(34).map((q) => q * far), under = y - 0.052 - m.low(0) * half;
+  // It grows from ear to ear below the cheeks, goes round the mouth, and hangs from the jaw.
+  const top = (d: number) => { const a = Math.abs(d); return a < 17 ? under : a < 24 ? lerp(under, y + 0.01, (a - 17) / 7) : lerp(y + 0.01, -0.03, ((a - 24) / 73) ** 1.5); }, low = (d: number): V3 => { const a = Math.abs(d) / 97, q = f.at(d, lerp(-0.485, -0.12, a ** 1.7), grow); return [q[0], q[1] - hang * (1 - (Math.abs(d) / far) ** 2) * (1 + 0.12 * Math.sin(d * 0.9)), q[2]]; }, p = [...ds.map((d) => P(f.at(d, top(d), grow))), ...ds.slice().reverse().map((d) => P(low(d)))]; if (stub) pad.fill(p, color, 0.45); else pad.rim([p], color, hairInk, W * 0.8);
+}
+/** Something worn on the head, round it on every side. */
+function hatOf({ pad, eye, P, W, ink, h }: Work, hat: NonNullable<HeadLook['hat']>) {
+  const off = h.hairStyle === 'bald' ? 0.02 : 0.075, ring = (y: number, rx: number, rz: number, z = -0.045): V3[] => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * Math.PI * 2; return [Math.sin(a) * rx, y + (hat.kind === 'crown' ? 0 : 0.05 * Math.cos(a)), Math.cos(a) * rz + z]; }), page = (r: V3[]) => r.map(P), wide = 0.375 + off, deep = 0.4 + off, dark = mix(hat.color, '#170d22', 0.3), round = (list: V3[][]) => hull(list.flatMap(page)), facing = (r: V3[]) => r.map((p, i) => ({ p, z: eye.turn(p)[2] - eye.turn([0, p[1], -0.045])[2], i })), front = (r: V3[]) => { const q = facing(r), s = q.findIndex((x, i) => x.z >= 0 && q[(i + 39) % 40].z < 0); return s < 0 ? r : Array.from({ length: 40 }, (_, i) => q[(s + i) % 40]).filter((x) => x.z >= 0).map((x) => x.p); };
+  if (hat.kind === 'crown') { const low = ring(0.27, wide, deep), up = (k: number) => ring(0.27, wide * 1.04, deep * 1.04).map(([x, , z], i): V3 => [x, 0.27 + (i % 8 === 4 ? 0.3 : i % 4 === 0 ? 0.12 : 0.2) * k, z]); pad.rim([page(up(1))], dark, ink, W); const a = front(low), b = front(up(1)); pad.rim([[...page(a), ...page(b).reverse()]], hat.color, ink, W); pad.fill([...page(a), ...page(a.map(([x, y, z]): V3 => [x, y + 0.05, z])).reverse()], mix(hat.color, '#ffffff', 0.3), 0.8); return; }
+  if (hat.kind === 'band') { const a = front(ring(0.17, wide * 1.01, deep * 1.01)), b = front(ring(0.27, wide * 1.0, deep * 1.0)); pad.rim([[...page(a), ...page(b).reverse()]], hat.color, ink, W); return; }
+  const under = eye.pitch < -14, dome = () => { const p = round([ring(0.22, wide, deep), ring(0.42, wide * 0.98, deep * 0.97), ring(0.56, wide * 0.8, deep * 0.78), ring(0.61, wide * 0.4, deep * 0.4)]); pad.rim([p], hat.color, ink, W); const c = front(ring(0.23, wide * 1.005, deep * 1.005)), d = front(ring(0.31, wide, deep)); if (hat.kind === 'hat') pad.fill([...page(c), ...page(d).reverse()], dark); }, brim = () => { if (hat.kind === 'cap') { const r: V3[] = US(16).map((u) => { const a = u * 1.05; return [Math.sin(a) * wide * 1.02, 0.235 - 0.03 * Math.cos(a), Math.cos(a) * (deep + 0.24 * Math.cos(u * 1.4)) - 0.045]; }), back: V3[] = US(16, 1, -1).map((u) => { const a = u * 1.05; return [Math.sin(a) * wide, 0.25, Math.cos(a) * deep - 0.045]; }); if (Math.abs(eye.yaw) < 120) pad.rim([page([...r, ...back])], dark, ink, W); } else pad.rim([page(ring(0.21, wide + 0.21, deep + 0.21))], mix(hat.color, dark, 0.35), ink, W); };
+  if (under) { dome(); brim(); } else { brim(); dome(); }
 }
 function glasses(w: Work, color: string) {
   const { pad, f, P, W, way, yaw } = w, s = f.s; for (const side of [-1, 1] as const) { const closer = side === -way || Math.abs(yaw) < 1; if (Math.abs(yaw) > 66 && !closer) continue; const at = eyePlate(w, side, closer, true), ring = Array.from({ length: 30 }, (_, i): V2 => { const a = (i / 30) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); return at(Math.sign(c) * Math.abs(c) ** 0.8 * 1.36, Math.sign(q) * Math.abs(q) ** 0.8 * 1.22 + 0.06, 0.045); }); pad.fill(ring, '#d2ebff', 0.16); pad.line(ring, W * 1.7, color, 1, true); if (closer) pad.line([at(1.36, -0.05, 0.03), P(f.at(side * 92, s.eye.y + 0.02, 1.01))], W * 1.7, color); }
