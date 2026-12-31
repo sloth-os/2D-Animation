@@ -1,10 +1,11 @@
 import { Worker } from 'node:worker_threads';
-import { spawn } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, rmSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, freemem, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { newAsset, newProject } from '../src/engine/defaults.ts';
 import { filmLength, spans } from '../src/engine/film.ts';
 import { fromWav, mixdown, toWav } from '../src/engine/mix.ts';
@@ -199,12 +200,29 @@ export class Headless implements GatewayHost {
     return blobToDataUri(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: a.mime }));
   }
 
+  /** A stretch of the film without sound, for whoever joins the stretches. */
+  async stretch(out: string, height: number, part: { from: number; to: number }, progress?: (done: number) => void) { const p = this.store.project, even = (n: number) => Math.round(n / 2) * 2; await this.encode(p, { width: even((p.width * height) / p.height), height, rate: String(p.fps), args: ['-an', '-c:v', 'libx264', '-crf', '18', '-preset', 'veryfast', ...COLOR, '-pix_fmt', 'yuv420p', out], part, progress }); }
+  private async together(p: Project, o: { dir: string; wav: string; out: string; height: number; hands: number; total: number; progress?: (done: number, total: number) => void }) {
+    const film = join(o.dir, 'film.2dfilm'), long = Math.max(48, Math.min(120, Math.ceil(o.total / o.hands / 4))), parts = Array.from({ length: Math.ceil(o.total / long) }, (_, i) => ({ from: i * long, to: Math.min(o.total, (i + 1) * long), out: join(o.dir, `${i}.mp4`), height: o.height })), waiting = [...parts], drawn = new Map<number, number>(); await writeFile(film, packFilm(p, this.material));
+    const workers = Array.from({ length: Math.min(o.hands, parts.length) }, () => fork(fileURLToPath(new URL('./render-part.ts', import.meta.url)), [film], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] }));
+    try {
+      await Promise.all(workers.map((w) => new Promise<void>((done, failed) => {
+        let mine: (typeof parts)[number] | undefined; const next = () => { mine = waiting.shift(); if (mine) w.send(mine); else { done(); w.disconnect(); } };
+        w.on('error', failed); w.on('exit', (code) => { if (mine) failed(new Error(`One of those who draw the film stopped (${code}).`)); }); w.on('message', (m: { ready?: boolean; done?: number; ended?: number; failed?: string }) => { if (m.failed) failed(new Error(m.failed)); else if (m.done !== undefined) { drawn.set(mine!.from, m.done); let sum = 0; for (const n of drawn.values()) sum += n; o.progress?.(sum, o.total); } else next(); });
+      })));
+    } finally { for (const w of workers) if (w.exitCode === null) w.kill(); }
+    const list = join(o.dir, 'parts.txt'); await writeFile(list, parts.map((q) => `file '${q.out}'`).join('\n')); await ffmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', o.wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', o.out], new Uint8Array());
+  }
+
   /** Render the film to a video file. ffmpeg picks the codecs from the file name. */
   async render(out: string, height?: number, progress?: (done: number, total: number) => void, marks?: Burn) {
     const p = this.store.project, scale = (height ?? p.height) / p.height, even = (n: number) => Math.round(n / 2) * 2;
     const w = even(p.width * scale), h = even(p.height * scale), dir = await mkdtemp(join(tmpdir(), 'film-')), wav = join(dir, 'sound.wav');
     try {
       await writeFile(wav, toWav(mixdown(p, (id) => this.sounds.get(id) ?? null)));
+      // Several draw a longer film side by side, each a stretch at a time, and the stretches are joined without being packed again.
+      const total = filmLength(p), hands = marks || this.videos.size || !/\.(mp4|mov|m4v)$/i.test(out) || total < 144 ? 1 : Math.min(4, availableParallelism() - 1, Math.floor(freemem() / 9e8));
+      if (hands > 1) { await this.together(p, { dir, wav, out, height: h, hands, total, progress }); await appendFile(out, markFor(p)); return; }
       const codec = /\.webm$/i.test(out) ? ['-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '30', '-c:a', 'libopus'] : ['-c:v', 'libx264', '-crf', '18', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart'];
       await this.encode(p, { width: w, height: h, rate: String(p.fps), args: ['-i', wav, ...codec, ...COLOR, '-pix_fmt', 'yuv420p', out], progress, over: marks && ((ctx, f) => burn(ctx, p, f, w, h, marks)) }); if (/\.(mp4|mov|m4v)$/i.test(out)) await appendFile(out, markFor(p));
     } finally { for (const v of this.videos.values()) v.close(); await rm(dir, { recursive: true, force: true }); }
@@ -214,13 +232,13 @@ export class Headless implements GatewayHost {
     const dir = await mkdtemp(join(tmpdir(), 'copy-')), file = join(dir, 'film.mp4'); try { await this.render(file, o.height ?? 720, o.progress, o.burn); const p = this.store.project, [head, tail] = reviewPageParts(pageData(p, await print(p), { words: o.words, old: true }), null); await writeFile(out, [head, ...base64(await readFile(file)), tail].join('')); } finally { await rm(dir, { recursive: true, force: true }); }
   }
   /** Draw every frame of a film and hand it to ffmpeg, after a leader if there is one. */
-  private async encode(p: Project, o: { width: number; height: number; rate: string; args: string[]; clear?: boolean; scene?: number; only?: string; over?(ctx: CanvasRenderingContext2D, frame: number): void; before?: { frames: number; draw(ctx: CanvasRenderingContext2D, frame: number): void }; progress?: (done: number, total: number) => void }) {
-    const film = o.scene === undefined ? filmLength(p) : p.scenes[o.scene].duration, shot = o.scene === undefined ? 0 : spans(p)[o.scene].start, options = { scale: o.height / p.height, transparent: o.clear, ...(o.only && { only: { layer: o.only } }) }, lead = o.before?.frames ?? 0, total = lead + film, canvas = this.napi.createCanvas(o.width, o.height), ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  private async encode(p: Project, o: { width: number; height: number; rate: string; args: string[]; clear?: boolean; scene?: number; only?: string; over?(ctx: CanvasRenderingContext2D, frame: number): void; before?: { frames: number; draw(ctx: CanvasRenderingContext2D, frame: number): void }; /** Only these frames of the film. */ part?: { from: number; to: number }; progress?: (done: number, total: number) => void }) {
+    const film = o.part ? o.part.to - o.part.from : o.scene === undefined ? filmLength(p) : p.scenes[o.scene].duration, shot = o.part ? o.part.from : o.scene === undefined ? 0 : spans(p)[o.scene].start, options = { scale: o.height / p.height, transparent: o.clear, ...(o.only && { only: { layer: o.only } }) }, lead = o.before?.frames ?? 0, total = lead + film, canvas = this.napi.createCanvas(o.width, o.height), ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${o.width}x${o.height}`, '-r', o.rate, '-i', 'pipe:0', ...o.args], { stdio: ['pipe', 'inherit', 'inherit'] });
     const ended = new Promise<void>((resolve, reject) => { ff.on('error', () => reject(new Error('ffmpeg is needed to render a video, and it is not installed.'))); ff.on('close', (code) => (code ? reject(new Error(`ffmpeg stopped (${code}).`)) : resolve())); });
     ended.catch(() => {}); ff.stdin.on('error', () => {});
     for (let f = 0; f < total; f++) {
-      if (f < lead) o.before!.draw(ctx, f); else { await this.seek(shot + f - lead, p); if (o.scene === undefined) renderFilm(ctx, p, f - lead, this.resources, options); else renderScene(ctx, p, o.scene, f - lead, this.resources, options); o.over?.(ctx, f - lead); }
+      if (f < lead) o.before!.draw(ctx, f); else { await this.seek(shot + f - lead, p); if (o.scene === undefined) renderFilm(ctx, p, (o.part?.from ?? 0) + f - lead, this.resources, options); else renderScene(ctx, p, o.scene, f - lead, this.resources, options); o.over?.(ctx, f - lead); }
       const data = ctx.getImageData(0, 0, o.width, o.height).data;
       if (!ff.stdin.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength))) await Promise.race([once(ff.stdin, 'drain'), ended]);
       o.progress?.(f + 1, total);

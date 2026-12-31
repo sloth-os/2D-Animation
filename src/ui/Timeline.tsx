@@ -140,8 +140,9 @@ function SceneStrip() {
       for (const [i, scene] of p.scenes.entries()) {
         const own = posters.get(scene.id), cast = [p.characters, p.theme, p.width, p.height].map((x, n) => (n < 2 ? stamp(x) : x)).join();
         if (own?.scene === scene && own.cast === cast && own.media === s.media.pictures) continue;
-        const r = await s.renderFrame(i, Math.floor(scene.duration / 2), 200).catch(() => null);
-        if (r) posters.set(scene.id, { scene, cast, media: s.media.pictures, url: `data:${r.mimeType};base64,${r.data}` });
+        // What arrives while it is being drawn is not in it, so the count from before is what holds.
+        const media = s.media.pictures, r = await s.renderFrame(i, Math.floor(scene.duration / 2), 200).catch(() => null);
+        if (r) posters.set(scene.id, { scene, cast, media, url: `data:${r.mimeType};base64,${r.data}` });
       }
       bump((n) => n + 1);
     }, 350);
