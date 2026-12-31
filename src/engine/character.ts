@@ -2,7 +2,9 @@ import { clamp, lerp, shade, TAU } from './anim.ts';
 import { animalBounds, drawAnimal, isAnimal, mixStand, muzzle, standOf, type Stand } from './animal.ts';
 import { drawLimb, drawPart, headFor, type Art, type DrawnPart } from './drawn.ts';
 import { alive, blinksNear, lookAt, signAt, voiced, type Speech } from './face/act.ts';
+import { handGoes, handsAt, type HandSpot } from './face/hands.ts';
 import { drawHead } from './face/head.ts';
+import { Eye3 } from './face/skull.ts';
 import { joined, MOODS, type FaceKey, type Look as FaceLook } from './face/look.ts';
 import type { Action, Build, Ctx, Expression, Look } from './types.ts';
 
@@ -214,12 +216,15 @@ export function drawCharacter(ctx: Ctx, perf: Performance) {
   ctx.scale(b.scale, b.scale);
   const art = perf.art && { ...perf.art, head: headFor(perf.art.drawn, { expression: e.k < 0.5 ? e.before.expression : e.now.expression, open: perf.mouth?.open ?? 0, shut: a.now.action === 'sleep' || (blink < 0.13 && ['neutral', 'worried'].includes(e.now.expression)) }) };
   const own = perf.look.face, asleep = a.now.action === 'sleep', full: Full | null = own && !art && perf.look.species !== 'robot' && perf.look.species !== 'donkey' && perf.look.species !== 'rooster' ? (layer) => { const at = (f: number) => castFace(expressions, perf.looks, f, fps, perf.seed, f === frame ? perf.said ?? null : null, asleep), l = at(frame), was = at(Math.max(0, frame - 0.1 * fps)), left = perf.facing === 'left'; if (left) ctx.scale(-1, 1); drawHead(ctx, own, l, { x: 0, y: -76, tall: 150, sec: frame / fps + perf.seed, yaw: left ? -26 : 26, layer, swing: [(l.turn - was.turn) * 10, (l.nod - was.nod) * 10], sign: perf.looks && signAt(perf.looks, frame) }); if (left) ctx.scale(-1, 1); } : null;
-  drawBody(ctx, perf.look, pose, face, b, busy, art, full);
+  const goes = full && perf.looks?.length ? handsAt(perf.looks, frame, fps) : null, hands: Raised | null = goes && { now: goes, eye: ((l) => Eye3.of(l.turn + (perf.facing === 'left' ? -26 : 26), l.nod, l.tilt))(castFace(expressions, perf.looks, frame, fps, perf.seed, null, asleep)), left: perf.facing === 'left' };
+  drawBody(ctx, perf.look, pose, face, b, busy, art, full, hands);
   ctx.restore();
 }
 
+/** Hands that go to the face: what they do, and how the head is seen. */
+interface Raised { now: NonNullable<ReturnType<typeof handsAt>>; eye: Eye3; left: boolean }
 type Full = (layer: 'back' | 'front') => void;
-function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build], busy?: Busy | null, art?: (Art & { head: DrawnPart }) | null, full?: Full | null) {
+function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Build], busy?: Busy | null, art?: (Art & { head: DrawnPart }) | null, full?: Full | null, hands?: Raised | null) {
   const animal = look.species !== 'person', robot = look.species === 'robot';
   const thigh = LEG * b.leg, shin = SHIN * b.leg, w = b.wide;
   const ground = groundOf(p, b);
@@ -250,12 +255,26 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.restore();
   };
   const shoulderY = -TORSO + 16;
+  // Hands that go to the face leave the arm's own act for as long as they are there.
+  const raised = (far: boolean): { set: [P, P]; way: P; grip: HandSpot['grip']; front: boolean } | null => {
+    const name = far ? 'far' : 'near'; if (!hands || busy?.arms[name] || busy?.holds.some((h) => h.arm === name)) return null; /* The far hand goes to the far side of a head, for the near arm would cross the face. */ const back = ['scratch', 'ear'].includes(hands.now.to === 'none' ? hands.now.from : hands.now.to), list = handGoes(hands.now, far === back); if (!list.length) return null; const side = far ? -1 : 1, x0 = far ? -27 * w : 25 * w, act = far ? p.armFar : p.armNear, ex = x0 + Math.sin(act[0]) * ARM, ey = shoulderY + Math.cos(act[0]) * ARM; let at: P = [ex + Math.sin(act[0] + act[1]) * FOREARM, ey + Math.cos(act[0] + act[1]) * FOREARM], out: P = [side * 0.4, 0.6], way: P = [at[0] - ex, at[1] - ey], grip: HandSpot['grip'] = 'fist', front = false; const long0 = Math.hypot(...way) || 1; way = [way[0] / long0, way[1] / long0];
+    for (const { spot: q, much } of list) {
+      let there: P, point: P; if (q.of === 'head') { const own = hands.left ? -side : side, on = (v: readonly number[]): P => { const [x, y] = hands.eye.see([v[0] * own, v[1], v[2]]), X = x * 150 * (hands.left ? -1 : 1) * b.head, Y = (y * 150 - 76) * b.head, a = p.headTilt - p.lean * 0.6; return [3 + X * Math.cos(a) - Y * Math.sin(a), -TORSO + 2 + X * Math.sin(a) + Y * Math.cos(a)]; }; there = on(q.at); const tip = on([q.at[0] + q.way[0] * 0.1, q.at[1] + q.way[1] * 0.1, q.at[2] + q.way[2] * 0.1]); point = [tip[0] - there[0], tip[1] - there[1]]; }
+      else { there = [(q.of === 'hips' ? 0 : 3) + side * q.at[0] * 330 * w, (q.of === 'hips' ? 0 : -TORSO + 2) - q.at[1] * 330]; point = [side * q.way[0], -q.way[1]]; } const n = Math.hypot(...point) || 1; at = [lerp(at[0], there[0], much), lerp(at[1], there[1], much)]; way = [lerp(way[0], point[0] / n, much), lerp(way[1], point[1] / n, much)]; out = [lerp(out[0], side * q.out[0], much), lerp(out[1], -q.out[1], much)]; if (much > 0.45) grip = q.grip; if (much > 0.3 && q.of !== 'hips') front = true;
+    }
+    // The hand is seen at its middle, so the wrist is a little before it.
+    const wrist: P = [at[0] - way[0] * 17, at[1] - way[1] * 17], dx = wrist[0] - x0, dy = wrist[1] - shoulderY, d = Math.max(1, Math.hypot(dx, dy)), k = Math.max(1, d / ((ARM + FOREARM) * (front ? 0.86 : 0.97))), l1 = ARM * k, l2 = FOREARM * k, x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), nx = -dy / d, ny = dx / d, s = nx * out[0] + ny * out[1] < 0 ? -1 : 1; return { set: [[x0 + (dx / d) * x + nx * h * s, shoulderY + (dy / d) * x + ny * h * s], wrist], way, grip, front };
+  };
+  const up = { near: raised(false), far: raised(true) };
+  /** A hand with fingers, for when it is close to a face. */
+  const palm = ([x, y]: P, [vx, vy]: P, grip: HandSpot['grip'], color: string, side: number) => { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(vx, -vy)); ctx.scale(1.28, 1.28); const open = grip === 'open' || grip === 'blade', shape = () => { ctx.beginPath(); if (open) { ctx.moveTo(-9, 4); ctx.bezierCurveTo(-14, -6, -12.5, -14, -11.5, -26); ctx.quadraticCurveTo(-10, -32, -6, -31); ctx.quadraticCurveTo(-3, -36, 1, -34.5); ctx.quadraticCurveTo(5, -36, 7, -31); ctx.quadraticCurveTo(12, -30, 12, -24); ctx.bezierCurveTo(13, -14, 14, -6, 9, 4); } else { ctx.moveTo(-9, 4); ctx.bezierCurveTo(-15, -4, -14, -20, -6, -21); ctx.lineTo(7, -21); ctx.bezierCurveTo(14, -20, 15, -4, 9, 4); } ctx.closePath(); };
+    ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; if (grip === 'point') { ctx.beginPath(); ctx.roundRect(-9 * side - 4.5, -42, 9, 28, 4.5); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); } if (open) { ctx.beginPath(); ctx.ellipse(-13 * side, -9, 4.6, 11, 0.5 * -side, 0, TAU); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); } shape(); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); ctx.lineWidth = 2; ctx.beginPath(); for (const q of [-5.5, 0.5, 6.5]) { ctx.moveTo(q, open ? -15 : -20); ctx.lineTo(q, open ? -27 : -12); } ctx.stroke(); if (!open) { ctx.beginPath(); ctx.ellipse(-7 * side, -7, 7, 4.2, -0.5 * side, 0, TAU); ctx.fillStyle = color; ctx.fill(); ctx.stroke(); } ctx.restore(); };
   const arm = (pose: [number, number], far: boolean, only?: number) => {
     if (art) { const held = busy?.arms[far ? 'far' : 'near'], root: P = [shoulders(w, true)[far ? 'far' : 'near'], shoulderY], elbow: P = held?.[0] ?? [root[0] + Math.sin(pose[0]) * ARM, root[1] + Math.cos(pose[0]) * ARM], hand: P = held?.[1] ?? [elbow[0] + Math.sin(pose[0] + pose[1]) * FOREARM, elbow[1] + Math.cos(pose[0] + pose[1]) * FOREARM]; if (drawLimb(ctx, art, far ? art.drawn.farArm : art.drawn.arm, root, elbow, hand, undefined, only)) return; }
-    const tint = far ? -0.18 : 0;
+    const lift = up[far ? 'far' : 'near'], tint = far && !lift?.front ? -0.18 : 0, color = full && look.face ? look.face.skin : look.skin;
     const [x, y] = limb(far ? -27 * w : 25 * w, shoulderY, pose[0], pose[1], ARM, FOREARM, 20,
-      shade(look.top, tint), shade(look.skin, tint), busy?.arms[far ? 'far' : 'near']);
-    blob(x, y, 12, 12, shade(look.skin, tint));
+      shade(look.top, tint), shade(color, tint), lift?.set ?? busy?.arms[far ? 'far' : 'near']);
+    if (lift) palm([x, y], lift.way, lift.grip, shade(color, tint), far ? 1 : -1); else blob(x, y, 12, 12, shade(color, tint));
   };
   const held = (arm: 'near' | 'far' | null, before = false) => busy?.holds.forEach((h) => { if (h.arm === arm && h.before === before) h.draw(); });
 
@@ -273,7 +292,7 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
     ctx.lineTo(10, 40); ctx.lineTo(20 * w, shoulderY - 8); ctx.closePath();
     ctx.fillStyle = look.accessoryColor; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
   }
-  held('far'); arm(p.armFar, true);
+  held('far'); if (!up.far?.front) arm(p.armFar, true);
   if (look.accessory === 'backpack' && !art) {
     ctx.beginPath(); ctx.roundRect(-62 * w, shoulderY, 46, 78, 16); ctx.fillStyle = look.accessoryColor; ctx.fill();
     ctx.strokeStyle = LINE; ctx.lineWidth = 3.5; ctx.stroke();
@@ -314,6 +333,7 @@ function drawBody(ctx: Ctx, look: Look, p: Pose, f: Face, b: (typeof BUILD)[Buil
   }
   // What the far hand has before the body comes round to the front, with the hand that holds it.
   if (busy?.holds.some((h) => h.arm === 'far' && h.before)) { held('far', true); const at = busy.arms.far?.[1]; if (art) arm(p.armFar, true, -12); else if (at) blob(at[0], at[1], 12, 12, shade(look.skin, -0.18)); }
+  if (up.far?.front) arm(p.armFar, true);
   if (!over) { held(null); held('near'); arm(p.armNear, false); }
   ctx.restore();
 }

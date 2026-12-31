@@ -2,7 +2,7 @@
 
 Drawn heads that turn to every side, show 53 feelings, speak sound by sound, and act while they do it. People of the cast, puppets made from a picture, character sets and figures in a scene with cameras all understand the same words.
 
-![Nora, Otto and the cat Miso in The Letter: worry, a page that is read, joy, onions, and a cat who has heard enough](faces.webp)
+![Nora, Otto and the cat Miso in The Letter: worry, a page that is read, a hand before the mouth, joy, a cat with its paws on its cheeks, and onions](faces.webp)
 
 All of these pictures are from [The Letter](../films/letter/play.ts), a film of 71 seconds that is told by faces. Open it under **Films**.
 
@@ -13,13 +13,14 @@ A new person in the cast has a full face from the start. Older ones get it with 
 - **Take hold of the head.** Drag the head to turn it, the eyes to look somewhere, the brows to lift or slant them, the mouth to open it or make it smile. The stage follows, and a key is set at the playhead.
 - **Pick a feeling.** There are 53, shown on the head you are working with. **How strong** goes from a hint to a cartoon.
 - **Fine work.** 35 movements: lids one by one, lower lids, pupils, one brow, brows together, nose, cheeks, one corner of the mouth, jaw, both lips, a bitten lip, tongue, quiver, tears, blush, sweat.
+- **Hands.** They can do 14 things with a face: go over the mouth, to the chin, on both cheeks, wipe a tear, scratch the head, ask for quiet, shrug and more. They follow the head as it turns, and a hand that holds something stays with it.
 - **How it changes.** The eyes go first, then lids, brows, mouth and head, and you say by how much. **Start before it** draws the face together before it opens, as an animator does for a surprise. Signs from comics, such as a vein or hearts, can hang over the head.
 
 Eyes dart and blink by themselves, a large turn takes a blink along, and the upper lid sinks when somebody looks down.
 
 ## Let a line act itself
 
-**Act the lines of this scene** reads what the words feel. The speaker looks at whom they speak to before the first word, the feeling changes a moment before the words that carry it, the eyes leave where the line hesitates, and an echo stays. Everybody else who has a face listens and reacts a moment later. It takes less than a second, needs no network, and leaves ordinary keys behind.
+**Act the lines of this scene** reads what the words feel. The speaker looks at whom they speak to before the first word, the feeling changes a moment before the words that carry it, the eyes leave where the line hesitates, and an echo stays. Everybody else who has a face listens and reacts a moment later. When a line is strong, a hand goes along, once and for as long as the feeling lasts. It takes less than a second, needs no network, and leaves ordinary keys behind.
 
 It reads feelings in English, German, French, Spanish, Italian, Portuguese, Russian, Japanese, Chinese and Korean, and guesses which one it is when nobody says so.
 
@@ -50,7 +51,7 @@ Start from one of 13: a boy, a girl, a woman, a hero, a villain, an elder, a gra
 ```json
 {"tool": "design_face", "who": "Nora", "like": "girl", "hair_style": "ponytail", "freckles": true}
 {"tool": "play_line", "scene": 1}
-{"tool": "act_face", "scene": 1, "layer": "Otto", "replace": false, "cues": [{"at": 4, "mood": "sly", "one_brow": 0.7}, {"at": 6, "mood": "shocked", "take": 0.8, "sign": "shock"}]}
+{"tool": "act_face", "scene": 1, "layer": "Otto", "replace": false, "cues": [{"at": 4, "mood": "sly", "one_brow": 0.7}, {"at": 6, "mood": "shocked", "take": 0.8, "sign": "shock", "hands": "mouth"}]}
 {"tool": "fit_speech", "line": "very quietly", "jaw": 0.5}
 {"tool": "copy_face", "asset": "me.mp4", "scene": 2, "layer": "Nora", "detail": 0.3}
 {"tool": "make_face_sheet", "character": "Nora"}
@@ -90,4 +91,4 @@ Pages read: [Character Animator](https://helpx.adobe.com/au/adobe-character-anim
 - **It reads words, not meaning.** Irony, and anything said between the lines, needs a mood from you.
 - **Nobody with a real face has tried the camera yet.** The tests use a drawn one.
 - **Voices were tried in ten languages, made by a speech model.** Hiss, vowels, shut lips and pauses fell where they are heard in all of them. No native speaker has looked at the mouths yet.
-- **Hands do not go to the face** by themselves, and bodies are simpler than heads.
+- **Bodies are simpler than heads.** Hands go to the face on characters of the cast and on figures in a room, but not on a puppet made from a picture.

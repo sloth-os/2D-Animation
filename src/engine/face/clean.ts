@@ -1,3 +1,4 @@
+import { HANDS } from './hands.ts';
 import { clamp } from '../anim.ts';
 import { EASES, type HairStyle, type Look as CastLook } from '../types.ts';
 import { HAIRS } from './hair.ts';
@@ -11,7 +12,7 @@ const obj = (v: unknown): Any => (v && typeof v === 'object' && !Array.isArray(v
 export const cleanLook = (v: unknown, most: Partial<typeof LOOK_LIMITS> = {}): Look => { const l = obj(v); return Object.fromEntries(LOOK_KEYS.map((k) => [k, num(l[k], PLAIN[k], ...(most[k] ?? LOOK_LIMITS[k]))])) as unknown as Look; };
 /** The keys of a face, in order, one for each frame. */
 export function cleanLooks(v: unknown, most?: Partial<typeof LOOK_LIMITS>): FaceKey[] {
-  const seen = new Map<number, FaceKey>(); for (const x of Array.isArray(v) ? v.slice(0, 20000) : []) { const o = obj(x); if (typeof o.frame !== 'number' || !Number.isFinite(o.frame)) continue; const frame = Math.round(clamp(o.frame, 0, 1e7)); seen.set(frame, { frame, over: Math.round(num(o.over, 6, 0, 1e5)), ease: one(o.ease, EASES, 'inOut'), look: cleanLook(o.look, most), ...(typeof o.flow === 'number' && { flow: num(o.flow, 0.5, 0, 1) }), ...(typeof o.take === 'number' && o.take > 0 && { take: num(o.take, 0, 0, 1) }), ...(typeof o.sign === 'string' && { sign: one(o.sign, SIGNS, 'none') }) }); } return [...seen.values()].sort((a, b) => a.frame - b.frame);
+  const seen = new Map<number, FaceKey>(); for (const x of Array.isArray(v) ? v.slice(0, 20000) : []) { const o = obj(x); if (typeof o.frame !== 'number' || !Number.isFinite(o.frame)) continue; const frame = Math.round(clamp(o.frame, 0, 1e7)); seen.set(frame, { frame, over: Math.round(num(o.over, 6, 0, 1e5)), ease: one(o.ease, EASES, 'inOut'), look: cleanLook(o.look, most), ...(typeof o.flow === 'number' && { flow: num(o.flow, 0.5, 0, 1) }), ...(typeof o.take === 'number' && o.take > 0 && { take: num(o.take, 0, 0, 1) }), ...(typeof o.sign === 'string' && { sign: one(o.sign, SIGNS, 'none') }), ...(typeof o.hands === 'string' && one(o.hands, HANDS, 'none') !== 'none' && { hands: one(o.hands, HANDS, 'none') }) }); } return [...seen.values()].sort((a, b) => a.frame - b.frame);
 }
 /** A drawn head as it is kept. */
 export function cleanHead(v: unknown): HeadLook {

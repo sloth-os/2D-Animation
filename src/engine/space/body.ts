@@ -3,7 +3,7 @@ import { add, along, bend, both, cross, dot, mul, on, out, sub, turned, unit, ty
 
 /** How a figure is built. Everything else follows from its height in metres. */
 export interface Build { height: number; /** How many heads tall: 5 for a child or a cute figure, 7.5 for a hero. */ heads: number; /** How broad, 1 is ordinary. */ bulk: number; /** How long its legs are, 1 is ordinary. */ legs: number; /** The exact lengths of a character that was built elsewhere. */ spans?: Spans }
-export const GRIPS = ['fist', 'open', 'blade', 'grab'] as const;
+export const GRIPS = ['fist', 'open', 'blade', 'grab', 'point'] as const;
 export type Grip = (typeof GRIPS)[number];
 export const FACES = ['calm', 'angry', 'shout', 'hurt', 'smirk', 'shut', 'wide'] as const;
 export type FaceKind = (typeof FACES)[number];

@@ -3,9 +3,10 @@ import { alive, blinksNear, lookAt, signAt, voiced, type Speech } from '../face/
 import { headMarks, type HeadLook } from '../face/head.ts';
 import { fit, joined, MOODS, PLAIN, type FaceKey, type Look, type Mood } from '../face/look.ts';
 import { Eye3, type V3 as W3 } from '../face/skull.ts';
-import type { Body, FaceKind } from './body.ts';
+import { SPAN, type Body, type FaceKind, type Grip } from './body.ts';
+import { bow, handGoes, type HandsNow } from '../face/hands.ts';
 import { dark, type Light, type Pen, type Solid } from './paint.ts';
-import { add, dot, mul, on, shown, sub, unit, type Eye, type V3 } from './vec.ts';
+import { add, bend, cross, dot, len, mul, on, shown, sub, unit, type Eye, type V3 } from './vec.ts';
 
 /** What the faces of a fight are in the words that every face knows. */
 const KINDS: Record<FaceKind, Partial<Look>> = { calm: {}, angry: { ...MOODS.angry, pinch: 0.5, press: 0.3 }, shout: { ...MOODS.furious, open: 0.9 }, hurt: MOODS.hurt, smirk: { ...MOODS.sly, x: 0, smileBy: 0.5 }, shut: { lids: 0 }, wide: MOODS.shocked };
@@ -16,6 +17,20 @@ export function lookIn(kind: FaceKind, keys: readonly FaceKey[] | undefined, fra
 export const moodOf = (m: Mood, more: Partial<Look> = {}): Look => fit({ ...(MOODS[m] as Partial<Look>), ...more });
 export { signAt };
 
+/** The arms of somebody whose hands go to their face. A hand that holds a weapon stays with it. */
+export function withHands(b: Body, now: HandsNow | null, l: Look, armed: [boolean, boolean], long = SPAN): { body: Body; grips: [Grip | null, Grip | null] } {
+  if (!now) return { body: b, grips: [null, null] }; const H = b.size, T = b.headTall * 1.06, head = turned(b.headTurn as [V3, V3, V3], l), c = on(b.head, b.headTurn[1], 0.01 * T), grips: [Grip | null, Grip | null] = [null, null], lead = armed[1] ? 0 : 1;
+  const arms = b.arms.map((a, i) => {
+    if (armed[i]) return a; const side = i ? -1 : 1; let wrist = a.wrist, hand = a.hand, pole = a.pole; const goes = handGoes(now, i === lead); if (!goes.length) return a;
+    for (const { spot: q, much } of goes) {
+      const ways = q.of === 'head' ? head : q.of === 'chest' ? b.chestTurn : b.hipsTurn, unitLong = q.of === 'head' ? T : H, from = q.of === 'head' ? c : q.of === 'chest' ? b.neck : b.hips, put = (v: V3): V3 => add(add(mul(ways[0], v[0] * side), mul(ways[1], v[1])), mul(ways[2], v[2])), y = unit(put(q.way)), p0 = put(q.palm), z = unit(sub(p0, mul(y, dot(p0, y)))), there = sub(add(from, mul(put(q.at), unitLong)), mul(y, 0.055 * H * 1.16));
+      // Skin on skin: the palm lies on the face and does not go into it.
+      wrist = bow(wrist, there, much, b.chestTurn[2], q.of === 'head' ? 0.07 * H : 0.04 * H); const m = (k: 0 | 1 | 2, v: V3) => add(mul(hand[k], 1 - much), mul(v, much)), y1 = unit(m(1, y), y), z1 = m(2, z), z2 = unit(sub(z1, mul(y1, dot(z1, y1))), z); hand = [cross(y1, z2), y1, z2]; pole = add(mul(pole, 1 - much), mul(add(add(mul(b.chestTurn[0], q.out[0] * side), mul(b.chestTurn[1], q.out[1])), mul(b.chestTurn[2], q.out[2])), much)); if (much > 0.45) grips[i] = q.grip;
+    }
+    const upper = len(sub(a.elbow, a.shoulder)) || long.upper * H, fore = len(sub(a.wrist, a.elbow)) || long.fore * H, r = bend(a.shoulder, wrist, upper, fore, pole); return { ...a, pole, elbow: r.joint, wrist: r.end, hand };
+  }) as Body['arms'];
+  return { body: { ...b, arms }, grips };
+}
 /** Hair that hangs below the head. */
 const HANGS = new Set<string>(['long', 'wavy', 'ponytail', 'twintails', 'side', 'curly']);
 /** The ways of a head turned on its neck: + is to its own left, down, and over to its left. */

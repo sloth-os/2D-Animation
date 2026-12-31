@@ -1,3 +1,4 @@
+import type { Hands } from './hands.ts';
 import { clamp, lerp } from '../anim.ts';
 import type { Ease } from '../types.ts';
 
@@ -44,7 +45,7 @@ export type Sign = (typeof SIGNS)[number];
 export interface FaceKey {
   frame: number; /** Frames that it takes. */ over: number; ease: Ease; look: Look;
   /** How the change runs over the face: 0 moves everything at once, 1 lets the eyes and brows go well before the mouth and the head. Without it 0.5. */ flow?: number;
-  /** A moment in between, such as a blink before a start: how strong it is, 0 to 1. */ take?: number; sign?: Sign;
+  /** A moment in between, such as a blink before a start: how strong it is, 0 to 1. */ take?: number; sign?: Sign; /** What the hands do from here on, until the next moment. */ hands?: Hands;
 }
 
 /** Ready-made faces. The first ones are as old as the studio and stay as they were. */

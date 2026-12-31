@@ -1,6 +1,7 @@
 import type { Draft } from 'immer';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { sample } from '../engine/anim.ts';
+import { HAND_WORDS, type Hands } from '../engine/face/hands.ts';
 import { lookAt, signAt } from '../engine/face/act.ts';
 import { HEADS, headOf } from '../engine/face/clean.ts';
 import { HAIRS } from '../engine/face/hair.ts';
@@ -40,6 +41,7 @@ export function FaceDesk({ spot }: { spot: FaceSpot }) {
     {key && <details><summary>How it changes here</summary><div class="two"><Num label="Takes" suffix="s" digits={2} step={0.05} min={0} max={20} value={key.over / rate} onChange={(v) => change('Pace of the face', { over: Math.round(v * rate) })} /><Select label="Pace" value={key.ease as string} options={{ inOut: 'Soft', out: 'Quick, then slow', in: 'Slow, then quick', linear: 'Even', back: 'Past it and back' }} onChange={(v) => change('Pace of the face', { ease: v as FaceKey['ease'] })} /></div>
       <label class="field slide"><span>Eyes first, mouth later</span><input type="range" min={0} max={1} step={0.05} value={key.flow ?? 0} onInput={(e) => change('Flow of the face', { flow: Number(e.currentTarget.value) })} /></label><label class="field slide"><span>Start before it</span><input type="range" min={0} max={1} step={0.05} value={key.take ?? 0} onInput={(e) => change('A start', { take: Number(e.currentTarget.value) || undefined })} /></label>
       {!puppet && <Select label="Sign over the head" value={(signAt(looks, own)?.sign ?? key.sign ?? 'none') as Sign} options={SIGNS} onChange={(v) => change('Sign', { sign: v })} />}</details>}
+    {key && !puppet && <Select label="What the hands do" value={(key.hands ?? 'none') as Hands} options={HAND_WORDS} onChange={(v) => change('Hands', { hands: v === 'none' ? undefined : v })} />}
     <div class="row-buttons">{spot.speaks && <Button icon="spark" tip="Reads what the lines feel and acts them, with everyone who listens. It uses no network" onClick={() => void tool('play_line', { scene }).then((r) => r && s.note(`${r.lines.length} ${r.lines.length === 1 ? 'line is' : 'lines are'} acted. Change any moment by hand.`))}>Act the lines of this scene</Button>}
       <Button onClick={() => write('Mirror the face', (had) => { arrive(had, own, rate, mirrored(now)); return had; })}>Mirror</Button><Button onClick={() => { kept = now; s.note('This look is in hand. Put it on any face.'); }}>Copy look</Button>{kept && <Button onClick={() => face(kept!, 'Paste a look')}>Paste look</Button>}
       {looks.length > 0 && <><Button onClick={() => write('Clear from here', (had) => had.filter((k) => k.frame < own))}>Clear from here</Button><Button onClick={() => write('Clear the face', () => [])}>Clear all</Button></>}</div>
