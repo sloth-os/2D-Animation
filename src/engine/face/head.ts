@@ -92,7 +92,10 @@ function nose(w: Work) {
 /** An animal's snout: its rim against the far cheek, a nose at its tip and the line down to the mouth. */
 function snoutOf(w: Work) {
   const { pad, h, f, P, Q, T, W, ink, yaw } = w, q = h.snout!, y1 = q.high + 0.028; pad.fill(US(28, 0, 2).map((a) => Q(f.on(Math.cos(a * Math.PI) * q.wide * 1.22, q.high - 0.03 + Math.sin(a * Math.PI) * 0.105, 0.001))), mix(h.skin, '#ffffff', 0.42)); const rim = ridge(w, q.high + 0.12, f.s.mouth.y - 0.02, q.wide * 1.7); if (rim.length > 4 && Math.abs(yaw) < 84) pad.brush(rim, (t) => W * 1.2 * thin(t), ink);
-  const nw = 0.05 + 0.02 * q.wide; pad.rim([US(24, 0, 2).map((a): V2 => { const c = Math.cos(a * Math.PI), s = Math.sin(a * Math.PI); return P(f.on(c * nw * (1 - 0.22 * Math.max(0, -s)), y1 + s * 0.031, 0.012)); })], mix('#2c1c26', h.skin, 0.12), ink, W * 0.5); const g = P(f.on(-nw * 0.3, y1 + 0.014, 0.014)); pad.fill(oval(g[0], g[1], T * 0.012, T * 0.006, -0.3), '#ffffff', 0.75);
+  const cat = h.ears === 'cat', nw = (0.05 + 0.02 * q.wide) * (cat ? 0.72 : 1);
+  // Whiskers go out past the cheeks, and those on the far side are lost behind them.
+  if (cat) for (const side of [-1, 1]) if (side * yaw < 52) for (const i of [-1, 0, 1]) { const a = f.on(side * q.wide * 0.86, q.high - 0.035 + i * 0.022, 0.004), far = 0.235 - Math.abs(i) * 0.02; pad.brush(US(8, 0, 1).map((t) => P([a[0] + side * far * t, a[1] + (i * 0.055 + 0.02) * -t * -1 - 0.05 * t * t, a[2] - 0.05 * t])), (t) => W * 0.62 * (1 - 0.85 * t), mix(ink, h.skin, 0.25), 0.9); }
+  pad.rim([US(24, 0, 2).map((a): V2 => { const c = Math.cos(a * Math.PI), s = Math.sin(a * Math.PI); return P(f.on(c * nw * (1 - 0.22 * Math.max(0, -s)), y1 + s * 0.031, 0.012)); })], mix('#2c1c26', h.skin, 0.12), ink, W * 0.5); const g = P(f.on(-nw * 0.3, y1 + 0.014, 0.014)); pad.fill(oval(g[0], g[1], T * 0.012, T * 0.006, -0.3), '#ffffff', 0.75);
   pad.brush(US(6, 0, 1).map((t) => P(f.on(0, lerp(y1 - 0.028, f.s.mouth.y - f.m.top(0) * f.s.mouth.half, t), 0.002))), () => W * 0.9, ink);
 }
 
@@ -144,7 +147,7 @@ function ears({ pad, h, f, eye, P, near, skin, dim, ink, W }: Work, front: boole
     if (human) {
       const o = f.at(side * 97, -0.055, 1), over = eye.turn([o[0] * 1.5, o[1], o[2]])[2] - eye.turn(o)[2] > 0.04; if (over !== front) continue; const ring = (k: number): V2[] => loop(EAR.map(([z, y], i): V2 => [z, y + (h.ears === 'pointed' ? TIP[i] : 0)])).map(([z, y]) => P([o[0] + side * (0.012 - z * k * 0.85), o[1] + y * k, o[2] + z * k * 0.8 + 0.01])); pad.rim([ring(1)], skin, ink, W); if (over) { pad.fill(ring(0.62), mix(skin, dim, 0.9)); pad.brush(ring(0.7).slice(6, 24), (t) => W * 0.8 * thin(t), ink, 0.8); } continue; }
     // An animal's ears stand on the head and turn with it.
-    const dog = h.ears === 'dog', base = f.at(side * (dog ? 78 : 52), dog ? 0.27 : 0.35, 0.96); if (near(base) > (dog ? -0.02 : -0.1) !== front) continue; const shape = h.ears === 'cat' ? CAT : loop(PLAN[h.ears], 5), ear = (k: number, dy: number) => shape.map(([x, y]) => P([base[0] + side * (x * k * 0.92 + (dog ? 0.02 : 0)), base[1] + y * k + dy, base[2] - Math.abs(x) * 0.25 - (dog ? 0 : y * 0.12)])); pad.rim([ear(1, 0)], dog ? mix(h.skin, '#3a2030', 0.32) : skin, ink, W); if (!dog) pad.fill(ear(0.62, h.ears === 'rabbit' ? 0.09 : 0.025), inner);
+    const dog = h.ears === 'dog', base = f.at(side * (dog ? 78 : 52), dog ? 0.27 : 0.35, 0.96); if (near(base) > (dog ? -0.02 : -0.1) !== front) continue; const shape = h.ears === 'cat' ? CAT : loop(PLAN[h.ears], 5), ear = (k: number, dy: number) => shape.map(([x, y]) => P([base[0] + side * (x * k * 0.92 + (dog ? 0.02 : 0)), base[1] + y * k + dy, base[2] - Math.abs(x) * 0.25 - (dog ? 0 : y * 0.12)])); pad.rim([ear(1, 0)], dog ? mix(h.skin, '#3a2030', 0.32) : skin, ink, W); if (!dog) { const wide = Math.max(...shape.map(([x]) => Math.abs(x))) * 0.94; if (front) pad.fill([[-wide, 0.012], [wide, 0.012], [wide * 0.9, -0.075], [-wide * 0.9, -0.075]].map(([x, y]) => P([base[0] + side * x * 0.92, base[1] + y, base[2] - Math.abs(x) * 0.25 - y * 0.12])), skin); pad.fill(ear(0.62, h.ears === 'rabbit' ? 0.09 : 0.03), inner); }
   }
 }
 function beard({ pad, h, f, P, W }: Work) {

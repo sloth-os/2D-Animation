@@ -1,0 +1,155 @@
+{
+ "kitchen": {
+  "file": "kitchen.webp",
+  "mime": "image/webp",
+  "hash": "927d29ba35b4",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.045,
+  "asked": "Hand-painted background for an animated feature film: gouache and watercolour with a little dry brush, large calm shapes, a few fine dark ink lines close by, rich but quiet warm colours, strong light and shadow. Seen straight on from the eye height of somebody who sits, symmetrical one-point perspective. The inside of an old, small, cosy kitchen on a rainy evening. The back wall is parallel to the picture and lies in the middle: a large window with dark blue rain and blurred street lights outside, below it a counter with a kettle and a few cups, a shelf with jars, copper pans on hooks. The left wall has a tall wooden cupboard, the right wall an old green stove and a closed door. A warm lamp hangs from the ceiling in the middle above. The wooden floor in front is wide, flat and completely empty, its boards run towards the back, and there is no table and no chair. No people, no animals, no writing, no signs, no frame, no border."
+ },
+ "n1": {
+  "file": "n1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "9a062322aa5f",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00048,
+  "asked": "It came."
+ },
+ "o1": {
+  "file": "o1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "3d72cd87b3ef",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00078,
+  "asked": "Then open it."
+ },
+ "n2": {
+  "file": "n2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "cc856a8927b8",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00174,
+  "asked": "I can’t. What if they say no?"
+ },
+ "o2": {
+  "file": "o2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b0135d1dabbf",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00426,
+  "asked": "Then you will play again tomorrow, and I will complain about the noise."
+ },
+ "n3": {
+  "file": "n3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "16f35a49a37e",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00114,
+  "asked": "You never complain!"
+ },
+ "o3": {
+  "file": "o3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "4c5ed8ea8729",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00234,
+  "asked": "I complain every morning. Very quietly."
+ },
+ "n4": {
+  "file": "n4.mp3",
+  "mime": "audio/mpeg",
+  "hash": "7f46fff74cfc",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00018,
+  "asked": "Oh."
+ },
+ "o4": {
+  "file": "o4.mp3",
+  "mime": "audio/mpeg",
+  "hash": "40d1caf27ded",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0003,
+  "asked": "Nora?"
+ },
+ "n5": {
+  "file": "n5.mp3",
+  "mime": "audio/mpeg",
+  "hash": "7dd66abd459b",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00198,
+  "asked": "They don’t want me in the autumn."
+ },
+ "n6": {
+  "file": "n6.mp3",
+  "mime": "audio/mpeg",
+  "hash": "528df88fadfc",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00168,
+  "asked": "They want me now. On Monday!"
+ },
+ "o5": {
+  "file": "o5.mp3",
+  "mime": "audio/mpeg",
+  "hash": "a6a857d83815",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00084,
+  "asked": "Ha! I knew it!"
+ },
+ "n7": {
+  "file": "n7.mp3",
+  "mime": "audio/mpeg",
+  "hash": "551029bbef69",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00144,
+  "asked": "Grandpa? Are you crying?"
+ },
+ "o6": {
+  "file": "o6.mp3",
+  "mime": "audio/mpeg",
+  "hash": "655f02ae4447",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00126,
+  "asked": "No. It is the onions."
+ },
+ "n8": {
+  "file": "n8.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b3691af005f1",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0018,
+  "asked": "We are having soup from a can."
+ },
+ "o7": {
+  "file": "o7.mp3",
+  "mime": "audio/mpeg",
+  "hash": "2657ae3a2441",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00114,
+  "asked": "Very strong onions."
+ },
+ "n9": {
+  "file": "n9.mp3",
+  "mime": "audio/mpeg",
+  "hash": "152430476f1c",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00066,
+  "asked": "I love you."
+ }
+}
