@@ -19,7 +19,7 @@ import { newMotion } from '../engine/motion/enter.ts';
 import { canHold } from '../engine/hold.ts';
 import { lookFor } from '../engine/motion/theme.ts';
 import { edgeAt, PROPS, type PropDef } from '../engine/props.ts';
-import { layerCorners } from '../engine/render.ts';
+import { type Resources, layerCorners } from '../engine/render.ts';
 import { named, without } from '../engine/cels.ts';
 import { leave } from '../engine/belong.ts';
 import { simplify, taper } from '../engine/strokes.ts';
@@ -42,6 +42,8 @@ export interface ToolHost {
   /** Draw a frame of a scene as a PNG or JPEG. */
   renderFrame?(sceneIndex: number, frame: number, width: number): Promise<ToolImage>;
   signal?: AbortSignal;
+  /** The pictures of the film and paper to draw on, to look at a layer by itself. */
+  media?: Resources;
   /** Kept versions of the film, the newest last. */
   versions?: { list(): Promise<Version[]>; keep(o: { name?: string; note?: string }): Promise<Version> };
   /** One recording of the material. */

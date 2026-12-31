@@ -49,7 +49,12 @@ export class Stuff {
       const i0 = Math.max(0, Math.floor((lx - p.r - pad - x0) / dx)), i1 = Math.min(nx - 1, Math.ceil((hx + p.r + pad - x0) / dx)), j0 = Math.max(0, Math.floor((ly - p.r - pad - y0) / dx)), j1 = Math.min(ny - 1, Math.ceil((hy + p.r + pad - y0) / dx));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { out_(qx, qy, ux, uy, p.n, x0 + i * dx, y0 + j * dx); const deep = O.d - p.r; if (deep < pad) out.push({ at: j * nx + i, b, p, next: -1, nx: O.x, ny: O.y, deep }); } }
   }
-  step(h: number): void { const k = Math.max(1, Math.ceil(h / this.dt - 0.2)); for (let i = 0; i < k; i++) this.one(h / k); }
+  step(h: number): void { const k = Math.max(1, Math.ceil(h / this.dt - 0.2)); for (let i = 0; i < k; i++) this.one(h / k); this.lift(h); }
+  /** A thing only a few cells wide gets a little less lift than it should, for its skin lies between the nodes. What is missing was measured, and is given back. */
+  private lift(h: number): void {
+    const { wet, full, m, dx, near } = this, dens = this.kinds[0]?.way === 'flow' ? this.kinds[0].dens : 0; if (!dens || !this.n) return; const cell = dx * dx, all = new Map<Solid, [number, number]>(); for (let i = 0; i < wet.length; i++) { const w = wet[i]; if (!w.b.im || near[w.at] !== i || !(full[w.at] > 0)) continue; let q = all.get(w.b); if (!q) all.set(w.b, (q = [0, 0])); q[0] += full[w.at]; if (w.deep > -dx * 1.5) q[1] += 1; if (w.deep > -dx * 1.5 && m[w.at] > dens * cell * 0.15) q[1] += 1e4; }
+    for (const [b, [cells, skin]] of all) { const rim = skin % 1e4, under = rim ? Math.floor(skin / 1e4) / rim : 0, part = Math.min(0.09, 0.42 / Math.sqrt(cells)) * under * Math.min(cells * cell * dens * b.im, 3); b.vx -= this.gx * h * part; b.vy -= this.gy * h * part; }
+  }
   private one(dt: number): void {
     const { x, y, vx, vy, kind, rho, f, c, m, u, v, nx, ny, dx, kinds, jp, full } = this, inv = 1 / dx, x0 = this.x0, y0 = this.y0, n = this.n, [c0, c1, c2, c3] = c, [f0, f1, f2, f3] = f; if (!n) return; m.fill(0); u.fill(0); v.fill(0);
     const cell = dx * dx, push = 4 * inv * dt;

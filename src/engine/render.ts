@@ -453,8 +453,10 @@ function marked(text: string): { plain: string; lit: boolean[] } {
   return { plain, lit };
 }
 const NOISE = '#%&/=+<>?ABCDEFGHKLMNRSTXYZ0123456789';
+/** The letters a text is set in, as a canvas wants them named. */
+export const textFont = (c: Extract<Content, { type: 'text' }>) => `${c.weight} ${c.size}px ${family(c.font)}`;
 function drawText(ctx: Ctx, c: Extract<Content, { type: 'text' }>, seconds: number) {
-  ctx.font = `${c.weight} ${c.size}px ${family(c.font)}`;
+  ctx.font = textFont(c);
   ctx.textAlign = c.align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const { plain, lit } = c.accent ? marked(c.text) : { plain: c.text, lit: [] }, rows = wrapText(ctx, plain, c.width), step = c.size * 1.2, split = c.effect === 'words' || c.effect === 'letters' || c.effect === 'wave' || c.effect === 'scramble';
   let left = c.effect === 'typewriter' ? Math.floor(seconds * 18) : Infinity;

@@ -138,6 +138,7 @@ export class Headless implements GatewayHost {
   }
   /** Bring every video in the picture to its moment, as an export in the browser does. */
   private async seek(frame: number, p = this.store.project) { for (const v of videosAt(p, frame)) await this.videos.get(v.assetId)?.seek(v.seconds, p.fps); }
+  get media() { return this.resources; }
   resources: Resources = {
     createCanvas: (w, h) => { const canvas = this.napi.createCanvas(w, h); return { canvas: canvas as unknown as CanvasImageSource, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D }; },
     image: (id, across) => {

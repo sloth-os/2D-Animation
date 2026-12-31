@@ -7,6 +7,8 @@ import { runOf } from '../src/engine/physics/takes.ts';
 import { LOOKS, type Physics } from '../src/engine/physics/scene.ts';
 import { READIES, READY } from '../src/engine/physics/ready.ts';
 import { Take } from '../src/engine/physics/world.ts';
+import { sample } from '../src/engine/anim.ts';
+import { area } from '../src/engine/physics/shape.ts';
 import { layerCorners, renderFilm } from '../src/engine/render.ts';
 import { sanitize } from '../src/engine/sanitize.ts';
 import { host } from './help.ts';
@@ -46,5 +48,19 @@ describe('figures and physics', () => {
     const phys = s().layers.find((l) => l.content.type === 'physics')!, whole = wholeOf(store.project, s(), phys), go = runOf(whole, 3), M = whole.metre; for (const f of [36, 48, 66]) { const m = momentAt(go, f / 24), limbs = limbsAt(store.project, s(), ringer(), f).filter((q) => q.who.endsWith(':f2')); for (const part of ['trunk', 'left thigh', 'right forearm']) { const l = limbs.find((q) => q.part === part)!, w = whereIs(m, go.things.findIndex((q) => q.id === `${l.who}/${part}`)), x = (l.a[0] + l.b[0]) / 2 - store.project.width / 2, y = (l.a[1] + l.b[1]) / 2 - store.project.height / 2; expect(Math.hypot(x / M - w.x, y / M - w.y)).toBeLessThan(0.35); } }
     const head = (f: number) => limbsAt(store.project, s(), ringer(), f).find((q) => q.who.endsWith(':f2') && q.part === 'head')!.b[1]; expect(head(80)).toBeGreaterThan(head(20) + 100);
     await ok('figures_meet_physics', { scene, limp: [] }); expect(head(80)).toBeLessThan(head(20) + 60); expect((await run('figures_meet_physics', { scene, limp: [{ who: 'Nobody' }] })).text).toMatch(/Nobody called/);
+  });
+});
+describe('outlines and keys', () => {
+  const shown = (store: ReturnType<typeof host>['store'], f: number) => { const c = createCanvas(320, 180); renderFilm(c.getContext('2d') as never, store.project, f, res, { scale: 320 / store.project.width }); return c.getContext('2d').getImageData(0, 0, 320, 180).data; };
+  const away = (a: Uint8ClampedArray, b: Uint8ClampedArray) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 90) n++; return n; };
+  it('follows the true outline of letters, which stand where they stood', async () => {
+    const { ok, store, h } = host(); (h as { media?: unknown }).media = res; const scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'LOW', name: 'Title', size: 300, y: 260 }); const before = shown(store, 0), r = await ok('layers_to_physics', { scene, layers: ['Title'], at: 0, sounds: false, walls: 'none' }); expect(r.things).toBe(3); expect(away(before, shown(store, 0))).toBeLessThan(60);
+    const c = store.project.scenes[0].layers.find((l) => l.content.type === 'physics')!.content as Physics, [L, O] = c.bodies.map((b) => (b.form.form === 'shape' ? b.form.points : [])); expect(L.length).toBeGreaterThan(5); expect(Math.abs(area(L))).toBeLessThan(0.75 * (Math.max(...L.map((q) => q[0])) - Math.min(...L.map((q) => q[0]))) * (Math.max(...L.map((q) => q[1])) - Math.min(...L.map((q) => q[1])))); const far = O.map((q) => Math.hypot(...q)); expect(Math.max(...far) / Math.min(...far)).toBeLessThan(1.7); expect(O.length).toBeGreaterThan(8);
+  });
+  it('turns what fell into keys that move just the same', async () => {
+    const { ok, store } = host(), scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'Up', name: 'Title', size: 200, y: 200 }); await ok('layers_to_physics', { scene, layers: ['Title'], at: 0, sounds: false }); const frames = [0, 9, 20, 40], was = frames.map((x) => shown(store, x));
+    await ok('change_physics', { scene, bodies: [{ id: 'ball', shape: 'ball', radius: 0.4, at: [-4, -2], velocity: [0.6, 0] }] }); const s = store.project.scenes[0], phys = s.layers.find((l) => l.content.type === 'physics')!, whole = wholeOf(store.project, s, phys), run = runOf(whole, 2), i = run.things.findIndex((t) => t.id === 'ball'), at = [6, 25, 44].map((f) => whereIs(momentAt(run, f / 24), i));
+    const r = await ok('physics_to_keys', { scene }); expect(r.layers).toBe(3); expect(r.keys).toBeGreaterThan(12); const now = store.project.scenes[0].layers; expect(now.some((l) => l.rides)).toBe(false); const ball = now.find((l) => l.content.type === 'shape')!; [6, 25, 44].forEach((f, k) => { expect(Math.abs(sample(ball.transform.x, f) - store.project.width / 2 - at[k].x * whole.metre)).toBeLessThan(1); expect(Math.abs(sample(ball.transform.y, f) - store.project.height / 2 - at[k].y * whole.metre)).toBeLessThan(1); });
+    store.update('Hide', (d) => { const all = d.scenes[0].layers; for (const l of all) if (l.content.type === 'shape') l.visible = false; }); frames.forEach((x, k) => expect(away(was[k], shown(store, x))).toBeLessThan(120));
   });
 });

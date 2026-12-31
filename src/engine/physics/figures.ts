@@ -5,11 +5,11 @@ import { moved } from '../rig/move.ts';
 import { boneOf } from '../rig/parts.ts';
 import { jointsFrom, takeOf, type Joints, type Take } from '../space/mocap.ts';
 import { bent } from '../space/optics.ts';
-import { cameraAt, momentsAt, timeOf, type Space } from '../space/index.ts';
+import { cameraAt, momentsAt, readied, timeOf, type Space } from '../space/index.ts';
 import { add, dot, mid, mul, on, shown, type Turn, type V3 } from '../space/vec.ts';
 import { weaponOf } from '../space/wear.ts';
 import type { Layer, Project, Scene } from '../types.ts';
-import { GONE_AT, inner, outer, type Crew, type Doll, type Physics } from './scene.ts';
+import { GONE_AT, outer, type Crew, type Doll, type Physics } from './scene.ts';
 import { momentAt, whereIs } from './draw.ts';
 import { runOf } from './takes.ts';
 
@@ -73,8 +73,9 @@ export function floorUnder(project: Project, scene: Scene, layer: Layer, l: Laye
 export function fallOf(project: Project, scene: Scene, layer: Layer, doll: Doll, id: string, name: string): { take: Take; frame: number; goal: [number, number]; faces: number } | null {
   const l = scene.layers.find((x) => x.id === doll.layer); if (l?.content.type !== 'space') return null; const s = even(l.content as Space), c = wholeOf(project, scene, layer), fps = project.fps, M = c.metre, clock = (at24: number) => timeOf(s, at24).at, picture = (film: number) => ((film - l.start) / fps) * 24;
   const film0 = layer.start + outer(c.slows, doll.from) * fps, f0 = Math.ceil(clock(picture(film0)) - 0.001), end = Math.min(layer.end ?? scene.duration, l.end ?? scene.duration); if (film0 >= end - 2) return null; let p0 = picture(film0); while (clock(p0) < f0 - 1e-6 && p0 < 1e5) p0 += 0.05;
-  const body = momentsAt(s, p0).get(doll.who)?.body; if (!body) return null; const J = jointsFrom(body), e0 = cameraAt(s, p0), film = (at24: number) => l.start + (at24 / 24) * fps, second = (at24: number) => Math.max(0, inner(c.slows, (film(at24) - layer.start) / fps)), last = (end - 1 - l.start) / fps * 24, run = runOf(c, second(last)), at = (part: string) => run.things.findIndex((q) => q.id === `${l.id}:${doll.who}/${part}`), box: P2 = [s.width / 2, s.height / 2];
-  const toPhys = multiply(invert(placeOf(project, scene, layer, film(p0)).matrix), placeOf(project, scene, l, film(p0)).matrix), t0 = Math.max(second(p0), doll.from), m0 = momentAt(run, t0), hung = (v: V3, part: string) => { const q = shown(e0, v), f: P2 = e0.bend ? bent([q[0], q[1]], e0.bend, box) : [q[0], q[1]], a = apply(toPhys, ...f), i = at(part), w = i >= 0 ? whereIs(m0, i) : null; if (!w) return null; const x = a[0] / M - w.x, y = a[1] / M - w.y, k = Math.cos(w.a), z = Math.sin(w.a); return { i, x: k * x + z * y, y: -z * x + k * y, deep: q[2], a0: w.a }; };
+  // Every joint is hung on the limbs as they were when they were let go; a blow may hold the picture still for a moment after that.
+  const q0 = picture(film0), body = momentsAt(s, q0).get(doll.who)?.body; if (!body) return null; const J = jointsFrom(body), e0 = cameraAt(s, q0), film = (at24: number) => l.start + (at24 / 24) * fps, second = (at24: number) => Math.max(0, (film(at24) - layer.start) / fps), last = (end - 1 - l.start) / fps * 24, run = runOf(c, second(last)), at = (part: string) => run.things.findIndex((q) => q.id === `${l.id}:${doll.who}/${part}`), box: P2 = [s.width / 2, s.height / 2];
+  const toPhys = multiply(invert(placeOf(project, scene, layer, film(q0)).matrix), placeOf(project, scene, l, film(q0)).matrix), t0 = outer(c.slows, doll.from), m0 = momentAt(run, t0), hung = (v: V3, part: string) => { const q = shown(e0, v), f: P2 = e0.bend ? bent([q[0], q[1]], e0.bend, box) : [q[0], q[1]], a = apply(toPhys, ...f), i = at(part), w = i >= 0 ? whereIs(m0, i) : null; if (!w) return null; const x = a[0] / M - w.x, y = a[1] / M - w.y, k = Math.cos(w.a), z = Math.sin(w.a); return { i, x: k * x + z * y, y: -z * x + k * y, deep: q[2], a0: w.a }; };
   const two = <T,>(f: (i: 0 | 1) => T): [T, T] => [f(0), f(1)], limb = (i: 0 | 1, part: string) => `${SIDES[i]} ${part}`, foot = (i: 0 | 1) => (at(limb(i, 'foot')) >= 0 ? limb(i, 'foot') : limb(i, 'shin'));
   const H = { hips: hung(J.hips, 'trunk'), ribs: hung(J.ribs, 'trunk'), neck: hung(J.neck, 'trunk'), head: hung(J.head, 'head'), shoulders: two((i) => hung(J.shoulders[i], 'trunk')), elbows: two((i) => hung(J.elbows[i], limb(i, 'upper arm'))), wrists: two((i) => hung(J.wrists[i], limb(i, 'forearm'))), thighs: two((i) => hung(J.thighs[i], 'trunk')), knees: two((i) => hung(J.knees[i], limb(i, 'thigh'))), ankles: two((i) => hung(J.ankles[i], limb(i, 'shin'))), toes: two((i) => hung(J.toes[i], foot(i))) };
   if ([H.hips, H.ribs, H.neck, H.head, ...H.shoulders, ...H.elbows, ...H.wrists, ...H.thighs, ...H.knees, ...H.ankles, ...H.toes].some((h) => !h)) return null; type Hung = NonNullable<ReturnType<typeof hung>>;
@@ -85,5 +86,5 @@ export function fallOf(project: Project, scene: Scene, layer: Layer, doll: Doll,
     joints.push({ hips: here(H.hips), ribs: here(H.ribs), neck: here(H.neck), head: here(H.head), hipsTurn: spin(J.hipsTurn, H.hips), chestTurn: spin(J.chestTurn, H.neck), headTurn: spin(J.headTurn, H.head), shoulders: two((i) => here(H.shoulders[i])), elbows: two((i) => here(H.elbows[i])), wrists: two((i) => here(H.wrists[i])), thighs: two((i) => here(H.thighs[i])), knees: two((i) => here(H.knees[i])), ankles: two((i) => here(H.ankles[i])), toes: two((i) => here(H.toes[i])) });
     const j = joints[joints.length - 1], now = [j.hips, j.neck, j.head, ...j.wrists, ...j.ankles].flat(); calm = was.length && now.every((v, i) => Math.abs(v - was[i]) < body.size * 0.0015) ? calm + 1 : 0; was = now; if (calm > 24) break;
   }
-  if (joints.length < 3) return null; const take = takeOf({ id, name, from: 'fall', joints, fps: 24, ground: 'keep' }), h = mid(joints[0].thighs[0], joints[0].thighs[1]); return { take, frame: f0, goal: [h[0], h[2]], faces: take.frames[0][3] };
+  if (joints.length < 3) return null; const take = takeOf({ id, name, from: 'fall', joints, fps: 24, ground: 'keep' }), h = mid(joints[0].thighs[0], joints[0].thighs[1]); return { take, frame: readied(s).clock.film(f0), goal: [h[0], h[2]], faces: take.frames[0][3] };
 }
