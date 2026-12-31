@@ -46,10 +46,15 @@ It can take a video or a picture from your material as well. All of it is read o
 
 Start from one of 13: a boy, a girl, a woman, a hero, a villain, an elder, a granny, a scholar, a cartoon, a cat, a dog, a bear, a rabbit. Then change the skull, eyes, brows, nose, mouth, ears, a snout, 15 hair cuts, beards, glasses, hats, age, and how thick the lines are. The head is one drawing in depth: turning it needs no second view.
 
+**Take after a picture** starts from one drawing of a face that looks towards you, and takes over its colours, shape, eyes, brows, lips, hair and beard. It takes about two seconds and happens on your own device. It is a likeness in our line and no copy, so look at it and correct what it missed.
+
+![Six painted people above, the heads that took after them below, looking at us and turned](likeness.webp)
+
 ## For tools and scripts
 
 ```json
 {"tool": "design_face", "who": "Nora", "like": "girl", "hair_style": "ponytail", "freckles": true}
+{"tool": "design_face", "who": "Otto", "picture": "model sheet", "part": [0.33, 0, 0.33, 0.5]}
 {"tool": "play_line", "scene": 1}
 {"tool": "act_face", "scene": 1, "layer": "Otto", "replace": false, "cues": [{"at": 4, "mood": "sly", "one_brow": 0.7}, {"at": 6, "mood": "shocked", "take": 0.8, "sign": "shock", "hands": "mouth"}]}
 {"tool": "fit_speech", "line": "very quietly", "jaw": 0.5}
@@ -79,7 +84,7 @@ Read on their own pages in December 2026. "Not named" means that the pages we re
 | The feeling stays while they speak | Yes | Not named | Not named | Not named | Not named |
 | A line acts itself from its words | Yes, listeners too | Not named | Not named | Not named | Not named |
 | Your own face through the camera | Included | Included | Not named | Sold as an extra | Yes, from 14.5 |
-| Your own artwork as the head | Pictures, up to 40 degrees | Yes | Yes, its strength | Yes | Yes |
+| Your own artwork as the head | Pictures, up to 40 degrees, or a likeness that turns all the way | Yes | Yes, its strength | Yes | Yes |
 | Price | Free and open | No price on the page | Free up to 100 meshes and 30 parameters, for small businesses | Bought once, no price on the page | $399.99 once |
 
 Pages read: [Character Animator](https://helpx.adobe.com/au/adobe-character-animator/using/behaviors-reference.chromeless.html), [Cubism](https://www.live2d.com/en/comparison/), [Cartoon Animator](https://www.reallusion.com/cartoon-animator/360-head-creator.html), [Moho](https://moho.lostmarble.com/pages/features) and [what is new in Moho 14.5](https://digitalproduction.com/2026/10/21/moho-14-5-showtime-live-animation/).
@@ -87,7 +92,7 @@ Pages read: [Character Animator](https://helpx.adobe.com/au/adobe-character-anim
 ## Where it falls short
 
 - **Your own drawn face turns less.** A puppet from a picture turns by 40 degrees. A rig that an artist built in Live2D over days looks finer from the sides it was made for.
-- **One hand.** The new heads have our line. They can be redesigned, but not yet redrawn stroke by stroke and still turn.
+- **One hand.** The new heads have our line. They can take after your drawing, but they do not keep its strokes, and curls, buns and a face that looks aside are often missed.
 - **It reads words, not meaning.** Irony, and anything said between the lines, needs a mood from you.
 - **Nobody with a real face has tried the camera yet.** The tests use a drawn one.
 - **Voices were tried in ten languages, made by a speech model.** Hiss, vowels, shut lips and pauses fell where they are heard in all of them. No native speaker has looked at the mouths yet.
