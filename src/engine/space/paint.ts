@@ -18,7 +18,7 @@ export interface Solid {
   /** What it belongs to: a figure, a wall. */
   who: string;
   /** For the order: a line through it. The one that is nearer where two cross lies on top. */
-  axis: [V3, V3]; rank?: number;
+  axis: [V3, V3]; rank?: number; /** Among the pieces of one drawn figure this alone counts: a higher one lies on top. */ order?: number;
   color: string; shade?: string; line?: string; /** How thick its line is, 1 is ordinary, 0 is none. */ pen?: number;
   /** Rings that follow each other: a limb, a trunk, a blade. */
   rings?: Ring[];
@@ -87,6 +87,7 @@ function sorted(whole: Flat[], from: V3): Flat[] {
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     const a = all[i], b = all[j]; if (a.box[0] > b.box[2] || b.box[0] > a.box[2] || a.box[1] > b.box[3] || b.box[1] > a.box[3]) continue;
     if (a.s.box && a.s.box === b.s.box) continue; if ((a.s.box || b.s.box) && a.s.who !== b.s.who) { const v = b.s.box ? beside(b.s.box, spots(a.s), from) : 0, w = a.s.box ? beside(a.s.box, spots(b.s), from) : 0, up = v > 0 || w < 0 ? 1 : v < 0 || w > 0 ? -1 : 0; if (up) { if (up > 0) under[i].push(j); else under[j].push(i); continue; } }
+    if (a.s.order !== undefined && b.s.order !== undefined && a.s.who === b.s.who) { if (a.s.order > b.s.order) under[i].push(j); else under[j].push(i); continue; }
     const k = over(a.axis, b.axis), rank = a.s.who === b.s.who ? ((a.s.rank ?? 0) - (b.s.rank ?? 0)) * 0.012 : 0; if (k + rank > 0) under[i].push(j); else under[j].push(i);
   }
   const done = new Uint8Array(n), outs: Flat[] = [], visit = (i: number) => { if (done[i]) return; done[i] = 1; for (const j of under[i]) visit(j); outs.push(all[i]); const r = all[i].s.id && riders.get(all[i].s.id!); if (r) outs.push(...r); }; for (let i = 0; i < n; i++) visit(i); return outs;

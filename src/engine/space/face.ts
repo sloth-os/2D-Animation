@@ -34,7 +34,7 @@ export function withHands(b: Body, now: HandsNow | null, l: Look, armed: [boolea
 /** Hair that hangs below the head. */
 const HANGS = new Set<string>(['long', 'wavy', 'ponytail', 'twintails', 'side', 'curly']);
 /** The ways of a head turned on its neck: + is to its own left, down, and over to its left. */
-function turned([x, y, z]: readonly [V3, V3, V3], l: Look): [V3, V3, V3] { const r = Math.PI / 180, spin = (a: V3, b: V3, k: number): [V3, V3] => { const c = Math.cos(k), s = Math.sin(k); return [add(mul(a, c), mul(b, -s)), add(mul(b, c), mul(a, s))]; }; const [x1, z1] = spin(x, z, l.turn * r), [z2, y1] = spin(z1, y, l.nod * r), [x2, y2] = [x1, y1], [y3, x3] = spin(y2, x2, -l.tilt * r); return [x3, y3, z2]; }
+export function turned([x, y, z]: readonly [V3, V3, V3], l: Look): [V3, V3, V3] { const r = Math.PI / 180, spin = (a: V3, b: V3, k: number): [V3, V3] => { const c = Math.cos(k), s = Math.sin(k); return [add(mul(a, c), mul(b, -s)), add(mul(b, c), mul(a, s))]; }; const [x1, z1] = spin(x, z, l.turn * r), [z2, y1] = spin(z1, y, l.nod * r), [x2, y2] = [x1, y1], [y3, x3] = spin(y2, x2, -l.tilt * r); return [x3, y3, z2]; }
 
 /** The drawn head of a figure in a scene, seen by the camera: hair behind it and the head itself, each waiting for its turn among all the rest. */
 export function headSolids(b: Body, h: HeadLook, l: Look, who: string, e: Eye, light: Light, pen: Pen, sec: number, o: { swing?: [number, number]; sign?: ReturnType<typeof signAt> } = {}): Solid[] {
