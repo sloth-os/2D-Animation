@@ -12,6 +12,7 @@ import { FLAT, type Board } from '../studio.ts';
 import { figures } from '../engine/space/figure.ts';
 import { paintings } from '../engine/space/painting.ts';
 import { drawAhead } from './ahead.ts';
+import { PhysicsHandles } from './Physics.tsx';
 import { Button, drag, studio, useStudio } from './common.tsx';
 import { BendHandles, grabLine, LineMarks, PathHandles } from './Handles.tsx';
 import { NoteForm, NotePins } from './Notes.tsx';
@@ -190,6 +191,7 @@ export function Stage() {
         {layer?.locked ? <circle class="anchor" cx={anchor[0]} cy={anchor[1]} r={3.5 / scale} /> : <circle class={ui.pivoting ? 'anchor handle' : 'anchor'} cx={anchor[0]} cy={anchor[1]} r={(ui.pivoting ? 8 : 4) / scale} onPointerDown={ui.pivoting ? pivot : undefined}><title>It turns around this point</title></circle>}
       </g>}
       {layer?.content.type === 'puppet' && !layer.content.set && corners && !layer.locked && <PuppetHandles layer={layer} c={layer.content} matrix={matrix!} scale={scale} at={at} />}
+      {layer?.content.type === 'physics' && matrix && corners && !layer.locked && !ui.playing && ui.tool === 'select' && <PhysicsHandles layer={layer} c={layer.content} matrix={matrix} scale={scale} at={at} />}
       {layer?.content.type === 'space' && matrix && corners && !layer.locked && !ui.playing && ui.tool === 'select' && <FightHandles layer={layer} c={layer.content} matrix={matrix} scale={scale} at={at} />}
       {ui.pins && ui.pins.layer === layer?.id && layer.content.type === 'image' && !ui.playing && <PinHandles key={`${layer.id}-${ui.pins.frame}`} layer={layer} c={layer.content} frame={ui.pins.frame} matrix={matrix!} scale={scale} at={at} />}
       {layer && matrix && !ui.playing && ui.tool === 'line' && <LineMarks matrix={matrix} scale={scale} hover={hover} at={at} />}

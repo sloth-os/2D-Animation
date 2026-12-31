@@ -1,4 +1,5 @@
 import { glance } from './engine/space/glance.ts';
+import { bakeBeside } from './ui/bake.ts';
 import type { Vector } from './engine/vectorize.ts';
 import { connect, type BrainSettings } from './agents/models.ts';
 import { Team, type Approval } from './agents/team.ts';
@@ -156,6 +157,7 @@ export class Studio implements GatewayHost {
     this.jobs.subscribe(() => this.emit());
     this.media.subscribe(() => this.emit());
     this.store.subscribe(() => { this.repairUi(); this.scheduleSave(); this.emit(); });
+    if (typeof Worker !== 'undefined') bakeBeside(() => this.emit(), () => this.project);
   }
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   emit() { this.version++; for (const fn of [...this.listeners]) fn(); }

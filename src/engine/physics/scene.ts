@@ -56,5 +56,7 @@ export function inner(slows: readonly Slow[], t: number): number {
   let out = Math.max(0, t); for (const s of slows) { const e = Math.min(s.ease, s.long / 2), a = t - s.t; if (a <= 0) continue; const u = Math.min(a, s.long), lost = 1 - s.speed; const ramp = (x: number) => { if (e <= 0) return 0; const k = Math.min(1, x / e); return e * (k * k * k - (k * k * k * k) / 2); }; let full = ramp(u) + Math.max(0, Math.min(u, s.long - e) - e); if (u > s.long - e) full += ramp(e) - ramp(s.long - u); out -= full * lost; }
   return Math.max(0, out);
 }
+/** The other way round: when a second of the physics shows in the layer. */
+export function outer(slows: readonly Slow[], t: number): number { let lo = 0, hi = t + slows.reduce((n, s) => n + s.long, 0) + 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (inner(slows, m) < t) lo = m; else hi = m; } return hi; }
 /** The part that decides what happens. Two scenes that agree in it move the same. */
 export const essence = (p: Physics): string => JSON.stringify([p.width, p.height, p.metre, p.pull, p.air, p.wind, p.walls, p.gravity, p.nudge, p.seed, p.fine, p.slows, p.joints.map((j) => ({ ...j, color: 0, hidden: 0, thick: j.kind === 'rope' ? j.thick : 0 })), p.bodies.map((b) => ({ ...b, color: 0, image: 0, label: 0, mark: 0, number: b.number, hidden: 0, trail: 0, name: 0, note: 0 })), p.pours.map((b) => ({ ...b, color: 0, image: 0 })), p.smokes.map((b) => ({ ...b, color: 0 })), p.events]);

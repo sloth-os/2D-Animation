@@ -1,0 +1,30 @@
+import { createCanvas } from '@napi-rs/canvas';
+import { describe, expect, it } from 'vitest';
+import { mixdown } from '../src/engine/mix.ts';
+import { putPhysics } from '../src/engine/physics/draw.ts';
+import { LOOKS, type Physics } from '../src/engine/physics/scene.ts';
+import { READIES, READY } from '../src/engine/physics/ready.ts';
+import { Take } from '../src/engine/physics/world.ts';
+import { layerCorners, renderFilm } from '../src/engine/render.ts';
+import { sanitize } from '../src/engine/sanitize.ts';
+import { host } from './help.ts';
+
+const res = { image: () => null, video: () => null, createCanvas: (w: number, h: number) => { const c = createCanvas(Math.max(1, w), Math.max(1, h)); return { canvas: c, ctx: c.getContext('2d') }; } } as never;
+const inked = (d: Uint8ClampedArray) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) n++; return n; };
+const two = { bodies: [{ id: 'ball', shape: 'ball', radius: 0.3, at: [0, -2], matter: 'rubber' }, { id: 'pane', shape: 'box', width: 2, height: 0.1, at: [0, 1], matter: 'glass', holds: 'fixed' }] };
+
+describe('the crew and physics', () => {
+  it('stages it, reads it, changes it, and puts its sounds in step', async () => {
+    const { ok, run, store } = host(), scene = store.project.scenes[0].id, made = await ok('stage_physics', { scene, ...two }); expect(made.first_meetings.join()).toMatch(/ball and pane/); expect(made.sounds).toBeGreaterThan(0); const clip = store.project.audio[0]; expect(clip.source.type).toBe('hits'); const pcm = mixdown(store.project, () => null); expect(pcm.channels[0].some((v) => Math.abs(v) > 0.02)).toBe(true);
+    const read = await ok('get_physics', { scene }); expect(read.bodies).toHaveLength(2); expect(read.happens.at_the_end[0].id).toBe('ball'); await ok('change_physics', { scene, change_bodies: [{ id: 'ball', at: [3, -2] }], joints: [{ id: 'rope', kind: 'rope', b: 'ball', at: [3, -3.4] }], look: { style: 'blueprint' }, slow_motion: [{ at: 0.5, seconds: 1, speed: 0.2 }], events: [{ act: 'cut', who: 'rope', at: 2 }] }); const c = store.project.scenes[0].layers[0].content as Physics; expect(c.bodies[0].at).toEqual([3, -2]); expect(c.joints[0].to).toEqual([3, -2]); expect(c.look.style).toBe('blueprint'); expect(c.events[0].t).toBeLessThan(1.6); expect(store.project.audio).toHaveLength(1);
+    await ok('change_physics', { scene, remove: ['ball'] }); expect((store.project.scenes[0].layers[0].content as Physics).joints).toHaveLength(0); expect((await run('change_physics', { scene, change_bodies: [{ id: 'nobody' }] })).text).toMatch(/no thing "nobody"/); expect(sanitize(JSON.parse(JSON.stringify(store.project))).scenes[0].layers[0].content).toEqual(store.project.scenes[0].layers[0].content);
+  });
+  it('chooses how it ends, and says so when it cannot', async () => { const { ok, run, store } = host(), scene = store.project.scenes[0].id; await ok('stage_physics', { scene, bodies: [{ id: 'die', shape: 'box', width: 0.8, at: [-3, -2], mark: 'die', velocity: [4, 0], spin: 300 }] }); const r = await ok('physics_ending', { scene, wish: 'number', number: 6 }); expect(r.tries).toBe(1); const bad = await run('physics_ending', { scene, wish: 'lands', who: 'die', goal: [0, -3], tries: 5 }); expect(bad.isError).toBe(true); expect(bad.text).toMatch(/None of 5/); });
+  it('lets the letters of a title fall, each riding on its own', async () => { const { ok, store } = host(), scene = store.project.scenes[0].id; await ok('add_text', { scene, text: 'Up', name: 'Title', size: 200, y: 200 }); const r = await ok('layers_to_physics', { scene, layers: ['Title'], at: 0.5 }); expect(r.things).toBe(2); const s = store.project.scenes[0], u = s.layers.find((l) => l.name === 'Title: U')!; expect(u.rides).toBeTruthy(); expect(s.layers.find((l) => l.name === 'Title')!.end).toBe(12); const y = (f: number) => Math.max(...layerCorners(store.project, s, u, f)!.map((q) => q[1])); expect(y(40)).toBeGreaterThan(y(12) + 100); });
+  it('builds a run that plays a melody', async () => { const { ok, store } = host(), scene = store.project.scenes[0].id; const r = await ok('physics_music', { scene, notes: 'C4 E4 G4 C5:2', pace: 120 }); expect(r.sounds).toBe(4); const src = store.project.audio[0].source; expect(src.type === 'hits' && src.strikes.filter((_, i) => i % 6 === 5)).toEqual([60, 64, 67, 72]); });
+});
+describe('every ready scene', () => {
+  it.each(READIES)('%s runs and is drawn', (k) => { const p = READY[k].make(640, 360); p.fine = 60; const run = new Take(p); run.to(1.2); const c = createCanvas(320, 180), x = c.getContext('2d'); x.setTransform(0.5, 0, 0, 0.5, 160, 90); putPhysics(x as never, run, 1.2, () => null, (() => null) as never); expect(inked(x.getImageData(0, 0, 320, 180).data as never)).toBeGreaterThan(120); });
+  it('can be drawn in every look, with arrows and graphs', () => { const p = READY.tank.make(640, 360); p.fine = 60; p.show = { ...p.show, speed: true, force: true, energy: true, grid: true, clock: true, middle: true, path: true }; p.graphs = [{ id: 'g', who: 'cork', what: 'height', at: [2, -2], size: [3, 1.4], color: '', title: '' }]; const run = new Take(p); run.to(0.8); for (const style of LOOKS) { const q = { ...p, look: { ...p.look, style } }, c = createCanvas(320, 180), x = c.getContext('2d'); x.setTransform(0.5, 0, 0, 0.5, 160, 90); putPhysics(x as never, Object.assign(Object.create(run), { p: q }), 0.8, () => null, (() => null) as never); expect(inked(x.getImageData(0, 0, 320, 180).data as never), style).toBeGreaterThan(500); } });
+  it('is part of a film like any other layer', async () => { const { ok, store } = host(), scene = store.project.scenes[0].id; await ok('stage_physics', { scene, ready: 'dominoes', sounds: false }); const c = createCanvas(320, 180), a = createCanvas(320, 180); renderFilm(c.getContext('2d') as never, store.project, 30, res, { scale: 320 / store.project.width }); renderFilm(a.getContext('2d') as never, store.project, 0, res, { scale: 320 / store.project.width }); expect(Buffer.compare(Buffer.from(c.data()), Buffer.from(a.data()))).not.toBe(0); });
+});
