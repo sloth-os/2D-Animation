@@ -79,5 +79,59 @@
   "model": "doubao-seedream-5.0-pro",
   "cost_usd": 0.09,
   "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure magenta, #ff00ff, and nothing of the piece itself is pink, red or violet. One big old round tree with a thick short trunk and a wide full crown of fresh green leaves in many soft clumps, seen from the side, the whole tree in the picture, its trunk ends on the lower edge. Warm evening sunlight from the left, cool blue green shadow on the right."
+ },
+ "town": {
+  "file": "town.webp",
+  "mime": "image/webp",
+  "hash": "f805d10807cc",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Late golden afternoon high over an old mountain town, seen from the top of a roof: a sea of grey blue tiled roofs with white walls fills the lower half and grows small towards steep green mountains in layers of mist, a river glints far away, and over it an enormous summer sky with towering warm white clouds. The horizon lies a little above the middle of the picture. Nothing stands in front."
+ },
+ "town_b": {
+  "file": "town_b.webp",
+  "mime": "image/webp",
+  "hash": "fa0225991cff",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Seen from high up: an old town of dark tiled roofs and white walls in a green valley in warm evening light, roofs small and far below, soft long shadows, mountains in layers of pale blue haze, huge calm sky from warm cream at the horizon to clear blue above, long glowing clouds. The horizon is level and lies just above the middle. The lower half is only far away roofs, nothing stands close by."
+ },
+ "lane": {
+  "file": "lane.webp",
+  "mime": "image/webp",
+  "hash": "97e754df75c8",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. A long straight lane paved with pale stone slabs between two rows of old houses with white walls, wooden shutters and tiled eaves, in late golden light, seen straight down the middle from standing eye height in one-point perspective. Warm sunlight falls across the lane in broad stripes. Flower pots and baskets stand close to the walls only. At the far end the lane opens to hazy green mountains and a bright sky. The paving in front is wide, flat and empty."
+ },
+ "bamboo": {
+  "file": "bamboo.webp",
+  "mime": "image/webp",
+  "hash": "ef18c26a5061",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Inside a very tall bamboo forest in the morning: a wide flat clearing of short moss and fallen leaves in front, empty and even, and behind it a soft misty wall of countless thin pale green bamboo stems that fades into light. Broad sunbeams fall through the leaves from the upper left. No stem stands in front. The ground meets the far bamboo in a level line a little below the middle of the picture."
+ },
+ "gate": {
+  "file": "gate.webp",
+  "mime": "image/webp",
+  "hash": "f31f5fbf84f3",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Deep in an old forest: broad mossy stone steps lead up in the middle to a simple weathered wooden gate between two enormous old trees, soft green light, sunbeams, white small flowers in the moss, mist behind the gate. In front a wide flat even place of old stone slabs with moss, empty. Seen straight on from standing eye height, the horizon a little below the middle."
+ },
+ "terrace": {
+  "file": "terrace.webp",
+  "mime": "image/webp",
+  "hash": "19160608db38",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Night on a wooden roof terrace over an old town: in front a wide flat floor of pale wooden boards, empty, with a low wooden railing at its far side parallel to the picture, a string of warm round paper lanterns hangs above from left to right. Behind the railing countless small warm windows of the town in the dark blue valley, dark mountains, and a huge deep blue sky full of stars with a soft milky way. Seen straight on from standing eye height, the horizon near the middle."
  }
 }
