@@ -1,5 +1,6 @@
 import { clamp } from '../anim.ts';
 import { LEGS, PLAIN_CEL_WEAR, SHOES, SLEEVES, TOPS, type CelLook, type CelWear } from './body.ts';
+import type { CelLit } from './light.ts';
 import { CUTS, EARS, PLAIN_CEL, type CelHead } from './head.ts';
 
 type Any = Record<string, unknown>;
@@ -11,7 +12,8 @@ export function cleanCelHead(v: unknown): CelHead {
 export function cleanCelWear(v: unknown): CelWear {
   const o = obj(v), d = PLAIN_CEL_WEAR, t = obj(o.tail); return { top: one(o.top, TOPS, d.top), color: hex(o.color, d.color), trim: hex(o.trim, d.trim), inner: hex(o.inner, d.inner), sleeve: one(o.sleeve, SLEEVES, d.sleeve), long: num(o.long, d.long, 0, 1), legs: one(o.legs, LEGS, d.legs), bottom: hex(o.bottom, d.bottom), shoes: one(o.shoes, SHOES, d.shoes), shoe: hex(o.shoe, d.shoe), sole: hex(o.sole, d.sole), ...some(o, 'sash'), ...some(o, 'cape'), ...some(o, 'bag'), ...some(o, 'scarf'), ...some(o, 'gloves'), ...(typeof t.color === 'string' && { tail: { kind: one(t.kind, ['fox', 'thin'] as const, 'fox'), color: hex(t.color, '#c65a2e'), tip: hex(t.tip, '#fbf3e2') } }) };
 }
-export function cleanCel(v: unknown): CelLook { const o = obj(v), a = obj(o.air); return { head: cleanCelHead(o.head), wear: cleanCelWear(o.wear), shoulders: num(o.shoulders, 1, 0.7, 1.4), stout: num(o.stout, 1, 0.7, 1.8), ...(typeof a.color === 'string' && { air: { color: hex(a.color, '#ffffff'), much: num(a.much, 0.5, 0, 1) } }) }; }
+export function cleanCel(v: unknown): CelLook { const o = obj(v), a = obj(o.air); return { head: cleanCelHead(o.head), wear: cleanCelWear(o.wear), shoulders: num(o.shoulders, 1, 0.7, 1.4), stout: num(o.stout, 1, 0.7, 1.8), ...(typeof a.color === 'string' && { air: { color: hex(a.color, '#ffffff'), much: num(a.much, 0.5, 0, 1) } }), ...litOf(o.lit) }; }
+const litOf = (v: unknown): { lit?: CelLit } => { if (!v || typeof v !== 'object') return {}; const o = obj(v), r = obj(o.rim), shade = num(o.shade, 0.5, 0, 1), rim = typeof r.color === 'string' ? { color: hex(r.color, '#fff4d8'), much: num(r.much, 0.6, 0, 1) } : undefined; return shade > 0 || rim ? { lit: { shade, ...(rim && { rim }) } } : {}; };
 
 /** Ready people to start from. Everything about them can be changed. */
 export const CELS: Record<string, { label: string; build: { height: number; heads: number; bulk: number; legs: number }; cel: CelLook }> = Object.fromEntries(Object.entries({
@@ -23,4 +25,4 @@ export const CELS: Record<string, { label: string; build: { height: number; head
   smith: { label: 'Broad smith', build: { height: 1.92, heads: 6.6, bulk: 1.35, legs: 0.98 }, head: { hair: '#5a3528', eyes: '#6b5a3c', skin: '#e3b48f', age: 0.95, wide: 0.7, cut: 'short', blush: 0, brow: { thick: 1.9 } }, wear: { top: 'tee', color: '#a9473a', trim: '#a9473a', inner: '#a9473a', sleeve: 'short', long: 0.08, legs: 'loose', bottom: '#4a4238', shoes: 'boots', shoe: '#3a2c24', sole: '#231a15', gloves: '#6b4a34' }, shoulders: 1.22, stout: 1.35 },
   bellboy: { label: 'Boy with a cape', build: { height: 1.42, heads: 4.7, bulk: 0.95, legs: 0.98 }, head: { hair: '#35405e', eyes: '#d08a2e', age: 0.3, cut: 'short' }, wear: { top: 'jacket', color: '#5d7fa8', trim: '#f0c25a', inner: '#f5f1e6', sleeve: 'long', long: 0.12, legs: 'slim', bottom: '#38435e', shoes: 'boots', shoe: '#5a3e30', sole: '#3a2820', cape: '#b8413f' }, shoulders: 0.94 },
   bunsister: { label: 'Girl with two buns', build: { height: 1.5, heads: 5.2, bulk: 0.95, legs: 1 }, head: { hair: '#2f3350', eyes: '#c0762e', age: 0.35, cut: 'buns', tie: '#e8553f' }, wear: { top: 'tee', color: '#e9786a', trim: '#ffffff', inner: '#ffffff', sleeve: 'short', long: 0.1, legs: 'wide', bottom: '#f0ead9', shoes: 'sneakers', shoe: '#4f8f8a', sole: '#f5f1e6' }, shoulders: 0.92 },
-}).map(([k, v]) => [k, { label: v.label, build: v.build, cel: cleanCel(v) }]));
+}).map(([k, v]) => [k, { label: v.label, build: v.build, cel: cleanCel({ lit: { shade: 0.5 }, ...v }) }]));

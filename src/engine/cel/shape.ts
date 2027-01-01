@@ -1,3 +1,4 @@
+import { crescent, type Sun } from './light.ts';
 import type { Mark } from '../space/paint.ts';
 import { shown, type Eye, type V2, type V3 } from '../space/vec.ts';
 
@@ -72,8 +73,13 @@ export function common(a: V2[], b: V2[]): V2[] {
 
 /** What draws: flat colour, and a line that is as thick at its middle as at its ends unless somebody lifts the pen. */
 export class Cel {
-  marks: Mark[] = []; who: string; w: number;
-  constructor(who: string, w: number) { this.who = who; this.w = w; }
+  marks: Mark[] = []; who: string; w: number; sun: Sun | null;
+  constructor(who: string, w: number, sun: Sun | null = null) { this.who = who; this.w = w; this.sun = sun; }
+  /** Flat colour with its shade, and a bright edge where there is one. */
+  lit(p: V2[], color: string, o: { deep?: number; most?: number; flesh?: boolean; keep?: (v: V2) => boolean } = {}) {
+    this.fill(p, color); const s = this.sun; if (!s || p.length < 6) return; for (const q of crescent(p, s.way, s.deep * (o.deep ?? 1), o.most, o.keep)) this.fill(q, s.tone(color, o.flesh));
+    if (s.bright) for (const q of crescent(p, [-s.way[0], -s.way[1]], s.edge, 0.2, o.keep)) this.fill(q, s.bright(color));
+  }
   fill(p: V2[], color: string, alpha?: number) { if (p.length > 2) this.marks.push({ polys: [p], color, who: this.who, whole: true, ...(alpha !== undefined && { alpha }) }); }
   /** `lift` 0 is even, 1 begins and ends thin, 2 only ends thin, 3 only begins thin. */
   line(l: V2[], color: string, k = 1, lift: 0 | 1 | 2 | 3 = 0, alpha?: number) {

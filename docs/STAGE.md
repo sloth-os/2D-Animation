@@ -25,6 +25,10 @@ Thirteen kinds: fire, water, smoke, ink, light, lightning, wind, stone, paper bi
 
 It is on the page **Powers and things**, and the tool is `command_powers`.
 
+## Shade and a bright edge
+
+People of this kind have a second, darker flat colour on the side away from the light, and the hair throws its shape on the forehead. Robes have it beside every fold. Both follow the light of the scene, so they go round as the camera does, and with the light behind somebody the shade grows wide. A thin bright edge stands for a low sun, leaves or lamps behind them. By hand it is **Shade** under the look of a person; with the tools it is `shade`, `edge_light` and `edge_strength` in `drawn`.
+
 ## Things in hands
 
 Twelve things: a parcel, a letter, a cake, a cup, a lantern, an umbrella, a book, a ball, a basket, bread, a flower and a fan. Say who has it from which second on. Arms hold it by themselves, in one hand, in both, on the back or on the head. With `flies` it is thrown and caught at that second. The tool is `give_things`.
@@ -39,11 +43,12 @@ Most of a film is not a fight. Sixteen gestures say with the body what a face al
 
 ## What was tested
 
-Every kind of effect in every form is drawn, ends again and is the same each time. Things come into hands, and what is thrown flies higher than both hands. A piece hides who is behind it and not who is before it. Feet stand on the roof after a jump. A roof leans, ends where it should, and fades.
+Every kind of effect in every form is drawn, ends again and is the same each time. Things come into hands, and what is thrown flies higher than both hands. A piece hides who is behind it and not who is before it. Feet stand on the roof after a jump. A roof leans, ends where it should, and fades. Shade lies away from the light, and changes sides when the camera goes to the other side.
 
 ## What is missing
 
 - A strip is flat. A camera that goes close along a row of houses sees that they have no sides.
 - People do not climb, swing from a rope or hang on an edge yet.
+- People throw no shade on each other, nor an arm on the chest behind it.
 - Effects do not push people or things. For that, use [physics](PHYSICS.md).
 - Two people do not hold one thing together, and do not pull at it.

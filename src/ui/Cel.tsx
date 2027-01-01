@@ -42,5 +42,9 @@ export function CelEditor({ fighter: f, pick, set }: { fighter: Fighter; pick: (
     <div class="two"><Check label="Tail" value={!!w.tail} onChange={(v) => set('Change the tail', (x) => { if (v) x.wear.tail = { kind: 'fox', color: x.head.hair, tip: '#fbf3e2' }; else delete x.wear.tail; })} />{w.tail ? hue('Tail', w.tail.color, (x, v) => { x.wear.tail!.color = v; }) : <span />}</div>
     <div class="two"><Check label="Light of the place" value={!!c.air} onChange={(v) => set('Change the light', (x) => { if (v) x.air = { color: '#6a7fc0', much: 0.3 }; else delete x.air; })} />{c.air ? hue('Light', c.air.color, (x, v) => { x.air!.color = v; }) : <span />}</div>
     {c.air && num('How much light', c.air.much, 0, 1, (x, v) => { x.air!.much = v; })}
+    <h4>Shade</h4>
+    <div class="two">{num('Shade', c.lit?.shade ?? 0, 0, 1, (x, v) => { if (v > 0 || x.lit?.rim) x.lit = { ...x.lit, shade: v }; else delete x.lit; })}<Check label="Bright edge" value={!!c.lit?.rim} onChange={(v) => set('Change the bright edge', (x) => { if (v) x.lit = { shade: x.lit?.shade ?? 0, rim: { color: '#fff0c8', much: 0.7 } }; else if (x.lit?.shade) delete x.lit.rim; else delete x.lit; })} /></div>
+    {c.lit?.rim && <div class="two">{hue('Edge colour', c.lit.rim.color, (x, v) => { x.lit!.rim!.color = v; })}{num('How bright', c.lit.rim.much, 0, 1, (x, v) => { x.lit!.rim!.much = v; })}</div>}
+    <p class="hint">Shade lies on the side away from the light of the scene, so it goes round as the camera does.</p>
   </div>;
 }

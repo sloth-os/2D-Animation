@@ -2,7 +2,7 @@
 
 ![Eight ready people, standing, in action and close up](folk.webp)
 
-People in an action layer can be drawn the way a hand drawn feature film draws them: a few thin, even lines, one flat colour for each thing, big clean shapes, and clothes and hair that hang, swing and fly. It is drawn again for every picture from a body that stands in depth, so the same person can be seen from every side, by any camera, without a single picture from a model.
+People in an action layer can be drawn the way a hand drawn feature film draws them: a few thin, even lines, one flat colour for each thing with one darker shade of it (see [Shade and a bright edge](STAGE.md#shade-and-a-bright-edge)), big clean shapes, and clothes and hair that hang, swing and fly. It is drawn again for every picture from a body that stands in depth, so the same person can be seen from every side, by any camera, without a single picture from a model.
 
 ## How to use it
 

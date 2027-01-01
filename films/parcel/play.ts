@@ -5,7 +5,9 @@ export interface Scene { name: string; seconds: number; /** How it comes in. A c
 
 const PIP = { name: 'Pip', drawn: { like: 'courier' } }, JUNO = { name: 'Juno', drawn: { like: 'runner' } }, MOSS = { name: 'Moss', drawn: { like: 'deergirl' } };
 const STYLE = { line: 2, ink: '#33262b', dust: '#e9dcc4', sparks: '#fff0bd', glow: '#ffe3a1', shake: 0.6, impact_frames: false, rush_lines: false };
-const EVENING = { light_from: -62, light_up: 34, shadow: '#56486f', shadow_depth: 0.3 }, WOOD = { light_from: -55, light_up: 52, shadow: '#1f4a4a', shadow_depth: 0.34 }, NIGHT = { light_from: 20, light_up: 60, shadow: '#131a3f', shadow_depth: 0.42 };
+/** Shade on people, and the bright edge that the sun, the leaves or the lamps behind them give. */
+const lit = <T extends { drawn: object }>(who: T, shade: number, edge_light: string, edge_strength: number): T => ({ ...who, drawn: { ...who.drawn, shade, edge_light, edge_strength } }), SUN = [0.5, '#fff3d2', 0.75] as const, LEAVES = [0.5, '#f1ffd8', 0.5] as const, LAMPS = [0.62, '#ffd48a', 0.8] as const;
+const EVENING = { light_from: -138, light_up: 36, shadow: '#56486f', shadow_depth: 0.3 }, WOOD = { light_from: -118, light_up: 50, shadow: '#1f4a4a', shadow_depth: 0.34 }, NIGHT = { light_from: 158, light_up: 52, shadow: '#131a3f', shadow_depth: 0.42 };
 const PARCEL = { name: 'parcel', kind: 'parcel', color: '#c98f55', trim: '#d8483c' };
 
 /** A whole roof from one painting of its tiles: a slope towards us and one away from us, from `a` to `b`, whose ridge lies at `y`. */
@@ -31,7 +33,7 @@ const STEMS = [
 export const SCENES: Scene[] = [
   { name: 'Post', seconds: 26.1, place: { ...TOWN, pieces: [...roof('Roof', -60, 60), { name: 'Cloths', picture: 'cloths', behind: 0.45, right: -3.2, bottom: -0.25, height: 2.5, sways: 0.04 }, { name: 'Lamp', picture: 'lamp', behind: 0.35, right: 3.4, bottom: -0.2, height: 2.5 }, { name: 'Pots', picture: 'pots', behind: 0.35, right: 2.1, bottom: -0.15, height: 0.85 }, { name: 'Town houses', picture: 'roofs_far', behind: 34, bottom: -15, height: 11, goes_on: 'mirrored', air: 0.45, air_colour: '#e6e6ec', fades: 0.4 }] },
     fight: {
-      fighters: [{ ...PIP, at: [0, 0], faces: 25 }, { ...JUNO, at: [-16, 0], faces: 90 }], setting: EVENING, style: STYLE,
+      fighters: [{ ...lit(PIP, ...SUN), at: [0, 0], faces: 25 }, { ...lit(JUNO, ...SUN), at: [-16, 0], faces: 90 }], setting: EVENING, style: STYLE,
       beats: [{ at: 0, who: 'Pip', does: 'perch', faces: 25 }, turns(5.9, 'Pip', 60), turns(8.5, 'Pip', 10), ...way('Juno', 13.6, [-16, 0], [['run', -3.0, 0, 6.5], ['somersault', 1.0, 0.25, 4.6]]), { at: 19.5, who: 'Pip', does: 'point', faces: 90 }, turns(16.8, 'Juno', -50), turns(16.5, 'Pip', 90), { at: 23.7, who: 'Juno', does: 'run', goal: [18, 0], seconds: 2.5 }, { at: 24.3, who: 'Pip', does: 'run', goal: [14, 0], seconds: 2.4 }],
       camera: [
         { at: 0, view: 'free', path: [{ after: 0, at: [-9, 2.3, 13], look_at: [1.2, 3.3, -6], lens: 24 }, { after: 3.6, at: [-1.6, 1.15, 4.4], look_at: [0.25, 0.7, 0], lens: 32 }], held: 'drone' },
@@ -58,7 +60,7 @@ export const SCENES: Scene[] = [
     { name: 'Cloths', picture: 'cloths', behind: 0.5, right: 14, bottom: 0.85, height: 2.5, sways: 0.05 }, { name: 'Tank', picture: 'tank', behind: 0.5, right: 31, bottom: -0.7, height: 1.7 }, { name: 'Rack', picture: 'rack', behind: 0.5, right: 48, bottom: 0.7, height: 1.8 }, { name: 'Lamp', picture: 'lamp', behind: 0.5, right: 20.5, bottom: 0.9, height: 2.6 }, { name: 'Pots', picture: 'pots', behind: 0.4, right: 3.6, bottom: -0.15, height: 0.9 },
   ] },
     fight: {
-      fighters: [{ ...JUNO, at: [-10, 0], faces: 90 }, { ...PIP, at: [-14.5, 0], faces: 90 }], setting: { ...EVENING, heights: [{ from: -40, to: 5.6, high: 0 }, { from: 8.6, to: 22.5, high: 1.1 }, { from: 25.6, to: 38, high: -0.5 }, { from: 41.6, to: 95, high: 0.9 }] }, style: STYLE,
+      fighters: [{ ...lit(JUNO, ...SUN), at: [-10, 0], faces: 90 }, { ...lit(PIP, ...SUN), at: [-14.5, 0], faces: 90 }], setting: { ...EVENING, heights: [{ from: -40, to: 5.6, high: 0 }, { from: 8.6, to: 22.5, high: 1.1 }, { from: 25.6, to: 38, high: -0.5 }, { from: 41.6, to: 95, high: 0.9 }] }, style: STYLE,
       beats: [...way('Juno', 0, [-10, 0], [['run', 4.9, 0, 6.4], ['bound', 9.4, 0, 5.8], ['run', 21.9, 0, 6.4], ['somersault', 26.6, 0, 4.6], ['run', 37.3, 0, 6.4], ['bound', 42.4, 0, 5.8], ['run', 84, 0, 6.6]]), ...way('Pip', 0, [-14.5, 0], [['run', 5.0, 0, 6.2], ['bound', 9.2, 0, 5.4], ['run', 22, 0, 6.3], ['bound', 26.2, 0, 5.2], ['run', 37.5, 0, 6.3], ['bound', 42.2, 0, 5.4], ['run', 80, 0, 6.5]])],
       camera: [
         along(0, 'Juno', [[0, [-3.4, 1.2, 8.2], [-1.4, 1.1, 0], 30], [3.3, [-2.2, 1.9, 7.4], [-1.2, 1.5, 0], 30]], { blur: 0.5 }),
@@ -74,7 +76,7 @@ export const SCENES: Scene[] = [
   },
   { name: 'Lane', seconds: 5.6, place: { picture: 'lane', horizon: 0.505, centre: 0.53, eye_height: 1.5, lens: 24, stands: 9, room: [0.505, 0.44, 0.556, 0.522], light: 0.35, sky: [[0.235, -0.02], [0.236, 0.03], [0.262, 0.06], [0.268, 0.17], [0.318, 0.215], [0.322, 0.27], [0.372, 0.295], [0.4, 0.335], [0.43, 0.365], [0.46, 0.4], [0.49, 0.43], [0.512, 0.465], [0.53, 0.478], [0.55, 0.465], [0.57, 0.425], [0.6, 0.37], [0.638, 0.335], [0.64, 0.27], [0.69, 0.235], [0.69, 0.15], [0.84, 0.03], [0.845, -0.02]] },
     fight: {
-      fighters: [{ ...JUNO, at: [0.4, -24], faces: 0 }, { ...PIP, at: [-0.3, -28], faces: 0 }], setting: { ...EVENING, light_from: -20 }, style: STYLE,
+      fighters: [{ ...lit(JUNO, ...SUN), at: [0.4, -24], faces: 0 }, { ...lit(PIP, ...SUN), at: [-0.3, -28], faces: 0 }], setting: { ...EVENING, light_from: -20 }, style: STYLE,
       beats: [...way('Juno', 0, [0.4, -24], [['run', 0.5, -8, 6.2], ['somersault', -0.5, -3.6, 4.6], ['run', 0.5, 14, 6.4]]), ...way('Pip', 0, [-0.3, -28], [['run', 0.3, 11, 6.3]])],
       camera: [along(0, 'Juno', [[0, [0.3, 0.7, 3.2], [-0.15, 0.95, 0], 24], [3.2, [-0.6, 0.95, 2.6], [-0.1, 1.0, 0], 24]], { held: 'running', blur: 0.35 }), { at: 3.9, view: 'free', camera_at: [1.1, 0.35, 3.2], look_at: [0, 1.0, -4], lens: 20, blur: 0.4 }],
     },
@@ -84,7 +86,7 @@ export const SCENES: Scene[] = [
   },
   { name: 'Bamboo', seconds: 24.5, place: { ...GROVE, pieces: [...STEMS] },
     fight: {
-      fighters: [{ ...JUNO, at: [-22, 0], faces: 90 }, { ...PIP, at: [-26, 0.3], faces: 90 }], setting: WOOD, style: STYLE,
+      fighters: [{ ...lit(JUNO, ...LEAVES), at: [-22, 0], faces: 90 }, { ...lit(PIP, ...LEAVES), at: [-26, 0.3], faces: 90 }], setting: WOOD, style: STYLE,
       beats: [...way('Juno', 0, [-22, 0], [['run', -3, 0, 6.6], ['somersault', 1.4, 0, 4.4]]), ...way('Pip', 0, [-26, 0.3], [['run', -1.6, 0.1, 6.2]]), turns(4.3, 'Juno', -90), { at: 4.9, who: 'Pip', does: 'point', faces: 90 }, { at: 6.45, who: 'Pip', does: 'guard' },
         { at: 6.9, who: 'Pip', does: 'front_kick', to: 'Juno', result: 'dodged' }, { at: 7.6, who: 'Pip', does: 'roundhouse', to: 'Juno', result: 'dodged' }, { at: 8.3, who: 'Pip', does: 'sweep', to: 'Juno', result: 'dodged' }, { at: 9.1, who: 'Pip', does: 'spin_kick', to: 'Juno', result: 'blocked' },
         { at: 10.0, who: 'Juno', does: 'stand', faces: -80 }, { at: 11.75, who: 'Pip', does: 'stomp', faces: 90 },
@@ -106,12 +108,12 @@ export const SCENES: Scene[] = [
     },
     things: [{ ...PARCEL, where: [{ at: 0, who: 'Juno', hand: 'left' }, { at: 19.0, place: [3.0, 4.4, 0.9], flies: 2.0, high: 2.4, spins: 2 }, { at: 21.9, place: [2.2, 2.35, 1.5], flies: 2.6, high: 0.2, spins: 0.5 }, { at: 23.1, place: [9, 6, -5], flies: 1.1, high: 0.5, spins: 2 }] }],
     powers: [{ at: 0, seconds: 24.5, kind: 'leaves', form: 'drift', size: 1, much: 0.8 }, { at: 16.9, seconds: 0.9, kind: 'paper', form: 'swirl', who: 'Pip', size: 0.7, much: 2 }, { at: 17.0, seconds: 0.8, kind: 'wind', form: 'swirl', who: 'Juno', size: 1.3 }, { at: 17.5, seconds: 1.5, kind: 'paper', form: 'stream', who: 'Pip', from: 'right_hand', goal: [3.9, 1.1, 0], size: 0.6, much: 3 }, { at: 17.5, seconds: 1.5, kind: 'wind', form: 'stream', who: 'Juno', from: 'right_hand', goal: [3.7, 1.1, 0], size: 1.3, much: 1.6 }, { at: 19.05, seconds: 0.4, kind: 'paper', form: 'burst', place: [3.8, 1.2, 0], size: 0.9, much: 2.4 }, { at: 19.05, seconds: 0.3, kind: 'light', form: 'burst', place: [3.8, 1.2, 0], size: 1.6, color: '#fff2c4' }, { at: 19.1, seconds: 0.5, kind: 'smoke', form: 'burst', place: [3.8, 0.4, 0], size: 1.5, color: '#eef1e6' }, { at: 21.9, seconds: 2.0, kind: 'leaves', form: 'swirl', place: [1.8, 2.9, -0.5], size: 2.4, much: 2.4 }],
-    lines: [{ line: 'p6', at: 5.0, who: 'Pip' }, { line: 'j3', at: 10.2, who: 'Juno' }, { line: 'p7', at: 11.9, who: 'Pip' }],
+    lines: [{ line: 'p6', at: 5.0, who: 'Pip' }, { line: 'j3', at: 10.2, who: 'Juno' }, { line: 'p7', at: 12.33, who: 'Pip' }],
     faces: { Pip: [{ at: 0, mood: 'determined' }, { at: 4.8, mood: 'angry' }, { at: 11.6, mood: 'furious' }, { at: 20.2, mood: 'determined' }, { at: 22.7, mood: 'surprised', nod: -18 }], Juno: [{ at: 0, mood: 'playful' }, { at: 10, mood: 'sly' }, { at: 16.6, mood: 'determined' }, { at: 22.7, mood: 'surprised', nod: -18 }] },
   },
   { name: 'Gate', seconds: 20, place: { picture: 'gate', horizon: 0.56, eye_height: 1.5, lens: 26, stands: 5.6, ground_ends: 9, light: 0.5 },
     fight: {
-      fighters: [{ ...MOSS, at: [0, -0.4], faces: 0 }, { ...PIP, at: [-1.25, 0.9], faces: 150 }, { ...JUNO, at: [1.3, 0.9], faces: -150 }], setting: WOOD, style: STYLE,
+      fighters: [{ ...lit(MOSS, ...LEAVES), at: [0, -0.4], faces: 0 }, { ...lit(PIP, ...LEAVES), at: [-1.25, 0.9], faces: 150 }, { ...lit(JUNO, ...LEAVES), at: [1.3, 0.9], faces: -150 }], setting: WOOD, style: STYLE,
       beats: [turns(0, 'Moss', 0), turns(0, 'Pip', 150), turns(0, 'Juno', -150), { at: 4.7, who: 'Juno', does: 'bow' }, { at: 4.8, who: 'Pip', does: 'bow' }, turns(8.3, 'Moss', 45), { at: 9.1, who: 'Moss', does: 'offer' }, turns(10.6, 'Moss', 45), { at: 12.6, who: 'Juno', does: 'slump' }, turns(15.5, 'Juno', -90), turns(14.2, 'Pip', 90)],
       camera: [
         { at: 0, view: 'free', path: [{ after: 0, at: [0.2, 2.6, 2.2], look_at: [0, 1.7, -0.4], lens: 40 }, { after: 2.4, at: [0.1, 1.5, 2.6], look_at: [0, 1.15, -0.4], lens: 40 }] },
@@ -130,7 +132,7 @@ export const SCENES: Scene[] = [
   },
   { name: 'Terrace', seconds: 19, into: 'fade', place: { picture: 'terrace', horizon: 0.62, eye_height: 1.45, lens: 26, stands: 5, ground_ends: 9, light: 0.5 },
     fight: {
-      fighters: [{ ...PIP, at: [-0.95, 0.15], faces: 70 }, { ...JUNO, at: [0.15, -0.1], faces: -40 }, { ...MOSS, at: [1.25, 0.15], faces: -50 }], setting: NIGHT, style: STYLE,
+      fighters: [{ ...lit(PIP, ...LAMPS), at: [-0.95, 0.15], faces: 70 }, { ...lit(JUNO, ...LAMPS), at: [0.15, -0.1], faces: -40 }, { ...lit(MOSS, ...LAMPS), at: [1.25, 0.15], faces: -50 }], setting: NIGHT, style: STYLE,
       beats: [turns(0, 'Pip', 65), turns(0, 'Juno', -20), turns(0, 'Moss', -45), { at: 6.5, who: 'Pip', does: 'laugh' }, { at: 10.5, who: 'Moss', does: 'laugh' }, { at: 10.3, who: 'Pip', does: 'laugh' }, turns(12.6, 'Pip', 180), { at: 13.7, who: 'Pip', does: 'wave' }, turns(12.9, 'Juno', 180), turns(13.1, 'Moss', 180)],
       camera: [
         { at: 0, view: 'free', path: [{ after: 0, at: [-0.05, 1.25, 1.25], look_at: [0.02, 1.0, 0.15], lens: 34 }, { after: 1.9, at: [-0.02, 1.4, 1.6], look_at: [0.06, 1.25, 0], lens: 34 }] }, { at: 1.9, view: 'free', path: [{ after: 0, at: [-0.4, 1.5, 5.0], look_at: [0, 1.9, 0], lens: 24 }, { after: 2.1, at: [0.05, 1.25, 4.2], look_at: [0.1, 1.15, 0], lens: 30 }], held: 'steady' },
