@@ -1,0 +1,83 @@
+{
+ "roof": {
+  "file": "roof.webp",
+  "mime": "image/webp",
+  "hash": "a01d2e31fdb9",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure bright green, #00ff00, and nothing of the piece itself is green. A very long tiled roof of an old house seen exactly from the side, from straight ahead: its ridge is one perfectly level line from the left edge to the right edge of the picture, with a low row of round ridge tiles on it. Below it grey blue half round tiles run straight down in even rows to a level eave at the bottom. Warm evening light from the left. Above the ridge there is only the flat green background. The roof goes on beyond the left and the right edge."
+ },
+ "roofs_far": {
+  "file": "roofs_far.webp",
+  "mime": "image/webp",
+  "hash": "93050ee1dd6e",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure bright green, #00ff00, and nothing of the piece itself is green. A long row of many old town houses standing close together, seen from straight ahead and a little above, far away in soft warm haze: tiled roofs of different heights, white walls, small dark windows, wooden balconies, a few round chimneys. The row goes from the left edge to the right edge and its lower edge is the lower edge of the picture. Above the roofs only the flat green background."
+ },
+ "laundry": {
+  "file": "laundry.webp",
+  "mime": "image/webp",
+  "hash": "7c034c7fbd1c",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure bright green, #00ff00, and nothing of the piece itself is green. Things on a roof in a row with wide gaps between them, seen from straight ahead, all standing on one level line at the bottom of the picture: bamboo poles with white and blue cloth hung up to dry, a round paper lantern on a bent pole, clay pots stacked on each other, a wooden rack with drying fruit, a small water tank on legs."
+ },
+ "culms": {
+  "file": "culms.webp",
+  "mime": "image/webp",
+  "hash": "bedbf9083808",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure magenta, #ff00ff, and nothing of the piece itself is pink, red or violet. Three tall thick green bamboo stems standing close together, straight up from the lower edge to the upper edge of the picture, with a few thin side branches and narrow leaves high up. Fresh green with yellow sunlight from the left and cool blue green shadow on the right."
+ },
+ "culm": {
+  "file": "culm.webp",
+  "mime": "image/webp",
+  "hash": "20a52e07b5e0",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure magenta, #ff00ff, and nothing of the piece itself is pink, red or violet. One single tall thick green bamboo stem, straight up from the lower edge to the upper edge of the picture, with visible joints, one thin side branch with narrow leaves near the top. Sunlight from the left, cool shadow on the right."
+ },
+ "ferns": {
+  "file": "ferns.webp",
+  "mime": "image/webp",
+  "hash": "09ae14b57bb1",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure magenta, #ff00ff, and nothing of the piece itself is pink, red or violet. A low row of forest plants from the left edge to the right edge: ferns, broad leaves, grasses and two mossy stones, standing on the lower edge of the picture, dark and cool green as in shade, close to the viewer. Above them only the flat magenta background."
+ },
+ "leaves": {
+  "file": "leaves.webp",
+  "mime": "image/webp",
+  "hash": "77a2d6fbcd50",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure magenta, #ff00ff, and nothing of the piece itself is pink, red or violet. Hanging bamboo leaves and thin branches that come down from the upper edge of the picture along its whole width, like a curtain of different length, dark fresh green with a little sunlight. The lower half of the picture is only the flat magenta background."
+ },
+ "floor": {
+  "file": "floor.webp",
+  "mime": "image/webp",
+  "hash": "69af76f55a46",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Forest ground seen from directly above, looking straight down: short moss, thin fallen bamboo leaves, a few small stones, quiet and even everywhere, the same light in every corner, nothing large, nothing in the middle. It can be laid again and again beside itself."
+ },
+ "tree": {
+  "file": "tree.webp",
+  "mime": "image/webp",
+  "hash": "0b29b7257af6",
+  "kind": "image",
+  "model": "doubao-seedream-5.0-pro",
+  "cost_usd": 0.09,
+  "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure magenta, #ff00ff, and nothing of the piece itself is pink, red or violet. One big old round tree with a thick short trunk and a wide full crown of fresh green leaves in many soft clumps, seen from the side, the whole tree in the picture, its trunk ends on the lower edge. Warm evening sunlight from the left, cool blue green shadow on the right."
+ }
+}
