@@ -6,6 +6,7 @@ import { newProject } from '../src/engine/defaults.ts';
 import { renderScene } from '../src/engine/render.ts';
 import { cleanSpace, newFighter, newSpace } from '../src/engine/space/clean.ts';
 import { momentsAt, putSpace, spaceAt, type Space } from '../src/engine/space/index.ts';
+import { ACTS } from '../src/engine/space/moves.ts';
 import { paintings } from '../src/engine/space/painting.ts';
 import { context, host } from './help.ts';
 
@@ -54,3 +55,25 @@ it('the crew can command powers and put things into hands', async () => {
   const id = c().powers!.find((q) => q.kind === 'paper')!.id; await ok('command_powers', { scene: 1, change: [{ id, size: 2 }], remove: [c().powers!.find((q) => q.kind === 'petals')!.id] }); expect(c().powers).toHaveLength(1); expect(c().powers![0].size).toBe(2); expect(c().powers![0].frame).toBe(24); await ok('give_things', { scene: 1, things: [{ name: 'the parcel', color: '#336699' }] }); expect(c().items).toHaveLength(1); expect(c().items![0].color).toBe('#336699');
   const x = context(); renderScene(x, store.project, 0, 30, res, { scale: 320 / store.project.width }); expect(store.project.audio.some((q) => q.name === 'Paper birds')).toBe(true);
 }, 30000);
+
+it('the crew can build roofs out of one painting, and people run over them', async () => {
+  const { ok, store, h } = host(newProject()) as never as { ok: (n: string, a: unknown) => Promise<unknown>; store: { project: ReturnType<typeof newProject>; update: (l: string, f: (d: ReturnType<typeof newProject>) => void) => void }; h: unknown }; void h; for (const id of ['town', 'tiles']) store.update('A picture', (d) => { d.assets.push({ id, name: id, kind: 'image', mime: 'image/png', width: 64, height: 32, size: 1, hash: id, createdAt: 0, provenance: { origin: 'upload' } } as never); });
+  await ok('update_scene', { scene: 1, seconds: 4 }); await ok('stage_fight', { scene: 1, fighters: [{ name: 'Ada', at: [-4, 0], faces: 90 }], beats: [{ at: 0, who: 'Ada', does: 'run', goal: [0, 0], seconds: 0.75 }, { at: 0.75, who: 'Ada', does: 'bound', goal: [4, 0], seconds: 0.75 }, { at: 1.5, who: 'Ada', does: 'run', goal: [9, 0], seconds: 1 }], setting: { heights: [{ from: -9, to: 1, high: 0 }, { from: 3, to: 12, high: 1.4 }] } });
+  await ok('enter_painting', { scene: 1, picture: 'town', raised: 12, pieces: [{ name: 'Front', picture: 'tiles', behind: 0, bottom: -2, height: 2, goes_on: 'mirrored', between: [1, -9], leans: 40 }, { name: 'Wood', picture: 'tiles', height: 4, stacks: 3, fades: 0.2, forest: { how_many: 12 } }] });
+  const c = () => store.project.scenes[0].layers.find((l) => l.content.type === 'space')!.content as Space; expect(c().levels).toEqual([{ from: -9, to: 1, y: 0 }, { from: 3, to: 12, y: 1.4 }]); expect(c().painting!.pieces![0]).toMatchObject({ ends: [-9, 1], tilt: 40, goes: 'mirrored' }); expect(c().painting!.pieces![1]).toMatchObject({ stacks: 3, melts: 0.2 });
+  const foot = (f: number) => Math.min(...[...momentsAt(c(), f).values()][0].body.legs.map((l) => l.ankle[1])); expect(foot(12)).toBeLessThan(0.7); expect(foot(56)).toBeGreaterThan(1.35); await ok('change_fight', { scene: 1, setting: { heights: [] } }); expect(c().levels).toBeUndefined();
+}, 30000);
+it('a leaning piece is a roof: seen from above it lies under the feet, and it ends where it was told to', () => {
+  const px = (w: number, h: number, c: [number, number, number, number]) => { const data = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < data.length; i += 4) data.set(c, i); return { width: w, height: h, data }; }; paintings.set('sky', px(160, 90, [90, 120, 200, 255])); paintings.set('tiles', px(64, 32, [220, 30, 30, 255]));
+  const at = (more: Record<string, unknown>) => { const d = picture(Object.freeze(cleanSpace({ ...two({}), fighters: [], shots: [{ id: 's', frame: 0, view: 'free', at: [0, 2.5, 6], look: [0, 0, 0], lens: 30 }], painting: { assetId: 'sky', horizon: 0.5, centre: 0.5, high: 12, lens: 30, stands: 6, back: 60, cut: [], sit: 0, raised: 11, pieces: [{ id: 'r', name: 'Roof', assetId: 'tiles', behind: 0, low: -2, tall: 2, goes: 'mirrored', ...more }] } }, W, H)), 0); let n = 0, left = W, right = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i] > 150 && d[i + 2] < 90) { n++; left = Math.min(left, x); right = Math.max(right, x); } } return { n, left, right }; };
+  const upright = at({}), leaning = at({ tilt: 60 }), short = at({ tilt: 60, ends: [-1, 1] }); expect(upright.n).toBeGreaterThan(2000); expect(leaning.n).toBeGreaterThan(2000); expect(Math.abs(leaning.n - upright.n)).toBeGreaterThan(500); expect(short.left).toBeGreaterThan(40); expect(short.right).toBeLessThan(W - 40); expect(at({ melts: 1 }).n).toBeLessThan(upright.n * 0.8); paintings.drop('sky'); paintings.drop('tiles');
+});
+
+it('people wave, laugh and sit without turning away, and stand quietly afterwards', () => {
+  for (const [name, act] of Object.entries(ACTS)) {
+    if (!('calm' in act)) continue; const s = two({ beats: [{ id: 'x', frame: 0, who: 'a', do: 'stand', faces: 20 }, { id: 'y', frame: 24, who: 'a', do: name }] }), last = act.steps[act.steps.length - 1].at, at = (f: number) => momentsAt(s, f).get('a')!;
+    for (let f = 0; f <= 24 + last + 12; f += 3) { const b = at(f).body; for (const v of [b.hips, b.head, b.arms[0].wrist, b.arms[1].wrist, b.legs[0].ankle, b.legs[1].ankle]) expect(v.every(Number.isFinite), `${name} at ${f}`).toBe(true); expect(Math.hypot(b.hips[0] + 1.5, b.hips[2]), name).toBeLessThan(0.25); }
+    const end = at(24 + last + 30).body, still = at(6).body; if (!('stays' in act)) { expect(Math.abs(end.hips[1] - still.hips[1]), name).toBeLessThan(0.05); expect(Math.hypot(end.arms[1].wrist[0] - still.arms[1].wrist[0], end.arms[1].wrist[1] - still.arms[1].wrist[1]), name).toBeLessThan(0.15); }
+  }
+  const sits = two({ beats: [{ id: 'x', frame: 0, who: 'a', do: 'perch', faces: 20 }] }); expect(momentsAt(sits, 0).get('a')!.body.hips[1]).toBeLessThan(0.3);
+});

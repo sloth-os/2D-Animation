@@ -30,6 +30,7 @@ export const BIG_SAMPLES = [
   { file: 'fetch.2dfilm', name: 'Go and get it', about: 'Sammy and Roise walk up to things by themselves and bring them to each other. Fetched from the web', icon: 'crew' },
   { file: 'watch.2dfilm', name: 'Follow that present', about: 'The camera finds Sammy and Roise by itself, wherever they go. Fetched from the web', icon: 'crew' },
   { file: 'talk.2dfilm', name: 'The last candy cane', about: 'Sammy and Roise talk, and the camera cuts from one to the other by itself. Fetched from the web', icon: 'crew' },
+  { file: 'parcel.2dfilm', name: 'Special Delivery', about: 'A post girl, a thief on the roofs and a parcel: a chase, a fight in the bamboo, and a surprise. Fetched from the web', icon: 'spark' },
   { file: 'lessons.2dfilm', name: 'Five Lessons', about: 'A camera flies through five paintings: zooms, focus, a drone, and a kick that stands still. Fetched from the web', icon: 'camera' },
   { file: 'letter.2dfilm', name: 'The Letter', about: 'A girl, her grandfather, a cat and an envelope. Seventy seconds that are told by faces, with voices, tears and onions. Fetched from the web', icon: 'spark' },
   { file: 'push.2dfilm', name: 'One Push', about: 'Ten shots that nobody drew: bricks, a limp fall, water, glass, a melody played by a ball, and a race whose winner was chosen. Fetched from the web', icon: 'spark' },
