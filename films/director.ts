@@ -74,7 +74,7 @@ export class Director {
   /** A painted set, shared by the scenes that play in it. `like` keeps it the same place as another set. */
   async set(key: string, prompt: string, like?: string | string[], full = false) {
     const known = this.ids.get(key); if (known) return known;
-    const ref = [like ?? []].flat().map((k) => this.ids.get(k)).filter((x): x is string => !!x), made = await this.material(key, 'image', 'generate_image', { prompt, name: key, ...(full && this.pictures ? { width: this.h.store.project.width, height: this.h.store.project.height, watermark: false } : { width: 1344, height: 768 }), ...(ref.length && { references: ref }), max_cost_usd: 0.08 }, prompt);
+    const ref = [like ?? []].flat().map((k) => this.ids.get(k)).filter((x): x is string => !!x), made = await this.material(key, 'image', 'generate_image', { prompt, name: key, ...(full && this.pictures ? { width: this.h.store.project.width, height: this.h.store.project.height, watermark: false } : { width: 1344, height: 768 }), ...(ref.length && { references: ref }), /* A picture for a wide view is larger, and costs a little more. */ max_cost_usd: full && this.h.store.project.width * this.h.store.project.height > 2.6e6 ? 0.1 : 0.08 }, prompt);
     if (made) this.ids.set(key, made.id);
     return made?.id ?? null;
   }
