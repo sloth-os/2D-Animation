@@ -75,9 +75,9 @@ export class Cel {
   marks: Mark[] = []; who: string; w: number;
   constructor(who: string, w: number) { this.who = who; this.w = w; }
   fill(p: V2[], color: string, alpha?: number) { if (p.length > 2) this.marks.push({ polys: [p], color, who: this.who, whole: true, ...(alpha !== undefined && { alpha }) }); }
-  /** `lift` 0 is even, 1 begins and ends thin, 2 only ends thin. */
-  line(l: V2[], color: string, k = 1, lift: 0 | 1 | 2 = 0, alpha?: number) {
-    if (l.length < 2 || this.w * k <= 0) return; const n = l.length, press = l.map((_, i) => { if (!lift) return 1; const t = i / (n - 1); return lift === 1 ? 0.3 + 0.7 * Math.min(1, Math.sin(Math.PI * t) * 1.5) : 0.25 + 0.75 * Math.min(1, (1 - t) * 2.2); });
+  /** `lift` 0 is even, 1 begins and ends thin, 2 only ends thin, 3 only begins thin. */
+  line(l: V2[], color: string, k = 1, lift: 0 | 1 | 2 | 3 = 0, alpha?: number) {
+    if (l.length < 2 || this.w * k <= 0) return; const n = l.length, press = l.map((_, i) => { if (!lift) return 1; const t = i / (n - 1); if (lift === 3) return 0.2 + 0.8 * Math.min(1, t * 1.4); return lift === 1 ? 0.3 + 0.7 * Math.min(1, Math.sin(Math.PI * t) * 1.5) : 0.25 + 0.75 * Math.min(1, (1 - t) * 2.2); });
     this.marks.push({ line: l, press, size: this.w * k, color, who: this.who, ...(alpha !== undefined && { alpha }) });
   }
 }
