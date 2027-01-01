@@ -24,7 +24,7 @@ export const roughly = (d: Disc) => Math.sqrt((d.xx + d.yy) / 2);
 /** A limb in the picture: its two sides from the first disc to the last, and the round ends. */
 export interface Tube { left: V2[]; right: V2[]; begin: V2[]; end: V2[]; /** All of it as one closed shape. */ all: V2[]; discs: Disc[] }
 const TAU = Math.PI * 2;
-function arc(d: Disc, a0: number, a1: number, n = 9): V2[] { const out: V2[] = []; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; out.push(edge(d, Math.cos(a), Math.sin(a))); } return out; }
+function arc(d: Disc, a0: number, a1: number, n = 14): V2[] { const out: V2[] = []; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; out.push(edge(d, Math.cos(a), Math.sin(a))); } return out; }
 export function tube(discs: Disc[]): Tube {
   const n = discs.length, L: V2[] = [], R: V2[] = [], la: number[] = [], ra: number[] = []; let long = 0, big = 0; for (let i = 0; i < n; i++) { big = Math.max(big, roughly(discs[i])); if (i) long += Math.hypot(discs[i].x - discs[i - 1].x, discs[i].y - discs[i - 1].y); }
   // Seen from the front end it is no more than its discs laid over each other.

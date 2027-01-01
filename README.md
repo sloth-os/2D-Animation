@@ -212,6 +212,12 @@ There are 172 main poses and three drawings on the way from each to the next, al
 
 Say who does what to whom, and when. The studio poses the bodies in real depth, lands each blow on its second, films it with a camera that moves through the place, and draws every picture as ink and flat colour, without a model and for nothing. Bring your own 3D characters, a 3D place or motion capture, slow time around a blow, and turn any stretch into drawings that you change line by line. It is under **Add**, **Action in depth**. [How it works, what was tested and what is missing](docs/ACTION.md).
 
+### People drawn for film
+
+![Eight ready people, standing, in action and close up](docs/folk.webp)
+
+Dress anybody in an action layer as a person from a hand drawn film: a few thin lines, flat colours, and clothes and hair that hang, swing and fly. Start from one of eight people, turn them round, and change face, hair and clothes. They are drawn from every side for every picture, and need no model. [How they are drawn, what was tested and what is missing](docs/FOLK.md).
+
 ## Let physics move it
 
 ![Nine pictures from One Push](docs/physics.webp)
@@ -435,7 +441,7 @@ The studio is open: free for anything, paid client work too, under the [GNU AGPL
 
 ## What has been tested
 
-- 585 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
+- 590 automated tests: the engine, the tools, every kind of block and cue, the ready-made scenes in three picture shapes, the samples, film files, the mm-gateway client on its SDK, the relay's limits, MCP from a client through the server to an open film (with current and 2025 clients), WebMCP, video shots in a render without a browser, the crew with a scripted model and over a streamed OpenAI-style chat API, every check of the review on pictures and sounds with a known fault, and the asset folder with its locks, its limits and the ways programs save, and saving on a WebDAV server through outages, broken lines, lost answers and wrong passwords.
 - The public site in Chromium: six of the samples (the story, the one with things in hands, the data story, the explainer, the promo and the Bremen film), changing a formula in one, adding a ready-made scene, drawing, acting, lip sync, playback, every kind of export, storage across visits and the offline worker.
 - The built studio and then the public site in Chrome, on each push: it opens, cuts a picture out, turns it into vectors, saves the SVG, reviews the film, and opens a film kept by an older version. With the server it also takes a new version from the asset folder, exports a video, keeps it in Deliverables and reviews it, and saves material on a WebDAV server that goes away and comes back.
 - A shared studio in Chrome, on each push: an administrator sets it up and invites somebody, a film goes from hand to hand, a client opens a link with a passcode, writes and approves, and the record knows all of it.
