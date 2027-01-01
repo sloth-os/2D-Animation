@@ -80,58 +80,175 @@
   "cost_usd": 0.09,
   "asked": "One painted piece for an animated feature film, soft naturalistic gouache, painted light, no outlines, clean edges. It stands alone on a perfectly flat, even, pure background of one single colour, without any shadow, glow, gradient or ground on that background. No people, no animals, no writing, no signs, no frame. The background is flat pure magenta, #ff00ff, and nothing of the piece itself is pink, red or violet. One big old round tree with a thick short trunk and a wide full crown of fresh green leaves in many soft clumps, seen from the side, the whole tree in the picture, its trunk ends on the lower edge. Warm evening sunlight from the left, cool blue green shadow on the right."
  },
- "town": {
-  "file": "town.webp",
-  "mime": "image/webp",
-  "hash": "f805d10807cc",
-  "kind": "image",
-  "model": "doubao-seedream-5.0-pro",
-  "cost_usd": 0.09,
-  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Late golden afternoon high over an old mountain town, seen from the top of a roof: a sea of grey blue tiled roofs with white walls fills the lower half and grows small towards steep green mountains in layers of mist, a river glints far away, and over it an enormous summer sky with towering warm white clouds. The horizon lies a little above the middle of the picture. Nothing stands in front."
+ "p1": {
+  "file": "p1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "e02cec6c5e33",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00318,
+  "asked": "A letter for the baker. A letter for the baker’s cat."
  },
- "town_b": {
-  "file": "town_b.webp",
-  "mime": "image/webp",
-  "hash": "fa0225991cff",
-  "kind": "image",
-  "model": "doubao-seedream-5.0-pro",
-  "cost_usd": 0.09,
-  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Seen from high up: an old town of dark tiled roofs and white walls in a green valley in warm evening light, roofs small and far below, soft long shadows, mountains in layers of pale blue haze, huge calm sky from warm cream at the horizon to clear blue above, long glowing clouds. The horizon is level and lies just above the middle. The lower half is only far away roofs, nothing stands close by."
+ "p2": {
+  "file": "p2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "acab09a1659a",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00066,
+  "asked": "Off you go!"
  },
- "lane": {
-  "file": "lane.webp",
-  "mime": "image/webp",
-  "hash": "97e754df75c8",
-  "kind": "image",
-  "model": "doubao-seedream-5.0-pro",
-  "cost_usd": 0.09,
-  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. A long straight lane paved with pale stone slabs between two rows of old houses with white walls, wooden shutters and tiled eaves, in late golden light, seen straight down the middle from standing eye height in one-point perspective. Warm sunlight falls across the lane in broad stripes. Flower pots and baskets stand close to the walls only. At the far end the lane opens to hazy green mountains and a bright sky. The paving in front is wide, flat and empty."
+ "p3": {
+  "file": "p3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "17a965f3e7ba",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00312,
+  "asked": "One parcel left. For… the one who runs on the roofs?"
  },
- "bamboo": {
-  "file": "bamboo.webp",
-  "mime": "image/webp",
-  "hash": "ef18c26a5061",
-  "kind": "image",
-  "model": "doubao-seedream-5.0-pro",
-  "cost_usd": 0.09,
-  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Inside a very tall bamboo forest in the morning: a wide flat clearing of short moss and fallen leaves in front, empty and even, and behind it a soft misty wall of countless thin pale green bamboo stems that fades into light. Broad sunbeams fall through the leaves from the upper left. No stem stands in front. The ground meets the far bamboo in a level line a little below the middle of the picture."
+ "p4": {
+  "file": "p4.mp3",
+  "mime": "audio/mpeg",
+  "hash": "2d3b38505508",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00132,
+  "asked": "That’s not an address!"
  },
- "gate": {
-  "file": "gate.webp",
-  "mime": "image/webp",
-  "hash": "f31f5fbf84f3",
-  "kind": "image",
-  "model": "doubao-seedream-5.0-pro",
-  "cost_usd": 0.09,
-  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Deep in an old forest: broad mossy stone steps lead up in the middle to a simple weathered wooden gate between two enormous old trees, soft green light, sunbeams, white small flowers in the moss, mist behind the gate. In front a wide flat even place of old stone slabs with moss, empty. Seen straight on from standing eye height, the horizon a little below the middle."
+ "j1": {
+  "file": "j1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "df0364ae32b3",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00084,
+  "asked": "Ooh. Nice box!"
  },
- "terrace": {
-  "file": "terrace.webp",
-  "mime": "image/webp",
-  "hash": "19160608db38",
-  "kind": "image",
-  "model": "doubao-seedream-5.0-pro",
-  "cost_usd": 0.09,
-  "asked": "Background painting for a hand drawn animated feature film: soft naturalistic gouache, painted light, no outlines at all, large calm shapes, fine brushwork only where it matters, clean fresh colours, airy depth with pale blue haze far away. No people, no animals, no writing, no signs, no frame, no border. Night on a wooden roof terrace over an old town: in front a wide flat floor of pale wooden boards, empty, with a low wooden railing at its far side parallel to the picture, a string of warm round paper lanterns hangs above from left to right. Behind the railing countless small warm windows of the town in the dark blue valley, dark mountains, and a huge deep blue sky full of stars with a soft milky way. Seen straight on from standing eye height, the horizon near the middle."
+ "p5": {
+  "file": "p5.mp3",
+  "mime": "audio/mpeg",
+  "hash": "1571ae7201ba",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00126,
+  "asked": "Hey! That’s the post!"
+ },
+ "j2": {
+  "file": "j2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "72b47312b6cd",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0021,
+  "asked": "Catch me, and you can have it back!"
+ },
+ "p6": {
+  "file": "p6.mp3",
+  "mime": "audio/mpeg",
+  "hash": "144f88c895d2",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00138,
+  "asked": "Nobody steals the post!"
+ },
+ "j3": {
+  "file": "j3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "ab8e83987b3c",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00138,
+  "asked": "Not bad, for a postman."
+ },
+ "p7": {
+  "file": "p7.mp3",
+  "mime": "audio/mpeg",
+  "hash": "25f086681cae",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0006,
+  "asked": "Post girl!"
+ },
+ "m1": {
+  "file": "m1.mp3",
+  "mime": "audio/mpeg",
+  "hash": "fb16d42e629f",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00156,
+  "asked": "Shh. The bamboo is asleep."
+ },
+ "m2": {
+  "file": "m2.mp3",
+  "mime": "audio/mpeg",
+  "hash": "0a7c8617e2c1",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00204,
+  "asked": "For the one who runs on the roofs."
+ },
+ "m3": {
+  "file": "m3.mp3",
+  "mime": "audio/mpeg",
+  "hash": "d398e0b24b0b",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00108,
+  "asked": "That would be you."
+ },
+ "j4": {
+  "file": "j4.mp3",
+  "mime": "audio/mpeg",
+  "hash": "3f315f56bb26",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00018,
+  "asked": "Me?"
+ },
+ "j5": {
+  "file": "j5.mp3",
+  "mime": "audio/mpeg",
+  "hash": "b3964f8c149f",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00204,
+  "asked": "But nobody ever sends me anything."
+ },
+ "p8": {
+  "file": "p8.mp3",
+  "mime": "audio/mpeg",
+  "hash": "3df5f70bdd94",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.0015,
+  "asked": "I know. I carry the post."
+ },
+ "j6": {
+  "file": "j6.mp3",
+  "mime": "audio/mpeg",
+  "hash": "9a6b82e47d85",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00168,
+  "asked": "You could have just said so!"
+ },
+ "p9": {
+  "file": "p9.mp3",
+  "mime": "audio/mpeg",
+  "hash": "3e7368c527e8",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00102,
+  "asked": "You run too fast!"
+ },
+ "m4": {
+  "file": "m4.mp3",
+  "mime": "audio/mpeg",
+  "hash": "23b59d60b261",
+  "kind": "audio",
+  "model": "minimax-speech-2.8-turbo",
+  "cost_usd": 0.00108,
+  "asked": "Can we eat it now?"
  }
 }
