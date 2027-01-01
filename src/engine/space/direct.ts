@@ -1,3 +1,5 @@
+import type { Power } from '../cel/powers.ts';
+import { SFX } from '../synth.ts';
 import type { Beat, Event, Fight } from './act.ts';
 import { ATTACKS, isAttack } from './moves.ts';
 import { clockOf, momentsAt, newShot, readied, type Shot, type Space } from './index.ts';
@@ -19,11 +21,13 @@ export function covered(s: Space, filmEnd: number): Shot[] {
   return shots.filter((q) => q.frame < end).map((q) => ({ ...q, frame: Math.round(clock.film(q.frame)) }));
 }
 /** What is to be heard and when: how loud, and which of the studio's own sounds. Frames are 24 to the second. */
+const POWER_SOUNDS: Partial<Record<Power['kind'], [string, number, string, string?]>> = { fire: ['fire', 0.9, 'Fire', 'boom'], water: ['splash', 0.7, 'Water', 'splash'], smoke: ['whoosh', 0.5, 'Smoke'], ink: ['whoosh', 0.7, 'Ink', 'thud'], light: ['chime', 0.5, 'Light', 'sparkle'], lightning: ['crackle', 0.8, 'Lightning', 'boom'], wind: ['whoosh', 0.7, 'Wind'], stone: ['rumble', 0.7, 'Stone', 'thud'], paper: ['swish', 0.6, 'Paper birds'], sparks: ['sparkle', 0.4, 'Sparks'] };
 export function heard(s: Space): { frame: number; sound: string; volume: number; name: string }[] {
   const outs: { frame: number; sound: string; volume: number; name: string }[] = [], ready = readied(s), events: Event[] = ready.fight.events, film = ready.clock.film, last = new Map<string, number>(), put = (frame: number, sound: string, volume: number, name: string, apart = 3) => { if (frame - (last.get(sound) ?? -99) < apart || frame < 0) return; last.set(sound, frame); outs.push({ frame, sound, volume: Math.round(Math.min(1.2, volume) * 100) / 100, name }); };
   for (const e of events) switch (e.kind) {
     case 'whoosh': put(film(e.f - 1), e.sound === 'blade' ? 'swish' : 'whoosh', 0.35 + e.power * 0.12, 'Swing'); break; case 'hit': put(film(e.f), e.sound === 'blade' ? 'clash' : 'punch', 0.55 + e.power * 0.22, 'Blow'); if (e.power > 1.7) put(film(e.f), 'boom', 0.4 + e.power * 0.14, 'Heavy blow'); break; case 'block': put(film(e.f), e.sound === 'blade' ? 'clash' : 'thud', 0.45 + e.power * 0.15, 'Block'); break;
     case 'slam': put(film(e.f), 'boom', 0.45 + e.power * 0.2, 'Into the ground'); break; case 'splat': put(film(e.f), 'boom', 0.5 + e.power * 0.2, 'Against the wall'); break; case 'crash': put(film(e.f), 'crash', 0.9, 'Something breaks'); break; case 'step': put(film(e.f), 'step', 0.3, 'Step', 2); break; case 'dust': case 'leap': put(film(e.f), 'thud', 0.28 * e.power, 'Landing'); break; case 'blast': put(film(e.f), 'laser', 0.7, 'Blast'); break; case 'ghost': if (e.power >= 2) put(film(e.f), 'whoosh', 0.8, 'Dash'); break; case 'lost': put(film(e.f + 1), 'swish', 0.5, 'Weapon spins away'); put(film(e.until ?? e.f + 20), 'thud', 0.5, 'Weapon sticks'); break; case 'aura': put(film(e.f), 'charge', 0.6, 'Strength gathers', 24); break; default: }
+  for (const q of s.powers ?? []) { const say = POWER_SOUNDS[q.kind], big = Math.min(1, 0.35 + q.size * 0.2); if (q.form === 'drift' || !say) continue; for (let f = 0; f < (q.form === 'bolt' || q.form === 'burst' ? 1 : q.long); f += 24 * (SFX[say[0]]?.seconds ?? 1)) put(q.frame + f, say[0], big * say[1], say[2]); if (q.form === 'bolt' && say[3]) put(q.frame + Math.min(24, 9), say[3], big, say[2]); }
   for (const q of s.slows ?? []) if (q.speed < 0.6) put(q.frame, 'slow', 0.5, 'Time slows', 24);
   return outs.sort((a, b) => a.frame - b.frame);
 }

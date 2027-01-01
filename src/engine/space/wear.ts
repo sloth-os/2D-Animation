@@ -21,7 +21,7 @@ export interface Wear {
 export const PLAIN_WEAR: Wear = { skin: '#f0b98d', hair: '#2b2233', eyes: '#3a5bd0', top: '#e4572e', bottom: '#2f3e63', shoes: '#1f2233', accent: '#f6c945', style: 'gi', sleeves: 'short', trousers: 'loose', shoe: 'shoes', hairStyle: 'spiky', weapon: 'none', metal: '#cfd8e6', belt: true, scarf: false, gloves: false, headband: false, mask: false, cape: false };
 
 /** Something loose: where it hangs, which way it wants to go and how long its links are. */
-export interface Strand { id: string; root: V3; /** Which way it would lie by itself. */ way: V3; links: number; long: number; /** How much it keeps to its own way: 0 is a ribbon, 1 is stiff hair. */ stiff: number; heavy: number; /** It stays on this side of a plane, as a cape stays behind the back. */ keep?: { at: V3; way: V3 } }
+export interface Strand { id: string; root: V3; /** Which way it would lie by itself. */ way: V3; links: number; long: number; /** How much it keeps to its own way: 0 is a ribbon, 1 is stiff hair. */ stiff: number; heavy: number; /** It stays on this side of a plane, as a cape stays behind the back. */ keep?: { at: V3; way: V3 }; /** How much the air holds it back, 0 to 1: ribbons stream behind somebody who runs, and wave. */ air?: number }
 
 const ringAt = (c: V3, t: Turn, u: number, v: number): Ring => ({ c, u: mul(t[0], u), v: mul(t[2], v) });
 /** A limb from `a` to `b`: how thick it is at places along it, side and front. */

@@ -2,7 +2,7 @@ import { clamp } from '../anim.ts';
 import { mix } from '../motion/theme.ts';
 import type { Body } from '../space/body.ts';
 import type { Solid } from '../space/paint.ts';
-import { add, cross, dot, len, mid, mul, on, out, shown, sub, turned, unit, type Eye, type Turn, type V2, type V3 } from '../space/vec.ts';
+import { add, bend, cross, dot, len, mid, mul, on, out, shown, sub, turned, unit, type Eye, type Turn, type V2, type V3 } from '../space/vec.ts';
 import { inkOf } from './head.ts';
 import { ball, Cel, curve, tube } from './shape.ts';
 
@@ -25,7 +25,7 @@ function spotOf(k: ItemKey, body: (who: string) => Body | null, size: number): S
 export function itemAt(q: Item, f: number, body: (who: string, f: number) => Body | null): Spot | null {
   if (f < (q.from ?? -1e9) || f >= (q.until ?? 1e9) || !q.keys.length) return null; let i = -1; while (i + 1 < q.keys.length && q.keys[i + 1].frame <= f) i++; const now = (k: ItemKey, at: number) => spotOf(k, (w) => body(w, at), q.size), next = q.keys[i + 1];
   if (next?.over && i >= 0 && f > next.frame - next.over) { const t0 = next.frame - next.over, a = now(q.keys[i], t0), b = now(next, Math.max(f, next.frame)); if (!a || !b) return b ?? a; const u = (f - t0) / next.over, p = mid(a.p, b.p, u); p[1] += 4 * (next.arc ?? 0.5) * u * (1 - u); const w = (next.spins ?? 1) * 360 * u, r = turned(w * 0.35, w, w * 0.2); return { p, t: [out(a.t, r[0]), out(a.t, r[1]), out(a.t, r[2])] as Turn }; }
-  return now(q.keys[Math.max(0, i)], f);
+  const s = now(q.keys[Math.max(0, i)], f); return s && upright(q, s);
 }
 /** A thing as flat shapes with one line round it. */
 export function itemSolid(q: Item, s: Spot, e: Eye, line: number, depthOf: (who: string) => number | null): Solid | null {
@@ -50,3 +50,16 @@ export function itemSolid(q: Item, s: Spot, e: Eye, line: number, depthOf: (who:
 }
 /** A ring of points as a round disc. */
 function discOf(l: V2[]): { x: number; y: number; xx: number; xy: number; yy: number } { let x = 0, y = 0; for (const p of l) { x += p[0] / l.length; y += p[1] / l.length; } let xx = 1e-6, xy = 0, yy = 1e-6; for (const p of l) { const a = p[0] - x, b = p[1] - y; xx += (2 * a * a) / l.length; xy += (2 * a * b) / l.length; yy += (2 * b * b) / l.length; } return { x, y, xx, xy, yy }; }
+/** Things that stay upright in a hand, whatever the arm does. */
+const UPRIGHT = new Set<ItemKind>(['cake', 'cup', 'lantern', 'umbrella', 'flower', 'basket', 'parcel']);
+/** The arms of somebody who holds something: both before the belly, or one forearm raised. They come up just before they catch and go down after they let go. */
+export function holding(items: Item[] | undefined, who: string, f: number, b: Body): Body {
+  if (!items?.length) return b; let much = 0, hand: Holding = 'right', kind: ItemKind = 'parcel', size = 1;
+  for (const q of items) { if (f < (q.from ?? -1e9) || f >= (q.until ?? 1e9)) continue; q.keys.forEach((k, i) => { if (k.who !== who || k.hand === 'back' || k.hand === 'head') return; const next = q.keys[i + 1], go = next ? next.frame - (next.over ?? 0) : Infinity, come = i || k.over ? clamp((f - (k.frame - 7)) / 7, 0, 1) : 1, w = come * clamp((go + 5 - f) / 5, 0, 1); if (w > much) { much = w; hand = k.hand ?? 'right'; kind = q.kind; size = q.size; } }); }
+  if (much <= 0) return b; const H = b.size, t = b.chestTurn, soft = much * much * (3 - 2 * much), up: V3 = [0, 1, 0], arms = b.arms.map((a, i) => {
+    if (hand === 'right' ? i !== 1 : hand === 'left' ? i !== 0 : false) return a; const s = i ? -1 : 1, wide = { parcel: 0.15, cake: 0.13, basket: 0.13, book: 0.09 }[kind as 'cake'] ?? 0.1, to = hand === 'both' ? add(b.neck, out(t, [s * (wide * size + 0.02 * H), -0.235 * H, 0.17 * H + 0.06 * size])) : add(a.shoulder, out(t, [s * 0.015 * H, -0.145 * H, 0.17 * H]));
+    const w = mid(a.wrist, to, soft), pole = unit(add(mul(t[0], s * 0.55), mul(t[1], -1))), r = bend(a.shoulder, w, len(sub(a.elbow, a.shoulder)), len(sub(a.wrist, a.elbow)), pole), y0 = unit(hand === 'both' ? add(t[2], mul(t[0], -s * 0.35)) : add(t[2], mul(up, 0.35))), z0 = hand === 'both' ? mul(t[0], -s) : mul(t[0], -s), y = unit(mid(a.hand[1], mul(y0, -1), soft)), z1 = mid(a.hand[2], z0, soft), z = unit(sub(z1, mul(y, dot(z1, y))), z0); return { ...a, pole, elbow: r.joint, wrist: r.end, hand: [cross(y, z), y, z] as Turn };
+  }) as Body['arms']; return { ...b, arms };
+}
+/** Turns a thing that is held so that it stands upright. */
+export function upright(q: Item, s: Spot): Spot { if (!s.who || !UPRIGHT.has(q.kind)) return s; const f0 = s.t[2], f: V3 = unit([f0[0], 0, f0[2]], [0, 0, 1]); return { ...s, t: [cross([0, 1, 0], f), [0, 1, 0], f] }; }
