@@ -1,5 +1,5 @@
 import { clamp, ease, lerp, random } from '../anim.ts';
-import { momentOf, placedAt, warped } from './act.ts';
+import { floorOf, footing, momentOf, placedAt, warped } from './act.ts';
 import type { Moment } from './act.ts';
 import { spotOf, type Spot } from './body.ts';
 import { hidden, readied, type Ready, type Space } from './index.ts';
@@ -99,9 +99,11 @@ function curve(ts: number[], ps: V3[], t: number): V3 {
   const n = ts.length; if (n === 1 || t <= ts[0]) return ps[0]; if (t >= ts[n - 1]) return ps[n - 1]; let i = 0; while (ts[i + 1] < t) i++; const h = ts[i + 1] - ts[i] || 1, u = (t - ts[i]) / h, way = (j: number): V3 => (j <= 0 || j >= n - 1 ? [0, 0, 0] : mul(add(mul(sub(ps[j], ps[j - 1]), (ts[j + 1] - ts[j]) / (ts[j] - ts[j - 1] || 1)), mul(sub(ps[j + 1], ps[j]), (ts[j] - ts[j - 1]) / (ts[j + 1] - ts[j] || 1))), 1 / (ts[j + 1] - ts[j - 1] || 1))), a = way(i), b = way(i + 1), u2 = u * u, u3 = u2 * u;
   return add(add(mul(ps[i], 2 * u3 - 3 * u2 + 1), mul(a, (u3 - 2 * u2 + u) * h)), add(mul(ps[i + 1], -2 * u3 + 3 * u2), mul(b, (u3 - u2) * h)));
 }
+/** How high the ground is under somebody who runs over roofs: evened out, and as high as the roofs on both sides while they fly over a gap. */
+function grounds(s: Space, r: Ready, q: Shot, frame: number): number { if (!s.levels?.length) return 0; const who = [...r.fight.tracks.values()].filter((t) => t.fighter.id === q.on || t.fighter.id === q.with), floor = floorOf(s.levels); let y = 0, n = 0; for (let i = -6; i <= 6; i++) { const k = 1 - Math.abs(i) / 7, f = warped(r.fight.stops, Math.max(0, r.clock.own(frame + i * 3))); for (const t of who) { const h = momentOf(t, r.fixes, f).body.hips; if (!s.painting?.raised || footing(s.levels, h[0], h[2])) { y += floor(h[0], h[2]) * k; n += k; } } } return n ? y / n : 0; }
 /** Along the way it flies. */
 function flown(s: Space, r: Ready, q: Shot, frame: number): View {
-  const P = q.path!, t = frame - q.frame, S = q.along || !P.some((p) => p.look || p.on) ? subject(s, r, q, frame) : null, base: V3 = q.along && S ? [S.c[0], 0, S.c[2]] : [0, 0, 0], ts = P.map((p) => p.t); let i = 0; while (i + 1 < P.length && P[i + 1].t <= t) i++; const j = Math.min(P.length - 1, i + 1), u = j === i ? 0 : PACES.soft(clamp((t - P[i].t) / (P[j].t - P[i].t || 1), 0, 1)), target = (p: Stop): V3 => { if (p.on) return subject(s, r, { ...q, view: 'side', on: p.on, with: undefined, spot: p.spot ?? 'chest', size: undefined }, frame).c; return p.look ? add(base, p.look) : S ? S.c : [0, 1, 0]; };
+  const P = q.path!, t = frame - q.frame, S = q.along || !P.some((p) => p.look || p.on) ? subject(s, r, q, frame) : null, base: V3 = q.along && S ? [S.c[0], grounds(s, r, q, frame), S.c[2]] : [0, 0, 0], ts = P.map((p) => p.t); let i = 0; while (i + 1 < P.length && P[i + 1].t <= t) i++; const j = Math.min(P.length - 1, i + 1), u = j === i ? 0 : PACES.soft(clamp((t - P[i].t) / (P[j].t - P[i].t || 1), 0, 1)), target = (p: Stop): V3 => { if (p.on) return subject(s, r, { ...q, view: 'side', on: p.on, with: undefined, spot: p.spot ?? 'chest', size: undefined }, frame).c; return p.look ? add(base, p.look) : S ? S.c : [0, 1, 0]; };
   const fixed = P.every((p) => p.look && !p.on), look = fixed ? add(base, curve(ts, P.map((p) => p.look!), t)) : mid(target(P[i]), target(P[j]), u), at = add(base, curve(ts, P.map((p) => p.at), t)), lens = (p: Stop) => p.lens ?? q.lens; if (at[1] < 0.12) at[1] = 0.12; const v: View = { at, look, lens: lens(P[i]) * (lens(P[j]) / lens(P[i])) ** u, roll: lerp(P[i].lean ?? q.lean, P[j].lean ?? q.lean, u) };
   return q.put && S ? { ...v, look: asideOf(q.put, S, v.at, v.look, v.lens, s.width / s.height) } : v;
 }

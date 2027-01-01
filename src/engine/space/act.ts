@@ -28,6 +28,8 @@ export interface Event { f: number; kind: 'hit' | 'block' | 'whoosh' | 'dust' | 
 export interface Track { fighter: Fighter; keys: Key[]; /** How high the ground is at a place, where it is not level. */ floor?: (x: number, z: number) => number }
 /** A piece of ground that lies higher or lower: a roof, a terrace, stairs when `up` differs from `y`. */
 export interface Level { from: number; to: number; /** From and to how many metres nearer to us. */ near?: [number, number]; y: number; /** How high it is at its right end. */ up?: number }
+/** Whether there is any ground at a place, when people are high over it: between two roofs there is none. */
+export const footing = (all: Level[] | undefined, x: number, z: number): boolean => !all?.length || all.some((q) => x >= q.from && x <= q.to && (!q.near || (z >= q.near[0] && z <= q.near[1])));
 export const floorOf = (all: Level[]) => (x: number, z: number): number => { let y = 0; for (const q of all) if (x >= q.from && x <= q.to && (!q.near || (z >= q.near[0] && z <= q.near[1]))) y = q.y + ((q.up ?? q.y) - q.y) * ((x - q.from) / Math.max(1e-6, q.to - q.from)); return y; };
 /** How high somebody is carried by the ground: on the way from one roof to the next it changes as smoothly as a jump. */
 function carried(t: Track, f: number): number {
