@@ -1,0 +1,22 @@
+/** What is said, and by whom: p is Pip, who brings the post, j is Juno, who runs on the roofs, and m is Moss, who looks after the forest. */
+export const LINES: Record<string, string> = {
+  p1: 'A letter for the baker. A letter for the baker’s cat.',
+  p2: 'Off you go!',
+  p3: 'One parcel left. For… the one who runs on the roofs?',
+  p4: 'That’s not an address!',
+  j1: 'Ooh. Nice box!',
+  p5: 'Hey! That’s the post!',
+  j2: 'Catch me, and you can have it back!',
+  p6: 'Nobody steals the post!',
+  j3: 'Not bad, for a postman.',
+  p7: 'Post girl!',
+  m1: 'Shh. The bamboo is asleep.',
+  m2: 'For the one who runs on the roofs.',
+  m3: 'That would be you.',
+  j4: 'Me?',
+  j5: 'But nobody ever sends me anything.',
+  p8: 'I know. I carry the post.',
+  j6: 'You could have just said so!',
+  p9: 'You run too fast!',
+  m4: 'Can we eat it now?',
+};
